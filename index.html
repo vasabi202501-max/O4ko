@@ -1608,6 +1608,103 @@
     #eventLine{min-height:18px;font-size:11.5px;padding:1px 8px 2px}
   }
 
+  /* ============================================================
+     «КЛУБНЫЙ КАТРАН v2» (патч владельца 21:35, адаптирован под
+     разгрузку стола: размеры мест/карт/реакций не откатываем).
+     Медальон банка вместо коробки, результат дуэли в центре,
+     бордовый бархат Банкира, без летящей короны и рваного бордюра.
+     ============================================================ */
+  /* центр: компактный латунно-чёрный медальон, текст по центру,
+     колода из центра убрана — место отдано сумме и подсказке */
+  #centerInfo{width:min(44%,168px);padding:7px 10px 9px;border-radius:26px;top:49%;
+    background:radial-gradient(ellipse at 50% 0%,#261d14 0%,#110d09 75%,#090705 100%);
+    border:1.5px solid rgba(212,175,55,.65);
+    box-shadow:0 14px 30px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,240,200,.22),
+      inset 0 0 20px rgba(0,0,0,.7)}
+  #centerDeck{display:none}
+  #bankChips{height:11px;margin-bottom:1px}
+  #centerInfo .big{font-size:20px;letter-spacing:.04em;
+    background:linear-gradient(180deg,#fff3c4,#d4af37 70%,#9e7b22);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 2px 4px #000)}
+  #centerInfo .small{font-size:10.5px;color:#b8ab8e;margin-top:1px}
+  #bankHint{font-size:10px;color:#998d75;margin-top:2px;line-height:1.25;white-space:nowrap}
+  #bankHint b{color:#e8c97a;font-weight:700}
+  #bankBarWrap{margin-top:5px}
+  #bankBar{height:5px;background:#050403;border:1px solid rgba(212,175,55,.35)}
+  #centerInfo.stuk .big{background:none;-webkit-background-clip:initial;
+    background-clip:initial;color:#ffe1a1;filter:none}
+  /* результат дуэли — в центре стола золотой рамкой, не пустое пятно;
+     в нижней зоне заголовок не дублируем */
+  #centerInfo.result{visibility:visible;width:min(64%,248px);padding:10px 14px;
+    border-radius:20px;z-index:8;
+    background:linear-gradient(180deg,rgba(32,22,14,.97),rgba(12,8,6,.98));
+    border:1.5px solid #e5be5c;
+    box-shadow:0 18px 40px rgba(0,0,0,.9),0 0 30px rgba(212,175,55,.35)}
+  #centerInfo.result .big{background:none;-webkit-background-clip:initial;
+    background-clip:initial;color:#f3d882;font-size:15.5px;line-height:1.25;filter:none}
+  #centerInfo.result .small{font-size:11.5px;color:#d6cbb5;margin-top:3px}
+  /* плашка Банкира: тёмный бордовый бархат + золотая рамка и типографика */
+  #seats .seat.banker{background:linear-gradient(180deg,#3b1015,#190609);
+    border:1.5px solid #e5be5c;
+    box-shadow:0 0 22px rgba(212,175,55,.35),0 10px 22px rgba(0,0,0,.8)}
+  #seats .seat.banker .plate{background:linear-gradient(180deg,#5e161e,#380b10);
+    border:1px solid #e5be5c}
+  #seats .seat.banker .nick{color:#fff3d1}
+  #seats .seat.banker .order{color:#d4af37;opacity:1}
+  .bankerTag{color:#f3d882;letter-spacing:.08em}
+  #seats .seat.active{border-color:#f3d882;
+    box-shadow:0 0 0 1.5px #f3d882,0 0 24px rgba(243,216,130,.45),0 12px 24px #000}
+  /* реплики поверх летящих фишек */
+  .seat:has(.reactBubble),.seat:has(.shoutBubble){z-index:12}
+  .shoutBubble,.reactBubble{z-index:12;font-size:11px;padding:5px 9px;border-radius:12px;
+    background:linear-gradient(180deg,#241b12,#120d08);border:1px solid #d4af37;
+    color:#f7efd8;box-shadow:0 8px 20px rgba(0,0,0,.85)}
+  .shoutBubble::before,.reactBubble::before{background:#1c140c;border-color:#d4af37}
+  .seat .shoutBubble.bubbleAbove::before,.seat .reactBubble.bubbleAbove::before{background:#120d08}
+  /* нижняя панель: тонкая золотая гравировка вместо диагонального бордюра */
+  #panel{border:1px solid rgba(212,175,55,.42);
+    background:linear-gradient(180deg,#19130d 0%,#0c0907 100%);
+    box-shadow:0 -6px 24px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,240,200,.14)}
+  #panel::before{height:2px;opacity:.9;
+    background:linear-gradient(90deg,transparent 5%,rgba(212,175,55,.65) 50%,transparent 95%)}
+  button.act.gold{background:linear-gradient(180deg,#f5dc93 0%,#cfa346 55%,#9c7322 100%);
+    border:1px solid #ffe8a3;color:#171005;
+    text-shadow:0 1px 0 rgba(255,255,255,.35);
+    box-shadow:0 6px 16px rgba(0,0,0,.6),0 0 18px rgba(212,175,55,.28)}
+  #emoteRow button{background:linear-gradient(180deg,#1f1811,#120d09);
+    border:1px solid rgba(212,175,55,.32);color:#e6dcc5;font-weight:600}
+  /* сцена Банкира: летящей короны нет, корона — перед ником победителя,
+     подпись в центре — плашкой, не залезает на места */
+  #bankerBadgeFly{display:none!important}
+  .aceItem.winAce{border:2px solid #ffd97a;
+    box-shadow:0 0 28px rgba(255,217,122,.75),inset 0 0 12px rgba(255,217,122,.25)}
+  .aceItem.winAce .aceNick::before{content:'👑 ';font-size:10.5px}
+  #aceText{max-width:200px;padding:3px 12px;border-radius:999px;
+    background:rgba(10,7,5,.88);border:1px solid rgba(212,175,55,.55)}
+  /* подпись победителя узкой плашкой в две строки — между боковыми
+     местами, счётчики ×N и карты не задевает */
+  #aceOverlay.hasWinner #aceText{font-size:15.5px;margin-top:10px;
+    max-width:140px;white-space:normal;line-height:1.2}
+  /* короткий портрет и альбомный: медальон уже, размеры разгрузки целы */
+  @media (orientation:portrait) and (max-height:760px){
+    #centerInfo{width:min(42%,156px);padding:6px 9px 8px}
+    #centerInfo .big{font-size:18px}
+    #centerInfo.result{width:min(66%,238px);padding:9px 12px}
+  }
+  @media (orientation:landscape) and (max-height:540px){
+    #centerInfo{width:min(34%,172px);padding:6px 10px 8px;top:48%}
+    #centerInfo .big{font-size:18px}
+    #centerInfo.result{width:min(52%,260px);padding:8px 14px}
+    #bankHint{display:block;font-size:9.5px}
+  }
+  /* lite в Telegram: тот же вид, тени и свечения слабее */
+  body.lite #centerInfo,body.lite #centerInfo.result,body.lite #seats .seat.banker,
+  body.lite #panel,body.lite .shoutBubble,body.lite .reactBubble{
+    box-shadow:0 5px 14px rgba(0,0,0,.62)}
+  body.lite #centerInfo .big{filter:none}
+  body.lite .aceItem.winAce{box-shadow:0 0 14px rgba(255,217,122,.5)}
+
 </style>
 </head>
 <body>
@@ -3210,7 +3307,6 @@ function spawnSparks(fromEl) {
   }
 }
 
-let aceBadgeSeen = '';
 
 /* плавающая пыль в луче лампы над центром сукна: только режим power,
    в lite (Telegram) и при reduced-motion пыли нет вовсе */
@@ -3378,14 +3474,14 @@ function render(prev) {
   $('bankBarWrap').classList.toggle('hidden', s.phase === 'ace');
   $('bankFill').style.width = Math.min(100, s.bank / stukSum * 100) + '%';
   $('bankExitMark').style.left = (exitSum / stukSum * 100) + '%';
+  // компактный медальон: выход и расстояние до «Стука» одной строкой,
+  // цель «Стука» не дублируем — она в верхней строке «Банк X/цель»
   $('bankHint').innerHTML = s.phase === 'ace'
-    ? 'выход <b>' + fmt(exitSum) + '</b> · Стук <b>' + fmt(stukSum) + ' ₽</b>'
-    : s.stuk ? 'главный круг за весь банк'
+    ? 'выход <b>' + fmt(exitSum) + ' ₽</b>'
+    : s.stuk ? '<b>СТУК · ЗА ВЕСЬ БАНК</b>'
     : s.stukPending ? '<b>Стук со следующего круга!</b>'
-    : toStuk <= 300 ? 'выход <b>' + fmt(exitSum) + '</b> · Стук <b>' + fmt(stukSum) +
-        '</b> · <b>осталось ' + fmt(toStuk) + ' ₽!</b>'
-    : 'выход <b>' + fmt(exitSum) + '</b> · Стук <b>' + fmt(stukSum) + '</b>' +
-      ' · осталось ' + fmt(toStuk) + ' ₽';
+    : 'выход <b>' + fmt(exitSum) + '</b> · до Стука <b>' + fmt(toStuk) + ' ₽' +
+      (toStuk <= 300 ? '!' : '') + '</b>';
   if (isResult) {
     $('centerBig').textContent = s.lastShowdown.headline || 'Дуэль окончена';
     $('centerSmall').innerHTML = esc(s.lastShowdown.oppNick) + ' ' + s.lastShowdown.oppTotal +
@@ -3462,7 +3558,7 @@ function render(prev) {
       $('aceDeal').appendChild(item);
     });
     $('aceText').textContent = s.aceWinner
-      ? '👑 Банкир — ' + s.aceWinner
+      ? 'Банкир — ' + s.aceWinner
       : last
         ? last.nick + ' · карта ' + deal.length + ' · Т♦ ещё в колоде'
         : 'Первая карта — по кругу';
@@ -3470,31 +3566,7 @@ function render(prev) {
       if (s.aceWinner && !prev.aceWinner) { sndMetal(); setTimeout(sndGolden, 200); }
       else sndCard();
     }
-    // значок Банкира перелетает к счастливчику с Т♦
-    const badgeKey = s.aceWinner ? s.aceWinner + ':' + deal.length : '';
-    if (badgeKey && badgeKey !== aceBadgeSeen && !reducedMotion()) {
-      aceBadgeSeen = badgeKey;
-      requestAnimationFrame(() => {
-        const overlay = $('aceOverlay');
-        const winItem = overlay.querySelector('.aceItem.winAce');
-        if (!winItem || overlay.classList.contains('hidden')) return;
-        const or = overlay.getBoundingClientRect(), wr2 = winItem.getBoundingClientRect();
-        const badge = document.createElement('div');
-        badge.id = 'bankerBadgeFly'; badge.textContent = '👑';
-        badge.style.left = (or.width / 2 - 17) + 'px'; badge.style.top = '8px';
-        overlay.appendChild(badge);
-        const dx = wr2.left + wr2.width / 2 - or.left - or.width / 2;
-        const dy = wr2.top - or.top - 38;
-        const anim = badge.animate([
-          { transform: 'translate(0,0) rotate(-18deg) scale(.7)', opacity: 0 },
-          { transform: `translate(${dx * .55}px,${dy * .5 - 44}px) rotate(10deg) scale(1.25)`, opacity: 1, offset: .55 },
-          { transform: `translate(${dx}px,${dy}px) rotate(0deg) scale(1)`, opacity: 1 },
-        ], { duration: 780, easing: 'cubic-bezier(.3,.8,.35,1)', fill: 'forwards' });
-        anim.onfinish = () => setTimeout(() => badge.remove(), 700);
-        setTimeout(() => badge.remove(), 2200);
-      });
-    }
-    if (!s.aceWinner) aceBadgeSeen = '';
+    // летящей короны нет: корона стоит перед ником победителя (CSS .winAce)
   }
 
   // стол повёрнут под зрителя: я всегда снизу по центру, остальные сверху
@@ -3639,11 +3711,13 @@ function render(prev) {
   $('hitBtn').classList.toggle('hidden', !(myDraw || myBanker));
   $('standBtn').classList.toggle('hidden', !(myDraw || myBanker));
   if (s.phase === 'result' && s.lastShowdown) {
-    $('waitLine').textContent = s.lastShowdown.headline || '';
+    $('waitLine').textContent = ''; // итог дуэли — в центре стола, без дубля
   } else if (s.you.waiting) {
     $('waitLine').textContent = 'Ты наблюдатель — в игре со следующего круга.';
   } else if (s.phase === 'ace') {
-    $('waitLine').textContent = 'Определяем Банкира по тузу буби…';
+    $('waitLine').textContent = s.aceWinner
+      ? 'Банкир делает выход ' + fmt(exitSum) + ' ₽…'
+      : 'Тянем карты до туза буби…';
   } else if (myBet) {
     const step = s.minBet || 100;
     bet = Math.max(step, Math.min(bet, maxBetNow()));
