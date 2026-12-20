@@ -1577,6 +1577,149 @@
   .helpRow button{flex:1;min-height:48px;border-radius:999px;cursor:pointer;font-family:inherit;
     font-size:15px;font-weight:800;border:1px solid rgba(212,175,55,.55);
     background:#171008;color:#f3d882}
+
+  /* ============================================================
+     РАЗГРУЗКА СТОЛА по скриншоту владельца (21:09): «тесно,
+     карты не видно». Нижняя панель и реакции ужаты, высота
+     отдана столу; карты в плашках и своя карта крупнее, плашки
+     и центр компактнее и не перекрывают друг друга.
+     Дизайн «Клубный катран» и lite сохранены.
+     ============================================================ */
+  /* реакции: одна компактная строка из шести коротких кнопок */
+  #emoteRow{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;
+    padding-top:5px;margin-top:0}
+  #emoteRow button{min-height:28px;padding:2px 1px;font-size:11px;border-radius:9px;
+    white-space:nowrap;overflow:hidden}
+  #flexBtn{grid-column:span 2}
+  /* карты в плашках крупнее, сами плашки уже */
+  #seats .seat{padding:2px 2px 3px;border-radius:15px}
+  #seats .seat .plate{padding:1px 6px 1px 1px;gap:3px}
+  #seats .seat .avatar{width:16px;height:16px;font-size:9.5px}
+  #seats .seat .nick{font-size:10.5px;line-height:1.12;letter-spacing:0}
+  #seats .seat.banker .nick{font-size:10.5px}
+  .bankerTag{font-size:7.5px;letter-spacing:.6px;line-height:1.1}
+  #seats .seat .order{font-size:8.5px;line-height:1.12}
+  #seats .seat .cards{min-height:48px;margin:1px 0 0}
+  #seats .seat .cards .card{width:34px;height:48px;border-radius:5px}
+  #seats .seat .cards .card + .card{margin-left:-13px}
+  #seats .seat .cards[data-n="3"] .card + .card{margin-left:-17px}
+  #seats .seat .cards[data-n="4"] .card + .card{margin-left:-21px}
+  #seats .seat .cards[data-n="5"] .card + .card{margin-left:-24px}
+  #seats .seat .cards[data-n="6"] .card + .card{margin-left:-26px}
+  #seats .seat .cards[data-n="7"] .card + .card{margin-left:-27.5px}
+  #seats .seat .cards[data-n="8"] .card + .card{margin-left:-28.5px}
+  #seats .seat .cards[data-n="9"] .card + .card{margin-left:-29px}
+  #seats .seat.me .cards{min-height:53px}
+  #seats .seat.me .cards .card{width:38px;height:53px}
+  #seats .seat.me .cards .card + .card{margin-left:-15px}
+  #seats .seat.me .cards[data-n="3"] .card + .card{margin-left:-19px}
+  #seats .seat.me .cards[data-n="4"] .card + .card{margin-left:-23px}
+  #seats .seat.me .cards[data-n="5"] .card + .card{margin-left:-26px}
+  #seats .seat.me .cards[data-n="6"] .card + .card{margin-left:-28px}
+  #seats .seat.me .cards[data-n="7"] .card + .card{margin-left:-29.5px}
+  #seats .seat.me .cards[data-n="8"] .card + .card{margin-left:-30.5px}
+  .balRow{min-height:15px;gap:4px}
+  .chipStack{width:16px;height:12px}
+  .chipStack i{width:16px;height:6px}
+  #seats .seat .bal{font-size:11px;line-height:1.15}
+  .turnTimer{height:13px;margin:2px 4px 0}
+  .turnTimer span{line-height:13px;font-size:10px}
+  /* центр уже и ниже: банк читается, игроков не накрывает */
+  #centerInfo{width:min(42%,158px);padding:6px 9px 8px 35px;border-radius:16px;top:49%}
+  #centerDeck{left:7px;width:19px;height:27px}
+  #bankChips{height:10px;margin-bottom:0}
+  #bankChips .bc{width:19px;height:7px}
+  #centerInfo .big{font-size:19px;line-height:1.15}
+  #centerInfo .small{font-size:10.5px;line-height:1.2}
+  #bankHint{font-size:10px;line-height:1.25}
+  #bankBarWrap{margin-top:3px}
+  #bankBar{height:6px}
+
+  @media (orientation:portrait){
+    #app{padding:6px 6px max(6px,env(safe-area-inset-bottom))}
+    #topbar{padding-bottom:1px}
+    #topbar .iconbtn{width:33px;height:31px;line-height:31px;font-size:14px}
+    #topInfo{font-size:13px}
+    #statusLine{height:20px;line-height:20px;font-size:13.5px;margin-bottom:1px}
+    #tableWrap{border-width:8px;margin:1px 0}
+    #railLayer{inset:-8px}
+    #chandelier{width:96px;opacity:.7}
+    #eventLine{min-height:19px;font-size:11.5px;line-height:1.25;padding:2px 6px 2px;
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+    #seats .seat{width:88px;max-width:88px}
+    #seats .seat.me{width:112px;max-width:112px}
+    #seats .seat.me .nick{font-size:11.5px}
+    /* нижняя зона: своя карта крупно слева, ставка справа,
+       действие, короткая подсказка и одна строка реакций */
+    #panel{grid-template-columns:minmax(96px,auto) minmax(0,1fr);
+      column-gap:8px;row-gap:4px;padding:7px 9px;border-radius:17px}
+    #myHand{min-height:76px;padding-left:2px;gap:4px}
+    #myHand .card.big{width:52px;height:73px;margin:0 -9px}
+    #myTotal{font-size:22px;margin-left:5px}
+    #betRow{gap:5px}
+    #betRow .chip{min-height:38px;padding:6px 10px;font-size:14.5px}
+    #betAmount{font-size:21px;min-width:78px}
+    #betFrac{gap:4px}
+    #betFrac button{min-height:30px;padding:4px 5px;font-size:12px}
+    #panel>.row button.act{min-height:44px;padding:8px 12px;font-size:17px}
+    #waitLine{min-height:17px;font-size:12px!important;line-height:1.25;
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+    body.scene-result #waitLine{white-space:normal;font-size:15px!important}
+    /* «Повыпендриваться» не добавляет второй ряд реакций */
+    #emoteRow:has(#flexBtn:not(.hidden)){grid-template-columns:repeat(8,minmax(0,1fr))}
+    #emoteRow:has(#flexBtn:not(.hidden)) button{font-size:9.5px;padding:2px 0}
+  }
+  /* короткий портрет (адресная строка браузера): чуть мельче, но карты видны */
+  @media (orientation:portrait) and (max-height:760px){
+    #topbar .iconbtn{width:31px;height:29px;line-height:29px}
+    #statusLine{height:18px;line-height:18px;font-size:12.5px}
+    #eventLine{min-height:17px;font-size:11px}
+    #seats .seat{width:84px;max-width:84px}
+    #seats .seat.me{width:98px;max-width:98px}
+    #seats .seat .cards{min-height:42px}
+    #seats .seat .cards .card{width:30px;height:42px}
+    #seats .seat.me .cards{min-height:48px}
+    #seats .seat.me .cards .card{width:34px;height:48px}
+    #centerInfo{width:min(40%,146px);padding:5px 8px 7px 32px}
+    #centerInfo .big{font-size:17px}
+    #panel{row-gap:3px;padding:6px 8px}
+    #myHand{min-height:66px}
+    #myHand .card.big{width:46px;height:64px}
+    #betRow .chip{min-height:34px}
+    #betFrac button{min-height:27px}
+    #panel>.row button.act{min-height:40px}
+    #emoteRow button{min-height:26px}
+  }
+  /* альбомный: панель не переполняется, своя карта не обрезается,
+     реакции одной строкой, карты за столом крупнее */
+  @media (orientation:landscape) and (max-height:540px){
+    #seats .seat{width:92px;max-width:92px}
+    #seats .seat.me{width:112px;max-width:112px}
+    #seats .seat.me .nick{font-size:11px}
+    #seats .seat .cards{min-height:39px}
+    #seats .seat .cards .card{width:28px;height:39px}
+    #seats .seat.me .cards{min-height:45px}
+    #seats .seat.me .cards .card{width:32px;height:45px}
+    #centerInfo{width:min(32%,164px);padding:5px 9px 7px 34px;top:48%}
+    #panel{padding:7px 9px;gap:3px;justify-content:center}
+    #myHand{min-height:66px;gap:5px}
+    #myHand .card.big{width:46px;height:64px;margin:0 -8px}
+    #myTotal{font-size:20px}
+    #betRow{margin-top:0;gap:6px}
+    #betRow .chip{min-height:36px;padding:6px 12px}
+    #betAmount{font-size:20px;min-width:82px}
+    #betFrac{margin-top:0;gap:4px}
+    #betFrac button{min-height:28px;padding:4px 7px;font-size:12px}
+    #panel>.row{margin-top:0;gap:7px}
+    #panel>.row button.act{min-height:42px;padding:8px 14px;font-size:16.5px}
+    #waitLine{min-height:16px;font-size:12px!important;line-height:1.25}
+    #emoteRow{grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;
+      padding-top:5px;margin-top:0}
+    #emoteRow button{min-height:27px;font-size:9.5px;padding:2px 0}
+    #flexBtn{grid-column:span 2}
+    #eventLine{min-height:18px;font-size:11.5px;padding:1px 8px 2px}
+  }
+
 </style>
 </head>
 <body>
@@ -1757,11 +1900,8 @@
         <button data-emote="💀">💀</button>
         <button data-emote="Банкуй!">Банкуй!</button>
         <button data-emote="Красиво!">Красиво!</button>
-        <button data-emote="Ещё круг!">Ещё круг!</button>
-        <button data-emote="В банке…">В банке…</button>
-        <button data-emote="Иду на…">Иду на…</button>
-        <button data-emote="На сколько бьёшь?">На сколько бьёшь?</button>
-        <button data-emote="✨ Гляньте!" id="flexBtn" class="hidden" title="Повыпендриваться на 19–20">✨ Повыпендриваться</button>
+        <button data-emote="Ещё круг!">Ещё!</button>
+        <button data-emote="✨ Гляньте!" id="flexBtn" class="hidden" title="Повыпендриваться на 19–20">✨ Гляньте!</button>
       </div>
     </div>
   </div>
@@ -3354,13 +3494,13 @@ function render(prev) {
   $('bankFill').style.width = Math.min(100, s.bank / stukSum * 100) + '%';
   $('bankExitMark').style.left = (exitSum / stukSum * 100) + '%';
   $('bankHint').innerHTML = s.phase === 'ace'
-    ? 'выход Банкира <b>' + fmt(exitSum) + ' ₽</b> · Стук на <b>' + fmt(stukSum) + ' ₽</b>'
-    : s.stuk ? 'главный круг за весь банк — Банкир отбивается до последней руки'
-    : s.stukPending ? '<b>банк достиг ' + fmt(stukSum) + ' ₽ — Стук со следующего круга!</b>'
-    : toStuk <= 300 ? 'выход <b>' + fmt(exitSum) + ' ₽</b> · Стук на <b>' + fmt(stukSum) +
-        ' ₽</b> · <b>до Стука всего ' + fmt(toStuk) + ' ₽!</b>'
-    : 'выход Банкира <b>' + fmt(exitSum) + ' ₽</b> · Стук на <b>' + fmt(stukSum) + ' ₽</b>' +
-      ' · до Стука ' + fmt(toStuk) + ' ₽';
+    ? 'выход <b>' + fmt(exitSum) + '</b> · Стук <b>' + fmt(stukSum) + ' ₽</b>'
+    : s.stuk ? 'главный круг за весь банк'
+    : s.stukPending ? '<b>Стук со следующего круга!</b>'
+    : toStuk <= 300 ? 'выход <b>' + fmt(exitSum) + '</b> · Стук <b>' + fmt(stukSum) +
+        '</b> · <b>осталось ' + fmt(toStuk) + ' ₽!</b>'
+    : 'выход <b>' + fmt(exitSum) + '</b> · Стук <b>' + fmt(stukSum) + '</b>' +
+      ' · осталось ' + fmt(toStuk) + ' ₽';
   if (isResult) {
     $('centerBig').textContent = s.lastShowdown.headline || 'Дуэль окончена';
     $('centerSmall').innerHTML = esc(s.lastShowdown.oppNick) + ' ' + s.lastShowdown.oppTotal +
@@ -3371,7 +3511,7 @@ function render(prev) {
       : s.stuk ? 'СТУК!' : 'Банк ' + fmt(s.bank) + ' ₽';
     $('centerSmall').innerHTML = s.phase === 'ace' ? 'сдача на Банкира'
       : (s.stuk ? 'банк ' + fmt(s.bank) + ' ₽ · ' : '') +
-        'игра идёт · круг ' + s.round +
+        'круг ' + s.round +
         (s.currentBet ? ' · ставка ' + fmt(s.currentBet) + ' ₽' : '');
   }
   $('statusLine').textContent =
@@ -3557,7 +3697,7 @@ function render(prev) {
   rotated.forEach((p, i) => {
     const el = seatEl(p, i === 0);
     const ang = (90 + i * 360 / Math.max(1, total)) * Math.PI / 180;
-    const rx = isLandscape() ? 40 : 34.5, ry = isLandscape() ? 34 : 36.5;
+    const rx = isLandscape() ? 38 : 36, ry = isLandscape() ? 32.5 : 38;
     el.style.left = (50 + rx * Math.cos(ang)) + '%';
     el.style.top = (50 + ry * Math.sin(ang)) + '%';
     if (Math.sin(ang) < -0.4) el.classList.add('posTop');
@@ -3609,7 +3749,7 @@ function render(prev) {
     (myDraw || myBanker || (s.phase === 'result' && myShow));
   $('flexBtn').classList.toggle('hidden', !(flexEligible || flexMine));
   $('flexBtn').classList.toggle('on', flexMine);
-  $('flexBtn').textContent = flexMine ? '✨ Подсветка включена' : '✨ Повыпендриваться';
+  $('flexBtn').textContent = flexMine ? '✨ Светится' : '✨ Гляньте!';
   $('betBtn').classList.toggle('hidden', !myBet);
   $('hitBtn').classList.toggle('hidden', !(myDraw || myBanker));
   $('standBtn').classList.toggle('hidden', !(myDraw || myBanker));
@@ -3624,7 +3764,7 @@ function render(prev) {
     bet = Math.max(step, Math.min(bet, maxBetNow()));
     bet = Math.floor(bet / step) * step;
     $('betAmount').textContent = bet.toLocaleString('ru-RU') + ' ₽';
-    $('waitLine').textContent = 'Твоя первая карта — от неё отталкивайся при ставке.';
+    $('waitLine').textContent = 'Первая карта — от неё отталкивайся.';
   } else if (myBanker) {
     const t = s.you.handTotal, n = s.you.hand.length;
     $('hitBtn').disabled = n >= 2 && t === 17;
