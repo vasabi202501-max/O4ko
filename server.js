@@ -1211,6 +1211,11 @@ function sendError(ws, text, code) {
 }
 
 /* ---------- игровой поток ---------- */
+/* Технический резерв паспорта: колода закончилась посреди круга/дуэли
+   (при 6 игроках почти не случается) — отбой автоматически перетасовывается
+   в новую колоду. Карты на руках в отбой не попадают и не дублируются.
+   null — только если пусты и колода, и отбой (все карты на руках);
+   вызывающие места обязаны не класть null в руку и не падать. */
 function drawCard(room) {
   if (!room.deck.length) {
     if (!room.discard.length) return null;
@@ -1359,8 +1364,8 @@ function newRound(room) {
   room.shout = null;
   for (const p of room.players) p.hand = [];
   // по одной закрытой карте: Банкир, затем соперники по часовой стрелке
-  bankerOf(room).hand.push(drawCard(room));
-  for (const p of opponentsOf(room)) p.hand.push(drawCard(room));
+  { const c = drawCard(room); if (c) bankerOf(room).hand.push(c); }
+  for (const p of opponentsOf(room)) { const c = drawCard(room); if (c) p.hand.push(c); }
   for (const p of opponentsOf(room)) {
     if (p.balance < minBetOf(room)) grantRescue(room, p);
   }
@@ -1515,7 +1520,7 @@ function advance(room) {
   room.turnSeat += 1;
   if (room.turnSeat < opponentsOf(room).length) {
     // следующая рука по часовой стрелке; Банкир берёт новую первую карту
-    bankerOf(room).hand.push(drawCard(room));
+    { const c = drawCard(room); if (c) bankerOf(room).hand.push(c); }
     room.phase = 'bet';
     const cur = currentOpponent(room);
     log(room, `Ход переходит по часовой стрелке: ${cur.nick} (${room.turnSeat + 1}-я рука).`);
@@ -1559,6 +1564,8 @@ function placeBet(room, opp, amount) {
   if (amount < minBet || amount % minBet !== 0) return `Ставка — от ${minBet} ₽ и кратна ${minBet} ₽.`;
   if (amount > room.bank) return 'Ставка не может превышать банк.';
   if (amount > opp.balance) return 'Ставка не может превышать твой баланс.';
+  if (!room.deck.length && !room.discard.length)
+    return 'Колода и отбой пусты — вторую карту взять неоткуда.';
   if (amount >= room.bank) statEntry(room, opp).allIns += 1;
   opp.balance -= amount;
   room.currentBet = amount;
@@ -1569,7 +1576,8 @@ function placeBet(room, opp, amount) {
   } else if (opp.bot && (amount >= minBet * 4 || amount >= room.bank / 3)) {
     botPhrase(room, opp, 'bigbet', 0.55);
   }
-  opp.hand.push(drawCard(room));
+  const second = drawCard(room);
+  if (second) opp.hand.push(second);
   if (isGolden(opp.hand)) {
     log(room, `«Золотое очко» у ${opp.nick}: ${handStr(opp.hand)} — мгновенная победа, Банкир не играет.`, 'win');
     settleDuel(room, opp, 'opp', '«Золотое очко» из двух тузов.', 'golden');
@@ -1588,6 +1596,7 @@ function placeBet(room, opp, amount) {
 function playerHit(room, opp) {
   if (room.flexId === opp.id) room.flexId = null; // добрал — выпендрёж закончился
   const c = drawCard(room);
+  if (!c) return 'Колода и отбой пусты — добрать неоткуда, жми «Хватит».';
   opp.hand.push(c);
   const t = handTotal(opp.hand);
   if (t > 21) {
@@ -1609,7 +1618,7 @@ function playerStand(room, opp) {
 function bankerTurn(room) {
   room.phase = 'banker';
   const banker = bankerOf(room);
-  if (!banker.hand.length) banker.hand.push(drawCard(room));
+  if (!banker.hand.length) { const c = drawCard(room); if (c) banker.hand.push(c); }
   if (banker.ai || banker.bot) scheduleAi(room);
   return null;
 }
@@ -1672,6 +1681,11 @@ function bankerHit(room) {
     shout(room, banker, 'Петля… беру');
   }
   const c = drawCard(room);
+  if (!c) { // колода и отбой пусты: вскрываемся с тем, что на руках
+    log(room, 'Колода и отбой пусты — Банкир вскрывается с картами на руках.');
+    showdown(room);
+    return null;
+  }
   banker.hand.push(c);
   const nt = handTotal(banker.hand);
   if (t === 15) log(room, `«Петля»: на 15 Банкир обязан брать — приходит ${cardStr(c)}, стало ${nt}.`, 'petlya');
@@ -1918,7 +1932,7 @@ function leavePlayer(room, me) {
       advance(room); // круг завершён / Стук / новый круг
     } else {
       room.turnSeat = oppIdx;
-      bankerOf(room).hand.push(drawCard(room));
+      { const c = drawCard(room); if (c) bankerOf(room).hand.push(c); }
       room.phase = 'bet';
       log(room, `Ход переходит по часовой стрелке: ${currentOpponent(room).nick}.`);
     }
@@ -1942,7 +1956,7 @@ function leavePlayer(room, me) {
   if (!opponentsOf(room).length) return toLobby(room);
   if (wasCurrentBet) {
     const banker = bankerOf(room);
-    if (banker) { room.discard.push(...banker.hand); banker.hand = [drawCard(room)]; }
+    if (banker) { room.discard.push(...banker.hand); const c = drawCard(room); banker.hand = c ? [c] : []; }
     if (oppIdx >= opponentsOf(room).length) { room.turnSeat = oppIdx - 1; advance(room); }
     else {
       room.turnSeat = oppIdx;
