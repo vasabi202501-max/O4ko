@@ -1520,7 +1520,7 @@ function advance(room) {
     if (room.tournament.timeUp) return finishTournament(room);
     return newCycle(room, false);
   }
-  if (room.stukPending) {
+  if (room.stukPending && room.bank >= stukOf(room)) {
     room.stukPending = false;
     room.stuk = true;
     room.stats.stukCount += 1;
@@ -1530,6 +1530,8 @@ function advance(room) {
     const botAtTable = room.players.find(p => p.bot);
     if (botAtTable) botPhrase(room, botAtTable, 'stuk', 0.85);
   }
+  // банк мог упасть ниже порога после взведения флага — «Стука» нет, флаг сброшен
+  room.stukPending = false;
   newRound(room);
 }
 
@@ -2313,11 +2315,16 @@ wss.on('connection', ws => {
           if (auth && auth.error) return sendError(ws, auth.error, auth.code);
           const r = rooms.get(String(msg.code || '').toUpperCase().trim());
           if (!r) return sendError(ws, 'Комната с таким кодом не найдена.');
-          // повторный вход того же игрока (токен или тот же ник после обрыва) — без дублей
-          const nick = String(msg.nick || 'Игрок').slice(0, 20);
-          const existing = r.players.find(x => !x.bot && !x.ai &&
-            ((msg.token && x.token === msg.token) ||
-             (!x.connected && x.nick.toLowerCase() === nick.toLowerCase())));
+          // повторный вход того же игрока — без дублей: по токену или по тому же
+          // Telegram ID; только по нику — лишь гостевое место без профиля, иначе
+          // зная ник из открытого списка столов, можно перехватить чужое место
+          const nick = String(msg.nick || (auth && auth.profile && auth.profile.nick) || 'Игрок').slice(0, 20);
+          const authTgId = auth && auth.profile ? String(auth.profile.tgId) : null;
+          const existing = r.players.find(x => !x.bot && !x.ai && (
+            (msg.token && x.token === msg.token) ||
+            (authTgId && x.tgId && String(x.tgId) === authTgId) ||
+            (!x.connected && !x.tgId && x.nick.toLowerCase() === nick.toLowerCase())
+          ));
           if (existing) {
             if (auth && auth.profile && !existing.profile) {
               existing.profile = auth.profile; existing.tgId = auth.profile.tgId;

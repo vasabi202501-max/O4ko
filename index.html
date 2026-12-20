@@ -2406,7 +2406,9 @@ function connect(onOpen) {
 const send = obj => ws && ws.readyState === 1 && ws.send(JSON.stringify(obj));
 const ensureSend = obj => { if (ws && ws.readyState === 1) send(obj); else connect(() => send(obj)); };
 const myNick = () => {
-  const nick = $('nick').value.trim() || 'Игрок';
+  // пустое поле не должно стирать ник Telegram-профиля на «Игрок»
+  const fallback = (tgProfile && tgProfile.nick) || 'Игрок';
+  const nick = $('nick').value.trim() || fallback;
   localStorage.setItem('ochko-nick', nick);
   return nick;
 };
