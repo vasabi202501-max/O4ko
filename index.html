@@ -1824,6 +1824,28 @@
     border:1px solid rgba(212,175,55,.4);background:rgba(20,23,22,.85);
     color:#e6dfd1;font-size:13.5px;font-weight:600;white-space:nowrap}
   @media (orientation:portrait){#topInfo{font-size:11.5px;letter-spacing:0}}
+
+  /* результат дуэли: широкая плашка в центре накрывала карты обеих рук
+     (жалоба владельца по видео) — заголовок ушёл в нижнюю панель,
+     в центре компактный медальон банка со счётом, как в обычной игре.
+     Места дуэлянтов поверх центра: карты видны целиком при любом
+     расположении мест, победитель подсвечен золотом. */
+  #centerInfo.result{width:min(44%,168px);padding:7px 10px 9px;border-radius:26px}
+  #centerInfo.result .big{font-size:18px;line-height:1.15}
+  #centerInfo.result .small{font-size:11px;line-height:1.25;margin-top:2px}
+  #seats .seat.winner,#seats .seat.loser{z-index:11}
+  #seats .seat.winner{border-color:#f3d882;
+    box-shadow:0 0 0 1.5px #f3d882,0 0 22px rgba(243,216,130,.5),0 10px 22px rgba(0,0,0,.8)}
+  body.scene-result #waitLine{text-align:center;padding:2px 6px}
+  @media (orientation:portrait) and (max-height:760px){
+    #centerInfo.result{width:min(42%,156px);padding:6px 9px 8px}
+    #centerInfo.result .big{font-size:17px}
+  }
+  @media (orientation:landscape) and (max-height:540px){
+    #centerInfo.result{width:min(34%,172px);padding:6px 10px 8px}
+    #centerInfo.result .big{font-size:17px}
+  }
+  body.lite #seats .seat.winner{box-shadow:0 0 0 1.5px #f3d882,0 5px 14px rgba(0,0,0,.62)}
 </style>
 </head>
 <body>
@@ -3634,11 +3656,13 @@ function render(prev) {
     : 'выход <b>' + fmt(exitSum) + '</b> · до Стука <b>' + fmt(toStuk) + ' ₽' +
       (toStuk <= 300 ? '!' : '') + '</b>';
   if (isResult) {
-    $('centerBig').textContent = s.lastShowdown.headline || 'Дуэль окончена';
+    // заголовок итога — в нижнюю панель (waitLine), а не широкой плашкой
+    // в центре: она накрывала карты обеих рук дуэли. В центре остаётся
+    // компактный медальон банка со счётом, руки видны целиком.
+    $('centerBig').textContent = bank <= 0 ? 'Банк забран!' : 'Банк ' + fmt(bank) + ' ₽';
     $('centerSmall').innerHTML = esc(s.lastShowdown.oppNick) + ' ' + s.lastShowdown.oppTotal +
       ' : ' + s.lastShowdown.bankerTotal + ' Банкир ' + esc(s.lastShowdown.bankerNick) +
-      '<br>' + (bank <= 0 ? 'Банк забран! Смена банкира'
-        : 'банк ' + fmt(bank) + ' ₽ · Стук на ' + fmt(stukSum) + ' ₽');
+      (bank <= 0 ? '<br>смена банкира' : '');
   } else {
     $('centerBig').textContent = s.phase === 'ace' ? 'Т♦'
       : s.stuk ? 'СТУК!' : 'Банк ' + fmt(bank) + ' ₽';
@@ -3887,7 +3911,8 @@ function render(prev) {
   $('hitBtn').classList.toggle('hidden', !(myDraw || myBanker));
   $('standBtn').classList.toggle('hidden', !(myDraw || myBanker));
   if (s.phase === 'result' && s.lastShowdown) {
-    $('waitLine').textContent = ''; // итог дуэли — в центре стола, без дубля
+    // итог дуэли — заголовком в нижней панели: карты рук на столе не перекрыты
+    $('waitLine').textContent = s.lastShowdown.headline || 'Дуэль окончена';
   } else if (s.you.waiting) {
     $('waitLine').textContent = 'Ты наблюдатель — в игре со следующего круга.';
   } else if (s.phase === 'ace') {
