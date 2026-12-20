@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>21 — Очко · хата</title>
-<!-- версия: потолок ставки = выход Банкира (на «Стуке» без потолка), «Мурка» гитарным mp3, ротация Банкира по часовой -->
+<!-- версия: без потолка ставки (вплоть до всего банка), «Мурка» гитарным mp3, ротация Банкира по часовой -->
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   :root{--cream:#f3ead8;--ink:#17201b;--gold:#d4af5f;--gold2:#b98f3e;--wine:#8c2b34;--panel:#141c17;--line:#d4af5f55}
@@ -708,7 +708,6 @@
         <div id="betAmount">50 ₽</div>
         <button class="chip" id="betPlus" data-d="1">+50</button>
               </div>
-      <div id="betCapLine" class="hidden" style="font-size:12.5px;opacity:.85;text-align:center"></div>
       <div id="betFrac" class="hidden">
         <button data-frac="0.3333">⅓ банка</button>
         <button data-frac="0.5">½ банка</button>
@@ -1012,9 +1011,8 @@ $('hitBtn').onclick = () => { sndCard(); send({ type: 'hit' }); };
 $('standBtn').onclick = () => send({ type: 'stand' });
 function maxBetNow() {
   if (!state) return bet;
-  // потолок ставки в обычном круге = выход Банкира; на «Стуке» потолка нет
-  const cap = state.betCap == null ? Infinity : state.betCap;
-  return Math.min(state.bank, state.you.balance, cap);
+  // потолка нет: максимум — сколько в банке и сколько позволяет свой баланс
+  return Math.min(state.bank, state.you.balance);
 }
 document.querySelectorAll('#betRow .chip[data-d]').forEach(b => b.onclick = () => {
   const step = state && state.minBet ? state.minBet : 50;
@@ -1350,8 +1348,8 @@ function render(prev) {
     $('startBtn').classList.toggle('hidden', !s.you.isCreator);
     $('startBtn').disabled = !canStart;
     $('lobbyHint').textContent = 'Выход Банкира ' + fmt(s.bankerExit || 500) + ' ₽ · минимум ' +
-      fmt(s.minBet || 50) + ' ₽ · потолок ставки ' + fmt(s.bankerExit || 500) +
-      ' ₽ · «Стук» на ' + fmt(s.stukBank || 1500) + ' ₽' +
+      fmt(s.minBet || 50) + ' ₽ · ставка вплоть до всего банка' +
+      ' · «Стук» на ' + fmt(s.stukBank || 1500) + ' ₽' +
       (s.tournament && s.tournament.minutes ? ' · турнир ' + s.tournament.minutes + ' мин' : '') + '. ' +
       (!s.you.isCreator ? 'Ждём, пока создатель начнёт игру.'
       : canStart ? (s.bankerMode === 'ace' ? 'Все на месте. Банкира определит туз буби.' : 'Все на месте — начинай.')
@@ -1562,16 +1560,6 @@ function render(prev) {
   const myBanker = s.phase === 'banker' && s.you.isBankerTurn;
   $('betRow').classList.toggle('hidden', !myBet);
   $('betFrac').classList.toggle('hidden', !myBet);
-  $('betCapLine').classList.toggle('hidden', !myBet);
-  if (myBet) {
-    const cap = s.betCap == null ? null : s.betCap;
-    $('betCapLine').textContent = cap === null
-      ? '«Стук»: потолка нет — ставки вплоть до всего банка'
-      : 'потолок ставки ' + fmt(cap) + ' ₽ · на «Стуке» — весь банк';
-    const wholeBtn = document.querySelector('#betFrac button[data-frac="1"]');
-    if (wholeBtn) wholeBtn.textContent =
-      (cap !== null && s.bank > cap) ? 'Потолок ' + fmt(cap) + ' ₽' : 'Весь банк';
-  }
   if (s.round && s.round !== lastRoundSeen && s.phase !== 'lobby') {
     lastRoundSeen = s.round;
     const cut = $('cutOverlay');
