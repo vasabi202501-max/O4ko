@@ -962,7 +962,7 @@ function startGame(room) {
    кому выпал Т♦, тот Банкир и делает выход. Только на старте стола. */
 function aceCeremony(room) {
   room.phase = 'ace';
-  room.aceDeal = []; room.aceWinner = null;
+  room.aceDeal = []; room.aceWinner = null; room.aceFast = false;
   room.deck = shuffled(freshDeck());
   room.discard = [];
   for (const p of room.players) p.hand = [];
@@ -991,15 +991,20 @@ function aceCeremony(room) {
       for (const x of participants) if (x.id !== p.id) x.role = 'opponent';
       log(room, `Туз буби у ${p.nick} — он Банкир и делает выход ${money(exitOf(room))}.`, 'ace');
       broadcast(room);
-      setTimeout(() => { room.aceDeal = []; newCycle(room, true); broadcast(room); },
-        BOT_DELAY !== null ? BOT_DELAY * 2 : 1600);
+      room.aceTimer = setTimeout(() => { room.aceDeal = []; newCycle(room, true); broadcast(room); },
+        BOT_DELAY !== null ? BOT_DELAY * 2 : room.aceFast ? 800 : 1400);
       return;
     }
     seat += 1;
     broadcast(room);
-    setTimeout(step, BOT_DELAY !== null ? BOT_DELAY : 650);
+    // темп ускоряется по ходу сдачи: 27 карт не должны тянуться полминуты.
+    // Порядок и тасовка те же — меняется только показ.
+    const n = room.aceDeal.length;
+    const delay = room.aceFast ? 45 : n < 6 ? 430 : n < 12 ? 260 : n < 20 ? 150 : 90;
+    room.aceTimer = setTimeout(step, BOT_DELAY !== null ? BOT_DELAY : delay);
   };
-  setTimeout(step, BOT_DELAY !== null ? BOT_DELAY : 700);
+  room.aceStep = step;
+  room.aceTimer = setTimeout(step, BOT_DELAY !== null ? BOT_DELAY : 550);
 }
 
 /* Ротация Банкира: первый — по тузу буби, дальше каждый закрытый цикл
@@ -1465,11 +1470,13 @@ function maybeBotAct(room) {
 /* ---------- выход из-за стола ---------- */
 const humanPlayers = room => room.players.filter(p => !p.bot && !p.ai);
 function closeRoom(room) {
+  clearTimeout(room.aceTimer);
   clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer); clearTurnTimer(room);
   rooms.delete(room.code);
 }
 function toLobby(room) {
   revealFair(room);
+  clearTimeout(room.aceTimer);
   clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer); clearTurnTimer(room);
   room.phase = 'lobby'; room.bank = 0; room.round = 0;
   room.stuk = false; room.stukPending = false; room.currentBet = 0;
@@ -1976,12 +1983,23 @@ wss.on('connection', ws => {
           }
           break;
         }
+        case 'aceSkip': {
+          // касание по сцене Банкира: показ сдачи ускоряется, порядок карт тот же
+          if (room && room.phase === 'ace' && !room.aceWinner && room.aceStep) {
+            room.aceFast = true;
+            clearTimeout(room.aceTimer);
+            room.aceTimer = setTimeout(room.aceStep, BOT_DELAY !== null ? BOT_DELAY : 30);
+          }
+          break;
+        }
         case 'leave': {
           if (!room || !me) return;
           const r = room, p = me;
           room = null; me = null;
           leavePlayer(r, p);
-          if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'left' }));
+          syncProfile(p); // баланс/ник ушедшего — в профиль один раз, до подтверждения
+          if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'left',
+            profile: publicProfile(p.profile, true) }));
           if (rooms.has(r.code)) broadcast(r);
           break;
         }
@@ -2180,7 +2198,7 @@ wss.on('connection', ws => {
 if (require.main === module) {
   server.listen(PORT, () => console.log(`«21 — Очко» сервер слушает порт ${PORT}`));
 }
-module.exports = { verifyTelegramInitData, verifyTelegramLogin,
+module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshDeck,
   profileFromInitData, profileFromTelegramLogin, resolveProfile,
   _profileDb: { ensureProfileTable, loadProfilesFromDb, upsertProfilesToDb,
     profileFromRow, emptyStats, PROFILE_TABLE_SQL, PROFILE_UPSERT_SQL } };
