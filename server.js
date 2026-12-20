@@ -1541,7 +1541,12 @@ function advance(room) {
   if (room.bank <= 0) {
     room.bankRescueOwn = 0; room.bankRescueOther = 0;
     room.stats.cycles += 1;
-    log(room, 'Банк опустел — цикл закрыт.');
+    // банк мог опустеть посреди круга: ждавшие соперники свою руку не
+    // сыграли — честно пишем, что их карты уходят в отбой и будет пересдача
+    const unplayed = opponentsOf(room).slice(room.turnSeat + 1).filter(p => p.hand.length);
+    log(room, unplayed.length
+      ? `Банк опустел посреди круга — цикл закрыт. Неотработанные карты (${unplayed.map(p => p.nick).join(', ')}) уходят в отбой, сдаём заново новому Банкиру.`
+      : 'Банк опустел — цикл закрыт.');
     cycleSummary(room, 'Цикл закрыт.');
     if (room.tournament.timeUp) return finishTournament(room);
     return newCycle(room, false);

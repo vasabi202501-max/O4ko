@@ -325,7 +325,9 @@
   .mode:active,.tableCard:active{transform:scale(.985)}
   button.act:active{transform:translateY(1px) scale(.98)}
   button.chip:active,.iconbtn:active,#emoteRow button:active{transform:scale(.94)}
-  .seat{animation:seatIn .45s cubic-bezier(.2,1.2,.35,1) both}
+  /* места пересобираются на каждом рендере — анимации появления у .seat
+     быть не должно: иначе все плашки на каждом ходе ботов заново
+     всплывают из прозрачности и стол «мигает» (видео владельца 21.12) */
   @keyframes seatIn{from{opacity:0;transform:translateY(10px) scale(.96)}}
   #centerInfo{animation:seatIn .5s cubic-bezier(.2,1.2,.35,1) both}
   #bankFill{position:relative;overflow:hidden}
@@ -391,11 +393,13 @@
   #profileBox{line-height:1.6}
   #cutOverlay{position:absolute;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;
     pointer-events:none}
-  #cutOverlay .cutDeck{width:74px;height:104px;border-radius:9px;position:relative;
-    background:linear-gradient(160deg,#1d3a6e,#101f3d);border:2px solid #f4efe0;
-    box-shadow:0 14px 30px #000a;animation:cutAnim .9s ease-in-out}
-  #cutOverlay .cutDeck::after{content:'✦';position:absolute;inset:0;display:flex;align-items:center;
-    justify-content:center;color:#f4efe0;font-size:38px}
+  #cutOverlay .cutBox{display:flex;flex-direction:column;align-items:center;gap:8px}
+  #cutOverlay .cutDeck{width:64px;height:90px;border-radius:9px;position:relative;overflow:hidden;
+    box-shadow:0 14px 30px #000a;animation:cutAnim 1.3s ease-in-out}
+  #cutOverlay .cutDeck svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+  #cutOverlay .cutLabel{padding:5px 14px;border-radius:999px;text-align:center;
+    background:rgba(10,7,5,.92);border:1px solid rgba(212,175,55,.65);
+    color:#f3d882;font-weight:700;font-size:13px;max-width:86vw}
   @keyframes cutAnim{0%{transform:translateY(26px) rotate(-7deg);opacity:0}
     35%{transform:translateY(-14px) rotate(5deg);opacity:1}
     65%{transform:translate(-16px,4px) rotate(-3deg)}
@@ -2085,7 +2089,7 @@
         </div>
       </div>
       <div id="mySeatRow"></div>
-      <div id="cutOverlay" class="hidden"><div class="cutDeck"></div></div>
+      <div id="cutOverlay" class="hidden"><div class="cutBox"><div class="cutDeck"></div><div class="cutLabel"></div></div></div>
       <div id="rotateHint">↻ удобнее перевернуть телефон</div>
       <div id="finishOverlay" class="hidden">
         <h2>🏆 Турнир окончен</h2>
@@ -3895,12 +3899,30 @@ function render(prev) {
       (p.role === 'opponent' && s.lastShowdown.oppNick === p.nick));
     const cards = document.createElement('div'); cards.className = 'cards';
     const prevP = prev && prev.players ? prev.players.find(x => x.id === p.id) : null;
-    const prevCount = !prevP ? 0
-      : prev.phase === 'result' && prev.lastShowdown &&
-        ((p.role === 'banker' && prev.lastShowdown.bankerNick === p.nick) ||
-         (p.role === 'opponent' && prev.lastShowdown.oppNick === p.nick))
-        ? (p.role === 'banker' ? prev.lastShowdown.bankerHand.length : prev.lastShowdown.oppHand.length)
-      : (prevP.hand && prevP.hand.length) || prevP.cardCount || 0;
+    // Анимация сдачи — по смыслу, а не только по числу карт: новая сдача
+    // круга, новая первая карта Банкира и вскрытие закрытых карт должны
+    // быть видны, иначе карта «вдруг меняется на другую» без объяснений.
+    const roundChanged = !!(prev && prev !== s && prev.round && s.round && prev.round !== s.round);
+    const prevShowdownMine = !!(prev && prev.phase === 'result' && prev.lastShowdown &&
+      ((p.role === 'banker' && prev.lastShowdown.bankerNick === p.nick) ||
+       (p.role === 'opponent' && prev.lastShowdown.oppNick === p.nick)));
+    let prevCount;
+    if (!prevP || roundChanged) prevCount = 0; // новая сдача — все карты летят заново
+    else if (showdownHand && prevShowdownMine)
+      prevCount = (p.role === 'banker' ? prev.lastShowdown.bankerHand : prev.lastShowdown.oppHand).length;
+    else if (showdownHand)
+      // вскрытие: закрытые карты переворачиваются с анимацией;
+      // уже видимые лица (своя рука) не переигрываем
+      prevCount = (prevP.hand && prevP.hand.length) || 0;
+    else if (prev.phase === 'result' && s.phase !== 'result' &&
+        (p.role === 'banker' || prevShowdownMine))
+      prevCount = 0; // Банкир взял новую первую карту / отыгравший очищен
+    else if (p.hand && p.hand.length && prevP.hand && prevP.hand.length) {
+      // видимые лица: анимируем с первой карты, которая не совпала
+      prevCount = Math.min(p.hand.length, prevP.hand.length);
+      for (let i = 0; i < prevCount; i++)
+        if (p.hand[i].r !== prevP.hand[i].r || p.hand[i].s !== prevP.hand[i].s) { prevCount = i; break; }
+    } else prevCount = (prevP.hand && prevP.hand.length) || prevP.cardCount || 0;
     if (showdownHand) {
       const hand = p.role === 'banker' ? s.lastShowdown.bankerHand : s.lastShowdown.oppHand;
       const bust = (p.role === 'banker' ? s.lastShowdown.bankerTotal : s.lastShowdown.oppTotal) > 21;
@@ -3979,7 +4001,15 @@ function render(prev) {
   const myCards = myShow && s.lastShowdown &&
     (s.you.role === 'banker' ? s.lastShowdown.bankerNick === s.you.nick
                              : s.lastShowdown.oppNick === s.you.nick) ? myShow : s.you.hand;
-  const prevMyCount = prev && prev.you ? (prev.you.hand || []).length : 0;
+  // своя карта в панели: при новой сдаче анимируем, даже если число карт
+  // то же (ждал с одной картой — банк опустел — пересдали другую)
+  let prevMyCount = prev && prev.you ? (prev.you.hand || []).length : 0;
+  if (prev && prev !== s && prev.round && s.round && prev.round !== s.round) prevMyCount = 0;
+  else if (myCards === s.you.hand && prev && prev.you && prev.you.hand) {
+    prevMyCount = Math.min(myCards.length, prev.you.hand.length);
+    for (let i = 0; i < prevMyCount; i++)
+      if (myCards[i].r !== prev.you.hand[i].r || myCards[i].s !== prev.you.hand[i].s) { prevMyCount = i; break; }
+  }
   const myVisibleTotal = myCards === s.you.hand ? s.you.handTotal
     : (s.you.role === 'banker' ? s.lastShowdown.bankerTotal : s.lastShowdown.oppTotal);
   mh.classList.toggle('flex', !!(s.flexId && s.flexId === myId));
@@ -4009,11 +4039,22 @@ function render(prev) {
   $('betRow').classList.toggle('hidden', !myBet);
   $('betFrac').classList.toggle('hidden', !myBet);
   if (s.round && s.round !== lastRoundSeen && s.phase !== 'lobby') {
+    const prevRound = lastRoundSeen;
     lastRoundSeen = s.round;
-    const cut = $('cutOverlay');
-    cut.classList.remove('hidden');
-    setTimeout(() => cut.classList.add('hidden'), 950);
-    sndCard();
+    // первая загрузка/реконнект посреди круга — не новая сдача, не пугаем
+    if (prev && prev !== s && prevRound && prev.round && prev.round !== s.round) {
+      const prevBanker = prev.players && prev.players.find(p => p.role === 'banker');
+      const cut = $('cutOverlay');
+      cut.querySelector('.cutDeck').innerHTML = backSVG(); // рубашка как на столе
+      cut.querySelector('.cutLabel').textContent =
+        prevBanker && bankerP && prevBanker.nick !== bankerP.nick
+          ? 'Цикл закрыт — новый Банкир ' + bankerP.nick + '. Карты пересданы всем'
+          : 'Новый круг ' + s.round + ' — карты пересданы всем';
+      cut.classList.remove('hidden');
+      clearTimeout(cut._hideTimer);
+      cut._hideTimer = setTimeout(() => cut.classList.add('hidden'), 1500);
+      sndCard();
+    }
   }
   if (s.stuk && !lastStukSeen) buzz([90, 60, 140], true);
   lastStukSeen = !!s.stuk;
