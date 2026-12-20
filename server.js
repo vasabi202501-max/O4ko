@@ -10,6 +10,91 @@ const { WebSocketServer } = require('ws');
 const PORT = process.env.PORT || 3000;
 const ALLOW_TEST_DECK = process.env.ALLOW_TEST_DECK === '1'; // только для локальных тестов
 
+/* ---------- регистрация через Telegram и профили ----------
+   Внутри Telegram Mini App клиент присылает initData; сервер проверяет подпись
+   HMAC по токену бота из TELEGRAM_BOT_TOKEN. Без переменной — честный тестовый
+   режим без проверки подписи (игра не падает, в логе пометка).
+   Профили хранятся в JSON-файле рядом с сервером (PROFILE_DB_PATH).
+   ВАЖНО: на Render Free диск эфемерный — файл сгорит при пересборке/перезапуске,
+   пока не подключена внешняя БД. Интерфейс хранения изолирован (loadProfiles/
+   saveProfiles), DATABASE_URL зарезервирован под внешний драйвер. */
+const TG_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
+const PROFILE_DB_PATH = process.env.PROFILE_DB_PATH || path.join(__dirname, 'profiles.json');
+if (!TG_BOT_TOKEN) console.log('TELEGRAM_BOT_TOKEN не задан: вход через Telegram работает БЕЗ проверки подписи (тестовый режим). Задайте переменную в Render для боевой проверки.');
+if (process.env.DATABASE_URL) console.log('DATABASE_URL задан, но внешний драйвер БД пока не подключён: профили хранятся в файле ' + PROFILE_DB_PATH);
+let profiles = {};
+try { profiles = JSON.parse(fs.readFileSync(PROFILE_DB_PATH, 'utf8')) || {}; }
+catch (e) { profiles = {}; }
+let profileSaveTimer = null;
+function saveProfiles() {
+  if (profileSaveTimer) return;
+  profileSaveTimer = setTimeout(() => {
+    profileSaveTimer = null;
+    try {
+      const tmp = PROFILE_DB_PATH + '.tmp';
+      fs.writeFileSync(tmp, JSON.stringify(profiles));
+      fs.renameSync(tmp, PROFILE_DB_PATH);
+    } catch (e) { console.error('Не удалось сохранить профили:', e.message); }
+  }, 150);
+  if (profileSaveTimer.unref) profileSaveTimer.unref();
+}
+/* проверка подписи Telegram Mini App initData (документация Telegram):
+   secret = HMAC_SHA256(key="WebAppData", msg=bot_token);
+   hash = HMAC_SHA256(key=secret, msg=data_check_string из отсортированных пар) */
+function verifyTelegramInitData(initData) {
+  if (!initData || typeof initData !== 'string') return { ok: false, error: 'нет initData' };
+  let params;
+  try { params = new URLSearchParams(initData); } catch (e) { return { ok: false, error: 'initData не разобрался' }; }
+  let user = null;
+  try { user = JSON.parse(params.get('user') || 'null'); } catch (e) {}
+  if (!user || !user.id) return { ok: false, error: 'в initData нет пользователя' };
+  if (!TG_BOT_TOKEN) return { ok: true, verified: false, user };
+  const hash = params.get('hash') || '';
+  const pairs = [];
+  for (const [k, v] of params.entries()) if (k !== 'hash') pairs.push(k + '=' + v);
+  pairs.sort();
+  const secret = crypto.createHmac('sha256', 'WebAppData').update(TG_BOT_TOKEN).digest();
+  const calc = crypto.createHmac('sha256', secret).update(pairs.join('\n')).digest('hex');
+  const a = Buffer.from(calc), b = Buffer.from(hash);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b))
+    return { ok: false, error: 'подпись Telegram не сошлась' };
+  const authDate = Number(params.get('auth_date') || 0);
+  if (authDate && Date.now() / 1000 - authDate > 7 * 24 * 3600)
+    return { ok: false, error: 'данные Telegram устарели, перезапусти игру из бота' };
+  return { ok: true, verified: true, user };
+}
+function profileFromInitData(initData) {
+  if (!initData) return null; // гость с сайта — играет как раньше
+  const v = verifyTelegramInitData(initData);
+  if (!v.ok) return { error: 'Проверка Telegram не прошла: ' + v.error + '.' };
+  const tgId = String(v.user.id);
+  let prof = profiles[tgId];
+  if (!prof) {
+    prof = profiles[tgId] = {
+      tgId, nick: String(v.user.first_name || v.user.username || 'Игрок').slice(0, 20),
+      username: v.user.username || '', balance: 2000,
+      stats: { duels: 0, wins: 0, losses: 0, net: 0, bankerDuels: 0, bankerWins: 0,
+        playerDuels: 0, playerWins: 0, stukWins: 0 },
+      createdAt: Date.now(), updatedAt: Date.now(),
+    };
+    saveProfiles();
+  }
+  prof.username = v.user.username || prof.username || '';
+  return { profile: prof, verified: v.verified };
+}
+const publicProfile = (prof, verified) => prof ? {
+  tgId: prof.tgId, nick: prof.nick, balance: prof.balance, stats: prof.stats,
+  verified: !!verified,
+} : null;
+function syncProfile(player) {
+  const prof = player && player.profile;
+  if (!prof) return;
+  if (prof.balance !== player.balance || prof.nick !== player.nick) {
+    prof.balance = player.balance; prof.nick = player.nick; prof.updatedAt = Date.now();
+    saveProfiles();
+  }
+}
+
 const SUITS = ['♠', '♥', '♦', '♣'];
 const RANKS = [['7', 7], ['8', 8], ['9', 9], ['10', 10], ['В', 2], ['Д', 3], ['К', 4], ['Т', 11]];
 const MAX_OPPONENTS = 5, MAX_PLAYERS = 6;
@@ -119,7 +204,7 @@ function makeCode() {
   return code;
 }
 
-function newRoom(creatorNick, aiBanker, testDeck, bots, bankerMode, open, settings) {
+function newRoom(creatorNick, aiBanker, testDeck, bots, bankerMode, open, settings, profile) {
   const mode = ['ace', 'me', 'ai'].includes(bankerMode) ? bankerMode : (aiBanker ? 'ai' : 'me');
   const exit = EXIT_OPTIONS.includes(Number(settings && settings.exit)) ? Number(settings.exit) : 500;
   let tournamentMinutes = TOURNAMENT_OPTIONS.includes(Number(settings && settings.tournamentMinutes))
@@ -153,7 +238,7 @@ function newRoom(creatorNick, aiBanker, testDeck, bots, bankerMode, open, settin
     aiTimer: null, botTimer: null, resultTimer: null, bots: 0, aceDeal: [], aceWinner: null,
   };
   rooms.set(room.code, room);
-  const creator = addPlayer(room, creatorNick, mode === 'me' ? 'banker' : 'opponent');
+  const creator = addPlayer(room, creatorNick, mode === 'me' ? 'banker' : 'opponent', false, profile);
   room.creatorId = creator.id;
   if (room.aiBanker) {
     room.players.unshift({ id: 'ai-banker', token: null, nick: 'Банкир-ИИ', role: 'banker', balance: startBalanceOf(room), connected: true, ws: null, hand: [], ai: true });
@@ -162,15 +247,19 @@ function newRoom(creatorNick, aiBanker, testDeck, bots, bankerMode, open, settin
   return { room, player: creator };
 }
 
-function addPlayer(room, nick, role, waiting) {
+function addPlayer(room, nick, role, waiting, profile) {
   const p = {
     id: uid(), token: uid() + uid(),
-    nick: String(nick || 'Игрок').slice(0, 20),
+    nick: String(nick || (profile && profile.nick) || 'Игрок').slice(0, 20),
     role: role || 'opponent',
     // waiting: сел посреди круга — наблюдатель до следующего круга
     waiting: !!waiting,
-    balance: startBalanceOf(room), connected: true, ws: null, hand: [],
+    // зарегистрированный через Telegram играет на свой постоянный баланс
+    balance: profile ? profile.balance : startBalanceOf(room),
+    profile: profile || null, tgId: profile ? profile.tgId : null,
+    connected: true, ws: null, hand: [],
   };
+  if (profile) syncProfile(p); // ник мог поменяться в игре — сохраняем в профиль
   room.players.push(p);
   statEntry(room, p);
   return p;
@@ -239,6 +328,18 @@ function statDuel(room, winner, loser, bet) {
     else { e.playerDuels += 1; if (isWin) e.playerWins += 1; }
   }
   if (room.stuk && banker && winner.id !== banker.id) w.stukWins += 1;
+  // постоянная статистика профиля Telegram
+  for (const [p, isWin] of [[winner, true], [loser, false]]) {
+    if (!p.profile) continue;
+    const ps = p.profile.stats;
+    ps.duels += 1; ps.net += isWin ? bet : -bet;
+    if (isWin) ps.wins += 1; else ps.losses += 1;
+    if (banker && p.id === banker.id) { ps.bankerDuels += 1; if (isWin) ps.bankerWins += 1; }
+    else { ps.playerDuels += 1; if (isWin) ps.playerWins += 1; }
+    if (room.stuk && isWin && banker && p.id !== banker.id) ps.stukWins += 1;
+    p.profile.updatedAt = Date.now();
+  }
+  saveProfiles();
   // лига стола: очки за результат, дневной кап 100
   const today = new Date().toISOString().slice(0, 10);
   if (w.leagueDay !== today) { w.leagueDay = today; w.leagueDayPoints = 0; }
@@ -328,6 +429,7 @@ function stateFor(room, me) {
     log: room.log.slice(-60),
     you: me ? {
       id: me.id, nick: me.nick, role: me.role, balance: me.balance, waiting: !!me.waiting,
+      profile: publicProfile(me.profile, true),
       hand: me.hand, handTotal: total(me.hand),
       isCreator: me.id === room.creatorId,
       isTurn: !!(cur && me.id === cur.id && (room.phase === 'bet' || room.phase === 'playerDraw')),
@@ -357,6 +459,7 @@ function stateFor(room, me) {
   };
 }
 function broadcast(room) {
+  for (const p of room.players) syncProfile(p);
   for (const p of room.players) {
     if (p.ws && p.ws.readyState === 1) p.ws.send(JSON.stringify(stateFor(room, p)));
   }
@@ -378,7 +481,13 @@ function drawCard(room) {
 }
 
 function startGame(room) {
-  for (const p of room.players) { p.balance = startBalanceOf(room); statEntry(room, p); }
+  const tournament = !!(room.tournament.minutes || room.tournament.testSec);
+  for (const p of room.players) {
+    // турнир — равные стартовые балансы; обычный стол — профиль Telegram
+    // сохраняет свой постоянный баланс, гостям выдаётся стартовый
+    if (tournament || !p.profile) p.balance = startBalanceOf(room);
+    statEntry(room, p);
+  }
   room.round = 0;
   room.tournament.finished = false; room.tournament.timeUp = false;
   room.tournament.winnerNick = null; room.tournament.standings = null;
@@ -1133,9 +1242,21 @@ wss.on('connection', ws => {
     try { msg = JSON.parse(raw); } catch { return; }
     try {
       switch (msg.type) {
+        case 'auth': {
+          // вход через Telegram: клиент присылает initData, сервер проверяет
+          // подпись и отдаёт профиль (ник, баланс, статистика) на экран входа
+          const auth = profileFromInitData(msg.initData);
+          if (!auth) { ws.send(JSON.stringify({ type: 'profile', profile: null })); break; }
+          if (auth.error) return sendError(ws, auth.error);
+          ws.send(JSON.stringify({ type: 'profile',
+            profile: publicProfile(auth.profile, auth.verified) }));
+          break;
+        }
         case 'create': {
+          const auth = profileFromInitData(msg.initData);
+          if (auth && auth.error) return sendError(ws, auth.error);
           const testDeck = ALLOW_TEST_DECK && Array.isArray(msg.testDeck) ? msg.testDeck : null;
-          const { room: r, player } = newRoom(msg.nick, msg.aiBanker, testDeck, msg.bots, msg.bankerMode, msg.open, msg.settings);
+          const { room: r, player } = newRoom(msg.nick, msg.aiBanker, testDeck, msg.bots, msg.bankerMode, msg.open, msg.settings, auth && auth.profile);
           log(r, `Стол: выход Банкира ${money(exitOf(r))}, минимум ${money(minBetOf(r))}, «Стук» на ${money(stukOf(r))}` +
             (r.tournament.minutes ? `, турнир ${r.tournament.minutes} мин` : '') + '.');
           log(r, `Комната создана. ${r.open ? 'Открытый стол — виден в списке.' : 'Закрытый стол — вход только по коду.'} Код: ${r.code}. ${r.bankerMode === 'ai' ? 'Банкир — ИИ.' : r.bankerMode === 'ace' ? 'Банкир — по тузу буби.' : 'Создатель — Банкир.'}` +
@@ -1144,6 +1265,8 @@ wss.on('connection', ws => {
           break;
         }
         case 'join': {
+          const auth = profileFromInitData(msg.initData);
+          if (auth && auth.error) return sendError(ws, auth.error);
           const r = rooms.get(String(msg.code || '').toUpperCase().trim());
           if (!r) return sendError(ws, 'Комната с таким кодом не найдена.');
           // повторный вход того же игрока (токен или тот же ник после обрыва) — без дублей
@@ -1152,18 +1275,21 @@ wss.on('connection', ws => {
             ((msg.token && x.token === msg.token) ||
              (!x.connected && x.nick.toLowerCase() === nick.toLowerCase())));
           if (existing) {
+            if (auth && auth.profile && !existing.profile) {
+              existing.profile = auth.profile; existing.tgId = auth.profile.tgId;
+            }
             log(r, `${existing.nick} вернулся за стол.`);
             bind(r, existing);
             break;
           }
           if (r.players.length >= MAX_PLAYERS) return sendError(ws, 'Стол полон (6 участников).');
           if (r.phase === 'lobby') {
-            const p = addPlayer(r, nick, 'opponent');
+            const p = addPlayer(r, nick, 'opponent', false, auth && auth.profile);
             log(r, `${p.nick} сел за стол.`);
             bind(r, p);
           } else {
             // круг уже идёт: садится наблюдателем, играет со следующего круга
-            const p = addPlayer(r, nick, 'opponent', true);
+            const p = addPlayer(r, nick, 'opponent', true, auth && auth.profile);
             log(r, `${p.nick} сел за стол, ждёт следующего круга.`);
             bind(r, p);
           }
@@ -1274,4 +1400,7 @@ wss.on('connection', ws => {
   });
 });
 
-server.listen(PORT, () => console.log(`«21 — Очко» сервер слушает порт ${PORT}`));
+if (require.main === module) {
+  server.listen(PORT, () => console.log(`«21 — Очко» сервер слушает порт ${PORT}`));
+}
+module.exports = { verifyTelegramInitData, profileFromInitData };

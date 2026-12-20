@@ -756,6 +756,7 @@ const $ = id => document.getElementById(id);
 let ws = null, state = null, myId = null, bet = 50, bots = 3, mode = 'ace', openTable = true;
 let exitSumSel = 500, tournamentSel = 0, emoteCooldownUntil = 0;
 let soundOn = localStorage.getItem('ochko-sound') !== '0', audioCtx = null;
+let tgProfile = null; // профиль Telegram с сервера: ник, баланс, статистика
 let shoutIdSeen = 0, shoutUntil = 0, shoutTimer = null;
 let lastRoundSeen = 0, lastStukSeen = false;
 /* Telegram Mini App готовность: ник и тема из Telegram, обычная версия не ломается */
@@ -765,6 +766,7 @@ if (tg) { try { tg.ready(); tg.expand();
   if (u && !localStorage.getItem('ochko-nick'))
     localStorage.setItem('ochko-nick', (u.first_name || u.username || 'Игрок').slice(0, 20));
 } catch (e) {} }
+const tgInitData = () => (tg && tg.initData) ? tg.initData : undefined;
 /* ежедневные задания: 3 в день, прогресс по серверным счётчикам, награда — звание */
 const QUESTS = [
   { id: 'wins', text: 'Выиграй 3 дуэли', goal: 3, key: 'wins' },
@@ -798,7 +800,11 @@ function renderProfile() {
   const q = questState(counters);
   const nick = (state && state.you && state.you.nick) || localStorage.getItem('ochko-nick') || 'Игрок';
   const rank = counters ? counters.leagueRank + ' · ' + counters.leaguePoints + ' очк. лиги' : 'Бандероль';
+  const prof = (state && state.you && state.you.profile) || tgProfile;
   const html = '<b>' + esc(nick) + '</b>' + (q.title ? ' · 🏅 ' + esc(q.title) : '') +
+    (prof ? '<br>✈️ Telegram-профиль · баланс: <b>' + prof.balance.toLocaleString('ru-RU') + ' ₽</b>' +
+      '<br>Дуэлей: ' + prof.stats.duels + ' · побед: ' + prof.stats.wins +
+      ' · итог: ' + (prof.stats.net >= 0 ? '+' : '') + prof.stats.net.toLocaleString('ru-RU') + ' ₽' : '') +
     '<br>Ранг лиги стола: <b>' + esc(rank) + '</b>' +
     (counters ? '<br>Игроком: ' + counters.playerWins + '/' + counters.playerDuels +
       ' · Банкиром: ' + counters.bankerWins + '/' + counters.bankerDuels +
@@ -955,12 +961,20 @@ $('botsPlus').onclick = () => { bots = Math.min(4, bots + 1); $('botsCount').tex
 function connect(onOpen) {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   ws = new WebSocket(proto + '://' + location.host);
-  ws.onopen = onOpen;
+  ws.onopen = () => {
+    // регистрация через Telegram: сервер проверит подпись initData
+    if (tgInitData()) ws.send(JSON.stringify({ type: 'auth', initData: tgInitData() }));
+    if (onOpen) onOpen();
+  };
   ws.onmessage = ev => {
     const msg = JSON.parse(ev.data);
     if (msg.type === 'joined') {
       myId = msg.playerId;
       localStorage.setItem('ochko-room', JSON.stringify({ code: msg.code, token: msg.token }));
+    } else if (msg.type === 'profile') {
+      tgProfile = msg.profile;
+      if (tgProfile && tgProfile.nick && !$('nick').value) $('nick').value = tgProfile.nick;
+      renderProfile();
     } else if (msg.type === 'state') {
       const prev = state; state = msg; render(prev);
     } else if (msg.type === 'error') {
@@ -976,18 +990,20 @@ function connect(onOpen) {
   };
 }
 const send = obj => ws && ws.readyState === 1 && ws.send(JSON.stringify(obj));
+const ensureSend = obj => { if (ws && ws.readyState === 1) send(obj); else connect(() => send(obj)); };
 const myNick = () => {
   const nick = $('nick').value.trim() || 'Игрок';
   localStorage.setItem('ochko-nick', nick);
   return nick;
 };
-$('createBtn').onclick = () => { sndChip(); connect(() => send({ type: 'create', nick: myNick(), bankerMode: mode, bots, open: openTable,
-  settings: { exit: exitSumSel, tournamentMinutes: tournamentSel } })); };
-$('joinBtn').onclick = () => connect(() => {
+$('createBtn').onclick = () => { sndChip(); ensureSend({ type: 'create', nick: myNick(), bankerMode: mode, bots, open: openTable,
+  initData: tgInitData(),
+  settings: { exit: exitSumSel, tournamentMinutes: tournamentSel } }); };
+$('joinBtn').onclick = () => {
   const code = $('joinCode').value.trim().toUpperCase();
   const saved = JSON.parse(localStorage.getItem('ochko-room') || 'null');
-  send({ type: 'join', nick: myNick(), code, token: saved && saved.code === code ? saved.token : undefined });
-});
+  ensureSend({ type: 'join', nick: myNick(), code, initData: tgInitData(), token: saved && saved.code === code ? saved.token : undefined });
+};
 function leaveToMenu() {
   if (!confirm('Выйти из-за катрана?')) return;
   stopMusic();
@@ -1083,11 +1099,9 @@ function renderTables(list) {
     btn.disabled = r.isFull;
     btn.onclick = () => {
       sndChip();
-      connect(() => {
-        const saved = JSON.parse(localStorage.getItem('ochko-room') || 'null');
-        send({ type: 'join', nick: myNick(), code: r.code,
-          token: saved && saved.code === r.code ? saved.token : undefined });
-      });
+      const saved = JSON.parse(localStorage.getItem('ochko-room') || 'null');
+      ensureSend({ type: 'join', nick: myNick(), code: r.code, initData: tgInitData(),
+        token: saved && saved.code === r.code ? saved.token : undefined });
     };
     card.appendChild(btn);
     box.appendChild(card);
@@ -1096,6 +1110,7 @@ function renderTables(list) {
 $('refreshTables').onclick = () => { sndCard(); loadTables(); };
 loadTables();
 setInterval(loadTables, 3000);
+if (tgInitData()) connect(); // профиль Telegram на экране входа
 
 /* ---------- рендер ---------- */
 /* места по овалу: Банкир сверху, соперники по часовой стрелке;
