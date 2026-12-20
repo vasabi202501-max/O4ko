@@ -1629,6 +1629,184 @@
     #emoteRow button{min-height:28px;font-size:11px}
   }
 
+  /* ============================================================
+     Сцена Банкира компактно внутри стола: текущая карта крупно
+     в центре, у каждого игрока стопка с последней картой и
+     счётчиком. Сдача может идти почти всю колоду (32 карты) —
+     сетка всех карт вылезала за стол на весь экран.
+     ============================================================ */
+  #aceOverlay{overflow:hidden;justify-content:center;gap:6px;padding:22px 16px 14px}
+  #aceStage{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px}
+  #aceStage .card{width:62px;height:87px;border-radius:9px;margin:0}
+  #aceStage .card.fresh{animation:aceFan .5s cubic-bezier(.22,1.2,.35,1) both}
+  .aceStageNick{font-family:'Oswald',sans-serif;font-size:15px;letter-spacing:.04em;
+    color:#f3d882;text-shadow:0 2px 10px #000;white-space:nowrap}
+  #aceDeal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+    width:min(100%,400px);gap:6px 10px;margin-top:2px}
+  .aceItem{position:relative;display:flex;flex-direction:column;align-items:center;
+    gap:2px;padding:5px 2px 3px;border-radius:12px;border:1px solid transparent;min-width:0}
+  .aceItem.current{border-color:rgba(212,175,55,.65);background:rgba(212,175,55,.10)}
+  .aceItem .card{width:34px;height:48px;border-radius:6px;margin:0;
+    box-shadow:2px 2px 0 rgba(246,240,226,.55),4px 4px 0 rgba(246,240,226,.28),0 6px 14px rgba(0,0,0,.6)}
+  .aceItem.winAce{transform:scale(1.08)}
+  .aceItem.winAce .card{box-shadow:0 0 22px #ffd97a,0 0 44px #f5b942aa}
+  .aceCount{position:absolute;top:1px;right:calc(50% - 27px);min-width:20px;
+    padding:0 4px;border-radius:9px;background:#241a08;color:#f3d882;
+    border:1px solid rgba(212,175,55,.7);font-size:11px;font-weight:800;line-height:16px}
+  .aceNick{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    font-size:11.5px;line-height:1.25}
+  @media (orientation:portrait){
+    .aceSub{display:none}
+    #aceOverlay{padding:20px 14px 12px;gap:6px}
+    #aceOverlay h2{font-size:15px;letter-spacing:.03em;white-space:nowrap}
+    #aceStage .card{width:70px;height:98px}
+    .aceStageNick{font-size:16px}
+    #aceDeal{width:min(100%,360px);gap:8px 10px}
+    .aceItem .card{width:40px;height:56px}
+    .aceNick{font-size:12.5px}
+    #aceText{font-size:14.5px;white-space:nowrap}
+  }
+  @media (orientation:portrait) and (max-height:760px){
+    #aceOverlay{padding:16px 12px 10px;gap:4px}
+    #aceOverlay h2{font-size:18px}
+    .aceKicker{font-size:10px}
+    #aceStage .card{width:50px;height:70px}
+    .aceStageNick{font-size:13.5px}
+    .aceItem .card{width:30px;height:42px}
+    #aceText{font-size:15px;min-height:19px}
+  }
+  @media (orientation:landscape) and (max-height:540px){
+    #aceOverlay{padding:12px 16px 8px;gap:3px}
+    #aceOverlay h2{font-size:16px;letter-spacing:.04em;white-space:nowrap}
+    .aceKicker{display:none}
+    #aceStage .card{width:40px;height:56px}
+    .aceStageNick{font-size:12.5px}
+    #aceDeal{grid-template-columns:repeat(6,minmax(0,1fr));width:min(100%,540px);gap:6px}
+    .aceItem{padding:3px 2px 2px}
+    .aceItem .card{width:24px;height:34px}
+    .aceNick{font-size:11px}
+    #aceText{font-size:14px;min-height:17px;white-space:nowrap}
+  }
+  @media (orientation:landscape) and (min-width:900px) and (min-height:541px){
+    #aceStage .card{width:68px;height:95px}
+    #aceDeal{grid-template-columns:repeat(6,minmax(0,1fr));width:min(100%,560px)}
+    .aceItem .card{width:38px;height:53px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    #aceStage .card.fresh{animation:none!important}
+  }
+
+
+  /* ============================================================
+     КАЧЕСТВЕННЫЙ ЭКРАН ПАРТИИ (по пунктам владельца):
+     шесть мест по кругу, колода и ситуация в центре, нижняя зона —
+     свои карты/очки/кнопки, реакции отдельной компактной панелью,
+     сцена Банкира — места по кругу вокруг колоды, меню организовано.
+     ============================================================ */
+  /* центр стола: колода + банк + ситуация */
+  #centerDeck{position:absolute;left:10px;top:50%;transform:translateY(-50%);
+    width:26px;height:37px;pointer-events:none}
+  #centerDeck i{position:absolute;inset:0;border-radius:4px;border:1px solid #d4af37;
+    background:radial-gradient(circle at 50% 50%,#7a1620 0 34%,#5e1116 35% 100%);
+    box-shadow:inset 0 0 0 2px #f6f0e2,inset 0 0 0 3px rgba(212,175,55,.75)}
+  #centerDeck i:first-child{transform:translate(3px,-3px);opacity:.55}
+  #centerInfo{padding-left:44px}
+  #seats .seat .bal{font-variant-numeric:tabular-nums}
+  #seats .seat .nick{font-weight:700}
+  /* нижняя зона: свои карты, очки, действия — одна компактная карточка */
+  #panel{background:linear-gradient(180deg,rgba(23,17,12,.96),rgba(10,8,6,.98));
+    border:1px solid rgba(212,175,55,.38);border-radius:20px;
+    box-shadow:inset 0 1px 0 rgba(255,240,200,.10),0 -8px 24px rgba(0,0,0,.45)}
+  #myHand .card.big{aspect-ratio:5/7}
+  #myTotal{font-variant-numeric:tabular-nums}
+  /* реакции: отдельная компактная панель, стол не перекрывает, без прокрутки */
+  #emoteRow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;
+    padding-top:7px;border-top:1px solid rgba(212,175,55,.22)}
+  #emoteRow button{min-height:32px;padding:4px 2px;font-size:11.5px;line-height:1.15;
+    white-space:normal;border-radius:11px}
+  #flexBtn{grid-column:span 2}
+  /* сцена Банкира: шесть мест по кругу, колода и текущая карта в центре */
+  #aceOverlay{justify-content:flex-start;gap:2px;padding:16px 10px 10px}
+  .aceHead{text-align:center;position:relative;z-index:3}
+  #aceTable{position:relative;flex:1;width:100%;min-height:0}
+  #aceDeal{position:absolute;inset:0;display:block;width:auto;margin:0}
+  .aceItem{position:absolute;transform:translate(-50%,-50%);width:76px;
+    background:linear-gradient(180deg,rgba(23,17,12,.94),rgba(10,8,6,.96));
+    border:1px solid rgba(212,175,55,.35);border-radius:14px;padding:5px 2px 4px}
+  .aceItem.current{border-color:#d4af37;box-shadow:0 0 0 1px rgba(212,175,55,.5),0 0 18px rgba(212,175,55,.35)}
+  .aceItem.winAce{transform:translate(-50%,-50%) scale(1.14);border-color:#ffd97a;
+    background:linear-gradient(180deg,rgba(62,42,8,.97),rgba(28,18,4,.97));
+    box-shadow:0 0 26px rgba(255,217,122,.65)}
+  .aceItem .card{width:36px;height:50px;aspect-ratio:5/7}
+  .aceNick{font-weight:700}
+  #aceCenter{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    display:flex;flex-direction:column;align-items:center;gap:3px;z-index:2;
+    width:118px;text-align:center}
+  #aceDeck{position:relative;width:34px;height:48px;margin-bottom:2px}
+  #aceDeck i{position:absolute;inset:0;border-radius:5px;border:1px solid #d4af37;
+    background:radial-gradient(circle at 50% 50%,#7a1620 0 34%,#5e1116 35% 100%);
+    box-shadow:inset 0 0 0 2px #f6f0e2,inset 0 0 0 3px rgba(212,175,55,.8),0 6px 14px rgba(0,0,0,.6)}
+  #aceDeck i:nth-child(1){transform:translate(4px,-4px);opacity:.45}
+  #aceDeck i:nth-child(2){transform:translate(2px,-2px);opacity:.7}
+  #aceStage .card{width:54px;height:76px;aspect-ratio:5/7}
+  #aceText{font-family:'Oswald',sans-serif;font-size:14px;letter-spacing:.03em;
+    color:#f3d882;text-shadow:0 2px 10px #000;line-height:1.25}
+  #aceOverlay.hasWinner #aceText{font-size:17px;color:#ffe9b0}
+  .aceStageNick{font-size:13.5px}
+  @media (orientation:portrait){
+    #aceOverlay h2{font-size:19px;white-space:normal}
+    .aceSub{display:block;font-size:12px}
+    #aceStage .card{width:52px;height:73px}
+    .aceItem{width:72px}.aceItem .card{width:34px;height:48px}
+  }
+  @media (orientation:portrait) and (max-height:760px){
+    #aceStage .card{width:42px;height:59px}
+    .aceItem{width:64px}.aceItem .card{width:28px;height:40px}
+    #aceDeck{width:26px;height:37px}
+    #aceText{font-size:12.5px}
+  }
+  @media (orientation:landscape) and (max-height:540px){
+    #aceDeal{display:block}
+    .aceItem{width:66px}.aceItem .card{width:26px;height:37px}
+    #aceStage .card{width:36px;height:51px}
+    #aceDeck{display:none}
+    #aceCenter{width:104px}
+  }
+  body.lite .aceItem,body.lite #panel{box-shadow:0 4px 10px rgba(0,0,0,.55)}
+  /* меню/шторка: навигация по разделам вместо одной длинной композиции */
+  .drawerNav{position:sticky;top:-14px;z-index:2;display:flex;gap:6px;padding:10px 0 8px;
+    background:#101312f5}
+  .drawerNav button{flex:1;padding:9px 4px;border-radius:999px;cursor:pointer;
+    font-family:inherit;font-size:13px;font-weight:800;color:#f3d882;
+    background:#171b19;border:1px solid rgba(212,175,55,.45)}
+  .drawerNav button:active{transform:scale(.96)}
+  details.settings .setLabel{font-family:'Oswald',sans-serif;letter-spacing:.08em;
+    text-transform:uppercase;color:#d4af37;font-size:13px;text-align:center}
+
+
+  /* геометрия по скриншотам: центр не перекрыт, места внутри стола */
+  #centerInfo{width:min(47%,184px);padding:8px 10px 10px 42px;
+    background:linear-gradient(180deg,rgba(16,24,18,.96),rgba(7,14,10,.97));
+    border:1px solid rgba(212,175,55,.5);border-radius:18px}
+  #centerInfo .big{font-size:17px}
+  #centerInfo .small{font-size:11.5px;line-height:1.3}
+  #bankHint{font-size:11px;line-height:1.35}
+  #centerDeck{left:8px;width:23px;height:33px}
+  .aceHead{padding:0 34px}
+  #aceOverlay h2{margin:1px 0}
+  .aceSub{line-height:1.3}
+  details.settings .setLabel{margin:12px 0 6px;line-height:1.2}
+  details.settings .modes,details.settings .openRow,details.settings .chipRow{margin-top:0}
+
+
+  #aceDeal{width:auto;height:auto;max-width:none}
+  #aceOverlay h2{white-space:normal;font-size:18px}
+  .aceHead{padding:0 18px}
+
+
+  #aceOverlay{border-radius:26px;overflow:hidden}
+  .aceHead{max-width:300px;margin:0 auto}
+
 </style>
 </head>
 <body>
@@ -1669,12 +1847,14 @@
     <div id="tablesEmpty" class="hidden">Катранов пока нет — твой будет первым.</div>
     <details class="settings">
       <summary>⚙ Настройки катрана</summary>
+      <div class="setLabel">Кто будет Банкиром</div>
       <div class="modes" id="modes">
         <button class="mode sel" data-mode="ace">Банкир — по тузу буби</button>
         <button class="mode" data-mode="ai">Один против ИИ-Банкира</button>
         <button class="mode" data-mode="me">Я — Банкир</button>
       </div>
-      <div class="openRow" id="openModes" style="margin-top:8px">
+      <div class="setLabel" style="margin-top:10px">Доступ к катрану</div>
+      <div class="openRow" id="openModes">
         <button class="mode sel" data-open="1">Открытый катран</button>
         <button class="mode" data-open="0">С кодом — только свои</button>
       </div>
@@ -1692,7 +1872,7 @@
         <button class="mode" data-tourn="60">60 мин</button>
       </div>
       <div class="botsRow" style="margin-top:10px">
-        <span>Ботов:</span>
+        <span>Боты за столом:</span>
         <button class="chip" id="botsMinus">−</button>
         <span id="botsCount">3</span>
         <button class="chip" id="botsPlus">+</button>
@@ -1738,6 +1918,7 @@
       <div id="seats"></div>
       <div id="sparkLayer" aria-hidden="true"></div>
       <div id="centerInfo">
+        <div id="centerDeck" aria-hidden="true"><i></i><i></i></div>
         <div id="bankChips" aria-hidden="true"><i class="bc red"></i><i class="bc gold"></i><i class="bc green"></i><i class="bc black"></i></div>
         <div><div class="big" id="centerBig">21</div><div class="small" id="centerSmall"></div></div>
         <div id="bankHint"></div>
@@ -1760,11 +1941,19 @@
         <div class="sub" id="finishHint" style="font-size:13px;opacity:.85"></div>
       </div>
       <div id="aceOverlay" class="hidden">
-        <div class="aceKicker">Катран замер</div>
-        <h2>Сдача на Банкира — туз буби</h2>
-        <div class="aceSub">Карты в открытую по кругу. Кому выпадет Т♦ — тот держит банк.</div>
-        <div id="aceDeal"></div>
-        <div id="aceText" style="text-align:center"></div>
+        <div class="aceHead">
+          <div class="aceKicker">Катран замер</div>
+          <h2>Определяем Банкира</h2>
+          <div class="aceSub">Карты по очереди каждому по кругу. Последняя — Т♦ — называет Банкира.</div>
+        </div>
+        <div id="aceTable">
+          <div id="aceDeal"></div>
+          <div id="aceCenter">
+            <div id="aceDeck" aria-hidden="true"><i></i><i></i><i></i></div>
+            <div id="aceStage"></div>
+            <div id="aceText"></div>
+          </div>
+        </div>
       </div>
     </div>
     <div id="eventLine"></div>
@@ -1825,7 +2014,12 @@
 <div id="toast" role="status"></div>
 
 <div id="drawer" class="hidden">
-  <h3>Профиль и задания дня</h3>
+  <div class="drawerNav">
+    <button data-goto="drawerProfile">Профиль</button>
+    <button data-goto="drawerStats">Статистика</button>
+    <button data-goto="drawerHistory">Роспись ходов</button>
+  </div>
+  <h3 id="drawerProfile">Профиль и задания дня</h3>
   <div id="profileDrawer"></div>
   <div id="questBox"></div>
   <div class="drawerBtns">
@@ -1837,9 +2031,9 @@
     <button id="fairBtn">🔍 Проверить колоду</button>
   </div>
   <div id="fairBox"></div>
-  <h3>Статистика вечера · лига стола</h3>
+  <h3 id="drawerStats">Статистика вечера · лига стола</h3>
   <div id="statsBox"></div>
-  <h3>Роспись ходов</h3>
+  <h3 id="drawerHistory">Роспись ходов</h3>
   <div id="drawerCode" style="margin:-4px 0 9px;opacity:.85;font-size:14px"></div>
   <div id="history"></div>
 </div>
@@ -2346,6 +2540,7 @@ $('rematchBtn').onclick = () => { sndChip(); send({ type: 'rematch' }); };
 $('finishLeaveBtn').onclick = leaveToMenu;
 $('statsBtn').onclick = () => { renderProfile(); $('drawer').classList.toggle('hidden'); };
 $('shareBtn').onclick = e => { e.stopPropagation(); shareKatka(); };
+document.querySelectorAll('.drawerNav button').forEach(b=>b.onclick=()=>{const t=$(b.dataset.goto);if(t)t.scrollIntoView({behavior:'smooth',block:'start'});});
 $('fairBtn').onclick = e => { e.stopPropagation(); verifyFair(); };
 document.querySelectorAll('#betFrac button').forEach(b => b.onclick = () => {
   if (!state) return;
@@ -3231,21 +3426,61 @@ function render(prev) {
   $('aceOverlay').classList.toggle('hidden', !aceOn);
   $('aceOverlay').classList.toggle('hasWinner', !!(aceOn && s.aceWinner));
   if (aceOn) {
-    $('aceDeal').innerHTML = '';
+    // Компактная сцена: текущая карта крупно в центре стола, у каждого
+    // игрока одна стопка (последняя карта + счётчик), а не все карты
+    // сеткой на весь экран — сдача может идти почти всю колоду.
     const deal = s.aceDeal || [];
-    deal.forEach((a, i) => {
+    const last = deal[deal.length - 1] || null;
+    const isNewCard = !!(prev && deal.length > (prev.aceDeal || []).length);
+    const stage = $('aceStage');
+    stage.innerHTML = '';
+    stage.appendChild(cardEl(last ? last.card : null, true, !!(last && last.isAce),
+      false, isNewCard ? 'fresh' : ''));
+    const stageNick = document.createElement('div');
+    stageNick.className = 'aceStageNick';
+    stageNick.textContent = last
+      ? (last.isAce ? '👑 ' : '') + last.nick + ' · карта ' + deal.length
+      : 'Первая карта…';
+    stage.appendChild(stageNick);
+    // стопки по участникам: порядок мест, ушедшие посреди сдачи не теряются
+    const piles = new Map();
+    for (const p of s.players) if (!p.waiting) piles.set(p.nick, { nick: p.nick, cards: [] });
+    for (const a of deal) {
+      if (!piles.has(a.nick)) piles.set(a.nick, { nick: a.nick, cards: [] });
+      piles.get(a.nick).cards.push(a);
+    }
+    $('aceDeal').innerHTML = '';
+    const pileList = [...piles.values()];
+    const myPileIdx = pileList.findIndex(x => x.nick === s.you.nick);
+    const orderedPiles = myPileIdx > 0
+      ? [...pileList.slice(myPileIdx), ...pileList.slice(0, myPileIdx)] : pileList;
+    orderedPiles.forEach((pile, pi) => {
+      const top = pile.cards[pile.cards.length - 1] || null;
       const item = document.createElement('div');
-      item.className = 'aceItem' + (a.isAce ? ' winAce' : '') +
-        (i === deal.length - 1 ? ' fresh' : '');
-      item.style.transform = a.isAce ? '' :
-        'rotate(' + ((i - (deal.length - 1) / 2) * 6) + 'deg)';
-      item.appendChild(cardEl(a.card, false, a.isAce, false));
-      item.innerHTML += '<div>' + esc(a.nick) + '</div>';
+      item.className = 'aceItem' +
+        (top && top.isAce ? ' winAce' : '') +
+        (last && pile.nick === last.nick && !last.isAce ? ' current' : '');
+      item.appendChild(cardEl(top ? top.card : null, false, !!(top && top.isAce), false));
+      if (pile.cards.length > 1) {
+        const cnt = document.createElement('span');
+        cnt.className = 'aceCount';
+        cnt.textContent = '×' + pile.cards.length;
+        item.appendChild(cnt);
+      }
+      const nick = document.createElement('div');
+      nick.className = 'aceNick';
+      nick.textContent = pile.nick + (pile.nick === s.you.nick ? ' (ты)' : '');
+      item.appendChild(nick);
+      const ang = (90 + pi * 360 / Math.max(1, orderedPiles.length)) * Math.PI / 180;
+      item.style.left = (50 + 33 * Math.cos(ang)) + '%';
+      item.style.top = (50 + 32 * Math.sin(ang)) + '%';
       $('aceDeal').appendChild(item);
     });
     $('aceText').textContent = s.aceWinner
-      ? 'Туз буби у ' + s.aceWinner + ' — он Банкир!'
-      : 'Карты в открытую по кругу… кому выпадет Т♦?';
+      ? '👑 Банкир — ' + s.aceWinner
+      : deal.length
+        ? 'Карта ' + deal.length + ' · Т♦ ещё в колоде'
+        : 'Первая карта — по кругу';
     if (prev && deal.length > (prev.aceDeal || []).length) {
       if (s.aceWinner && !prev.aceWinner) { sndMetal(); setTimeout(sndGolden, 200); }
       else sndCard();
@@ -3264,7 +3499,7 @@ function render(prev) {
         badge.style.left = (or.width / 2 - 17) + 'px'; badge.style.top = '8px';
         overlay.appendChild(badge);
         const dx = wr2.left + wr2.width / 2 - or.left - or.width / 2;
-        const dy = wr2.top - or.top - 16;
+        const dy = wr2.top - or.top - 38;
         const anim = badge.animate([
           { transform: 'translate(0,0) rotate(-18deg) scale(.7)', opacity: 0 },
           { transform: `translate(${dx * .55}px,${dy * .5 - 44}px) rotate(10deg) scale(1.25)`, opacity: 1, offset: .55 },
