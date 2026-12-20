@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>21 — Очко · хата</title>
-<!-- версия: современный стол, аватарки и фразы ботов, статистика, эмоции, турнир вечера, настройки выхода Банкира -->
+<!-- версия: фикс атрибуции выкриков «Казны», декор по видео «Зоновские карты. Стос» — чётки, красно-чёрный орнамент, «катка» -->
 <style>
   :root{--cream:#f3ead8;--ink:#17201b;--gold:#d4af5f;--gold2:#b98f3e;--wine:#8c2b34;--panel:#141c17;--line:#d4af5f55}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -474,28 +474,56 @@
     .seat,#centerInfo,#drawer,#finishOverlay,#finishTable tr,.card.deal{animation:none}
     #bankFill::after{animation:none}
   }
+
+  /* ===== декор по видео «Зоновские карты. Стос»: чётки и красно-чёрный орнамент ===== */
+  .screen{position:relative}
+  .chetki{position:absolute;top:0;right:-16px;width:92px;height:134px;pointer-events:none;
+    opacity:.92;filter:drop-shadow(0 8px 14px #000000aa);z-index:0;transform:rotate(9deg)}
+  .chetki.left{right:auto;left:-18px;transform:rotate(-11deg) scaleX(-1)}
+  .screen>*{position:relative;z-index:1}
+  .screen>.chetki{position:absolute;z-index:0}
+  .ornament{flex:none;height:14px;border-radius:999px;opacity:.95;
+    background:
+      repeating-linear-gradient(45deg,#a81c22 0 10px,#141114 10px 20px,#e3c078 20px 23px,#141114 23px 33px);
+    box-shadow:inset 0 1px 0 #ffffff33,inset 0 -2px 4px #00000088,0 4px 10px #00000066;
+    -webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);
+            mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+  .ornament.small{height:9px}
+  /* орнамент-акцент по кромке стола и панели */
+  #tableWrap{box-shadow:0 24px 50px #000000bb,inset 0 1px 0 #ffffff2e,inset 0 -30px 50px #00000088,
+    inset 0 0 0 2px #a81c2233}
+  #panel{position:relative;overflow:hidden}
+  #panel::before{content:'';position:absolute;top:0;left:0;right:0;height:5px;pointer-events:none;
+    background:repeating-linear-gradient(45deg,#a81c22 0 9px,#141114 9px 18px,#e3c078 18px 20px,#141114 20px 29px);
+    opacity:.8}
+  #centerInfo{box-shadow:0 14px 30px #00000088,inset 0 1px 0 #ffffff26,inset 0 3px 0 #a81c2255}
+  .heroCard{box-shadow:0 10px 22px #000000aa,inset 0 0 0 1px #00000018,inset 0 -4px 0 #a81c2233}
+  @media (max-width:430px){.chetki{width:74px;height:108px;top:0;right:-14px}.chetki.left{left:-16px;right:auto}}
+  @media (prefers-reduced-motion:reduce){.chetki{transform:none}}
 </style>
 </head>
 <body>
 <div id="app">
   <!-- Вход -->
   <div id="login" class="screen">
+    <div class="chetki" aria-hidden="true"></div>
     <h1>21 · ОЧКО</h1>
+    <div class="ornament" aria-hidden="true"></div>
     <div class="heroFan" aria-hidden="true">
       <span class="heroCard hc1">Т♠</span><span class="heroCard hc2 red">9♥</span>
       <span class="heroCard hc3">К♣</span><span class="heroCard hc4 red">Д♦</span>
       <span class="heroCard hc5">7♠</span>
     </div>
-    <p class="sub">Хата, общак и туз буби. Один с ботами или по сети с другом.</p>
+    <p class="sub">Хата, общак и туз буби. Катка идёт — один с ботами или по сети с другом.</p>
     <input id="nick" type="text" maxlength="20" placeholder="Твой ник (погоняло)">
 
     <div style="display:flex;justify-content:flex-end"><button class="iconbtn soundBtn">♪</button></div>
     <div class="tablesHead">
-      <h2>Столы сейчас</h2>
+      <h2>Катки сейчас</h2>
       <button class="iconbtn" id="refreshTables">Обновить</button>
     </div>
     <div id="tablesList"></div>
-    <div id="tablesEmpty" class="hidden">Сейчас никто не играет — создай свой стол.</div>
+    <div id="tablesEmpty" class="hidden">Сейчас катки нет — создай свой стол, катка пойдёт.</div>
 
     <p class="sub">— или создай свой стол —</p>
     <div class="modes" id="modes">
@@ -531,7 +559,7 @@
       <span id="botsCount">3</span>
       <button class="chip" id="botsPlus">+</button>
     </div>
-    <button class="act gold" id="createBtn">Сесть за стол</button>
+    <button class="act gold" id="createBtn">Сесть за катку</button>
     <p class="sub">— или войти по коду друга —</p>
     <input id="joinCode" class="code" type="text" maxlength="6" placeholder="КОД">
     <button class="act" id="joinBtn">Войти по коду</button>
@@ -540,10 +568,12 @@
 
   <!-- Лобби -->
   <div id="lobby" class="screen hidden">
+    <div class="chetki left" aria-hidden="true"></div>
+    <div class="ornament small" aria-hidden="true"></div>
     <p class="sub" id="lobbyCodeHint">Код комнаты — отправь другу:</p>
     <div id="roomCode"></div>
     <ul id="playerList"></ul>
-    <button class="act gold hidden" id="startBtn">Начать игру</button>
+    <button class="act gold hidden" id="startBtn">Начать катку</button>
     <button class="act" id="lobbyLeaveBtn">← Выйти в меню</button>
     <p class="sub" id="lobbyHint"></p>
   </div>
@@ -608,7 +638,7 @@
         <button data-emote="💀">💀</button>
         <button data-emote="Банкуй!">Банкуй!</button>
         <button data-emote="Красиво!">Красиво!</button>
-        <button data-emote="Ещё круг!">Ещё круг!</button>
+        <button data-emote="Ещё катку!">Ещё катку!</button>
       </div>
     </div>
   </div>
@@ -1195,8 +1225,8 @@ function render(prev) {
   $('bankStukLabel').textContent = 'Стук ' + fmt(stukSum);
   $('bankHint').innerHTML = s.phase === 'ace'
     ? 'выход Банкира <b>' + fmt(exitSum) + ' ₽</b> · Стук на <b>' + fmt(stukSum) + ' ₽</b>'
-    : s.stuk ? 'главный круг за весь банк — Банкир отбивается до последней руки'
-    : s.stukPending ? '<b>банк достиг ' + fmt(stukSum) + ' ₽ — Стук со следующего круга!</b>'
+    : s.stuk ? 'главная катка за весь банк — Банкир отбивается до последней руки'
+    : s.stukPending ? '<b>банк достиг ' + fmt(stukSum) + ' ₽ — Стук со следующей катки!</b>'
     : toStuk <= 300 ? 'выход <b>' + fmt(exitSum) + ' ₽</b> · Стук на <b>' + fmt(stukSum) +
         ' ₽</b> · <b>до Стука всего ' + fmt(toStuk) + ' ₽!</b>'
     : 'выход Банкира <b>' + fmt(exitSum) + ' ₽</b> · Стук на <b>' + fmt(stukSum) + ' ₽</b>' +
@@ -1211,7 +1241,7 @@ function render(prev) {
       : s.stuk ? 'СТУК!' : 'Банк ' + fmt(s.bank) + ' ₽';
     $('centerSmall').innerHTML = s.phase === 'ace' ? 'сдача на Банкира'
       : (s.stuk ? 'банк ' + fmt(s.bank) + ' ₽ · ' : '') +
-        'круг ' + s.round +
+        'катка идёт · круг ' + s.round +
         (s.currentBet ? ' · ставка ' + fmt(s.currentBet) + ' ₽' : '');
   }
   $('statusLine').textContent =
@@ -1379,6 +1409,48 @@ function render(prev) {
     else if (/ставит|берёт вторую|Ход переходит/.test(s.lastEvent)) sndCard();
   }
 }
+
+/* чётки на сукне в меню и лобби: SVG-бусины по петле с кисточкой, без картинок */
+document.querySelectorAll('.chetki').forEach(el => {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 104 150'); svg.setAttribute('width', '100%'); svg.setAttribute('height', '100%');
+  const cx = 52, cy = 56, rx = 38, ry = 48, N = 27;
+  const cord = document.createElementNS(NS, 'ellipse');
+  cord.setAttribute('cx', cx); cord.setAttribute('cy', cy);
+  cord.setAttribute('rx', rx); cord.setAttribute('ry', ry);
+  cord.setAttribute('fill', 'none'); cord.setAttribute('stroke', '#2a1c10'); cord.setAttribute('stroke-width', '2.4');
+  svg.appendChild(cord);
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2 - Math.PI / 2;
+    const x = cx + Math.cos(a) * rx, y = cy + Math.sin(a) * ry;
+    const big = i % 9 === 0;
+    const c = document.createElementNS(NS, 'circle');
+    c.setAttribute('cx', x.toFixed(1)); c.setAttribute('cy', y.toFixed(1));
+    c.setAttribute('r', big ? 7.2 : 5.4);
+    c.setAttribute('fill', big ? '#a81c22' : (i % 2 ? '#1d1a1e' : '#2b2320'));
+    c.setAttribute('stroke', big ? '#e3c078' : '#00000088'); c.setAttribute('stroke-width', '1');
+    svg.appendChild(c);
+    const hl = document.createElementNS(NS, 'circle');
+    hl.setAttribute('cx', (x - 1.8).toFixed(1)); hl.setAttribute('cy', (y - 1.8).toFixed(1));
+    hl.setAttribute('r', '1.5'); hl.setAttribute('fill', '#ffffff55');
+    svg.appendChild(hl);
+  }
+  // кисточка снизу
+  for (let i = -3; i <= 3; i++) {
+    const line = document.createElementNS(NS, 'path');
+    line.setAttribute('d', `M52 104 Q ${52 + i * 3.4} 124 ${52 + i * 4.6} 142`);
+    line.setAttribute('fill', 'none');
+    line.setAttribute('stroke', i === 0 ? '#a81c22' : '#241a12');
+    line.setAttribute('stroke-width', '2.2'); line.setAttribute('stroke-linecap', 'round');
+    svg.appendChild(line);
+  }
+  const knot = document.createElementNS(NS, 'circle');
+  knot.setAttribute('cx', 52); knot.setAttribute('cy', 104); knot.setAttribute('r', 6);
+  knot.setAttribute('fill', '#a81c22'); knot.setAttribute('stroke', '#e3c078');
+  svg.appendChild(knot);
+  el.appendChild(svg);
+});
 </script>
 </body>
 </html>
