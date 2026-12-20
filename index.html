@@ -1868,98 +1868,101 @@
   #seats .seat.me{padding:2px 3px 3px}
   .turnTimer{height:11px;margin:1px 4px 0}
   .turnTimer span{line-height:11px;font-size:9.5px}
-  /* базовый режим и большой экран: 34×48 → 43×60, своя 38×53 → 48×67 */
-  #seats .seat{width:120px;max-width:120px;padding:2px 3px 3px}
-  #seats .seat.me{width:136px;max-width:136px}
-  #seats .seat .cards{min-height:60px;margin:1px 0 0}
-  #seats .seat .cards .card{width:43px;height:60px;border-radius:6px}
-  #seats .seat .cards .card + .card{margin-left:-16px}
-  #seats .seat .cards[data-n="3"] .card + .card{margin-left:-21px}
-  #seats .seat .cards[data-n="4"] .card + .card{margin-left:-27px}
-  #seats .seat .cards[data-n="5"] .card + .card{margin-left:-31px}
-  #seats .seat .cards[data-n="6"] .card + .card{margin-left:-33.5px}
-  #seats .seat .cards[data-n="7"] .card + .card{margin-left:-35px}
-  #seats .seat .cards[data-n="8"] .card + .card{margin-left:-36px}
-  #seats .seat .cards[data-n="9"] .card + .card{margin-left:-36.5px}
-  #seats .seat.me .cards{min-height:67px}
-  #seats .seat.me .cards .card{width:48px;height:67px}
-  #seats .seat.me .cards .card + .card{margin-left:-19px}
-  #seats .seat.me .cards[data-n="3"] .card + .card{margin-left:-24px}
-  #seats .seat.me .cards[data-n="4"] .card + .card{margin-left:-29px}
-  #seats .seat.me .cards[data-n="5"] .card + .card{margin-left:-33px}
-  #seats .seat.me .cards[data-n="6"] .card + .card{margin-left:-35.5px}
-  #seats .seat.me .cards[data-n="7"] .card + .card{margin-left:-37px}
-  #seats .seat.me .cards[data-n="8"] .card + .card{margin-left:-38.5px}
-  /* портрет телефона: место 88 → 98, своё 112 → 122, карты те же 43×60 */
+  /* базовый режим и большой экран: карты мест ещё +10% к недавней четверти:
+     43×60 → 47×66, своя 48×67 → 53×74; плашки шире под веер */
+  #seats .seat{width:128px;max-width:128px;padding:2px 3px 3px}
+  #seats .seat.me{width:146px;max-width:146px}
+  #seats .seat .cards{min-height:66px;margin:1px 0 0}
+  #seats .seat .cards .card{width:47px;height:66px;border-radius:6px}
+  #seats .seat .cards .card + .card{margin-left:-17.5px}
+  #seats .seat .cards[data-n="3"] .card + .card{margin-left:-23px}
+  #seats .seat .cards[data-n="4"] .card + .card{margin-left:-29.5px}
+  #seats .seat .cards[data-n="5"] .card + .card{margin-left:-34px}
+  #seats .seat .cards[data-n="6"] .card + .card{margin-left:-37px}
+  #seats .seat .cards[data-n="7"] .card + .card{margin-left:-38.5px}
+  #seats .seat .cards[data-n="8"] .card + .card{margin-left:-39.5px}
+  #seats .seat .cards[data-n="9"] .card + .card{margin-left:-40px}
+  #seats .seat.me .cards{min-height:74px}
+  #seats .seat.me .cards .card{width:53px;height:74px}
+  #seats .seat.me .cards .card + .card{margin-left:-21px}
+  #seats .seat.me .cards[data-n="3"] .card + .card{margin-left:-26.5px}
+  #seats .seat.me .cards[data-n="4"] .card + .card{margin-left:-32px}
+  #seats .seat.me .cards[data-n="5"] .card + .card{margin-left:-36.5px}
+  #seats .seat.me .cards[data-n="6"] .card + .card{margin-left:-39px}
+  #seats .seat.me .cards[data-n="7"] .card + .card{margin-left:-40.5px}
+  #seats .seat.me .cards[data-n="8"] .card + .card{margin-left:-42.5px}
+  /* портрет телефона: место 98 → 104, своё 122 → 130, карты 47×66 */
   @media (orientation:portrait){
-    #seats .seat{width:98px;max-width:98px}
-    #seats .seat.me{width:122px;max-width:122px}
+    #seats .seat{width:104px;max-width:104px}
+    #seats .seat.me{width:130px;max-width:130px}
     #seats .seat .plate{padding:1px 4px 1px 1px}
     #seats .seat .order{font-size:8.25px}
-    #centerInfo,#centerInfo.result{width:min(43%,168px)}
+    #centerInfo,#centerInfo.result{width:min(41%,162px)}
     #bankHint{font-size:9.5px}
   }
-  /* короткий портрет (адресная строка): 30×42 → 38×53, своя 34×48 → 43×60 */
+  /* короткий портрет (адресная строка): 38×53 → 42×58, своя 43×60 → 47×66 */
   @media (orientation:portrait) and (max-height:760px){
-    #seats .seat{width:94px;max-width:94px}
-    #seats .seat.me{width:112px;max-width:112px}
+    #seats .seat{width:100px;max-width:100px}
+    #seats .seat.me{width:120px;max-width:120px}
     #seats .seat .order{font-size:8px}
-    #seats .seat .cards{min-height:53px}
-    #seats .seat .cards .card{width:38px;height:53px}
-    #seats .seat .cards .card + .card{margin-left:-14px}
-    #seats .seat .cards[data-n="3"] .card + .card{margin-left:-19px}
-    #seats .seat .cards[data-n="4"] .card + .card{margin-left:-24px}
-    #seats .seat .cards[data-n="5"] .card + .card{margin-left:-27px}
-    #seats .seat .cards[data-n="6"] .card + .card{margin-left:-29.5px}
-    #seats .seat .cards[data-n="7"] .card + .card{margin-left:-31px}
-    #seats .seat .cards[data-n="8"] .card + .card{margin-left:-32px}
-    #seats .seat.me .cards{min-height:60px}
-    #seats .seat.me .cards .card{width:43px;height:60px}
-    #seats .seat.me .cards .card + .card{margin-left:-17px}
-    #seats .seat.me .cards[data-n="3"] .card + .card{margin-left:-21px}
-    #seats .seat.me .cards[data-n="4"] .card + .card{margin-left:-26px}
-    #seats .seat.me .cards[data-n="5"] .card + .card{margin-left:-30px}
-    #seats .seat.me .cards[data-n="6"] .card + .card{margin-left:-32px}
-    #seats .seat.me .cards[data-n="7"] .card + .card{margin-left:-33.5px}
-    #seats .seat.me .cards[data-n="8"] .card + .card{margin-left:-34.5px}
+    #seats .seat .cards{min-height:58px}
+    #seats .seat .cards .card{width:42px;height:58px}
+    #seats .seat .cards .card + .card{margin-left:-15.5px}
+    #seats .seat .cards[data-n="3"] .card + .card{margin-left:-21px}
+    #seats .seat .cards[data-n="4"] .card + .card{margin-left:-26.5px}
+    #seats .seat .cards[data-n="5"] .card + .card{margin-left:-29.5px}
+    #seats .seat .cards[data-n="6"] .card + .card{margin-left:-32.5px}
+    #seats .seat .cards[data-n="7"] .card + .card{margin-left:-34px}
+    #seats .seat .cards[data-n="8"] .card + .card{margin-left:-35px}
+    #seats .seat.me .cards{min-height:66px}
+    #seats .seat.me .cards .card{width:47px;height:66px}
+    #seats .seat.me .cards .card + .card{margin-left:-18.5px}
+    #seats .seat.me .cards[data-n="3"] .card + .card{margin-left:-23px}
+    #seats .seat.me .cards[data-n="4"] .card + .card{margin-left:-28.5px}
+    #seats .seat.me .cards[data-n="5"] .card + .card{margin-left:-33px}
+    #seats .seat.me .cards[data-n="6"] .card + .card{margin-left:-35px}
+    #seats .seat.me .cards[data-n="7"] .card + .card{margin-left:-37px}
+    #seats .seat.me .cards[data-n="8"] .card + .card{margin-left:-38px}
     #centerInfo,#centerInfo.result{width:min(42%,156px)}
   }
-  /* альбомный телефон: 28×39 → 35×49, своя 32×45 → 40×56;
+  /* альбомный телефон: 35×49 → 39×54, своя 40×56 → 44×62;
      плашка ужата по высоте, чтобы соседние места не наезжали */
   @media (orientation:landscape) and (max-height:540px){
-    #seats .seat{width:104px;max-width:104px;padding:1px 2px}
-    #seats .seat.me{width:124px;max-width:124px;padding:1px 2px}
+    #seats .seat{width:110px;max-width:110px;padding:1px 2px}
+    #seats .seat.me{width:132px;max-width:132px;padding:1px 2px}
     #seats .seat .plate{padding:0 5px 0 1px;gap:3px}
     #seats .seat .avatar{width:15px;height:15px;font-size:9px}
     #seats .seat .nick{font-size:10.5px;line-height:1.1}
     #seats .seat.me .nick{font-size:11px}
     #seats .seat .order{font-size:8.5px;line-height:1.1}
-    #seats .seat .cards{min-height:49px;margin:0}
-    #seats .seat .cards .card{width:35px;height:49px}
-    #seats .seat .cards .card + .card{margin-left:-12px}
-    #seats .seat .cards[data-n="3"] .card + .card{margin-left:-16px}
-    #seats .seat .cards[data-n="4"] .card + .card{margin-left:-20px}
-    #seats .seat .cards[data-n="5"] .card + .card{margin-left:-23px}
-    #seats .seat .cards[data-n="6"] .card + .card{margin-left:-25.5px}
-    #seats .seat .cards[data-n="7"] .card + .card{margin-left:-27px}
-    #seats .seat .cards[data-n="8"] .card + .card{margin-left:-28px}
-    #seats .seat.me .cards{min-height:56px}
-    #seats .seat.me .cards .card{width:40px;height:56px}
-    #seats .seat.me .cards .card + .card{margin-left:-15px}
-    #seats .seat.me .cards[data-n="3"] .card + .card{margin-left:-19px}
-    #seats .seat.me .cards[data-n="4"] .card + .card{margin-left:-23px}
-    #seats .seat.me .cards[data-n="5"] .card + .card{margin-left:-26px}
-    #seats .seat.me .cards[data-n="6"] .card + .card{margin-left:-28.5px}
-    #seats .seat.me .cards[data-n="7"] .card + .card{margin-left:-30px}
-    #seats .seat.me .cards[data-n="8"] .card + .card{margin-left:-31px}
+    #seats .seat .cards{min-height:54px;margin:0}
+    #seats .seat .cards .card{width:39px;height:54px}
+    #seats .seat .cards .card + .card{margin-left:-13px}
+    #seats .seat .cards[data-n="3"] .card + .card{margin-left:-17.5px}
+    #seats .seat .cards[data-n="4"] .card + .card{margin-left:-22px}
+    #seats .seat .cards[data-n="5"] .card + .card{margin-left:-25.5px}
+    #seats .seat .cards[data-n="6"] .card + .card{margin-left:-28px}
+    #seats .seat .cards[data-n="7"] .card + .card{margin-left:-29.5px}
+    #seats .seat .cards[data-n="8"] .card + .card{margin-left:-31px}
+    #seats .seat.me .cards{min-height:62px}
+    #seats .seat.me .cards .card{width:44px;height:62px}
+    #seats .seat.me .cards .card + .card{margin-left:-16.5px}
+    #seats .seat.me .cards[data-n="3"] .card + .card{margin-left:-21px}
+    #seats .seat.me .cards[data-n="4"] .card + .card{margin-left:-25.5px}
+    #seats .seat.me .cards[data-n="5"] .card + .card{margin-left:-28.5px}
+    #seats .seat.me .cards[data-n="6"] .card + .card{margin-left:-31.5px}
+    #seats .seat.me .cards[data-n="7"] .card + .card{margin-left:-33px}
+    #seats .seat.me .cards[data-n="8"] .card + .card{margin-left:-34px}
     .balRow{min-height:12px}
     #seats .seat .bal{font-size:10.5px;line-height:1.1}
-    .turnTimer{height:10px}
-    .turnTimer span{line-height:10px}
+    .turnTimer{height:9px;margin-top:0}
+    .turnTimer span{line-height:9px;font-size:9px}
     /* медальон банка компактнее по высоте — места сверху и снизу
        его не накрывают */
     #centerInfo,#centerInfo.result{padding:5px 9px 6px}
     #bankChips{display:none}
+    /* моё место снизу чуть выходит за кромку — строка события поверх него */
+    #eventLine{position:relative;z-index:9}
     #centerInfo .big{font-size:17px}
     #centerInfo .small{font-size:10px}
     #bankHint{font-size:9px;margin-top:1px}
@@ -3973,9 +3976,11 @@ function render(prev) {
   rotated.forEach((p, i) => {
     const el = seatEl(p, i === 0);
     const ang = (90 + i * 360 / Math.max(1, total)) * Math.PI / 180;
-    // альбомный: овал выше (ry 35), иначе укрупнённые плашки соседей
-    // и верхнее/нижнее места наезжали друг на друга и на медальон банка
-    const rx = isLandscape() ? 38 : 36, ry = isLandscape() ? 35 : 38;
+    // альбомный: овал выше (ry 36.5), иначе укрупнённые плашки соседей
+    // (активная с таймером выше прочих) наезжали друг на друга;
+    // портрет на шестерых шире (rx 37) — нижние места не касаются моего
+    const rx = isLandscape() ? 38 : (total >= 6 ? 37 : 36),
+      ry = isLandscape() ? 36.5 : 38;
     el.style.left = (50 + rx * Math.cos(ang)) + '%';
     el.style.top = (50 + ry * Math.sin(ang)) + '%';
     if (Math.sin(ang) < -0.4) el.classList.add('posTop');
