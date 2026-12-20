@@ -159,6 +159,8 @@ function profileFromInitData(initData) {
     saveProfiles();
   }
   prof.username = v.user.username || prof.username || '';
+  prof.updatedAt = Date.now(); // последняя активность — для админки владельца
+  saveProfiles();
   return { profile: prof, verified: v.verified };
 }
 const publicProfile = (prof, verified) => prof ? {
@@ -1283,9 +1285,218 @@ setInterval(() => {
   }
 }, 60 * 1000).unref();
 
+/* ---------- закрытая админка владельца (/admin) ----------
+   Доступ только по паролю из переменной окружения ADMIN_PASSWORD.
+   Без переменной админка закрыта: страница честно объясняет, как включить,
+   данные игроков не отдаются. После ввода пароля — httpOnly cookie-сессия
+   на 7 дней, подписанная HMAC от пароля (смена пароля сбрасывает сессии). */
+const ADMIN_COOKIE = 'ochko_admin';
+const ADMIN_SESSION_MS = 7 * 24 * 3600 * 1000;
+const adminPassword = () => process.env.ADMIN_PASSWORD || '';
+function adminSessionToken(exp) {
+  const sig = crypto.createHmac('sha256', 'ochko-admin:' + adminPassword())
+    .update(String(exp)).digest('hex');
+  return exp + '.' + sig;
+}
+function adminAuthed(req) {
+  if (!adminPassword()) return false;
+  const m = /(?:^|;\s*)ochko_admin=([^;]+)/.exec(req.headers.cookie || '');
+  if (!m) return false;
+  const [exp, sig] = decodeURIComponent(m[1]).split('.');
+  if (!exp || !sig || Number(exp) < Date.now()) return false;
+  const want = adminSessionToken(exp).split('.')[1];
+  const a = Buffer.from(sig), b = Buffer.from(want);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+const adminLoginAttempts = new Map(); // ip -> [timestamps], защита от перебора
+function adminLoginAllowed(ip) {
+  const now = Date.now();
+  const list = (adminLoginAttempts.get(ip) || []).filter(t => now - t < 10 * 60 * 1000);
+  adminLoginAttempts.set(ip, list);
+  return list.length < 10;
+}
+function adminPlayersData(query, sort) {
+  const q = String(query || '').trim().toLowerCase();
+  let list = Object.values(profiles).map(p => ({
+    tgId: p.tgId, nick: p.nick || 'Игрок', username: p.username || '',
+    balance: Math.round(p.balance) || 0,
+    duels: (p.stats && p.stats.duels) || 0,
+    wins: (p.stats && p.stats.wins) || 0,
+    net: (p.stats && p.stats.net) || 0,
+    stukWins: (p.stats && p.stats.stukWins) || 0,
+    createdAt: p.createdAt || 0, updatedAt: p.updatedAt || 0,
+  }));
+  if (q) list = list.filter(p => p.nick.toLowerCase().includes(q) ||
+    p.username.toLowerCase().includes(q) || String(p.tgId).includes(q));
+  const sorters = {
+    balance: (a, b) => b.balance - a.balance,
+    date: (a, b) => b.createdAt - a.createdAt,
+    activity: (a, b) => b.updatedAt - a.updatedAt,
+    duels: (a, b) => b.duels - a.duels,
+    net: (a, b) => b.net - a.net,
+  };
+  list.sort(sorters[sort] || sorters.date);
+  const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
+  const all = Object.values(profiles);
+  return {
+    total: all.length,
+    shown: list.length,
+    totalBalance: all.reduce((s, p) => s + (Math.round(p.balance) || 0), 0),
+    totalDuels: all.reduce((s, p) => s + ((p.stats && p.stats.duels) || 0), 0),
+    registeredToday: all.filter(p => (p.createdAt || 0) >= dayStart.getTime()).length,
+    activeToday: all.filter(p => (p.updatedAt || 0) >= dayStart.getTime()).length,
+    source: pgPool && pgReady ? 'postgres' : 'file',
+    players: list,
+  };
+}
+const ADMIN_PAGE = `<!doctype html><html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Админка · 21 — Очко</title><style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,sans-serif;
+background:radial-gradient(120% 90% at 50% 0%,#123528 0%,#0a1a14 55%,#060d0a 100%);
+color:#efe6d5;min-height:100vh;padding:18px 14px 40px}
+.wrap{max-width:980px;margin:0 auto}h1{font-size:26px;margin:6px 0 2px;color:#e8c97a}
+.sub{color:#b9ac8f;font-size:14px;margin-bottom:18px}
+.card{background:rgba(20,14,10,.72);border:1px solid rgba(201,162,89,.35);
+border-radius:16px;padding:18px;box-shadow:0 12px 32px rgba(0,0,0,.45)}
+input,select{width:100%;padding:13px 14px;border-radius:12px;border:1px solid rgba(201,162,89,.4);
+background:#140e0a;color:#efe6d5;font-size:16px}
+button{padding:13px 20px;border:0;border-radius:12px;background:linear-gradient(180deg,#e8c97a,#c9a259);
+color:#231710;font-weight:700;font-size:16px;cursor:pointer}
+button.ghost{background:transparent;color:#e8c97a;border:1px solid rgba(201,162,89,.5);padding:9px 14px;font-size:14px}
+.err{color:#ff9d8a;margin-top:10px;min-height:20px;font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
+.stat{background:rgba(20,14,10,.72);border:1px solid rgba(201,162,89,.3);border-radius:14px;padding:12px}
+.stat b{display:block;font-size:24px;color:#e8c97a}.stat span{font-size:12px;color:#b9ac8f}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.tools input{flex:2;min-width:180px}.tools select{flex:1;min-width:150px;width:auto}
+.tablewrap{overflow-x:auto;border-radius:14px;border:1px solid rgba(201,162,89,.3)}
+table{border-collapse:collapse;width:100%;min-width:760px;background:rgba(20,14,10,.72);font-size:14px}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid rgba(239,230,213,.08);white-space:nowrap}
+th{color:#e8c97a;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.pos{color:#8fe3a8}.neg{color:#ff9d8a}.muted{color:#b9ac8f}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+code{background:#140e0a;padding:2px 7px;border-radius:6px;color:#e8c97a}
+</style></head><body><div class="wrap">
+<div class="top"><div><h1>♠ Админка «21 — Очко»</h1>
+<div class="sub">Клиентская база: зарегистрированные через Telegram игроки</div></div>
+<button class="ghost" id="logout" style="display:none">Выйти</button></div>
+<div id="view"></div></div>
+<script>
+const view=document.getElementById('view');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>(n<0?'−':'')+Math.abs(n).toLocaleString('ru-RU')+' ₽';
+const date=t=>t?new Date(t).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
+async function api(path,opts){const r=await fetch(path,opts);let d=null;try{d=await r.json()}catch(e){}
+  return {status:r.status,data:d};}
+function showDisabled(){view.innerHTML='<div class="card"><b>Админка пока закрыта.</b>'+
+ '<p>Чтобы включить: в Render открой сервис O4ko → Environment → Add variable: '+
+ 'Key <code>ADMIN_PASSWORD</code>, Value — придумай пароль → Save, rebuild, and deploy. '+
+ 'Потом обнови эту страницу и введи пароль.</p></div>';}
+function showLogin(msg){document.getElementById('logout').style.display='none';
+ view.innerHTML='<div class="card"><b>Пароль владельца</b>'+
+ '<p class="muted">Данные игроков видны только после ввода пароля.</p>'+
+ '<input id="pw" type="password" autocomplete="current-password" placeholder="Пароль">'+
+ '<div class="err">'+esc(msg||'')+'</div><button id="go">Открыть админку</button></div>';
+ const go=async()=>{const pw=document.getElementById('pw').value;
+  const r=await api('/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({password:pw})});
+  if(r.status===200)load();else showLogin((r.data&&r.data.error)||'Не получилось.');};
+ document.getElementById('go').onclick=go;
+ document.getElementById('pw').onkeydown=e=>{if(e.key==='Enter')go();};
+ document.getElementById('pw').focus();}
+let sort='date',query='';
+async function load(){const r=await api('/admin/api/players?sort='+sort+'&q='+encodeURIComponent(query));
+ if(r.status===503)return showDisabled();
+ if(r.status!==200)return showLogin();
+ document.getElementById('logout').style.display='';
+ const d=r.data;
+ const rows=d.players.map(p=>'<tr><td><b>'+esc(p.nick)+'</b>'+(p.username?'<br><span class="muted">@'+esc(p.username)+'</span>':'')+
+  '</td><td>'+money(p.balance)+'</td><td>'+p.duels+'</td><td>'+p.wins+'</td>'+
+  '<td class="'+(p.net>=0?'pos':'neg')+'">'+(p.net>0?'+':'')+money(p.net)+'</td>'+
+  '<td>'+date(p.createdAt)+'</td><td>'+date(p.updatedAt)+'</td></tr>').join('');
+ view.innerHTML='<div class="stats">'+
+  '<div class="stat"><b>'+d.total+'</b><span>игроков всего</span></div>'+
+  '<div class="stat"><b>'+d.registeredToday+'</b><span>новых сегодня</span></div>'+
+  '<div class="stat"><b>'+d.activeToday+'</b><span>активных сегодня</span></div>'+
+  '<div class="stat"><b>'+money(d.totalBalance)+'</b><span>сумма балансов</span></div>'+
+  '<div class="stat"><b>'+d.totalDuels+'</b><span>дуэлей сыграно</span></div></div>'+
+  '<div class="tools"><input id="q" placeholder="Поиск по нику или @username" value="'+esc(query)+'">'+
+  '<select id="sort"><option value="date">Сначала новые</option><option value="balance">По балансу</option>'+
+  '<option value="activity">По активности</option><option value="duels">По дуэлям</option>'+
+  '<option value="net">По итогу ±₽</option></select></div>'+
+  '<div class="sub">Показано: '+d.shown+' из '+d.total+' · источник: '+(d.source==='postgres'?'база Neon':'файл на сервере')+'</div>'+
+  '<div class="tablewrap"><table><thead><tr><th>Игрок</th><th>Баланс</th><th>Дуэли</th><th>Победы</th>'+
+  '<th>Итог</th><th>Регистрация</th><th>Активность</th></tr></thead><tbody>'+
+  (rows||'<tr><td colspan="7" class="muted">Никого не нашлось.</td></tr>')+'</tbody></table></div>';
+ const sel=document.getElementById('sort');sel.value=sort;
+ sel.onchange=()=>{sort=sel.value;load();};
+ let t;const inp=document.getElementById('q');
+ inp.oninput=()=>{clearTimeout(t);t=setTimeout(()=>{query=inp.value;load().then(()=>{
+   const n=document.getElementById('q');n.focus();n.setSelectionRange(n.value.length,n.value.length);});},350);};}
+document.getElementById('logout').onclick=async()=>{
+ await api('/admin/logout',{method:'POST'});showLogin('Вышел из админки.');};
+load();
+</script></body></html>`;
+function adminJson(res, code, obj, headers) {
+  res.writeHead(code, Object.assign(
+    { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, headers || {}));
+  res.end(JSON.stringify(obj));
+}
+function handleAdmin(req, res, urlObj) {
+  const url = urlObj.pathname;
+  if (url === '/admin' && req.method === 'GET') {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(ADMIN_PAGE), true;
+  }
+  if (url === '/admin/api/players' && req.method === 'GET') {
+    if (!adminPassword()) return adminJson(res, 503,
+      { error: 'Админка закрыта: задайте ADMIN_PASSWORD в Render Environment.' }), true;
+    if (!adminAuthed(req)) return adminJson(res, 401, { error: 'Нужен пароль владельца.' }), true;
+    return adminJson(res, 200,
+      adminPlayersData(urlObj.searchParams.get('q'), urlObj.searchParams.get('sort'))), true;
+  }
+  if (url === '/admin/login' && req.method === 'POST') {
+    if (!adminPassword()) return adminJson(res, 503,
+      { error: 'Админка закрыта: задайте ADMIN_PASSWORD в Render Environment.' }), true;
+    const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '';
+    if (!adminLoginAllowed(ip)) return adminJson(res, 429,
+      { error: 'Слишком много попыток. Подожди 10 минут.' }), true;
+    let body = '';
+    req.on('data', c => { body += c; if (body.length > 4096) req.destroy(); });
+    req.on('end', () => {
+      let given = '';
+      try { given = String(JSON.parse(body).password || ''); } catch (e) {}
+      const a = crypto.createHash('sha256').update(given).digest();
+      const b = crypto.createHash('sha256').update(adminPassword()).digest();
+      if (!crypto.timingSafeEqual(a, b)) {
+        (adminLoginAttempts.get(ip) || []).push(Date.now());
+        return adminJson(res, 401, { error: 'Пароль не подошёл.' });
+      }
+      const exp = Date.now() + ADMIN_SESSION_MS;
+      const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+      adminJson(res, 200, { ok: true }, { 'Set-Cookie':
+        ADMIN_COOKIE + '=' + encodeURIComponent(adminSessionToken(exp)) +
+        '; Path=/admin; HttpOnly; SameSite=Lax; Max-Age=' + (ADMIN_SESSION_MS / 1000) + secure });
+    });
+    return true;
+  }
+  if (url === '/admin/logout' && req.method === 'POST') {
+    return adminJson(res, 200, { ok: true }, { 'Set-Cookie':
+      ADMIN_COOKIE + '=; Path=/admin; HttpOnly; SameSite=Lax; Max-Age=0' }), true;
+  }
+  return false;
+}
+
 /* ---------- WebSocket протокол ---------- */
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
+  if (url === '/admin' || url.startsWith('/admin/')) {
+    let urlObj;
+    try { urlObj = new URL(req.url, 'http://localhost'); } catch (e) { urlObj = { pathname: url, searchParams: new URLSearchParams() }; }
+    if (handleAdmin(req, res, urlObj)) return;
+    res.writeHead(404); return res.end('Not found');
+  }
   if (url === '/api/rooms') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end(JSON.stringify({ rooms: listPublicRooms() }));
