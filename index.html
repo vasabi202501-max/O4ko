@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>21 — Очко · хата</title>
-<!-- версия: хата, боты, туз буби, наблюдатель, дизайн-сукно, маркировка Банкира, пауза результата, публичные столы, выход в меню, шансон в меню богаче -->
+<!-- версия: хата, боты, туз буби, наблюдатель, дизайн-сукно, маркировка Банкира, пауза результата, публичные столы, выход в меню, шансон в меню богаче, полировка вёрстки -->
 <style>
   :root{--cream:#f3ead8;--ink:#17201b;--gold:#d4af5f;--gold2:#b98f3e;--wine:#8c2b34;--panel:#141c17;--line:#d4af5f55}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -23,54 +23,56 @@
     border:2px solid #00000066;border-top:none;border-radius:0 0 4px 4px}
   #app{display:flex;flex-direction:column;height:100dvh;max-width:520px;margin:0 auto;padding:10px;position:relative;z-index:1}
   .hidden{display:none!important}
-  #topbar{display:flex;align-items:center;gap:8px;font-size:15px;padding:2px 2px 8px}
-  #topbar .bank{color:var(--gold);font-weight:700}
-  #topbar .spacer{flex:1}
+  #topbar{display:flex;align-items:center;gap:6px;padding:0 0 6px;flex-wrap:nowrap}
+  #topInfo{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    font-size:13.5px;color:var(--cream)}
+  #topInfo b{color:var(--gold);font-weight:700}
   .iconbtn{background:#ffffff10;color:var(--cream);border:1px solid var(--line);border-radius:999px;
-    padding:6px 13px;font-size:14px;font-family:inherit;cursor:pointer}
+    padding:6px 13px;font-size:14px;font-family:inherit;cursor:pointer;white-space:nowrap}
+  #topbar .iconbtn{width:38px;height:36px;padding:0;font-size:16px;line-height:36px;text-align:center;flex:none}
   .iconbtn:active{background:#ffffff1f}
   /* стол: тёмно-зелёное сукно, чёткая кромка, мягкая тень, тёплый свет сверху */
   #tableWrap{flex:1;position:relative;min-height:0}
-  #table{position:absolute;inset:3% 1.5%;border-radius:50%/43%;
+  #table{position:absolute;inset:1% 0.5%;border-radius:50%/43%;
     background:
       radial-gradient(ellipse 75% 55% at 50% 32%,#1d6a4a 0%,#14503a 45%,#0c3829 78%,#082a1f 100%);
     border:10px solid #2e2118;
     outline:2px solid #d4af5f88;outline-offset:-16px;
     box-shadow:inset 0 18px 34px #ffffff14,inset 0 -26px 44px #00000055,0 18px 38px #000000aa}
-  #centerInfo{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;
-    background:#07130d99;border:1px solid var(--line);border-radius:16px;padding:10px 20px;min-width:168px;
+  #centerInfo{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;
+    background:#07130d99;border:1px solid var(--line);border-radius:16px;padding:8px 14px;min-width:150px;max-width:56%;
     box-shadow:0 8px 22px #00000066;backdrop-filter:blur(2px)}
-  #centerInfo .big{font-family:Georgia,serif;font-size:30px;font-weight:700;color:var(--gold);letter-spacing:1px;line-height:1.1}
-  #centerInfo .small{font-size:13.5px;color:#e8dfc9;margin-top:3px;line-height:1.35}
-  .seat{position:absolute;transform:translate(-50%,-50%);text-align:center;width:108px}
+  #centerInfo .big{font-family:Georgia,serif;font-size:26px;white-space:nowrap;font-weight:700;color:var(--gold);letter-spacing:1px;line-height:1.1}
+  #centerInfo .small{font-size:12.5px;color:#e8dfc9;margin-top:2px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .seat{position:absolute;transform:translate(-50%,-50%);text-align:center;width:96px;z-index:2}
   .seat .plate{display:inline-block;background:#0c130fee;border:1px solid var(--line);border-radius:999px;
-    padding:3px 11px;box-shadow:0 3px 8px #00000088}
-  .seat .nick{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100px}
-  .seat .bal{font-size:12.5px;color:var(--gold);font-weight:600;text-shadow:0 1px 3px #000}
-  .seat .cards{display:flex;justify-content:center;gap:3px;min-height:52px;margin:4px 0 2px}
+    padding:2px 10px;box-shadow:0 3px 8px #00000088;max-width:96px}
+  .seat .nick{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:84px}
+  .seat .bal{font-size:12px;color:var(--gold);font-weight:600;text-shadow:0 1px 3px #000;line-height:1.25;white-space:nowrap}
+  .seat .cards{display:flex;justify-content:center;gap:3px;min-height:48px;margin:3px 0 1px}
   .seat.active .nick{color:#ffe1a1}
   .seat.active .cards{filter:drop-shadow(0 0 10px #d4af5fcc)}
   .seat.active .plate{border-color:var(--gold);background:#241a0bee;animation:pulse 1.2s ease-in-out infinite}
   @keyframes pulse{50%{box-shadow:0 0 0 4px #d4af5f33,0 3px 8px #00000088}}
   .seat .off{opacity:.45}
   /* Банкир виден сразу: золотая бирка и рамка места */
-  .seat.banker{width:132px;z-index:3}
+  .seat.banker{width:122px;z-index:3}
   .seat.banker .plate{background:linear-gradient(180deg,#e3c078,#b98f3e);border:2px solid #f0d69a;
-    padding:5px 14px;box-shadow:0 0 18px #d4af5f88,0 4px 10px #00000099}
-  .seat.banker .nick{color:#241a08;font-size:15px;font-weight:800;max-width:118px}
-  .bankerTag{display:block;font-size:12px;font-weight:800;letter-spacing:2px;color:#241a08}
+    padding:3px 12px;box-shadow:0 0 18px #d4af5f88,0 4px 10px #00000099;max-width:122px}
+  .seat.banker .nick{color:#241a08;font-size:14px;font-weight:800;max-width:104px}
+  .bankerTag{display:block;font-size:11px;font-weight:800;letter-spacing:2px;color:#241a08;line-height:1.25;white-space:nowrap}
   .seat.banker .cards{filter:drop-shadow(0 0 8px #d4af5f66)}
-  .seat .order{font-size:11.5px;color:#e8dfc9;opacity:.85;text-shadow:0 1px 3px #000}
+  .seat .order{font-size:11px;color:#e8dfc9;opacity:.85;text-shadow:0 1px 3px #000;line-height:1.3;white-space:nowrap}
   /* крупный статус над столом */
-  #statusLine{text-align:center;font-size:17px;font-weight:700;color:#ffe1a1;min-height:24px;
-    padding:0 6px 6px;text-shadow:0 2px 6px #000}
+  #statusLine{text-align:center;font-size:15.5px;font-weight:700;color:#ffe1a1;height:23px;line-height:23px;
+    padding:0 4px;margin-bottom:4px;text-shadow:0 2px 6px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   /* крупный результат дуэли в центре */
-  #centerInfo.result{min-width:250px;max-width:88%;padding:14px 18px;border:2px solid var(--gold);
+  #centerInfo.result{min-width:220px;max-width:84%;padding:12px 16px;border:2px solid var(--gold);
     background:#07130de6;box-shadow:0 0 26px #d4af5f55,0 10px 26px #000000aa}
   #centerInfo.result .big{font-size:21px;line-height:1.3}
   #centerInfo.result .small{font-size:14px}
   /* карты: белые, чёткая гравировка; рубашка — «Роза Ветров» */
-  .card{width:37px;height:52px;border-radius:6px;color:var(--ink);position:relative;
+  .card{width:34px;height:48px;border-radius:6px;color:var(--ink);position:relative;
     background:linear-gradient(165deg,#ffffff,#f1e9d6);
     display:flex;flex-direction:column;align-items:center;justify-content:center;
     font-family:Georgia,serif;font-size:19px;font-weight:700;line-height:1.05;
@@ -81,7 +83,7 @@
     background:
       radial-gradient(circle at 50% 50%,#d4af5f88 0 3px,transparent 4px),
       repeating-conic-gradient(from 0deg at 50% 50%,#7d2430 0deg 22deg,#571620 22deg 45deg)}
-  .card.big{width:64px;height:90px;font-size:30px;border-radius:8px}
+  .card.big{width:56px;height:78px;font-size:26px;border-radius:8px}
   .card.acewin{outline:3px solid var(--gold);box-shadow:0 0 24px var(--gold);transform:scale(1.15)}
   @keyframes deal{from{transform:translateY(-16px) rotate(-4deg);opacity:0}}
   /* церемония туза буби */
@@ -92,14 +94,14 @@
   .aceItem{text-align:center;font-size:12.5px}
   .aceItem .card{margin:0 auto 3px}
   /* нижняя панель */
-  #eventLine{font-size:14px;text-align:center;min-height:36px;display:flex;align-items:center;justify-content:center;padding:2px 8px;color:#efe6d0}
-  #panel{background:#101713f2;border:1px solid var(--line);border-radius:18px;padding:12px;box-shadow:0 -6px 24px #00000088}
-  #myHand{display:flex;align-items:center;justify-content:center;gap:7px;min-height:92px}
+  #eventLine{font-size:13.5px;text-align:center;min-height:30px;display:flex;align-items:center;justify-content:center;padding:2px 8px;color:#efe6d0}
+  #panel{background:#101713f2;border:1px solid var(--line);border-radius:18px;padding:10px 12px;box-shadow:0 -6px 24px #00000088}
+  #myHand{display:flex;align-items:center;justify-content:center;gap:7px;min-height:80px}
   #myTotal{font-size:23px;color:var(--gold);font-weight:700;margin-left:8px}
   .row{display:flex;gap:9px;justify-content:center;align-items:center;margin-top:9px;flex-wrap:wrap}
   button.act{background:linear-gradient(180deg,#a03440,#7d2430);color:#fff7e8;
-    border:1px solid #d4af5f99;border-radius:14px;padding:15px 24px;font-size:18px;font-weight:700;
-    font-family:inherit;cursor:pointer;min-width:132px;box-shadow:0 5px 14px #00000088}
+    border:1px solid #d4af5f99;border-radius:14px;padding:13px 22px;font-size:17px;font-weight:700;
+    font-family:inherit;cursor:pointer;min-width:124px;box-shadow:0 5px 14px #00000088}
   button.act:active{transform:translateY(1px);filter:brightness(1.08)}
   button.act:disabled{opacity:.35;box-shadow:none}
   button.act.gold{background:linear-gradient(180deg,#e3c078,#b98f3e);color:#241a08;border-color:#f0d69a}
@@ -145,6 +147,31 @@
   #history{font-size:14.5px;line-height:1.6}
   #history .win{color:#a8e6a1}#history .lose{color:#ffabab}
   #history .stuk,#history .beton,#history .ace{color:#ffe1a1;font-weight:700}
+
+  /* подсказка в портрете: за столом удобнее альбомный формат */
+  #rotateHint{display:none;position:absolute;left:8px;bottom:6px;z-index:4;pointer-events:none;
+    font-size:11.5px;color:#e8dfc9;background:#07130d99;border:1px solid var(--line);
+    border-radius:999px;padding:3px 10px;opacity:.85}
+  @media (orientation:portrait) and (max-width:520px){#rotateHint{display:block}}
+  /* альбомный формат телефона — основной за столом: широкий овал,
+     панель действий справа, всё в один экран без прокрутки */
+  @media (orientation:landscape) and (max-height:540px){
+    #app{max-width:none;padding:6px 10px}
+    .screen{max-width:560px;margin:0 auto;width:100%}
+    #game{display:grid!important;grid-template-columns:minmax(0,1fr) 292px;
+      grid-template-rows:auto auto minmax(0,1fr) auto;column-gap:10px;height:100%}
+    #topbar{grid-column:1/3}
+    #statusLine{grid-column:1;text-align:left;padding-left:6px}
+    #tableWrap{grid-column:1;min-height:0}
+    #eventLine{grid-column:1;min-height:24px;font-size:13px}
+    #panel{grid-column:2;grid-row:2/5;display:flex;flex-direction:column;justify-content:center;gap:4px}
+    #myHand{min-height:84px}
+    .card{width:36px;height:50px}
+    .seat .cards{min-height:50px}
+    #centerInfo{top:50%}
+    button.act{min-width:118px;padding:12px 18px}
+    #drawer{left:auto;width:min(430px,92vw)}
+  }
 </style>
 </head>
 <body>
@@ -204,19 +231,17 @@
   <!-- Игра -->
   <div id="game" class="hidden" style="display:flex;flex-direction:column;flex:1;min-height:0">
     <div id="topbar">
-      <span class="bank" id="bankInfo"></span>
-      <span id="balInfo"></span>
-      <span id="codeInfo" style="opacity:.8"></span>
-      <span class="spacer"></span>
-      <button class="iconbtn" id="leaveBtn">← Выйти</button>
-      <button class="iconbtn soundBtn" id="soundBtn">♪</button>
-      <button class="iconbtn" id="histBtn">История</button>
+      <span id="topInfo"></span>
+      <button class="iconbtn" id="leaveBtn" title="Выйти в меню" aria-label="Выйти в меню">←</button>
+      <button class="iconbtn soundBtn" id="soundBtn" title="Звук" aria-label="Звук">♪</button>
+      <button class="iconbtn" id="histBtn" title="История ходов" aria-label="История ходов">☰</button>
     </div>
     <div id="statusLine"></div>
     <div id="tableWrap">
       <div id="table"></div>
       <div id="centerInfo"><div class="big" id="centerBig">21</div><div class="small" id="centerSmall"></div></div>
       <div id="seats"></div>
+      <div id="rotateHint">↻ удобнее перевернуть телефон</div>
       <div id="aceOverlay" class="hidden">
         <h2>Сдача на Банкира — туз буби</h2>
         <div id="aceDeal"></div>
@@ -244,6 +269,7 @@
 
 <div id="drawer" class="hidden">
   <h3>Роспись ходов</h3>
+  <div id="drawerCode" style="margin:-4px 0 9px;opacity:.85;font-size:14px"></div>
   <div id="history"></div>
 </div>
 
@@ -567,9 +593,27 @@ loadTables();
 setInterval(loadTables, 3000);
 
 /* ---------- рендер ---------- */
-const SEAT_POS = [
-  { x: 50, y: 11 }, { x: 86, y: 31 }, { x: 81, y: 73 }, { x: 50, y: 89 }, { x: 19, y: 73 }, { x: 14, y: 31 },
-];
+/* места по овалу: Банкир сверху, соперники по часовой стрелке;
+   блок места ~96px, центр не ближе 15% от краёв — ничего не выходит за кромку */
+const SEAT_POS = {
+  1: [{ x: 50, y: 16 }],
+  2: [{ x: 50, y: 16 }, { x: 50, y: 84 }],
+  3: [{ x: 50, y: 16 }, { x: 81, y: 70 }, { x: 19, y: 70 }],
+  4: [{ x: 50, y: 16 }, { x: 83, y: 40 }, { x: 50, y: 84 }, { x: 17, y: 40 }],
+  5: [{ x: 50, y: 16 }, { x: 83, y: 32 }, { x: 72, y: 75 }, { x: 28, y: 75 }, { x: 17, y: 32 }],
+  6: [{ x: 50, y: 16 }, { x: 83, y: 30 }, { x: 82, y: 70 }, { x: 50, y: 84 }, { x: 18, y: 70 }, { x: 17, y: 30 }],
+};
+/* альбомный формат: стол ниже и шире — места ближе к центру по вертикали */
+const SEAT_POS_LAND = {
+  1: [{ x: 50, y: 22 }],
+  2: [{ x: 50, y: 22 }, { x: 50, y: 78 }],
+  3: [{ x: 50, y: 22 }, { x: 80, y: 72 }, { x: 20, y: 72 }],
+  4: [{ x: 50, y: 22 }, { x: 85, y: 50 }, { x: 50, y: 78 }, { x: 15, y: 50 }],
+  5: [{ x: 50, y: 22 }, { x: 85, y: 38 }, { x: 72, y: 76 }, { x: 28, y: 76 }, { x: 15, y: 38 }],
+  6: [{ x: 50, y: 22 }, { x: 85, y: 38 }, { x: 83, y: 70 }, { x: 50, y: 78 }, { x: 17, y: 70 }, { x: 15, y: 38 }],
+};
+const isLandscape = () => window.matchMedia('(orientation:landscape) and (max-height:540px)').matches;
+window.addEventListener('resize', () => { if (state && state.phase !== 'lobby') render(state); });
 function cardEl(c, big, aceWin) {
   const d = document.createElement('div');
   if (!c) { d.className = 'card back' + (big ? ' big' : ''); d.textContent = '✦'; return d; }
@@ -604,13 +648,13 @@ function render(prev) {
   stopMusic();
   $('login').classList.add('hidden'); $('lobby').classList.add('hidden'); $('game').classList.remove('hidden');
 
-  $('bankInfo').textContent = 'Банк: ' + s.bank.toLocaleString('ru-RU') + ' ₽' + (s.stuk ? ' · СТУК' : '');
-  $('balInfo').textContent = esc(s.you.nick) + ': ' + s.you.balance.toLocaleString('ru-RU') + ' ₽';
-  $('codeInfo').textContent = 'код ' + s.code + (s.open ? '' : ' · закрытый');
+  $('topInfo').innerHTML = '<b>Банк ' + s.bank.toLocaleString('ru-RU') + ' ₽</b>' +
+    (s.stuk ? ' · СТУК' : '') + ' · Ты ' + s.you.balance.toLocaleString('ru-RU') + ' ₽';
+  $('drawerCode').textContent = s.open ? '' : 'Закрытый стол · код для своих: ' + s.code;
   const activeP = s.players.find(p => p.isTurn || p.isBankerTurn);
   const bankerP = s.players.find(p => p.role === 'banker');
   const curP = s.players.find(p => p.id === s.currentId);
-  const duel = curP && bankerP ? esc(curP.nick) + ' против Банкира ' + esc(bankerP.nick) : '';
+  const duel = curP && bankerP ? esc(curP.nick) + ' vs Банкир ' + esc(bankerP.nick) : '';
   const isResult = s.phase === 'result' && s.lastShowdown;
   $('centerInfo').classList.toggle('result', !!isResult);
   if (isResult) {
@@ -631,10 +675,10 @@ function render(prev) {
     s.phase === 'ace' ? 'Определяем Банкира по тузу буби…'
     : isResult ? 'Дуэль окончена'
     : s.you.waiting ? 'Ты наблюдатель — в игре со следующего круга'
-    : (s.phase === 'bet' || s.phase === 'playerDraw') && s.you.isTurn ? 'Твой ход против Банкира ' + (bankerP ? bankerP.nick : '')
-    : s.phase === 'banker' && s.you.isBankerTurn ? 'Твой ход, Банкир' + (curP ? ' — против ' + curP.nick : '')
+    : (s.phase === 'bet' || s.phase === 'playerDraw') && s.you.isTurn ? 'Твой ход · против Банкира ' + (bankerP ? bankerP.nick : '')
+    : s.phase === 'banker' && s.you.isBankerTurn ? 'Твой ход, Банкир' + (curP ? ' · против ' + curP.nick : '')
     : s.phase === 'banker' ? 'Банкир ' + (bankerP ? bankerP.nick : '') + ' добирает…'
-    : (s.phase === 'bet' || s.phase === 'playerDraw') && curP ? 'Сейчас играет ' + curP.nick + ' против Банкира ' + (bankerP ? bankerP.nick : '')
+    : (s.phase === 'bet' || s.phase === 'playerDraw') && curP ? 'Сейчас: ' + curP.nick + ' против Банкира ' + (bankerP ? bankerP.nick : '')
     : '';
   $('eventLine').textContent = s.lastEvent || '';
   $('history').innerHTML = s.log.map(l => '<div class="' + l.kind + '">' + esc(l.text) + '</div>').join('');
@@ -668,7 +712,8 @@ function render(prev) {
        ...s.players.slice(0, bi).filter(p => p.role === 'opponent')]
     : s.players;
   ordered.forEach((p, i) => {
-    const pos = SEAT_POS[Math.min(i, 5)];
+    const POS = isLandscape() ? SEAT_POS_LAND : SEAT_POS;
+    const pos = (POS[ordered.length] || POS[6])[i] || POS[6][5];
     const seat = document.createElement('div');
     seat.className = 'seat' + (p.role === 'banker' ? ' banker' : '') + ((p.isTurn || p.isBankerTurn) ? ' active' : '');
     seat.style.left = pos.x + '%'; seat.style.top = pos.y + '%';
