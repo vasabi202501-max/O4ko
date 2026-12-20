@@ -526,6 +526,61 @@
     35%{transform:translateY(-14px) rotate(5deg);opacity:1}
     65%{transform:translate(-16px,4px) rotate(-3deg)}
     100%{transform:translate(0,0) rotate(0);opacity:0}}
+
+  /* ===== вход: насыщенный эффектный экран, минимум слов ===== */
+  #login{gap:10px;padding:14px 16px 18px;overflow-y:auto;
+    background:
+      radial-gradient(ellipse 95% 42% at 50% 8%,#1fbf8f2e,transparent 65%),
+      radial-gradient(ellipse 80% 34% at 50% 34%,#e3c0781f,transparent 70%)}
+  .hero{position:relative;text-align:center;padding-top:2px}
+  .heroGlow{position:absolute;left:50%;top:44%;width:330px;height:150px;transform:translate(-50%,-50%);
+    border-radius:50%;pointer-events:none;
+    background:radial-gradient(ellipse at center,#145c3e 0%,#0b3d2a 55%,transparent 72%);
+    border:1px solid #e3c07833;box-shadow:0 24px 44px #000c,inset 0 0 0 8px #00000033,inset 0 0 44px #000a}
+  .hero h1{position:relative;font-size:64px;letter-spacing:2px;line-height:1;margin:0}
+  .hero .heroWord{position:relative;font-family:Georgia,serif;font-size:25px;letter-spacing:11px;
+    color:#f3ead8;text-shadow:0 3px 14px #000;margin:2px 0 0 11px}
+  #login .heroFan{position:relative;height:118px;margin:8px 0 0;perspective:600px}
+  #login .heroCard{width:72px;height:100px;font-size:29px;border-radius:11px;margin:0 -13px;
+    animation:heroFloat 4.6s ease-in-out infinite}
+  #login .hc1{animation-delay:0s}#login .hc2{animation-delay:.35s}
+  #login .hc3{animation-delay:.7s}#login .hc4{animation-delay:1.05s}#login .hc5{animation-delay:1.4s}
+  @keyframes heroFloat{0%,100%{translate:0 0}50%{translate:0 -7px}}
+  .heroChips{position:relative;display:flex;justify-content:center;gap:7px;margin-top:2px}
+  .heroChips span{width:26px;height:26px;border-radius:50%;border:3px dashed #f3ead8;
+    background:radial-gradient(circle at 38% 32%,#e07880,#8c2b34 75%);box-shadow:0 5px 10px #000a}
+  .heroChips span:nth-child(2){background:radial-gradient(circle at 38% 32%,#f0d69a,#b98f3e 75%);border-color:#7d2430;translate:0 -4px}
+  .heroChips span:nth-child(3){background:radial-gradient(circle at 38% 32%,#5fd3ab,#145c3e 75%)}
+  .heroTag{position:relative;text-align:center;font-size:15px;opacity:.92;margin:8px 0 0}
+  #login .soundCorner{position:absolute;top:10px;right:10px;z-index:3;width:40px;height:40px;padding:0;border-radius:50%}
+  #nick{font-size:18px;padding:15px;border-radius:999px;text-align:center;
+    background:#0a120ecc;box-shadow:inset 0 2px 8px #000a}
+  #createBtn{width:100%;min-height:64px;font-size:22px;letter-spacing:.4px;
+    box-shadow:0 14px 30px #000c,0 0 26px #e3c07855,inset 0 1px 0 #fff8}
+  #profileBox{text-align:center;font-size:13px;opacity:.9}
+  #profileBox:empty{display:none}
+  .tablesHead h2{font-size:17px}
+  #tablesEmpty{text-align:center;opacity:.8;font-size:14px;padding:4px 0}
+  details.settings{background:#ffffff08;border:1px solid var(--glassLine);border-radius:18px;padding:4px 14px 12px}
+  details.settings summary{cursor:pointer;text-align:center;padding:11px 0 7px;font-size:15px;color:var(--gold);list-style:none}
+  details.settings summary::-webkit-details-marker{display:none}
+  details.settings .modes{gap:6px}
+  details.settings .mode{padding:10px 12px;font-size:14.5px}
+  details.settings .mode small{display:none}
+  .joinRow{display:flex;gap:8px}
+  .joinRow input{flex:1;min-width:0}
+  .joinRow button{flex:none;min-width:0;padding:12px 18px;font-size:16px}
+  @media (orientation:landscape) and (max-height:540px){
+    #login{max-width:640px}
+    .hero h1{font-size:44px}.hero .heroWord{font-size:18px;letter-spacing:8px}
+    #login .heroFan{height:82px;margin-top:2px}
+    #login .heroCard{width:52px;height:72px;font-size:21px;margin:0 -10px}
+    .heroGlow{width:270px;height:110px}
+    .heroTag{display:none}
+    #createBtn{min-height:54px;font-size:19px}
+  }
+  @media (prefers-reduced-motion:reduce){#login .heroCard{animation:none}}
+  #game.hidden{display:none!important}
 </style>
 </head>
 <body>
@@ -533,63 +588,63 @@
   <!-- Вход -->
   <div id="login" class="screen">
     <div class="chetki" aria-hidden="true"></div>
-    <h1>21 · ОЧКО</h1>
-    <div class="ornament" aria-hidden="true"></div>
-    <div class="heroFan" aria-hidden="true">
-      <span class="heroCard hc1">Т♠</span><span class="heroCard hc2 red">9♥</span>
-      <span class="heroCard hc3">К♣</span><span class="heroCard hc4 red">Д♦</span>
-      <span class="heroCard hc5">7♠</span>
+    <button class="iconbtn soundBtn soundCorner" title="Звук" aria-label="Звук">♪</button>
+    <div class="hero">
+      <div class="heroGlow" aria-hidden="true"></div>
+      <h1>21</h1>
+      <div class="heroWord">ОЧКО</div>
+      <div class="heroFan" aria-hidden="true">
+        <span class="heroCard hc1">Т♠</span><span class="heroCard hc2 red">9♥</span>
+        <span class="heroCard hc3">К♣</span><span class="heroCard hc4 red">Д♦</span>
+        <span class="heroCard hc5">7♠</span>
+      </div>
+      <div class="heroChips" aria-hidden="true"><span></span><span></span><span></span></div>
+      <p class="heroTag">Банк. Стук. Туз буби.</p>
     </div>
-    <p class="sub">Хата, общак и туз буби. Катка идёт — один с ботами или по сети с другом.</p>
-    <input id="nick" type="text" maxlength="20" placeholder="Твой ник (погоняло)">
+    <input id="nick" type="text" maxlength="20" placeholder="Твой ник">
+    <button class="act gold" id="createBtn">Сесть за катран</button>
     <div id="profileBox"></div>
-
-    <div style="display:flex;justify-content:flex-end"><button class="iconbtn soundBtn">♪</button></div>
     <div class="tablesHead">
-      <h2>Катки сейчас</h2>
+      <h2>Катраны сейчас</h2>
       <button class="iconbtn" id="refreshTables">Обновить</button>
     </div>
     <div id="tablesList"></div>
-    <div id="tablesEmpty" class="hidden">Сейчас катки нет — создай свой стол, катка пойдёт.</div>
-
-    <p class="sub">— или создай свой стол —</p>
-    <div class="modes" id="modes">
-      <button class="mode sel" data-mode="ace">Банкир — по тузу буби
-        <small>Открытая сдача по кругу: кому Т♦, тот Банкир. С ботами и по сети.</small></button>
-      <button class="mode" data-mode="ai">Один против ИИ-Банкира
-        <small>Ты соперник, Банкир считает отбой. Боты добивают стол.</small></button>
-      <button class="mode" data-mode="me">Я — Банкир
-        <small>Ты держишь банк, против тебя боты и/или друг по коду.</small></button>
+    <div id="tablesEmpty" class="hidden">Катранов пока нет — твой будет первым.</div>
+    <details class="settings">
+      <summary>⚙ Настройки катрана</summary>
+      <div class="modes" id="modes">
+        <button class="mode sel" data-mode="ace">Банкир — по тузу буби</button>
+        <button class="mode" data-mode="ai">Один против ИИ-Банкира</button>
+        <button class="mode" data-mode="me">Я — Банкир</button>
+      </div>
+      <div class="openRow" id="openModes" style="margin-top:8px">
+        <button class="mode sel" data-open="1">Открытый катран</button>
+        <button class="mode" data-open="0">С кодом — только свои</button>
+      </div>
+      <div class="setLabel" style="margin-top:10px">Выход Банкира</div>
+      <div class="chipRow" id="exitModes">
+        <button class="mode" data-exit="200">200 ₽</button>
+        <button class="mode sel" data-exit="500">500 ₽</button>
+        <button class="mode" data-exit="1000">1 000 ₽</button>
+      </div>
+      <div class="setLabel" style="margin-top:10px">Турнир</div>
+      <div class="chipRow" id="tournModes">
+        <button class="mode sel" data-tourn="0">Без турнира</button>
+        <button class="mode" data-tourn="15">15 мин</button>
+        <button class="mode" data-tourn="30">30 мин</button>
+        <button class="mode" data-tourn="60">60 мин</button>
+      </div>
+      <div class="botsRow" style="margin-top:10px">
+        <span>Ботов:</span>
+        <button class="chip" id="botsMinus">−</button>
+        <span id="botsCount">3</span>
+        <button class="chip" id="botsPlus">+</button>
+      </div>
+    </details>
+    <div class="joinRow">
+      <input id="joinCode" class="code" type="text" maxlength="6" placeholder="КОД ДРУГА">
+      <button class="act" id="joinBtn">Войти</button>
     </div>
-    <div class="openRow" id="openModes">
-      <button class="mode sel" data-open="1">Открытый стол
-        <small>Виден в списке, заходят без кода</small></button>
-      <button class="mode" data-open="0">С кодом — только свои
-        <small>В списке не показывается</small></button>
-    </div>
-    <div class="setLabel">Выход Банкира</div>
-    <div class="chipRow" id="exitModes">
-      <button class="mode" data-exit="200">200 ₽<small>минимум 20 · Стук 600</small></button>
-      <button class="mode sel" data-exit="500">500 ₽<small>минимум 50 · Стук 1 500</small></button>
-      <button class="mode" data-exit="1000">1 000 ₽<small>минимум 100 · Стук 3 000</small></button>
-    </div>
-    <div class="setLabel">Турнир вечера</div>
-    <div class="chipRow" id="tournModes">
-      <button class="mode sel" data-tourn="0">Без турнира<small>играем сколько хотим</small></button>
-      <button class="mode" data-tourn="15">15 мин</button>
-      <button class="mode" data-tourn="30">30 мин</button>
-      <button class="mode" data-tourn="60">60 мин</button>
-    </div>
-    <div class="botsRow">
-      <span>Ботов за столом:</span>
-      <button class="chip" id="botsMinus">−</button>
-      <span id="botsCount">3</span>
-      <button class="chip" id="botsPlus">+</button>
-    </div>
-    <button class="act gold" id="createBtn">Сесть за катку</button>
-    <p class="sub">— или войти по коду друга —</p>
-    <input id="joinCode" class="code" type="text" maxlength="6" placeholder="КОД">
-    <button class="act" id="joinBtn">Войти по коду</button>
     <div id="err"></div>
   </div>
 
@@ -600,7 +655,7 @@
     <p class="sub" id="lobbyCodeHint">Код комнаты — отправь другу:</p>
     <div id="roomCode"></div>
     <ul id="playerList"></ul>
-    <button class="act gold hidden" id="startBtn">Начать катку</button>
+    <button class="act gold hidden" id="startBtn">Начать игру</button>
     <button class="act" id="lobbyLeaveBtn">← Выйти в меню</button>
     <p class="sub" id="lobbyHint"></p>
   </div>
@@ -670,7 +725,7 @@
         <button data-emote="💀">💀</button>
         <button data-emote="Банкуй!">Банкуй!</button>
         <button data-emote="Красиво!">Красиво!</button>
-        <button data-emote="Ещё катку!">Ещё катку!</button>
+        <button data-emote="Ещё круг!">Ещё круг!</button>
         <button data-emote="В банке…">В банке…</button>
         <button data-emote="Иду на…">Иду на…</button>
         <button data-emote="На сколько бьёшь?">На сколько бьёшь?</button>
@@ -684,7 +739,7 @@
   <div id="profileDrawer"></div>
   <div id="questBox"></div>
   <div class="drawerBtns">
-    <button id="shareBtn">📤 Поделиться каткой</button>
+    <button id="shareBtn">📤 Поделиться игрой</button>
     <button id="fairBtn">🔍 Проверить колоду</button>
   </div>
   <div id="fairBox"></div>
@@ -759,8 +814,8 @@ function renderProfile() {
 async function shareKatka() {
   const link = location.origin + location.pathname;
   const text = state
-    ? '«21 — Очко»: катка идёт, банк ' + fmt(state.bank) + ' ₽, код стола ' + state.code + '. Садись: ' + link
-    : '«21 — Очко» — катка с ботами и по сети: ' + link;
+    ? '«21 — Очко»: игра идёт, банк ' + fmt(state.bank) + ' ₽, код стола ' + state.code + '. Садись: ' + link
+    : '«21 — Очко» — игра с ботами и по сети: ' + link;
   try {
     if (tg && tg.openTelegramLink) {
       tg.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(link) +
@@ -771,7 +826,7 @@ async function shareKatka() {
 }
 async function verifyFair() {
   const box = $('fairBox');
-  if (!state) { box.textContent = 'Сначала сядь за стол.'; return; }
+  if (!state) { box.textContent = 'Сначала сядь за катран.'; return; }
   let html = '';
   if (state.fair) html += 'Круг ' + state.fair.round + ': колода запечатана до раздачи, хэш <b>' +
     esc(state.fair.hash) + '</b>.<br>';
@@ -840,30 +895,191 @@ document.querySelectorAll('.soundBtn').forEach(b => b.onclick = () => {
 syncSoundBtn();
 document.addEventListener('pointerdown', () => { if (soundOn) try { ac(); } catch (e) {} }, { once: true });
 
-/* ---------- фоновая музыка в меню: Бетховен, «Лунная соната», 1 часть ----------
-   Запись Paul Pitman для Musopen, общественное достояние (public domain),
-   источник: Wikimedia Commons. Файл music.mp3 рядом с игрой. */
-const bgMusic = new Audio('music.mp3');
-bgMusic.addEventListener('error', () => { // если mp3 нет рядом — тот же файл с Wikimedia Commons
-  if (!bgMusic.dataset.fallback) {
-    bgMusic.dataset.fallback = '1';
-    bgMusic.src = 'https://upload.wikimedia.org/wikipedia/commons/transcoded/4/48/' +
-      'Ludwig_van_Beethoven_-_sonata_no._14_in_c_sharp_minor_%27moonlight%27%2C_op._27_no._2_-_i._adagio_sostenuto.ogg/' +
-      'Ludwig_van_Beethoven_-_sonata_no._14_in_c_sharp_minor_%27moonlight%27%2C_op._27_no._2_-_i._adagio_sostenuto.ogg.mp3';
-    maybeStartMusic();
-  }
-}, true);
-bgMusic.loop = true;
-bgMusic.preload = 'auto';
-bgMusic.volume = 0.55;
+/* ---------- фоновая музыка в меню: «Мурка» ----------
+   Народная городская песня, композитор достоверно неизвестен.
+   Собственная инструментальная аранжировка без слов и чужих записей:
+   гармошка ведёт мелодию куплета и припева, гитара — перебор щипковой
+   струной (Karplus-Strong), бас и тихая щётка, комнатный реверб. */
 function inMenu() {
   return !$('login').classList.contains('hidden') || !$('lobby').classList.contains('hidden');
 }
+const MURKA = (() => {
+  const BEAT = 60 / 96;                 // темп спокойный, не марш
+  const mf = m => 440 * Math.pow(2, (m - 69) / 12);
+  // аккорды: бас + струны перебора (MIDI)
+  const CH = {
+    Am: { bass: 45, arp: [57, 60, 64, 69, 64, 60] },
+    Dm: { bass: 50, arp: [57, 62, 65, 69, 65, 62] },
+    E:  { bass: 40, arp: [56, 59, 64, 68, 64, 59] },
+    F:  { bass: 41, arp: [57, 60, 65, 69, 65, 60] },
+    A7: { bass: 45, arp: [55, 61, 64, 69, 64, 61] },
+  };
+  // 16 тактов: куплет (8) + припев (8). Мелодия: [MIDI, длительность в долях]
+  const BARS = [
+    ['Am', [[64,.5],[69,.5],[72,1],[71,.5],[69,.5],[68,1]]],
+    ['E',  [[71,.5],[69,1.5],[76,1],[74,.5],[72,.5]]],
+    ['Am', [[76,.5],[74,.5],[72,1],[72,.5],[74,.5],[72,1]]],
+    ['Dm', [[71,.5],[69,1.5],[69,.5],[69,.5],[69,1]]],
+    ['Am', [[64,.5],[69,.5],[72,1],[71,.5],[69,.5],[68,1]]],
+    ['E',  [[71,.5],[69,1.5],[76,1],[74,.5],[72,.5]]],
+    ['Dm', [[74,.5],[72,.5],[71,1],[68,.5],[71,.5],[69,1]]],
+    ['E',  [[68,2],[64,2]]],
+    ['Am', [[72,.5],[71,.5],[69,1],[68,.5],[71,.5],[69,1]]],   // припев
+    ['Dm', [[69,.5],[67,.5],[65,1],[64,.5],[67,.5],[65,1]]],
+    ['E',  [[64,1],[64,.5],[67,.5],[65,1],[64,1]]],
+    ['Am', [[62,.5],[60,.5],[59,1],[69,2]]],
+    ['Dm', [[72,.5],[71,.5],[69,1],[68,.5],[71,.5],[69,1]]],
+    ['Am', [[69,.5],[67,.5],[65,1],[64,.5],[67,.5],[65,1]]],
+    ['E',  [[64,.5],[62,.5],[60,1],[59,.5],[68,.5],[69,1]]],
+    ['Am', [[69,3],[64,1]]],
+  ];
+  const LOOP = BARS.length * 4; // долей в петле
+  let ctx = null, master = null, timer = null, nextBeat = 0, nextTime = 0;
+  const ksCache = new Map();
+
+  function buildGraph(c) {
+    const comp = c.createDynamicsCompressor();
+    comp.threshold.value = -18; comp.ratio.value = 4;
+    comp.connect(c.destination);
+    master = c.createGain(); master.gain.value = 0.9; master.connect(comp);
+    // комнатный реверб: сгенерированный импульс с затуханием
+    const len = Math.floor(c.sampleRate * 1.8);
+    const imp = c.createBuffer(2, len, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = imp.getChannelData(ch);
+      for (let i = 0; i < len; i++)
+        d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6);
+    }
+    const verb = c.createConvolver(); verb.buffer = imp;
+    const wet = c.createGain(); wet.gain.value = 0.22;
+    master.connect(verb); verb.connect(wet); wet.connect(comp);
+  }
+  // щипковая струна Karplus-Strong, посчитанная в буфер
+  function ksBuffer(freq, bright) {
+    const key = Math.round(freq) + ':' + bright;
+    if (ksCache.has(key)) return ksCache.get(key);
+    const sr = ctx.sampleRate, dur = 2.2, n = Math.floor(sr * dur);
+    const buf = ctx.createBuffer(1, n, sr), out = buf.getChannelData(0);
+    const period = Math.max(2, Math.round(sr / freq));
+    const ring = new Float32Array(period);
+    let prev = 0;
+    for (let i = 0; i < period; i++) {           // возбуждение: шум через ФНЧ
+      const w = Math.random() * 2 - 1;
+      prev = prev + bright * (w - prev); ring[i] = prev;
+    }
+    let idx = 0;
+    for (let i = 0; i < n; i++) {
+      const cur = ring[idx], nxt = ring[(idx + 1) % period];
+      const v = 0.996 * 0.5 * (cur + nxt);       // потери струны
+      ring[idx] = v; out[i] = cur; idx = (idx + 1) % period;
+    }
+    ksCache.set(key, buf);
+    return buf;
+  }
+  function pluck(midi, t, gain, bright) {
+    const src = ctx.createBufferSource();
+    src.buffer = ksBuffer(mf(midi), bright || 0.55);
+    const g = ctx.createGain(); g.gain.value = gain;
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 3800;
+    src.connect(f); f.connect(g); g.connect(master);
+    src.start(t);
+  }
+  function bassNote(midi, t, dur) {
+    pluck(midi, t, 0.30, 0.32);
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.value = mf(midi);
+    g.gain.setValueAtTime(0.10, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
+  }
+  // гармошка: два расстроенных язычка через фильтр, вибрато с задержкой
+  function reed(midi, t, dur, gain) {
+    const f0 = mf(midi);
+    const g = ctx.createGain();
+    const atk = Math.min(0.06, dur * 0.25), rel = Math.min(0.12, dur * 0.35);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(gain, t + atk);
+    g.gain.setValueAtTime(gain * 0.92, Math.max(t + atk, t + dur - rel));
+    g.gain.linearRampToValueAtTime(0, t + dur);
+    const flt = ctx.createBiquadFilter();
+    flt.type = 'lowpass'; flt.Q.value = 0.7;
+    flt.frequency.setValueAtTime(f0 * 3.2, t);
+    flt.frequency.exponentialRampToValueAtTime(f0 * 2.1, t + dur);
+    flt.connect(g); g.connect(master);
+    [-4, 3].forEach(cents => {
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth'; o.frequency.value = f0; o.detune.value = cents;
+      const vib = ctx.createOscillator(), vg = ctx.createGain();
+      vib.frequency.value = 5.2; vg.gain.setValueAtTime(0, t);
+      vg.gain.linearRampToValueAtTime(f0 * 0.006, t + Math.min(0.35, dur));
+      vib.connect(vg); vg.connect(o.frequency);
+      o.connect(flt); o.start(t); o.stop(t + dur + 0.05);
+      vib.start(t); vib.stop(t + dur + 0.05);
+    });
+    const sub = ctx.createOscillator(), sg = ctx.createGain();
+    sub.type = 'triangle'; sub.frequency.value = f0 / 2; sg.gain.value = 0.35;
+    sub.connect(sg); sg.connect(flt); sub.start(t); sub.stop(t + dur + 0.05);
+  }
+  function brush(t, gain) {
+    const len = Math.floor(ctx.sampleRate * 0.07);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 5200;
+    const g = ctx.createGain(); g.gain.value = gain;
+    src.connect(f); f.connect(g); g.connect(master); src.start(t);
+  }
+  function scheduleBeat(beat, t) {
+    const bar = Math.floor(beat / 4) % BARS.length, pos = beat % 4;
+    const [chName, melody] = BARS[bar], ch = CH[chName];
+    if (pos === 0) { // бас на раз, квинта на три — как в кабаке
+      bassNote(ch.bass, t, BEAT * 1.8);
+      bassNote(ch.bass + 7, t + BEAT * 2, BEAT * 1.6);
+      // мелодия такта
+      let mt = t;
+      melody.forEach(([m, d], i) => {
+        const accent = i === 0 ? 1 : 0.88;
+        reed(m, mt + 0.012, d * BEAT * 0.96, 0.085 * accent);
+        mt += d * BEAT;
+      });
+    }
+    // гитарный перебор восьмыми: бас-струна уже звучит, дальше вверх-вниз
+    for (let e = 0; e < 2; e++) {
+      const step = pos * 2 + e;
+      const note = ch.arp[step % ch.arp.length];
+      const human = (Math.random() - 0.5) * 0.008;
+      pluck(note, t + e * BEAT / 2 + human, step % 2 ? 0.10 : 0.13, 0.5);
+    }
+    if (pos === 1 || pos === 3) brush(t, 0.016);
+  }
+  function tick() {
+    while (nextTime < ctx.currentTime + 0.4) {
+      scheduleBeat(nextBeat, nextTime);
+      nextBeat = (nextBeat + 1) % LOOP;
+      nextTime += BEAT;
+    }
+  }
+  return {
+    start() {
+      if (timer) return;
+      ctx = ac();
+      if (!master) buildGraph(ctx);
+      nextBeat = 0; nextTime = ctx.currentTime + 0.08;
+      tick();
+      timer = setInterval(tick, 110);
+    },
+    stop() {
+      if (timer) { clearInterval(timer); timer = null; }
+      // уже запланированные ноты (≤0.4 с) доиграют и затихнут сами
+    },
+    playing: () => !!timer,
+  };
+})();
 function maybeStartMusic() {
   if (!soundOn || !inMenu()) return;
-  bgMusic.play().catch(() => {}); // до первого касания браузер не даст — запустится по жесту
+  try { MURKA.start(); } catch (e) {} // до первого касания контекст спит — запустится по жесту
 }
-function stopMusic() { bgMusic.pause(); }
+function stopMusic() { MURKA.stop(); }
 document.addEventListener('pointerdown', () => setTimeout(maybeStartMusic, 60));
 
 /* ---------- выбор режима и ботов ---------- */
@@ -928,7 +1144,7 @@ $('joinBtn').onclick = () => connect(() => {
   send({ type: 'join', nick: myNick(), code, token: saved && saved.code === code ? saved.token : undefined });
 });
 function leaveToMenu() {
-  if (!confirm('Выйти из-за стола?')) return;
+  if (!confirm('Выйти из-за катрана?')) return;
   stopMusic();
   localStorage.removeItem('ochko-room'); // токен сброшен — обратно не затянет
   send({ type: 'leave' });
@@ -1013,7 +1229,7 @@ function renderTables(list) {
       '<div class="tPlayers">' + players + '</div>';
     const btn = document.createElement('button');
     btn.className = 'act gold';
-    btn.textContent = r.isFull ? 'Стол полон' : 'Сесть за стол';
+    btn.textContent = r.isFull ? 'Катран полон' : 'Сесть за катран';
     btn.disabled = r.isFull;
     btn.onclick = () => {
       sndChip();
@@ -1271,8 +1487,8 @@ function render(prev) {
     $('login').classList.add('hidden'); $('game').classList.add('hidden'); $('lobby').classList.remove('hidden');
     $('roomCode').textContent = s.code;
     $('lobbyCodeHint').textContent = s.open
-      ? 'Открытый стол — виден в списке на входе. Код, если нужен:'
-      : 'Закрытый стол — в списке не показывается. Отправь код своим:';
+      ? 'Катран открыт — виден в списке на входе. Код, если нужен:'
+      : 'Закрытый катран — в списке не показывается. Отправь код своим:';
     $('playerList').innerHTML = s.players.map(p =>
       '<li><span class="lobbyAvatar">' + avatarHTML(p) + '</span>' +
       (p.role === 'banker' ? '👑 БАНКИР ' : '') + esc(p.nick) + (p.bot ? ' · бот' : p.ai ? ' · ИИ' : '') +
@@ -1342,7 +1558,7 @@ function render(prev) {
       '<th class="num">Серия</th><th>Лига стола</th></tr>' + rows + '</table>' +
       '<div style="font-size:12.5px;opacity:.8;margin-top:6px">Лига стола/вечера: очки за победы, дневной кап 100. Ранги: Бандероль → Шиши → Казна → Васьки → Девки → Очко.</div>';
   }
-  $('drawerCode').textContent = s.open ? '' : 'Закрытый стол · код для своих: ' + s.code;
+  $('drawerCode').textContent = s.open ? '' : 'Закрытый катран · код для своих: ' + s.code;
   const activeP = s.players.find(p => p.isTurn || p.isBankerTurn);
   const bankerP = s.players.find(p => p.role === 'banker');
   const curP = s.players.find(p => p.id === s.currentId);
@@ -1362,8 +1578,8 @@ function render(prev) {
   $('bankStukLabel').textContent = 'Стук ' + fmt(stukSum);
   $('bankHint').innerHTML = s.phase === 'ace'
     ? 'выход Банкира <b>' + fmt(exitSum) + ' ₽</b> · Стук на <b>' + fmt(stukSum) + ' ₽</b>'
-    : s.stuk ? 'главная катка за весь банк — Банкир отбивается до последней руки'
-    : s.stukPending ? '<b>банк достиг ' + fmt(stukSum) + ' ₽ — Стук со следующей катки!</b>'
+    : s.stuk ? 'главный круг за весь банк — Банкир отбивается до последней руки'
+    : s.stukPending ? '<b>банк достиг ' + fmt(stukSum) + ' ₽ — Стук со следующего круга!</b>'
     : toStuk <= 300 ? 'выход <b>' + fmt(exitSum) + ' ₽</b> · Стук на <b>' + fmt(stukSum) +
         ' ₽</b> · <b>до Стука всего ' + fmt(toStuk) + ' ₽!</b>'
     : 'выход Банкира <b>' + fmt(exitSum) + ' ₽</b> · Стук на <b>' + fmt(stukSum) + ' ₽</b>' +
@@ -1378,7 +1594,7 @@ function render(prev) {
       : s.stuk ? 'СТУК!' : 'Банк ' + fmt(s.bank) + ' ₽';
     $('centerSmall').innerHTML = s.phase === 'ace' ? 'сдача на Банкира'
       : (s.stuk ? 'банк ' + fmt(s.bank) + ' ₽ · ' : '') +
-        'катка идёт · круг ' + s.round +
+        'игра идёт · круг ' + s.round +
         (s.currentBet ? ' · ставка ' + fmt(s.currentBet) + ' ₽' : '');
   }
   $('statusLine').textContent =

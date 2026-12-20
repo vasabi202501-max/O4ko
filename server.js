@@ -481,7 +481,7 @@ function newRound(room) {
   room.currentBet = 0;
   room.phase = 'bet';
   const cur = currentOpponent(room);
-  log(room, (room.stuk ? '«Стук»! Решающая катка за весь банк. ' : `Новая катка — круг ${room.round}. `) +
+  log(room, (room.stuk ? '«Стук»! Решающий круг за весь банк. ' : `Новый круг — ${room.round}. `) +
     `Банк: ${money(room.bank)}. Ход: ${cur.nick} (1-я рука) — смотрит свою карту и ставит.`);
 }
 
@@ -586,7 +586,7 @@ function advance(room) {
     room.stuk = true;
     room.stats.stukCount += 1;
     room.stats.biggestBank = Math.max(room.stats.biggestBank, room.bank);
-    log(room, `Банк достиг ${money(room.bank)} («Стук» на ${money(stukOf(room))}) — «Стук»! Главная решающая катка за весь банк.`, 'stuk');
+    log(room, `Банк достиг ${money(room.bank)} («Стук» на ${money(stukOf(room))}) — «Стук»! Главный решающий круг за весь банк.`, 'stuk');
     cycleSummary(room, '«Стук» объявлен!');
     const botAtTable = room.players.find(p => p.bot);
     if (botAtTable) botPhrase(room, botAtTable, 'stuk', 0.85);
@@ -1204,7 +1204,7 @@ wss.on('connection', ws => {
         }
         case 'emote': {
           if (!room || !me) return;
-          const allowed = ['😏', '🔥', '💀', 'Банкуй!', 'Красиво!', 'Ещё катку!', 'В банке…', 'Иду на…', 'На сколько бьёшь?'];
+          const allowed = ['😏', '🔥', '💀', 'Банкуй!', 'Красиво!', 'Ещё круг!', 'В банке…', 'Иду на…', 'На сколько бьёшь?'];
           const text = String(msg.text || '');
           if (!allowed.includes(text)) return sendError(ws, 'Такая эмоция недоступна.');
           const now = Date.now();
