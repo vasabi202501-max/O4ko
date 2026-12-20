@@ -276,7 +276,7 @@ function shoutFor(hand, role, tag) {
   if (role === 'banker' && tag === 'beton') return 'Бетон! Двадцать — банкирское очко!';
   if (role === 'banker' && tag === 'kazna') return 'У меня казна, я больше не могу';
   if (t > 21 && hand[hand.length - 1].r === 'Т') {
-    return t - 11 === 11 ? 'К одиннадцати — туз… перебор!' : 'Туз подвёл… перебор!';
+    return t - 11 === 11 ? 'Не очко обычно губит, а к одиннадцати туз' : 'Туз подвёл… перебор!';
   }
   if (t !== 21) return null;
   const combo = {
