@@ -44,13 +44,39 @@ const PROFILE_UPSERT_SQL = `INSERT INTO profiles (tg_id, nick, username, balance
   ON CONFLICT (tg_id) DO UPDATE SET nick = EXCLUDED.nick, username = EXCLUDED.username,
     balance = EXCLUDED.balance, stats = EXCLUDED.stats, updated_at = EXCLUDED.updated_at`;
 const emptyStats = () => ({ duels: 0, wins: 0, losses: 0, net: 0, bankerDuels: 0,
-  bankerWins: 0, playerDuels: 0, playerWins: 0, stukWins: 0 });
+  bankerWins: 0, playerDuels: 0, playerWins: 0, stukWins: 0,
+  goldenWins: 0, allIns: 0, bestWin: 0, leaguePoints: 0,
+  friends: [], history: [], achievements: {},
+  collection: { back: 'carved', felt: 'green' },
+  weekly: { key: '', net: 0, duels: 0, wins: 0 } });
+/* старые профили (файл/Neon) дополняем новыми полями без миграции схемы:
+   всё социальное живёт внутри stats JSONB */
+function normalizeProfile(prof) {
+  if (!prof) return prof;
+  prof.stats = Object.assign(emptyStats(), prof.stats || {});
+  const st = prof.stats;
+  if (!Array.isArray(st.friends)) st.friends = [];
+  if (!Array.isArray(st.history)) st.history = [];
+  if (!st.achievements || typeof st.achievements !== 'object') st.achievements = {};
+  st.collection = Object.assign({ back: 'carved', felt: 'green' }, st.collection || {});
+  st.weekly = Object.assign({ key: '', net: 0, duels: 0, wins: 0 }, st.weekly || {});
+  return prof;
+}
+for (const prof of Object.values(profiles)) normalizeProfile(prof);
+const weekKeyOf = (d = new Date()) => {
+  const x = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const day = (x.getUTCDay() + 6) % 7; x.setUTCDate(x.getUTCDate() - day + 3);
+  const firstThu = new Date(Date.UTC(x.getUTCFullYear(), 0, 4));
+  const fday = (firstThu.getUTCDay() + 6) % 7; firstThu.setUTCDate(firstThu.getUTCDate() - fday + 3);
+  const week = 1 + Math.round((x - firstThu) / (7 * 864e5));
+  return x.getUTCFullYear() + '-W' + String(week).padStart(2, '0');
+};
 function profileFromRow(row) {
-  return {
+  return normalizeProfile({
     tgId: String(row.tg_id), nick: row.nick || 'Игрок', username: row.username || '',
     balance: Number(row.balance), stats: Object.assign(emptyStats(), row.stats || {}),
     createdAt: Number(row.created_at) || Date.now(), updatedAt: Number(row.updated_at) || Date.now(),
-  };
+  });
 }
 async function ensureProfileTable(pool) { await pool.query(PROFILE_TABLE_SQL); }
 async function loadProfilesFromDb(pool) {
@@ -195,7 +221,7 @@ function verifyTelegramLogin(data, botToken) {
    же объект profiles[tgId] — баланс, ник и статистика общие везде */
 function profileFromTelegramUser(user, verified) {
   const tgId = String(user.id);
-  let prof = profiles[tgId];
+  let prof = normalizeProfile(profiles[tgId]);
   if (!prof) {
     const fullName = [user.first_name, user.last_name].filter(Boolean).join(' ').trim();
     prof = profiles[tgId] = {
@@ -232,6 +258,9 @@ function resolveProfile(msg) {
 }
 const publicProfile = (prof, verified) => prof ? {
   tgId: prof.tgId, nick: prof.nick, balance: prof.balance, stats: prof.stats,
+  collection: normalizeProfile(prof).stats.collection,
+  leaguePoints: prof.stats.leaguePoints || 0,
+  leagueRank: leagueRank(prof.stats.leaguePoints || 0),
   verified: !!verified,
 } : null;
 function syncProfile(player) {
@@ -241,6 +270,165 @@ function syncProfile(player) {
     prof.balance = player.balance; prof.nick = player.nick; prof.updatedAt = Date.now();
     saveProfiles();
   }
+}
+
+/* ---------- социальное: друзья, достижения, история, рейтинг, коллекция ----------
+   Оболочка вокруг игры: правила и математику стола не трогает. Коллекция —
+   только косметика, преимущества не даёт. В рейтинге только живые профили
+   Telegram, боты туда не попадают. */
+const ACHIEVEMENTS = [
+  { id: 'first_duel', icon: '🃏', title: 'Первая дуэль', text: 'Сыграть первую дуэль', test: st => st.duels >= 1 },
+  { id: 'first_win', icon: '🏆', title: 'Первая победа', text: 'Выиграть первую дуэль', test: st => st.wins >= 1 },
+  { id: 'wins10', icon: '🔥', title: 'Десятка побед', text: 'Выиграть 10 дуэлей', test: st => st.wins >= 10 },
+  { id: 'golden', icon: '✨', title: 'Золотое очко', text: 'Выиграть двумя тузами', test: st => (st.goldenWins || 0) >= 1 },
+  { id: 'allin', icon: '💀', title: 'Весь банк', text: 'Поставить ва-банк и выиграть', test: st => (st.allIns || 0) >= 1 },
+  { id: 'stuk', icon: '👑', title: 'Стук взят', text: 'Выиграть дуэль на «Стуке»', test: st => st.stukWins >= 1 },
+  { id: 'banker10', icon: '🎩', title: 'Свой Банкир', text: 'Сыграть Банкиром 10 дуэлей', test: st => st.bankerDuels >= 10 },
+  { id: 'duels50', icon: '♠', title: 'Свой в хате', text: 'Сыграть 50 дуэлей', test: st => st.duels >= 50 },
+  { id: 'friend', icon: '🤝', title: 'Свои люди', text: 'Добавить первого друга', test: st => (st.friends || []).length >= 1 },
+  { id: 'rich', icon: '💰', title: 'При деньгах', text: 'Баланс 5 000 ₽ и выше', test: (st, prof) => prof.balance >= 5000 },
+];
+function refreshAchievements(prof) {
+  normalizeProfile(prof);
+  const fresh = [];
+  for (const a of ACHIEVEMENTS) {
+    if (!prof.stats.achievements[a.id] && a.test(prof.stats, prof)) {
+      prof.stats.achievements[a.id] = Date.now(); fresh.push(a.id);
+    }
+  }
+  return fresh;
+}
+const COLLECTION = {
+  backs: [
+    { id: 'carved', title: 'Резная бордовая', hint: 'стоит сейчас', unlocked: () => true },
+    { id: 'rose', title: 'Роза Ветров', hint: 'тюремная классика · 10 дуэлей', unlocked: st => st.duels >= 10 },
+    { id: 'ivory', title: 'Слоновая кость', hint: 'ранг «Казна» лиги', unlocked: st => (st.leaguePoints || 0) >= 80 },
+  ],
+  felts: [
+    { id: 'green', title: 'Зелёное', hint: 'стоит сейчас', unlocked: () => true },
+    { id: 'burgundy', title: 'Бордовое', hint: '10 побед', unlocked: st => st.wins >= 10 },
+    { id: 'neon', title: 'Голубой неон', hint: '«Стук» взять', unlocked: st => st.stukWins >= 1 },
+  ],
+};
+function collectionState(prof) {
+  normalizeProfile(prof);
+  const st = prof.stats;
+  const pack = list => list.map(x => ({ id: x.id, title: x.title, hint: x.hint,
+    unlocked: !!x.unlocked(st, prof) }));
+  return { selected: { ...st.collection }, backs: pack(COLLECTION.backs), felts: pack(COLLECTION.felts) };
+}
+const onlineSockets = new Map(); // tgId -> Set<ws>: кто сейчас на связи
+function registerSocket(ws, prof) {
+  if (!ws || !prof) return;
+  ws._tgId = String(prof.tgId);
+  if (!onlineSockets.has(ws._tgId)) onlineSockets.set(ws._tgId, new Set());
+  onlineSockets.get(ws._tgId).add(ws);
+}
+function unregisterSocket(ws) {
+  if (!ws || !ws._tgId) return;
+  const set = onlineSockets.get(ws._tgId);
+  if (set) { set.delete(ws); if (!set.size) onlineSockets.delete(ws._tgId); }
+}
+function onlineInfo(tgId) {
+  for (const room of rooms.values()) {
+    const p = room.players.find(x => x.tgId && String(x.tgId) === String(tgId) && x.connected);
+    if (p) return { online: true, roomCode: room.code, bank: room.bank,
+      phase: room.phase, seatsFree: Math.max(0, MAX_PLAYERS - room.players.length) };
+  }
+  const set = onlineSockets.get(String(tgId));
+  return { online: !!(set && [...set].some(w => w.readyState === 1)), roomCode: null };
+}
+function leaderboard(period, meId) {
+  const wk = weekKeyOf();
+  const rows = Object.values(profiles).map(prof => {
+    normalizeProfile(prof);
+    const st = prof.stats;
+    const w = st.weekly && st.weekly.key === wk ? st.weekly : { net: 0, duels: 0, wins: 0 };
+    const src = period === 'week' ? w : st;
+    return { tgId: String(prof.tgId), nick: prof.nick, username: prof.username || '',
+      net: src.net || 0, duels: src.duels || 0, wins: src.wins || 0,
+      balance: prof.balance, leaguePoints: st.leaguePoints || 0,
+      leagueRank: leagueRank(st.leaguePoints || 0), me: String(prof.tgId) === String(meId) };
+  }).filter(r => r.duels > 0)
+    .sort((a, b) => b.net - a.net || b.wins - a.wins || b.duels - a.duels);
+  rows.forEach((r, i) => { r.place = i + 1; });
+  return { period, rows: rows.slice(0, 50), me: rows.find(r => r.me) || null, total: rows.length };
+}
+function socialData(prof) {
+  normalizeProfile(prof); refreshAchievements(prof);
+  const st = prof.stats;
+  const friends = (st.friends || []).map(id => profiles[String(id)]).filter(Boolean)
+    .map(fp => { normalizeProfile(fp); const on = onlineInfo(fp.tgId);
+      return { tgId: String(fp.tgId), nick: fp.nick, username: fp.username || '',
+        balance: fp.balance, net: fp.stats.net || 0, duels: fp.stats.duels || 0,
+        wins: fp.stats.wins || 0, updatedAt: fp.updatedAt || 0, ...on }; })
+    .sort((a, b) => (b.online - a.online) || (b.updatedAt - a.updatedAt));
+  const rankPts = st.leaguePoints || 0;
+  const nextRank = LEAGUE_RANKS.find(([min]) => min > rankPts);
+  return {
+    type: 'social',
+    me: { tgId: String(prof.tgId), nick: prof.nick, username: prof.username || '',
+      balance: prof.balance, createdAt: prof.createdAt,
+      stats: { duels: st.duels, wins: st.wins, losses: st.losses, net: st.net,
+        bankerDuels: st.bankerDuels, bankerWins: st.bankerWins,
+        playerDuels: st.playerDuels, playerWins: st.playerWins,
+        stukWins: st.stukWins, goldenWins: st.goldenWins || 0,
+        allIns: st.allIns || 0, bestWin: st.bestWin || 0 },
+      leaguePoints: rankPts, leagueRank: leagueRank(rankPts),
+      nextRank: nextRank ? { name: nextRank[1], points: nextRank[0] } : null },
+    friends,
+    achievements: ACHIEVEMENTS.map(a => ({ id: a.id, icon: a.icon, title: a.title,
+      text: a.text, unlockedAt: st.achievements[a.id] || null })),
+    history: (st.history || []).slice(0, 60),
+    leaderboardWeek: leaderboard('week', prof.tgId),
+    leaderboardAll: leaderboard('all', prof.tgId),
+    collection: collectionState(prof),
+  };
+}
+function addMutualFriends(a, b) {
+  if (!a || !b || String(a.tgId) === String(b.tgId)) return;
+  normalizeProfile(a); normalizeProfile(b);
+  if (!a.stats.friends.includes(String(b.tgId))) a.stats.friends.push(String(b.tgId));
+  if (!b.stats.friends.includes(String(a.tgId))) b.stats.friends.push(String(a.tgId));
+  refreshAchievements(a); refreshAchievements(b);
+}
+function findProfileByQuery(query) {
+  const q = String(query || '').trim().replace(/^@/, '').toLowerCase();
+  if (!q) return null;
+  const all = Object.values(profiles);
+  return all.find(p => String(p.tgId) === q) ||
+    all.find(p => (p.username || '').toLowerCase() === q) ||
+    all.find(p => (p.nick || '').toLowerCase() === q) || null;
+}
+/* запись дуэли в профиль: история, неделя, лига, достижения.
+   Базовую статистику уже посчитал statDuel — здесь только оболочка. */
+function recordProfileDuel(room, opp, banker, result, bet, tag, oppTotal, bankerTotal, bankBefore) {
+  const entries = [
+    { p: opp, isWin: result === 'opp', role: 'opponent', foe: banker, myTotal: oppTotal, foeTotal: bankerTotal },
+    { p: banker, isWin: result === 'banker', role: 'banker', foe: opp, myTotal: bankerTotal, foeTotal: oppTotal },
+  ];
+  for (const e of entries) {
+    if (!e.p.profile) continue;
+    const prof = normalizeProfile(e.p.profile), st = prof.stats;
+    const wk = weekKeyOf();
+    if (!st.weekly || st.weekly.key !== wk) st.weekly = { key: wk, net: 0, duels: 0, wins: 0 };
+    st.weekly.duels += 1; st.weekly.net += e.isWin ? bet : -bet;
+    if (e.isWin) {
+      st.weekly.wins += 1;
+      st.bestWin = Math.max(st.bestWin || 0, bet);
+      st.leaguePoints = (st.leaguePoints || 0) + 10 + Math.floor(bet / minBetOf(room));
+      if (tag === 'golden' && e.role === 'opponent') st.goldenWins = (st.goldenWins || 0) + 1;
+      if (e.role === 'opponent' && bankBefore > 0 && bet >= bankBefore) st.allIns = (st.allIns || 0) + 1;
+    }
+    st.history.unshift({ at: Date.now(), code: room.code, role: e.role,
+      foeNick: e.foe.nick, bankerNick: banker.nick, result: e.isWin ? 'win' : 'loss',
+      bet, net: e.isWin ? bet : -bet, myTotal: e.myTotal, foeTotal: e.foeTotal,
+      tag: tag || '', stuk: !!room.stuk, round: room.round });
+    if (st.history.length > 100) st.history.length = 100;
+    refreshAchievements(prof);
+    prof.updatedAt = Date.now();
+  }
+  saveProfiles();
 }
 
 const SUITS = ['♠', '♥', '♦', '♣'];
@@ -413,9 +601,12 @@ function newRoom(creatorNick, aiBanker, testDeck, bots, bankerMode, open, settin
     ? Number(settings.tournamentMinutes) : 0;
   const testTournamentSec = ALLOW_TEST_DECK && settings && Number(settings.tournamentSec) > 0
     ? Math.min(3600, Number(settings.tournamentSec)) : 0;
+  // лимит хода: 15 секунд любому игроку (правило владельца); в тестах ужимается
+  const turnMs = ALLOW_TEST_DECK && settings && Number(settings.turnMs) > 0
+    ? Math.max(50, Math.min(60000, Number(settings.turnMs))) : 15000;
   const room = {
     code: makeCode(),
-    settings: { exit, tournamentMinutes },
+    settings: { exit, tournamentMinutes }, turnMs, turnTimer: null, turnKey: '', turnDeadline: null, turnActorId: null,
     tournament: { minutes: tournamentMinutes, testSec: testTournamentSec, endsAt: null,
       timeUp: false, finished: false, winnerNick: null, standings: null },
     stats: { biggestBank: 0, stukCount: 0, cycles: 0, players: {} },
@@ -628,6 +819,8 @@ function stateFor(room, me) {
     round: room.round,
     stuk: room.stuk,
     currentBet: room.currentBet,
+    turnMs: room.turnMs || 15000, turnDeadline: room.turnDeadline || null,
+    turnActorId: room.turnActorId || null,
     deckLeft: room.deck.length,
     lastEvent: room.lastEvent,
     lastShowdown: room.lastShowdown,
@@ -666,7 +859,64 @@ function stateFor(room, me) {
     })),
   };
 }
+
+/* ---------- лимит хода: 15 секунд любому игроку ----------
+   Не успел на ставке: паса в текущих правилах нет — автоматическая
+   минимальная ставка. Не успел на доборе: «Хватит». Банкир не успел:
+   «Хватит», а на «Петле» 15 / с одной картой — обязан брать, берёт сам.
+   Боты и ИИ ходят своими паузами заметно раньше лимита. */
+function turnActor(room) {
+  if (room.phase === 'bet' || room.phase === 'playerDraw') return currentOpponent(room);
+  if (room.phase === 'banker') return bankerOf(room);
+  return null;
+}
+function clearTurnTimer(room) {
+  clearTimeout(room.turnTimer); room.turnTimer = null;
+  room.turnKey = ''; room.turnDeadline = null; room.turnActorId = null;
+}
+function armTurnTimer(room) {
+  const actor = turnActor(room);
+  if (!actor || !rooms.has(room.code)) { clearTurnTimer(room); return; }
+  const key = [room.phase, actor.id, room.round, room.turnSeat,
+    actor.hand.length, room.currentBet].join(':');
+  if (key === room.turnKey && room.turnTimer) return; // тот же ход — срок не сдвигаем
+  clearTimeout(room.turnTimer);
+  room.turnKey = key; room.turnActorId = actor.id;
+  room.turnDeadline = Date.now() + (room.turnMs || 15000);
+  room.turnTimer = setTimeout(() => {
+    room.turnTimer = null;
+    if (!rooms.has(room.code) || room.turnKey !== key) return;
+    const a = turnActor(room);
+    if (!a || a.id !== actor.id) return;
+    room.turnKey = ''; room.turnDeadline = null; room.turnActorId = null;
+    if (room.phase === 'bet') {
+      const minBet = minBetOf(room);
+      log(room, `Время вышло: ${a.nick} не успел поставить — автоматическая минимальная ставка ${money(minBet)}.`, 'stuk');
+      const err = placeBet(room, a, Math.min(minBet, room.bank, a.balance));
+      if (err) { // поставить невозможно — ход пропускается, ставка не списывается
+        log(room, `${a.nick} не может поставить (${err}) — ход пропущен.`);
+        room.discard.push(...a.hand); a.hand = []; room.currentBet = 0;
+        advance(room);
+      }
+    } else if (room.phase === 'playerDraw') {
+      log(room, `Время вышло: ${a.nick} не успел — автоматически «Хватит».`, 'stuk');
+      playerStand(room, a);
+    } else if (room.phase === 'banker') {
+      const t = total(a.hand);
+      if (a.hand.length < 2 || t === 15) {
+        log(room, `Время вышло: Банкир ${a.nick} обязан брать — карта сама.`, 'stuk');
+        bankerHit(room);
+      } else {
+        log(room, `Время вышло: Банкир ${a.nick} не успел — автоматически «Хватит».`, 'stuk');
+        bankerStand(room);
+      }
+    }
+    broadcast(room);
+  }, room.turnMs || 15000);
+  if (room.turnTimer.unref) room.turnTimer.unref();
+}
 function broadcast(room) {
+  armTurnTimer(room);
   for (const p of room.players) syncProfile(p);
   for (const p of room.players) {
     if (p.ws && p.ws.readyState === 1) p.ws.send(JSON.stringify(stateFor(room, p)));
@@ -867,7 +1117,9 @@ function settleDuel(room, opp, result, reason, tag) {
     bankerNick: banker.nick, bankerHand: banker.hand, bankerTotal,
     result, reason, bet, headline,
   };
+  const bankBefore = room.bank;
   statDuel(room, result === 'opp' ? opp : banker, result === 'opp' ? banker : opp, bet);
+  recordProfileDuel(room, opp, banker, result, bet, tag, oppTotal, bankerTotal, bankBefore);
   const winEntry = statEntry(room, result === 'opp' ? opp : banker);
   const winHand = result === 'opp' ? opp.hand : banker.hand;
   if (isGolden(winHand)) winEntry.bestCombo = 'Золотое очко (два туза)';
@@ -1213,12 +1465,12 @@ function maybeBotAct(room) {
 /* ---------- выход из-за стола ---------- */
 const humanPlayers = room => room.players.filter(p => !p.bot && !p.ai);
 function closeRoom(room) {
-  clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer);
+  clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer); clearTurnTimer(room);
   rooms.delete(room.code);
 }
 function toLobby(room) {
   revealFair(room);
-  clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer);
+  clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer); clearTurnTimer(room);
   room.phase = 'lobby'; room.bank = 0; room.round = 0;
   room.stuk = false; room.stukPending = false; room.currentBet = 0;
   room.tournament.endsAt = null; room.tournament.timeUp = false; room.tournament.finished = false;
@@ -1243,7 +1495,7 @@ function leavePlayer(room, me) {
 
   // Банкир уходит посреди незакрытого банка: банк целиком переходит следующему по часовой
   if (wasBanker && room.phase !== 'lobby') {
-    clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer);
+    clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer); clearTurnTimer(room);
     if (room.currentBet > 0) {
       room.bank += room.currentBet;
       log(room, `Ставка ${money(room.currentBet)} остаётся в банке.`);
@@ -1323,7 +1575,7 @@ function leavePlayer(room, me) {
 /* ---------- турнир вечера ---------- */
 function finishTournament(room) {
   if (room.tournament.finished) return;
-  clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer);
+  clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer); clearTurnTimer(room);
   const banker = bankerOf(room);
   if (room.currentBet > 0) { // незавершённая ставка возвращается сопернику
     const cur = currentOpponent(room);
@@ -1413,7 +1665,7 @@ setInterval(() => {
   for (const [code, room] of rooms) {
     const liveHumans = room.players.some(p => !p.bot && !p.ai && p.connected);
     if (!liveHumans && now - (room.lastLiveAt || room.createdAt || now) > 10 * 60 * 1000) {
-      clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer);
+      clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer); clearTurnTimer(room);
       rooms.delete(code);
     }
   }
@@ -1657,6 +1909,7 @@ wss.on('connection', ws => {
     room = r; me = p;
     r.lastLiveAt = Date.now();
     p.ws = ws; p.connected = true;
+    if (p.profile) registerSocket(ws, p.profile);
     ws.send(JSON.stringify({ type: 'joined', code: r.code, playerId: p.id, token: p.token }));
     broadcast(r);
   }
@@ -1672,6 +1925,7 @@ wss.on('connection', ws => {
           const auth = resolveProfile(msg);
           if (!auth) { ws.send(JSON.stringify({ type: 'profile', profile: null })); break; }
           if (auth.error) return sendError(ws, auth.error, auth.code);
+          registerSocket(ws, auth.profile);
           ws.send(JSON.stringify({ type: 'profile',
             profile: publicProfile(auth.profile, auth.verified) }));
           break;
@@ -1707,6 +1961,9 @@ wss.on('connection', ws => {
             break;
           }
           if (r.players.length >= MAX_PLAYERS) return sendError(ws, 'Стол полон (6 участников).');
+          const creatorP = r.players.find(x => x.id === r.creatorId);
+          if (auth && auth.profile && creatorP && creatorP.profile)
+            addMutualFriends(auth.profile, creatorP.profile);
           if (r.phase === 'lobby') {
             const p = addPlayer(r, nick, 'opponent', false, auth && auth.profile);
             log(r, `${p.nick} сел за стол.`);
@@ -1818,6 +2075,77 @@ wss.on('connection', ws => {
           broadcast(room);
           break;
         }
+
+        case 'social': {
+          const auth = resolveProfile(msg);
+          if (auth && auth.error) return sendError(ws, auth.error, auth.code);
+          if (!auth) { // гость: рейтинг виден, личное — после входа через Telegram
+            ws.send(JSON.stringify({ type: 'social', guest: true, me: null, friends: [],
+              achievements: ACHIEVEMENTS.map(a => ({ id: a.id, icon: a.icon, title: a.title,
+                text: a.text, unlockedAt: null })),
+              history: [], leaderboardWeek: leaderboard('week', null),
+              leaderboardAll: leaderboard('all', null),
+              collection: { selected: { back: 'carved', felt: 'green' },
+                backs: COLLECTION.backs.map(x => ({ id: x.id, title: x.title, hint: x.hint, unlocked: x.id === 'carved' })),
+                felts: COLLECTION.felts.map(x => ({ id: x.id, title: x.title, hint: x.hint, unlocked: x.id === 'green' })) } }));
+            break;
+          }
+          registerSocket(ws, auth.profile);
+          ws.send(JSON.stringify(socialData(auth.profile)));
+          break;
+        }
+        case 'friendAdd': {
+          const auth = resolveProfile(msg);
+          if (!auth || auth.error) return sendError(ws, 'Сначала войди через Telegram.', auth && auth.code);
+          const prof = normalizeProfile(auth.profile);
+          const target = msg.tgId ? profiles[String(msg.tgId)] : findProfileByQuery(msg.query);
+          if (!target) return sendError(ws, 'Такого игрока не нашлось. Друг должен хоть раз зайти в игру через Telegram.');
+          if (String(target.tgId) === String(prof.tgId)) return sendError(ws, 'Себя в друзья не добавить.');
+          addMutualFriends(prof, target); // дружба взаимная
+          prof.updatedAt = Date.now(); saveProfiles();
+          ws.send(JSON.stringify(socialData(prof)));
+          break;
+        }
+        case 'friendRemove': {
+          const auth = resolveProfile(msg);
+          if (!auth || auth.error) return sendError(ws, 'Сначала войди через Telegram.', auth && auth.code);
+          const prof = normalizeProfile(auth.profile);
+          prof.stats.friends = prof.stats.friends.filter(id => id !== String(msg.tgId));
+          saveProfiles();
+          ws.send(JSON.stringify(socialData(prof)));
+          break;
+        }
+        case 'collectionSet': {
+          const auth = resolveProfile(msg);
+          if (!auth || auth.error) return sendError(ws, 'Оформление сохраняется после входа через Telegram.', auth && auth.code);
+          const prof = normalizeProfile(auth.profile);
+          const kind = msg.kind === 'felt' ? 'felt' : 'back';
+          const list = kind === 'felt' ? COLLECTION.felts : COLLECTION.backs;
+          const item = list.find(x => x.id === msg.id);
+          if (!item) return sendError(ws, 'Такого оформления нет.');
+          if (!item.unlocked(prof.stats, prof))
+            return sendError(ws, 'Ещё закрыто: ' + item.hint + '.');
+          prof.stats.collection[kind] = item.id;
+          prof.updatedAt = Date.now(); saveProfiles();
+          ws.send(JSON.stringify(socialData(prof)));
+          ws.send(JSON.stringify({ type: 'profile',
+            profile: publicProfile(prof, auth.verified) }));
+          break;
+        }
+        case 'inviteFriend': {
+          const auth = resolveProfile(msg);
+          if (!auth || auth.error) return sendError(ws, 'Сначала войди через Telegram.', auth && auth.code);
+          const code = String(msg.code || (room && room.code) || '').toUpperCase().trim();
+          if (!code || !rooms.has(code)) return sendError(ws, 'Сначала сядь за катран — звать некуда.');
+          const set = onlineSockets.get(String(msg.tgId));
+          let sent = 0;
+          if (set) for (const w of set) if (w.readyState === 1) {
+            w.send(JSON.stringify({ type: 'invite', code,
+              fromNick: auth.profile.nick })); sent++;
+          }
+          ws.send(JSON.stringify({ type: 'inviteSent', sent }));
+          break;
+        }
         case 'rematch': {
           if (!room || me.id !== room.creatorId) return sendError(ws, 'Реванш запускает создатель стола.');
           if (room.phase !== 'finished') return;
@@ -1839,6 +2167,7 @@ wss.on('connection', ws => {
   });
 
   ws.on('close', () => {
+    unregisterSocket(ws);
     if (room && me && me.ws === ws) {
       room.lastLiveAt = Date.now();
       me.connected = false;
