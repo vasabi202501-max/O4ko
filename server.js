@@ -211,9 +211,17 @@ function aceCeremony(room) {
   log(room, 'Сдача на Банкира: карты в открытую по кругу — кому выпадет туз буби, тот и Банкир.', 'ace');
   broadcast(room);
   const participants = room.players.slice(); // севшие во время церемонии — наблюдатели, в сдаче не участвуют
+  room.aceParticipants = participants;
   let seat = 0;
   const step = () => {
-    const p = participants[seat % participants.length];
+    const alive = participants.filter(x => room.players.includes(x));
+    if (alive.length < 2) { // все разошлись посреди церемонии
+      if (alive.length === 1) { alive[0].role = 'banker'; room.aceDeal = []; newCycle(room, true); }
+      broadcast(room);
+      return;
+    }
+    let p = participants[seat % participants.length];
+    while (!room.players.includes(p)) { seat += 1; p = participants[seat % participants.length]; }
     const c = room.deck.shift();
     room.aceDeal.push({ nick: p.nick, card: c, isAce: c.r === 'Т' && c.s === '♦' });
     if (c.r === 'Т' && c.s === '♦') {
@@ -567,6 +575,114 @@ function maybeBotAct(room) {
   }, delay);
 }
 
+/* ---------- выход из-за стола ---------- */
+const humanPlayers = room => room.players.filter(p => !p.bot && !p.ai);
+function closeRoom(room) {
+  clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer);
+  rooms.delete(room.code);
+}
+function toLobby(room) {
+  clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer);
+  room.phase = 'lobby'; room.bank = 0; room.round = 0;
+  room.stuk = false; room.stukPending = false; room.currentBet = 0;
+  room.lastShowdown = null; room.aceDeal = []; room.aceWinner = null;
+  for (const p of room.players) {
+    p.hand = []; p.waiting = false;
+    if (room.bankerMode === 'ace' && !p.ai) p.role = 'opponent';
+  }
+  const human = humanPlayers(room)[0];
+  if (human) room.creatorId = human.id;
+  log(room, 'Стол ждёт игроков в лобби.');
+}
+function leavePlayer(room, me) {
+  const wasBanker = me.role === 'banker';
+  const wasCreator = me.id === room.creatorId;
+  const oppIdx = opponentsOf(room).findIndex(x => x.id === me.id);
+  const isCurrent = oppIdx >= 0 && oppIdx === room.turnSeat &&
+    ['bet', 'playerDraw', 'banker', 'result'].includes(room.phase);
+  const bankerIdx = room.players.findIndex(p => p.role === 'banker');
+  log(room, `${me.nick} вышел из-за стола.`);
+  me.connected = false; me.ws = null;
+
+  // Банкир уходит посреди незакрытого банка: банк целиком переходит следующему по часовой
+  if (wasBanker && room.phase !== 'lobby') {
+    clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer);
+    if (room.currentBet > 0) {
+      room.bank += room.currentBet;
+      log(room, `Ставка ${money(room.currentBet)} остаётся в банке.`);
+      room.currentBet = 0;
+    }
+    for (const p of room.players) { room.discard.push(...p.hand); p.hand = []; }
+    room.players = room.players.filter(p => p.id !== me.id);
+    if (!humanPlayers(room).length) return closeRoom(room);
+    let next = null;
+    for (let i = 1; i <= room.players.length; i++) {
+      const cand = room.players[(bankerIdx + i - 1 + room.players.length) % room.players.length];
+      if (cand && !cand.ai) { next = cand; break; }
+    }
+    if (!next) return toLobby(room);
+    next.role = 'banker'; next.waiting = false;
+    if (wasCreator) { const h = humanPlayers(room)[0]; if (h) room.creatorId = h.id; }
+    log(room, `Банк ${money(room.bank)} переходит следующему Банкиру — ${next.nick}.`, 'stuk');
+    if (room.bank <= 0) newCycle(room, false); else newRound(room);
+    return;
+  }
+
+  // текущий соперник уходит посреди своей дуэли: ставка остаётся в банке
+  if (isCurrent && (room.phase === 'playerDraw' || room.phase === 'banker')) {
+    const banker = bankerOf(room);
+    if (room.currentBet > 0) {
+      room.bank += room.currentBet;
+      log(room, `Ставка ${me.nick} ${money(room.currentBet)} остаётся в банке. Банк: ${money(room.bank)}.`);
+      room.currentBet = 0;
+    }
+    room.discard.push(...me.hand, ...(banker ? banker.hand : []));
+    me.hand = []; if (banker) banker.hand = [];
+    room.players = room.players.filter(p => p.id !== me.id);
+    if (!humanPlayers(room).length) return closeRoom(room);
+    if (wasCreator) { const h = humanPlayers(room)[0]; if (h) room.creatorId = h.id; }
+    if (!opponentsOf(room).length) return toLobby(room);
+    if (oppIdx >= opponentsOf(room).length) {
+      room.turnSeat = oppIdx - 1;
+      advance(room); // круг завершён / Стук / новый круг
+    } else {
+      room.turnSeat = oppIdx;
+      bankerOf(room).hand.push(drawCard(room));
+      room.phase = 'bet';
+      log(room, `Ход переходит по часовой стрелке: ${currentOpponent(room).nick}.`);
+    }
+    return;
+  }
+
+  // обычный выход: лобби, наблюдатель, не свой ход, пауза результата, церемония
+  room.discard.push(...me.hand); me.hand = [];
+  const wasCurrentBet = isCurrent && room.phase === 'bet';
+  room.players = room.players.filter(p => p.id !== me.id);
+  if (!humanPlayers(room).length) return closeRoom(room);
+  if (wasCreator) { const h = humanPlayers(room)[0]; if (h) room.creatorId = h.id; }
+  if (room.phase === 'lobby') {
+    if (wasBanker && room.bankerMode === 'me') {
+      const h = humanPlayers(room)[0];
+      if (h) h.role = 'banker';
+    }
+    return;
+  }
+  if (room.phase === 'ace') return; // церемония сама пропустит ушедшего
+  if (!opponentsOf(room).length) return toLobby(room);
+  if (wasCurrentBet) {
+    const banker = bankerOf(room);
+    if (banker) { room.discard.push(...banker.hand); banker.hand = [drawCard(room)]; }
+    if (oppIdx >= opponentsOf(room).length) { room.turnSeat = oppIdx - 1; advance(room); }
+    else {
+      room.turnSeat = oppIdx;
+      log(room, `Ход переходит по часовой стрелке: ${currentOpponent(room).nick}.`);
+    }
+    return;
+  }
+  if (oppIdx >= 0 && oppIdx < room.turnSeat) room.turnSeat -= 1;
+  else if (oppIdx >= 0 && oppIdx === room.turnSeat && room.phase === 'result') room.turnSeat -= 1;
+}
+
 /* ---------- публичный список открытых столов ---------- */
 const MODE_LABEL = { ace: 'Банкир — по тузу буби', ai: 'ИИ-Банкир', me: 'Создатель — Банкир' };
 function phaseLabel(room) {
@@ -686,6 +802,15 @@ wss.on('connection', ws => {
             log(r, `${p.nick} сел за стол, ждёт следующего круга.`);
             bind(r, p);
           }
+          break;
+        }
+        case 'leave': {
+          if (!room || !me) return;
+          const r = room, p = me;
+          room = null; me = null;
+          leavePlayer(r, p);
+          if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'left' }));
+          if (rooms.has(r.code)) broadcast(r);
           break;
         }
         case 'reconnect': {

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>21 — Очко · хата</title>
-<!-- версия: хата, боты, туз буби, наблюдатель, дизайн-сукно, маркировка Банкира, пауза результата, публичные столы -->
+<!-- версия: хата, боты, туз буби, наблюдатель, дизайн-сукно, маркировка Банкира, пауза результата, публичные столы, выход в меню, шансон в меню -->
 <style>
   :root{--cream:#f3ead8;--ink:#17201b;--gold:#d4af5f;--gold2:#b98f3e;--wine:#8c2b34;--panel:#141c17;--line:#d4af5f55}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -155,6 +155,7 @@
     <p class="sub">Хата, общак и туз буби. Один с ботами или по сети с другом.</p>
     <input id="nick" type="text" maxlength="20" placeholder="Твой ник (погоняло)">
 
+    <div style="display:flex;justify-content:flex-end"><button class="iconbtn soundBtn">♪</button></div>
     <div class="tablesHead">
       <h2>Столы сейчас</h2>
       <button class="iconbtn" id="refreshTables">Обновить</button>
@@ -196,6 +197,7 @@
     <div id="roomCode"></div>
     <ul id="playerList"></ul>
     <button class="act gold hidden" id="startBtn">Начать игру</button>
+    <button class="act" id="lobbyLeaveBtn">← Выйти в меню</button>
     <p class="sub" id="lobbyHint"></p>
   </div>
 
@@ -206,7 +208,8 @@
       <span id="balInfo"></span>
       <span id="codeInfo" style="opacity:.8"></span>
       <span class="spacer"></span>
-      <button class="iconbtn" id="soundBtn">♪</button>
+      <button class="iconbtn" id="leaveBtn">← Выйти</button>
+      <button class="iconbtn soundBtn" id="soundBtn">♪</button>
       <button class="iconbtn" id="histBtn">История</button>
     </div>
     <div id="statusLine"></div>
@@ -290,14 +293,77 @@ const sndClank = () => { // лязг решётки на «Стуке» — в �
   setTimeout(() => tone(540, 0.3, 0.018, 'square', 515), 90);
 };
 const sndAce = () => { sndThud(); setTimeout(sndWin, 160); };
-function syncSoundBtn() { $('soundBtn').textContent = soundOn ? '♪' : '✕'; }
-$('soundBtn').onclick = () => {
+function syncSoundBtn() { document.querySelectorAll('.soundBtn').forEach(b => b.textContent = soundOn ? '♪' : '✕'); }
+document.querySelectorAll('.soundBtn').forEach(b => b.onclick = () => {
   soundOn = !soundOn;
   localStorage.setItem('ochko-sound', soundOn ? '1' : '0');
-  syncSoundBtn(); if (soundOn) sndChip();
-};
+  syncSoundBtn();
+  if (soundOn) { sndChip(); maybeStartMusic(); } else stopMusic();
+});
 syncSoundBtn();
 document.addEventListener('pointerdown', () => { if (soundOn) try { ac(); } catch (e) {} }, { once: true });
+
+/* ---------- шансон в меню: собственная тема, WebAudio, без файлов ----------
+   Минорный перебор «гитары» + тихая гармошка-подкладка, медленная петля.
+   Am — Dm — E — Am, играет только в меню и лобби. */
+let musicTimer = null, musicBar = 0, musicGain = null;
+const CHORDS = [
+  { bass: 110.00, notes: [220.00, 261.63, 329.63, 440.00] },   // Am
+  { bass: 146.83, notes: [220.00, 293.66, 349.23, 440.00] },   // Dm
+  { bass: 164.81, notes: [246.94, 329.63, 415.30, 493.88] },   // E
+  { bass: 110.00, notes: [220.00, 261.63, 329.63, 440.00] },   // Am
+];
+function pluck(freq, at, gain) {
+  const ctx = ac(), o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain();
+  o.type = 'triangle'; o.frequency.value = freq;
+  o2.type = 'sine'; o2.frequency.value = freq * 2;
+  const g2 = ctx.createGain(); g2.gain.value = 0.25;
+  g.gain.setValueAtTime(gain, at);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.55);
+  o.connect(g); o2.connect(g2).connect(g); g.connect(musicGain);
+  o.start(at); o2.start(at); o.stop(at + 0.6); o2.stop(at + 0.6);
+}
+function pad(freq, at, dur) { // гармошка: два расстроенных пилы через фильтр, очень тихо
+  const ctx = ac(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  f.type = 'lowpass'; f.frequency.value = 900;
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(0.011, at + 0.35);
+  g.gain.setValueAtTime(0.011, at + dur - 0.35);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  f.connect(g).connect(musicGain);
+  [-4, 4].forEach(det => {
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth'; o.frequency.value = freq; o.detune.value = det;
+    o.connect(f); o.start(at); o.stop(at + dur);
+  });
+}
+function scheduleBar() {
+  if (!musicTimer) return;
+  const ctx = ac(), t0 = ctx.currentTime + 0.06, barDur = 2.4, step = barDur / 8;
+  const ch = CHORDS[musicBar % CHORDS.length];
+  musicBar += 1;
+  pluck(ch.bass, t0, 0.055);
+  pluck(ch.bass, t0 + step * 4, 0.04);
+  const pattern = [0, 1, 2, 3, 2, 1, 2, 3];
+  pattern.forEach((n, i) => pluck(ch.notes[n], t0 + step * i, i % 2 ? 0.032 : 0.042));
+  ch.notes.slice(0, 3).forEach(f => pad(f, t0, barDur));
+  musicTimer = setTimeout(scheduleBar, barDur * 1000);
+}
+function inMenu() {
+  return !$('login').classList.contains('hidden') || !$('lobby').classList.contains('hidden');
+}
+function maybeStartMusic() {
+  if (!soundOn || musicTimer || !audioCtx || !inMenu()) return;
+  try {
+    const ctx = ac();
+    if (!musicGain) { musicGain = ctx.createGain(); musicGain.gain.value = 0.9; musicGain.connect(ctx.destination); }
+    musicTimer = setTimeout(scheduleBar, 30);
+  } catch (e) {}
+}
+function stopMusic() {
+  if (musicTimer) { clearTimeout(musicTimer); musicTimer = null; }
+}
+document.addEventListener('pointerdown', () => setTimeout(maybeStartMusic, 60));
 
 /* ---------- выбор режима и ботов ---------- */
 document.querySelectorAll('#modes .mode').forEach(b => b.onclick = () => {
@@ -349,6 +415,23 @@ $('joinBtn').onclick = () => connect(() => {
   const saved = JSON.parse(localStorage.getItem('ochko-room') || 'null');
   send({ type: 'join', nick: myNick(), code, token: saved && saved.code === code ? saved.token : undefined });
 });
+function leaveToMenu() {
+  if (!confirm('Выйти из-за стола?')) return;
+  stopMusic();
+  localStorage.removeItem('ochko-room'); // токен сброшен — обратно не затянет
+  send({ type: 'leave' });
+  state = null; myId = null;
+  if (ws) { const w = ws; ws = null; w.onclose = null; w.close(); }
+  $('game').classList.add('hidden');
+  $('lobby').classList.add('hidden');
+  $('drawer').classList.add('hidden');
+  $('login').classList.remove('hidden');
+  $('err').textContent = '';
+  loadTables();
+  maybeStartMusic();
+}
+$('leaveBtn').onclick = leaveToMenu;
+$('lobbyLeaveBtn').onclick = leaveToMenu;
 $('startBtn').onclick = () => { sndChip(); send({ type: 'start' }); };
 $('betBtn').onclick = () => { sndChip(); send({ type: 'bet', amount: bet }); };
 $('hitBtn').onclick = () => { sndCard(); send({ type: 'hit' }); };
@@ -431,6 +514,7 @@ const esc = t => String(t).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;'
 function render(prev) {
   const s = state;
   if (s.phase === 'lobby') {
+    maybeStartMusic();
     $('login').classList.add('hidden'); $('game').classList.add('hidden'); $('lobby').classList.remove('hidden');
     $('roomCode').textContent = s.code;
     $('lobbyCodeHint').textContent = s.open
@@ -448,6 +532,7 @@ function render(prev) {
       : 'Ждём соперника: отправь ему код комнаты.';
     return;
   }
+  stopMusic();
   $('login').classList.add('hidden'); $('lobby').classList.add('hidden'); $('game').classList.remove('hidden');
 
   $('bankInfo').textContent = 'Банк: ' + s.bank.toLocaleString('ru-RU') + ' ₽' + (s.stuk ? ' · СТУК' : '');
