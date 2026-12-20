@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>21 — Очко · хата</title>
-<!-- версия: хата, боты, туз буби, наблюдатель, новый дизайн -->
+<!-- версия: хата, боты, туз буби, наблюдатель, дизайн-сукно, маркировка Банкира, пауза результата -->
 <style>
   :root{--cream:#f3ead8;--ink:#17201b;--gold:#d4af5f;--gold2:#b98f3e;--wine:#8c2b34;--panel:#141c17;--line:#d4af5f55}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -53,6 +53,22 @@
   .seat.active .plate{border-color:var(--gold);background:#241a0bee;animation:pulse 1.2s ease-in-out infinite}
   @keyframes pulse{50%{box-shadow:0 0 0 4px #d4af5f33,0 3px 8px #00000088}}
   .seat .off{opacity:.45}
+  /* Банкир виден сразу: золотая бирка и рамка места */
+  .seat.banker{width:132px;z-index:3}
+  .seat.banker .plate{background:linear-gradient(180deg,#e3c078,#b98f3e);border:2px solid #f0d69a;
+    padding:5px 14px;box-shadow:0 0 18px #d4af5f88,0 4px 10px #00000099}
+  .seat.banker .nick{color:#241a08;font-size:15px;font-weight:800;max-width:118px}
+  .bankerTag{display:block;font-size:12px;font-weight:800;letter-spacing:2px;color:#241a08}
+  .seat.banker .cards{filter:drop-shadow(0 0 8px #d4af5f66)}
+  .seat .order{font-size:11.5px;color:#e8dfc9;opacity:.85;text-shadow:0 1px 3px #000}
+  /* крупный статус над столом */
+  #statusLine{text-align:center;font-size:17px;font-weight:700;color:#ffe1a1;min-height:24px;
+    padding:0 6px 6px;text-shadow:0 2px 6px #000}
+  /* крупный результат дуэли в центре */
+  #centerInfo.result{min-width:250px;max-width:88%;padding:14px 18px;border:2px solid var(--gold);
+    background:#07130de6;box-shadow:0 0 26px #d4af5f55,0 10px 26px #000000aa}
+  #centerInfo.result .big{font-size:21px;line-height:1.3}
+  #centerInfo.result .small{font-size:14px}
   /* карты: белые, чёткая гравировка; рубашка — «Роза Ветров» */
   .card{width:37px;height:52px;border-radius:6px;color:var(--ink);position:relative;
     background:linear-gradient(165deg,#ffffff,#f1e9d6);
@@ -165,6 +181,7 @@
       <button class="iconbtn" id="soundBtn">♪</button>
       <button class="iconbtn" id="histBtn">История</button>
     </div>
+    <div id="statusLine"></div>
     <div id="tableWrap">
       <div id="table"></div>
       <div id="centerInfo"><div class="big" id="centerBig">21</div><div class="small" id="centerSmall"></div></div>
@@ -336,7 +353,7 @@ function render(prev) {
     $('login').classList.add('hidden'); $('game').classList.add('hidden'); $('lobby').classList.remove('hidden');
     $('roomCode').textContent = s.code;
     $('playerList').innerHTML = s.players.map(p =>
-      '<li>' + (p.role === 'banker' ? '♛ ' : '') + esc(p.nick) + (p.bot ? ' · бот' : p.ai ? ' · ИИ' : '') +
+      '<li>' + (p.role === 'banker' ? '👑 БАНКИР ' : '') + esc(p.nick) + (p.bot ? ' · бот' : p.ai ? ' · ИИ' : '') +
       (p.id === myId ? ' (ты)' : '') + (p.connected ? '' : ' · нет связи') + '</li>').join('');
     const canStart = s.you.isCreator &&
       (s.bankerMode === 'ace' ? s.players.length >= 2 : s.players.some(p => p.role === 'opponent'));
@@ -353,16 +370,33 @@ function render(prev) {
   $('balInfo').textContent = esc(s.you.nick) + ': ' + s.you.balance.toLocaleString('ru-RU') + ' ₽';
   const activeP = s.players.find(p => p.isTurn || p.isBankerTurn);
   const bankerP = s.players.find(p => p.role === 'banker');
-  $('centerBig').textContent = s.phase === 'ace' ? 'Т♦'
-    : s.stuk ? 'СТУК' : s.bank.toLocaleString('ru-RU') + ' ₽';
-  $('centerSmall').innerHTML = s.phase === 'ace' ? 'сдача на Банкира'
-    : (s.stuk ? 'банк ' + s.bank.toLocaleString('ru-RU') + ' ₽ · ' : 'банк · ') +
-      'круг ' + s.round +
-      (s.currentBet ? '<br>ставка ' + s.currentBet.toLocaleString('ru-RU') + ' ₽' : '') +
-      (s.you.waiting ? '<br>ты наблюдатель'
-        : activeP && bankerP && activeP.id !== bankerP.id
-          ? '<br>' + esc(activeP.nick) + ' против Банкира'
-          : activeP ? '<br>ходит Банкир' : '');
+  const curP = s.players.find(p => p.id === s.currentId);
+  const duel = curP && bankerP ? esc(curP.nick) + ' против Банкира ' + esc(bankerP.nick) : '';
+  const isResult = s.phase === 'result' && s.lastShowdown;
+  $('centerInfo').classList.toggle('result', !!isResult);
+  if (isResult) {
+    $('centerBig').textContent = s.lastShowdown.headline || 'Дуэль окончена';
+    $('centerSmall').innerHTML = esc(s.lastShowdown.oppNick) + ' ' + s.lastShowdown.oppTotal +
+      ' : ' + s.lastShowdown.bankerTotal + ' Банкир ' + esc(s.lastShowdown.bankerNick) +
+      '<br>банк ' + s.bank.toLocaleString('ru-RU') + ' ₽';
+  } else {
+    $('centerBig').textContent = s.phase === 'ace' ? 'Т♦'
+      : s.stuk ? 'СТУК' : s.bank.toLocaleString('ru-RU') + ' ₽';
+    $('centerSmall').innerHTML = s.phase === 'ace' ? 'сдача на Банкира'
+      : (s.stuk ? 'банк ' + s.bank.toLocaleString('ru-RU') + ' ₽ · ' : 'банк · ') +
+        'круг ' + s.round +
+        (s.currentBet ? '<br>ставка ' + s.currentBet.toLocaleString('ru-RU') + ' ₽' : '') +
+        (duel ? '<br>' + duel : '');
+  }
+  $('statusLine').textContent =
+    s.phase === 'ace' ? 'Определяем Банкира по тузу буби…'
+    : isResult ? 'Дуэль окончена'
+    : s.you.waiting ? 'Ты наблюдатель — в игре со следующего круга'
+    : (s.phase === 'bet' || s.phase === 'playerDraw') && s.you.isTurn ? 'Твой ход против Банкира ' + (bankerP ? bankerP.nick : '')
+    : s.phase === 'banker' && s.you.isBankerTurn ? 'Твой ход, Банкир' + (curP ? ' — против ' + curP.nick : '')
+    : s.phase === 'banker' ? 'Банкир ' + (bankerP ? bankerP.nick : '') + ' добирает…'
+    : (s.phase === 'bet' || s.phase === 'playerDraw') && curP ? 'Сейчас играет ' + curP.nick + ' против Банкира ' + (bankerP ? bankerP.nick : '')
+    : '';
   $('eventLine').textContent = s.lastEvent || '';
   $('history').innerHTML = s.log.map(l => '<div class="' + l.kind + '">' + esc(l.text) + '</div>').join('');
 
@@ -397,9 +431,9 @@ function render(prev) {
   ordered.forEach((p, i) => {
     const pos = SEAT_POS[Math.min(i, 5)];
     const seat = document.createElement('div');
-    seat.className = 'seat' + ((p.isTurn || p.isBankerTurn) ? ' active' : '');
+    seat.className = 'seat' + (p.role === 'banker' ? ' banker' : '') + ((p.isTurn || p.isBankerTurn) ? ' active' : '');
     seat.style.left = pos.x + '%'; seat.style.top = pos.y + '%';
-    const showdownHand = s.lastShowdown && (
+    const showdownHand = s.phase === 'result' && s.lastShowdown && (
       (p.role === 'banker' && s.lastShowdown.bankerNick === p.nick) ||
       (p.role === 'opponent' && s.lastShowdown.oppNick === p.nick));
     const cards = document.createElement('div'); cards.className = 'cards';
@@ -408,19 +442,29 @@ function render(prev) {
       const hand = p.role === 'banker' ? s.lastShowdown.bankerHand : s.lastShowdown.oppHand;
       hand.forEach(c => cards.appendChild(cardEl(c)));
     } else for (let k = 0; k < p.cardCount; k++) cards.appendChild(cardEl(null));
-    seat.innerHTML = '<span class="plate"><span class="nick' + (p.connected ? '' : ' off') + '">' +
-      (p.role === 'banker' ? '♛ ' : '') + esc(p.nick) + (p.id === myId ? ' (ты)' : '') +
-      (p.waiting ? ' · наблюдатель' : '') + '</span></span>';
+    seat.innerHTML = '<span class="plate">' +
+      (p.role === 'banker' ? '<span class="bankerTag">👑 БАНКИР</span>' : '') +
+      '<span class="nick' + (p.connected ? '' : ' off') + '">' +
+      esc(p.nick) + (p.id === myId ? ' (ты)' : '') +
+      (p.waiting ? ' · наблюдатель' : '') + '</span></span>' +
+      (p.role === 'opponent' && p.handOrder
+        ? '<div class="order">' + (p.isLastHand ? 'последняя рука' : p.handOrder + '-я рука') + '</div>' : '');
     seat.appendChild(cards);
     seat.innerHTML += '<div class="bal">' + p.balance.toLocaleString('ru-RU') + ' ₽</div>';
     seats.appendChild(seat);
   });
 
   const mh = $('myHand'); mh.innerHTML = '';
-  s.you.hand.forEach(c => mh.appendChild(cardEl(c, true)));
-  if (s.you.hand.length) {
+  const myShow = s.phase === 'result' && s.lastShowdown
+    ? (s.you.role === 'banker' ? s.lastShowdown.bankerHand : s.lastShowdown.oppHand) : null;
+  const myCards = myShow && s.lastShowdown &&
+    (s.you.role === 'banker' ? s.lastShowdown.bankerNick === s.you.nick
+                             : s.lastShowdown.oppNick === s.you.nick) ? myShow : s.you.hand;
+  myCards.forEach(c => mh.appendChild(cardEl(c, true)));
+  if (myCards.length) {
     const t = document.createElement('div'); t.id = 'myTotal';
-    t.textContent = '= ' + s.you.handTotal;
+    t.textContent = '= ' + (myCards === s.you.hand ? s.you.handTotal
+      : (s.you.role === 'banker' ? s.lastShowdown.bankerTotal : s.lastShowdown.oppTotal));
     mh.appendChild(t);
   }
   const myBet = s.phase === 'bet' && s.you.isTurn;
@@ -430,7 +474,9 @@ function render(prev) {
   $('betBtn').classList.toggle('hidden', !myBet);
   $('hitBtn').classList.toggle('hidden', !(myDraw || myBanker));
   $('standBtn').classList.toggle('hidden', !(myDraw || myBanker));
-  if (s.you.waiting) {
+  if (s.phase === 'result' && s.lastShowdown) {
+    $('waitLine').textContent = s.lastShowdown.headline || '';
+  } else if (s.you.waiting) {
     $('waitLine').textContent = 'Ты наблюдатель — в игре со следующего круга.';
   } else if (s.phase === 'ace') {
     $('waitLine').textContent = 'Определяем Банкира по тузу буби…';
