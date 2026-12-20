@@ -435,7 +435,31 @@ function aceCeremony(room) {
   setTimeout(step, BOT_DELAY !== null ? BOT_DELAY : 700);
 }
 
-function newCycle(room, first) {
+/* Ротация Банкира: первый — по тузу буби, дальше каждый закрытый цикл
+   право банковать переходит следующему по часовой стрелке по кругу через
+   всех участников (живые и боты, включая наблюдателей, вступивших к новому
+   циклу). Порядок мест — порядок room.players, он же порядок хода.
+   В явных режимах «Я — Банкир» / «ИИ-Банкир» Банкир задан режимом — без ротации. */
+function rotateBanker(room) {
+  if (room.bankerMode !== 'ace' || room.players.length < 2) return;
+  const bi = room.players.findIndex(p => p.role === 'banker');
+  if (bi < 0) return;
+  const prev = room.players[bi];
+  let next = null;
+  for (let i = 1; i <= room.players.length; i++) {
+    const cand = room.players[(bi + i) % room.players.length];
+    if (cand && !cand.ai) { next = cand; break; }
+  }
+  if (!next || next.id === prev.id) return;
+  prev.role = 'opponent'; prev.waiting = false;
+  next.role = 'banker'; next.waiting = false;
+  log(room, `Право банковать переходит по часовой стрелке: ${prev.nick} → ${next.nick}.`, 'stuk');
+}
+
+function newCycle(room, first, keepBanker) {
+  // закрытие цикла (банк опустел / «Стук» разобран или отбит) — Банкир меняется;
+  // keepBanker — Банкир уже назначен (уход прежнего Банкира из-за стола)
+  if (!first && !keepBanker) rotateBanker(room);
   const banker = bankerOf(room);
   if (banker.balance < exitOf(room)) {
     banker.balance = startBalanceOf(room);
@@ -920,7 +944,7 @@ function leavePlayer(room, me) {
     next.role = 'banker'; next.waiting = false;
     if (wasCreator) { const h = humanPlayers(room)[0]; if (h) room.creatorId = h.id; }
     log(room, `Банк ${money(room.bank)} переходит следующему Банкиру — ${next.nick}. «Стук» — на ${money(stukOf(room))}.`, 'stuk');
-    if (room.bank <= 0) newCycle(room, false); else newRound(room);
+    if (room.bank <= 0) newCycle(room, false, true); else newRound(room);
     return;
   }
 
