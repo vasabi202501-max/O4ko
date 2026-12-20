@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>21 — Очко · хата</title>
-<!-- версия: хата, боты, туз буби, наблюдатель, дизайн-сукно, маркировка Банкира, пауза результата, публичные столы, выход в меню, стол сеткой без наложений, классика mp3 в меню, стол повёрнут под зрителя: я всегда снизу -->
+<!-- версия: хата, боты, туз буби, наблюдатель, дизайн-сукно, маркировка Банкира, пауза результата, публичные столы, выход в меню, стол сеткой без наложений, классика mp3 в меню, стол повёрнут под зрителя: я всегда снизу, индикаторы банка и Стука -->
 <style>
   :root{--cream:#f3ead8;--ink:#17201b;--gold:#d4af5f;--gold2:#b98f3e;--wine:#8c2b34;--panel:#141c17;--line:#d4af5f55}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -42,10 +42,36 @@
   /* вид стола повёрнут под зрителя: остальные сверху по кругу, я всегда снизу */
   #mySeatRow{display:flex;justify-content:center;flex:none}
   #centerInfo{align-self:center;text-align:center;pointer-events:none;flex:none;
-    background:#07130d99;border:1px solid var(--line);border-radius:999px;padding:4px 16px;
+    width:min(94%,350px);
+    background:#07130d99;border:1px solid var(--line);border-radius:18px;padding:6px 16px 7px;
     box-shadow:0 6px 16px #00000055}
   #centerInfo .big{display:inline;font-family:Georgia,serif;font-size:19px;white-space:nowrap;font-weight:700;color:var(--gold);letter-spacing:.5px}
   #centerInfo .small{display:inline;font-size:12.5px;color:#e8dfc9;margin-left:8px;white-space:nowrap}
+  /* банк и «Стук» с первого взгляда: выход, цель, полоса прогресса */
+  #bankHint{font-size:11.5px;color:#e8dfc9;white-space:nowrap;margin-top:1px}
+  #bankHint b{color:var(--gold)}
+  #bankBarWrap{margin-top:5px}
+  #bankBar{position:relative;height:10px;border-radius:999px;background:#00000066;
+    border:1px solid #d4af5f44;overflow:hidden}
+  #bankFill{height:100%;width:0;border-radius:999px;
+    background:linear-gradient(90deg,#8a6d2f,var(--gold) 70%,#e8c97e);
+    transition:width .5s ease}
+  #bankBar .mark{position:absolute;top:0;bottom:0;width:2px;background:#f3ead8cc;
+    transform:translateX(-1px)}
+  #bankScale{position:relative;height:15px;font-size:10.5px;color:#e8dfc9;opacity:.9}
+  #bankScale span{position:absolute;top:1px;white-space:nowrap}
+  #bankScale .sc0{left:0}
+  #bankScale .scExit{transform:translateX(-50%)}
+  #bankScale .scStuk{right:0;color:var(--gold);font-weight:700}
+  #centerInfo.near{border-color:var(--gold);animation:bankPulse 1.1s ease-in-out infinite}
+  #centerInfo.near #bankFill{background:linear-gradient(90deg,#8c2b34,#c94f5a 70%,var(--gold))}
+  #centerInfo.stuk{border:2px solid var(--gold);background:#2a0f13e6;
+    box-shadow:0 6px 16px #00000055,0 0 22px #c94f5a66}
+  #centerInfo.stuk .big{color:#ffb3ba;letter-spacing:2px}
+  #centerInfo.stuk #bankFill{background:linear-gradient(90deg,#8c2b34,#c94f5a,var(--gold))}
+  @keyframes bankPulse{0%,100%{box-shadow:0 6px 16px #00000055,0 0 4px #d4af5f33}
+    50%{box-shadow:0 6px 16px #00000055,0 0 20px #d4af5faa}}
+  #centerInfo.result #bankBarWrap,#centerInfo.result #bankHint{display:none}
   #seats{flex:none;display:grid;gap:6px;align-content:start;justify-items:center}
   #seats.cols-1{grid-template-columns:minmax(0,180px);justify-content:center}
   #seats.cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -191,6 +217,19 @@
     .seat.me .cards{min-height:52px}
     .seat.me .cards .card{width:37px;height:52px;font-size:21px}
     #tableWrap{gap:4px;padding:6px 8px}
+    #centerInfo{width:min(94%,330px);padding:4px 12px 5px}
+    #centerInfo .big{font-size:16px}
+    #centerInfo .small{font-size:11.5px}
+    #bankHint{font-size:10.5px}
+    #bankBarWrap{margin-top:3px}
+    #bankBar{height:8px}
+    #bankScale{height:12px;font-size:10px}
+    .seat{padding:3px 4px 2px}
+    .seat .cards{min-height:40px;margin:2px 0 0}
+    .seat .cards .card{width:29px;height:40px}
+    .seat.me{padding:4px 14px 4px 6px}
+    .seat.me .cards{min-height:47px}
+    .seat.me .cards .card{width:34px;height:47px}
     button.act{min-width:118px;padding:12px 18px}
     #drawer{left:auto;width:min(430px,92vw)}
   }
@@ -262,7 +301,14 @@
     <div id="tableWrap">
       <div id="table"></div>
       <div id="seats"></div>
-      <div id="centerInfo"><div class="big" id="centerBig">21</div><div class="small" id="centerSmall"></div></div>
+      <div id="centerInfo">
+        <div><div class="big" id="centerBig">21</div><div class="small" id="centerSmall"></div></div>
+        <div id="bankHint"></div>
+        <div id="bankBarWrap">
+          <div id="bankBar"><div id="bankFill"></div><div class="mark" id="bankExitMark"></div></div>
+          <div id="bankScale"><span class="sc0">0</span><span class="scExit" id="bankExitLabel"></span><span class="scStuk" id="bankStukLabel"></span></div>
+        </div>
+      </div>
       <div id="mySeatRow"></div>
       <div id="rotateHint">↻ удобнее перевернуть телефон</div>
       <div id="aceOverlay" class="hidden">
@@ -698,6 +744,7 @@ function cardEl(c, big, aceWin) {
   return d;
 }
 const esc = t => String(t).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+const fmt = n => Number(n || 0).toLocaleString('ru-RU');
 
 function render(prev) {
   const s = state;
@@ -723,8 +770,9 @@ function render(prev) {
   stopMusic();
   $('login').classList.add('hidden'); $('lobby').classList.add('hidden'); $('game').classList.remove('hidden');
 
-  $('topInfo').innerHTML = '<b>Банк ' + s.bank.toLocaleString('ru-RU') + ' ₽</b>' +
-    (s.stuk ? ' · СТУК' : '') + ' · Ты ' + s.you.balance.toLocaleString('ru-RU') + ' ₽';
+  const exitSum = s.bankerExit || 500, stukSum = s.stukBank || 1500;
+  $('topInfo').innerHTML = '<b>Банк ' + fmt(s.bank) + (s.stuk ? ' ₽ · СТУК' : ' / ' + fmt(stukSum) + ' ₽') + '</b>' +
+    ' · Ты ' + fmt(s.you.balance) + ' ₽';
   $('drawerCode').textContent = s.open ? '' : 'Закрытый стол · код для своих: ' + s.code;
   const activeP = s.players.find(p => p.isTurn || p.isBankerTurn);
   const bankerP = s.players.find(p => p.role === 'banker');
@@ -732,18 +780,37 @@ function render(prev) {
   const duel = curP && bankerP ? esc(curP.nick) + ' vs Банкир ' + esc(bankerP.nick) : '';
   const isResult = s.phase === 'result' && s.lastShowdown;
   $('centerInfo').classList.toggle('result', !!isResult);
+  // банк и «Стук»: выход, цель, полоса прогресса, пульс вблизи, плашка на «Стуке»
+  const toStuk = Math.max(0, stukSum - s.bank);
+  const nearStuk = !s.stuk && s.phase !== 'ace' && (s.stukPending || toStuk <= 300);
+  $('centerInfo').classList.toggle('near', !!nearStuk && !isResult);
+  $('centerInfo').classList.toggle('stuk', !!s.stuk && !isResult);
+  $('bankBarWrap').classList.toggle('hidden', s.phase === 'ace');
+  $('bankFill').style.width = Math.min(100, s.bank / stukSum * 100) + '%';
+  $('bankExitMark').style.left = (exitSum / stukSum * 100) + '%';
+  $('bankExitLabel').style.left = (exitSum / stukSum * 100) + '%';
+  $('bankExitLabel').textContent = 'выход ' + fmt(exitSum);
+  $('bankStukLabel').textContent = 'Стук ' + fmt(stukSum);
+  $('bankHint').innerHTML = s.phase === 'ace'
+    ? 'выход Банкира <b>' + fmt(exitSum) + ' ₽</b> · Стук на <b>' + fmt(stukSum) + ' ₽</b>'
+    : s.stuk ? 'главный круг за весь банк — Банкир отбивается до последней руки'
+    : s.stukPending ? '<b>банк достиг ' + fmt(stukSum) + ' ₽ — Стук со следующего круга!</b>'
+    : toStuk <= 300 ? 'выход <b>' + fmt(exitSum) + ' ₽</b> · Стук на <b>' + fmt(stukSum) +
+        ' ₽</b> · <b>до Стука всего ' + fmt(toStuk) + ' ₽!</b>'
+    : 'выход Банкира <b>' + fmt(exitSum) + ' ₽</b> · Стук на <b>' + fmt(stukSum) + ' ₽</b>' +
+      ' · до Стука ' + fmt(toStuk) + ' ₽';
   if (isResult) {
     $('centerBig').textContent = s.lastShowdown.headline || 'Дуэль окончена';
     $('centerSmall').innerHTML = esc(s.lastShowdown.oppNick) + ' ' + s.lastShowdown.oppTotal +
       ' : ' + s.lastShowdown.bankerTotal + ' Банкир ' + esc(s.lastShowdown.bankerNick) +
-      '<br>банк ' + s.bank.toLocaleString('ru-RU') + ' ₽';
+      '<br>банк ' + fmt(s.bank) + ' ₽ · Стук на ' + fmt(stukSum) + ' ₽';
   } else {
     $('centerBig').textContent = s.phase === 'ace' ? 'Т♦'
-      : s.stuk ? 'СТУК' : s.bank.toLocaleString('ru-RU') + ' ₽';
+      : s.stuk ? 'СТУК!' : 'Банк ' + fmt(s.bank) + ' ₽';
     $('centerSmall').innerHTML = s.phase === 'ace' ? 'сдача на Банкира'
-      : (s.stuk ? 'банк ' + s.bank.toLocaleString('ru-RU') + ' ₽ · ' : '') +
+      : (s.stuk ? 'банк ' + fmt(s.bank) + ' ₽ · ' : '') +
         'круг ' + s.round +
-        (s.currentBet ? ' · ставка ' + s.currentBet.toLocaleString('ru-RU') + ' ₽' : '');
+        (s.currentBet ? ' · ставка ' + fmt(s.currentBet) + ' ₽' : '');
   }
   $('statusLine').textContent =
     s.phase === 'ace' ? 'Определяем Банкира по тузу буби…'

@@ -13,7 +13,15 @@ const ALLOW_TEST_DECK = process.env.ALLOW_TEST_DECK === '1'; // только д�
 const SUITS = ['♠', '♥', '♦', '♣'];
 const RANKS = [['7', 7], ['8', 8], ['9', 9], ['10', 10], ['В', 2], ['Д', 3], ['К', 4], ['Т', 11]];
 const BANKER_EXIT = 500, START_BALANCE = 2000, MIN_BET = 50, STUK_BANK = 1500, MAX_OPPONENTS = 5, MAX_PLAYERS = 6;
-const BOT_NICKS = ['Шрам', 'Крот', 'Фраер', 'Молчун', 'Сивый', 'Гвоздь', 'Дед', 'Батон'];
+// боты владельца, у каждого свой характер: порог добора и жадность ставки
+const BOT_PROFILES = [
+  { nick: 'Орёл', standAt: 17, greed: 1.5 },
+  { nick: 'Рашпиль', standAt: 16, greed: 1.1 },
+  { nick: 'Филат', standAt: 18, greed: 0.8 },
+  { nick: 'Анри', standAt: 17, greed: 1.0 },
+  { nick: 'Мамонт', standAt: 16, greed: 1.6 },
+  { nick: 'Волчок', standAt: 18, greed: 1.3 },
+];
 const BOT_DELAY = process.env.BOT_DELAY_MS ? Number(process.env.BOT_DELAY_MS) : null; // тесты ускоряют ботов
 const pace = ms => BOT_DELAY !== null ? BOT_DELAY : ms; // в тестах все паузы ужимаются
 
@@ -96,15 +104,15 @@ function addBots(room, count) {
   const n = Math.max(0, Math.min(4, Math.floor(Number(count) || 0),
     MAX_OPPONENTS - opponentsOf(room).length));
   const used = new Set(room.players.map(p => p.nick));
-  const names = shuffled(BOT_NICKS).filter(x => !used.has(x));
+  const profiles = shuffled(BOT_PROFILES).filter(x => !used.has(x.nick));
   for (let i = 0; i < n; i++) {
+    const prof = profiles[i] || { nick: 'Бот ' + (i + 1), standAt: 17, greed: 1 };
     room.players.push({
-      id: 'bot-' + uid(), token: null, nick: names[i] || ('Бот ' + (i + 1)),
+      id: 'bot-' + uid(), token: null, nick: prof.nick,
       role: 'opponent', balance: START_BALANCE, connected: true, ws: null, hand: [],
       bot: true,
-      // характер: порог добора и жадность ставки у каждого своя
-      standAt: 16 + Math.floor(Math.random() * 3),          // 16..18
-      greed: 0.7 + Math.random() * 0.9,                     // 0.7..1.6
+      standAt: prof.standAt,
+      greed: prof.greed,
     });
   }
   room.bots = room.players.filter(p => p.bot).length;
@@ -140,6 +148,7 @@ function stateFor(room, me) {
     aiBanker: room.aiBanker, bankerMode: room.bankerMode, open: room.open,
     aceDeal: room.aceDeal, aceWinner: room.aceWinner,
     bank: room.bank,
+    bankerExit: BANKER_EXIT, stukBank: STUK_BANK, stukPending: room.stukPending,
     round: room.round,
     stuk: room.stuk,
     currentBet: room.currentBet,
@@ -246,7 +255,8 @@ function newCycle(room, first) {
   banker.balance -= BANKER_EXIT;
   room.bank = BANKER_EXIT;
   room.stuk = false; room.stukPending = false;
-  log(room, (first ? 'Игра началась. ' : 'Новый цикл. ') + `Банкир ${banker.nick} вышел в банк на ${money(BANKER_EXIT)}. Банк: ${money(room.bank)}.`);
+  log(room, (first ? 'Игра началась. ' : 'Новый цикл. ') +
+    `Банкир ${banker.nick} вышел на ${money(BANKER_EXIT)}. Банк: ${money(room.bank)}. «Стук» — на ${money(STUK_BANK)}.`);
   newRound(room);
 }
 
@@ -358,7 +368,7 @@ function advance(room) {
   if (room.stukPending) {
     room.stukPending = false;
     room.stuk = true;
-    log(room, `Банк достиг ${money(room.bank)} — «Стук»!`, 'stuk');
+    log(room, `Банк достиг ${money(room.bank)} («Стук» на ${money(STUK_BANK)}) — «Стук»! Главный решающий круг за весь банк.`, 'stuk');
   }
   newRound(room);
 }
@@ -623,7 +633,7 @@ function leavePlayer(room, me) {
     if (!next) return toLobby(room);
     next.role = 'banker'; next.waiting = false;
     if (wasCreator) { const h = humanPlayers(room)[0]; if (h) room.creatorId = h.id; }
-    log(room, `Банк ${money(room.bank)} переходит следующему Банкиру — ${next.nick}.`, 'stuk');
+    log(room, `Банк ${money(room.bank)} переходит следующему Банкиру — ${next.nick}. «Стук» — на ${money(STUK_BANK)}.`, 'stuk');
     if (room.bank <= 0) newCycle(room, false); else newRound(room);
     return;
   }
