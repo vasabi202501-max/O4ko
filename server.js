@@ -864,7 +864,7 @@ function makeCode() {
   const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   let code;
   do {
-    code = Array.from({ length: 5 }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join('');
+    code = Array.from({ length: 5 }, () => alphabet[crypto.randomInt(alphabet.length)]).join('');
   } while (rooms.has(code));
   return code;
 }
@@ -2095,9 +2095,20 @@ const adminLoginAttempts = new Map(); // ip -> [timestamps], защита от �
 function adminLoginAllowed(ip) {
   const now = Date.now();
   const list = (adminLoginAttempts.get(ip) || []).filter(t => now - t < 10 * 60 * 1000);
-  adminLoginAttempts.set(ip, list);
+  if (list.length) adminLoginAttempts.set(ip, list);
+  else adminLoginAttempts.delete(ip);
+  if (adminLoginAttempts.size > 5000) adminLoginAttempts.clear();
   return list.length < 10;
 }
+// периодическая очистка попыток входа в админку: память не растёт от перебора с разных IP
+setInterval(() => {
+  const now = Date.now();
+  for (const [ip, list] of adminLoginAttempts) {
+    const fresh = list.filter(t => now - t < 10 * 60 * 1000);
+    if (fresh.length) adminLoginAttempts.set(ip, fresh);
+    else adminLoginAttempts.delete(ip);
+  }
+}, 10 * 60 * 1000).unref();
 function adminPlayersData(query, sort) {
   const q = String(query || '').trim().toLowerCase();
   let list = Object.values(profiles).map(p => ({
@@ -2253,7 +2264,9 @@ function handleAdmin(req, res, urlObj) {
       const a = crypto.createHash('sha256').update(given).digest();
       const b = crypto.createHash('sha256').update(adminPassword()).digest();
       if (!crypto.timingSafeEqual(a, b)) {
-        (adminLoginAttempts.get(ip) || []).push(Date.now());
+        const attempts = adminLoginAttempts.get(ip) || [];
+        attempts.push(Date.now());
+        adminLoginAttempts.set(ip, attempts);
         return adminJson(res, 401, { error: 'Пароль не подошёл.' });
       }
       const exp = Date.now() + ADMIN_SESSION_MS;
@@ -2359,8 +2372,7 @@ wss.on('connection', ws => {
           const authTgId = auth && auth.profile ? String(auth.profile.tgId) : null;
           const existing = r.players.find(x => !x.bot && !x.ai && (
             (msg.token && x.token === msg.token) ||
-            (authTgId && x.tgId && String(x.tgId) === authTgId) ||
-            (!x.connected && !x.tgId && x.nick.toLowerCase() === nick.toLowerCase())
+            (authTgId && x.tgId && String(x.tgId) === authTgId)
           ));
           if (existing) {
             if (auth && auth.profile && !existing.profile) {

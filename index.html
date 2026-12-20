@@ -15,7 +15,7 @@
      внешний вид не менялся. Актуальная тема — клубные блоки в конце файла. */
   :root{--ink:#17201b;--gold2:#b98f3e;--wine:#8c2b34;--panel:#141c17;}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;height:100dvh;overflow:hidden;color:var(--cream);}
+  html,body{margin:0;height:100dvh;overflow:hidden;}
   body::before{content:'';position:fixed;top:0;right:5%;width:92px;height:128px;pointer-events:none;
     background:
       repeating-linear-gradient(90deg,#05070a 0 6px,transparent 6px 24px),
@@ -25,9 +25,9 @@
   .hidden{display:none!important}
   #topbar{display:flex;align-items:center;gap:6px;padding:0 0 6px;flex-wrap:nowrap}
   #topInfo{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-    font-size:13.5px;color:var(--cream)}
-  #topInfo b{color:var(--gold);font-weight:700}
-  .iconbtn{color:var(--cream);border:1px solid var(--line);border-radius:999px;
+    font-size:13.5px;}
+  #topInfo b{font-weight:700}
+  .iconbtn{border:1px solid var(--line);border-radius:999px;
     padding:6px 13px;font-size:14px;font-family:inherit;cursor:pointer;white-space:nowrap}
   #topbar .iconbtn{width:38px;height:36px;padding:0;font-size:16px;line-height:36px;text-align:center;flex:none}
   .iconbtn:active{background:#ffffff1f}
@@ -46,21 +46,17 @@
   /* вид стола повёрнут под зрителя: остальные сверху по кругу, я всегда снизу */
   #mySeatRow{justify-content:center;flex:none}
   #centerInfo{align-self:center;text-align:center;pointer-events:none;flex:none;}
-  #centerInfo .big{display:inline;font-family:Georgia,serif;white-space:nowrap;font-weight:700;color:var(--gold);}
+  #centerInfo .big{display:inline;font-family:Georgia,serif;white-space:nowrap;font-weight:700;}
   /* банк и «Стук» с первого взгляда: выход, цель, полоса прогресса */
   #bankHint{margin-top:1px}
-  #bankHint b{color:var(--gold)}
-  #bankBarWrap{margin-top:5px}
-  #bankBar{position:relative;height:10px;border-radius:999px;
+  #bankBar{position:relative;border-radius:999px;
     border:1px solid #d4af5f44;overflow:hidden}
   #bankFill{height:100%;width:0;border-radius:999px;
-    background:linear-gradient(90deg,#8a6d2f,var(--gold) 70%,#e8c97e);
     transition:width .5s ease}
   #bankBar .mark{position:absolute;top:0;bottom:0;width:2px;background:#f3ead8cc;
     transform:translateX(-1px)}
-  #centerInfo.near{border-color:var(--gold);animation:bankPulse 1.1s ease-in-out infinite}
+  #centerInfo.near{animation:bankPulse 1.1s ease-in-out infinite}
   #centerInfo.near #bankFill{background:linear-gradient(90deg,#8c2b34,#c94f5a 70%,var(--gold))}
-  #centerInfo.stuk{border:2px solid var(--gold);}
   #centerInfo.stuk #bankFill{background:linear-gradient(90deg,#8c2b34,#c94f5a,var(--gold))}
   @keyframes bankPulse{0%,100%{box-shadow:0 6px 16px #00000055,0 0 4px #d4af5f33}
     50%{box-shadow:0 6px 16px #00000055,0 0 20px #d4af5faa}}
@@ -70,7 +66,7 @@
   #seats.cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
   #seats.cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}
   .seat{position:relative;text-align:center;width:100%;max-width:152px;padding:6px 4px 5px;transition:border-color .25s,box-shadow .25s}
-  .seat .plate{display:inline-flex;align-items:center;gap:7px;text-align:left;border:1px solid var(--line);border-radius:999px;
+  .seat .plate{display:inline-flex;align-items:center;gap:7px;text-align:left;border-radius:999px;
     padding:2px 12px 2px 3px;max-width:100%}
   .seat .avatar{flex:none;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;
     font-family:Georgia,serif;font-weight:700;font-size:14px;color:#f3ead8;
@@ -78,7 +74,7 @@
   .seat .plateText{min-width:0}
   .seat.banker .avatar{background:radial-gradient(circle at 35% 30%,#f0d69a,#b98f3e 72%);color:#241a08;border-color:#f0d69a}
   .seat.me .avatar{width:32px;height:32px;font-size:17px}
-  .seat.winner{border-color:var(--gold);animation:winGlow 1s ease-in-out infinite}
+  .seat.winner{animation:winGlow 1s ease-in-out infinite}
   @keyframes winGlow{0%,100%{box-shadow:0 0 8px #d4af5f55,inset 0 1px 0 #ffffff14}
     50%{box-shadow:0 0 26px #d4af5fcc,inset 0 1px 0 #ffffff22}}
   /* речевой пузырь выкрика у места */
@@ -98,21 +94,18 @@
     border:3px dashed #7d2430;box-shadow:0 4px 9px #000000aa}
   .flyChip.red{background:radial-gradient(circle at 38% 32%,#e07880,#8c2b34 75%);border-color:#f3ead8}
   .seat .nick{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-  .seat .bal{font-size:12px;color:var(--gold);line-height:1.3;white-space:nowrap}
+  .seat .bal{font-size:12px;line-height:1.3;white-space:nowrap}
   .seat .cards{display:flex;justify-content:center;min-height:46px;margin:3px 0 1px}
   .seat .cards .card + .card{margin-left:-13px}
   .seat .nocards{align-self:center;font-size:11.5px;color:#e8dfc9;opacity:.75}
-  .seat.active{border-color:var(--gold);}
   @keyframes activePulse{0%,100%{box-shadow:0 0 8px #d4af5f44,inset 0 1px 0 #ffffff22}
     50%{box-shadow:0 0 22px #d4af5faa,inset 0 1px 0 #ffffff22}}
   .seat.active .cards{filter:drop-shadow(0 0 9px #d4af5fcc)}
   .seat .off{opacity:.45}
-  /* Банкир — золотая бирка и рамка, где бы ни сидел по кругу, виден сразу */
-  .seat.banker{border:1px solid var(--gold);}
   .seat.banker .plate{border:2px solid #f0d69a;
     padding:2px 10px 2px 3px;}
   .seat.banker .nick{color:#241a08;font-size:12.5px;font-weight:800}
-  .bankerTag{display:block;font-size:9.5px;font-weight:800;letter-spacing:1px;color:#241a08;line-height:1.2;white-space:nowrap}
+  .bankerTag{display:block;font-weight:800;color:#241a08;white-space:nowrap}
   .seat .order{display:block;font-size:10.5px;opacity:.85;line-height:1.25;white-space:nowrap}
   .seat.banker .order{color:#4a380f;opacity:.9}
   /* моё место — всегда снизу по центру, широкая плашка, карты крупнее чужих */
@@ -126,11 +119,10 @@
   .seat.me .bal{font-size:14px}
   .seat.me.active{border-color:var(--gold)}
   /* крупный статус над столом */
-  #statusLine{text-align:center;font-weight:700;
-    color:#ffe1a1;height:24px;line-height:24px;
+  #statusLine{text-align:center;font-weight:700;height:24px;line-height:24px;
     padding:0 4px;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   /* крупный результат дуэли в центре */
-  #centerInfo.result{position:absolute;left:50%;transform:translate(-50%,-50%);border:2px solid var(--gold);}
+  #centerInfo.result{position:absolute;left:50%;transform:translate(-50%,-50%);}
   #centerInfo.result .big{display:block;white-space:normal}
   #centerInfo.result .small{display:block;margin:2px 0 0;white-space:normal}
   /* карты: колода v3 — орнаментальные масти, рубашка «Роза Ветров» (SVG) */
@@ -138,7 +130,6 @@
   }
   .card svg{position:absolute;inset:0;width:100%;height:100%;display:block}
   .card.big{width:56px;height:78px;font-size:26px;border-radius:8px}
-  .card.acewin{outline:3px solid var(--gold);box-shadow:0 0 24px var(--gold)}
   @keyframes deal{from{transform:translateY(-22px) rotate(-7deg) rotateY(72deg) scale(.92);opacity:0}
     55%{opacity:1}to{transform:none;opacity:1}}
   /* свои карты в панели — веером */
@@ -150,35 +141,31 @@
   #myHand .card.big:nth-child(n+5){transform:rotate(7deg)}
   /* церемония туза буби */
   #aceOverlay{position:absolute;display:flex;flex-direction:column;align-items:center;}
-  #aceOverlay h2{color:var(--gold);text-align:center;font-family:Georgia,serif}
+  #aceOverlay h2{text-align:center;font-family:Georgia,serif}
   #aceDeal{flex-wrap:wrap;justify-content:center;}
   .aceItem{text-align:center;font-size:12.5px}
   /* нижняя панель */
   #eventLine{font-size:13.5px;text-align:center;min-height:30px;display:flex;align-items:center;justify-content:center;}
   #panel{padding:11px 12px;}
   #myHand{display:flex;align-items:center;justify-content:center;gap:7px;min-height:80px}
-  #myTotal{font-size:23px;color:var(--gold);font-weight:700;margin-left:8px}
+  #myTotal{font-size:23px;font-weight:700;margin-left:8px}
   .row{display:flex;gap:9px;justify-content:center;align-items:center;margin-top:9px;flex-wrap:wrap}
-  button.act{
-    border:1px solid #d4af5f99;padding:15px 24px;font-size:18px;cursor:pointer;min-width:132px;min-height:54px;}
+  button.act{padding:15px 24px;font-size:18px;cursor:pointer;min-width:132px;min-height:54px;}
   button.act:active{filter:brightness(1.08)}
   button.act:disabled{opacity:.35;box-shadow:none}
-  #standBtn{border-color:#ffffff33}
   button.chip{color:var(--cream);border:1px solid var(--line);border-radius:999px;
     padding:11px 17px;font-size:15.5px;font-family:inherit;cursor:pointer;min-height:46px}
   button.chip:active{background:#ffffff22}
-  #betAmount{font-size:23px;color:var(--gold);font-weight:700;min-width:100px;text-align:center}
+  #betAmount{font-size:23px;font-weight:700;min-width:100px;text-align:center}
   /* вход и лобби */
   .screen{flex:1;display:flex;flex-direction:column;justify-content:flex-start;gap:12px;padding:18px 16px;overflow-y:auto;min-height:0}
-  .screen h1{text-align:center;color:var(--gold);letter-spacing:4px;margin:0;text-shadow:0 3px 12px #000}
+  .screen h1{text-align:center;letter-spacing:4px;margin:0;text-shadow:0 3px 12px #000}
   .screen .sub{text-align:center;opacity:.88;margin:0;font-size:14.5px}
-  input[type=text]{border:1px solid var(--line);color:var(--cream);
+  input[type=text]{
     padding:14px;font-size:17px;text-align:center;width:100%;outline:none}
-  input[type=text]:focus{border-color:var(--gold)}
   .modes{display:flex;flex-direction:column;gap:8px}
   .mode{background:#ffffff08;border:1px solid #d4af5f33;border-radius:14px;padding:12px 14px;
     font-size:15.5px;cursor:pointer;text-align:left;color:var(--cream);font-family:inherit}
-  .mode.sel{border-color:var(--gold);}
   .mode small{display:block;opacity:.78;font-size:12.5px;margin-top:3px}
   .botsRow{display:flex;align-items:center;justify-content:center;gap:15px;font-size:16px}
   .botsRow button{width:42px;height:42px;border-radius:50%;font-size:21px}
@@ -197,7 +184,7 @@
   .openRow{display:flex;gap:8px}
   .openRow .mode{flex:1;text-align:center}
   #err{color:#ffabab;text-align:center;min-height:20px;font-size:14px}
-  #drawer{position:fixed;inset:auto 0 0 0;max-height:62dvh;border-top:2px solid var(--gold);padding:16px;overflow-y:auto;z-index:10}
+  #drawer{position:fixed;inset:auto 0 0 0;max-height:62dvh;padding:16px;overflow-y:auto;z-index:10}
   #drawer h3{margin:0 0 9px;color:var(--gold)}
   #history{font-size:14.5px;line-height:1.6}
   #history .win{color:#a8e6a1}#history .lose{color:#ffabab}
@@ -220,8 +207,7 @@
     #statusLine{grid-column:1;text-align:left;padding-left:6px}
     #tableWrap{grid-column:1;min-height:0}
     #eventLine{grid-column:1;}
-    #panel{grid-column:2;grid-row:2/5;display:flex;flex-direction:column;justify-content:center;gap:4px}
-    #myHand{min-height:84px}
+    #panel{grid-column:2;grid-row:2/5;display:flex;flex-direction:column;}
     .card{width:32px;height:45px}
     #seats.cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}
     #seats.cols-5{grid-template-columns:repeat(5,minmax(0,1fr))}
@@ -255,21 +241,17 @@
   }
   /* ===== современный освежённый стол: тёмное стекло, изумруд и золото ===== */
   :root{--emerald:#1fbf8f;--glass:#ffffff12;--glassLine:#ffffff22}
-  .seat{border:1px solid var(--glassLine);}
-  .seat .plate{border:1px solid var(--glassLine);backdrop-filter:blur(6px)}
+  .seat .plate{backdrop-filter:blur(6px)}
   .seat .avatar{overflow:hidden;padding:0}
   .seat .avatar svg{width:100%;height:100%;display:block}
   .seat.banker{border:1px solid #e3c078aa;}
-  .seat.active{border-color:var(--emerald);}
   .seat.me{border:1px solid #e3c07877;
     border-radius:22px;backdrop-filter:blur(8px)}
   #centerInfo{backdrop-filter:blur(8px);}
-  #panel{border:1px solid var(--glassLine);backdrop-filter:blur(10px);}
-  button.act{border:1px solid #ffffff2e;}
+  #panel{backdrop-filter:blur(10px);}
   button.chip,.iconbtn{background:#ffffff10;border:1px solid var(--glassLine);backdrop-filter:blur(6px)}
-  .mode,.tableCard{border:1px solid var(--glassLine);border-radius:18px;backdrop-filter:blur(6px)}
-  .mode.sel{border-color:var(--gold);box-shadow:0 0 0 1px #e3c07855}
-  input[type=text]{border:1px solid var(--glassLine);border-radius:16px}
+  .mode,.tableCard{border-radius:18px;backdrop-filter:blur(6px)}
+  input[type=text]{border-radius:16px}
   #statusLine{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;}
   .screen h1{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-weight:800}
   /* настройки стола и турнира на входе */
@@ -277,7 +259,7 @@
   .chipRow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
   .chipRow .mode{flex:1;text-align:center;padding:10px 6px;font-size:15px;min-width:70px}
   .chipRow .mode small{font-size:11.5px}
-  #emoteRow button{border:1px solid var(--glassLine);color:var(--cream);font-family:inherit;cursor:pointer;}
+  #emoteRow button{font-family:inherit;cursor:pointer;}
   #emoteRow button:active{background:#e3c07833}
   #emoteRow button:disabled{opacity:.4}
   /* статистика в шторке */
@@ -319,8 +301,6 @@
     .seat.me .cards{min-height:47px}
     .seat.me .cards .card{width:34px;height:47px}
     .seat.me .nick{font-size:13.5px}
-    #topInfo{font-size:12.5px}
-    #topbar .iconbtn{width:34px;height:33px;line-height:33px;font-size:14px}
   }
   @media (orientation:landscape) and (max-height:540px){
     #emoteRow{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start}
@@ -495,12 +475,6 @@
 
   /* круглый стол: компактные места и центр, чтобы ничего не перекрывалось */
   #seats .seat{width:108px;max-width:108px;}
-  #seats .seat .avatar{width:20px;height:20px;font-size:11px}
-  #seats .seat .plate{gap:4px;padding:1px 8px 1px 2px}
-  #seats .seat .nick{font-size:11.5px}
-  #seats .seat.banker .nick{font-size:11px}
-  #seats .seat .order{font-size:9px}
-  #seats .seat .bal{font-size:11px}
   #seats .seat.me{width:122px;max-width:122px}
   #seats .seat.me .nick{font-size:13px}
   .shoutBubble{font-size:11.5px;padding:5px 8px}
@@ -510,7 +484,6 @@
     #seats .seat .plate{gap:3px;padding:1px 5px 1px 1px}
     #seats .seat .avatar{width:17px;height:17px;font-size:10px}
     #seats .seat .nick{font-size:10.5px}
-    #seats .seat.me .nick{font-size:11.5px}
     #seats .seat .order{font-size:8.5px}
   }
 
@@ -518,14 +491,11 @@
   #bankHint{white-space:normal;}
   #seats .seat.me .nick{max-width:150px}
   #seats .seat.me .plate{max-width:100%}
-  #statusLine{color:#aee6ff;}
   .seat{
     backdrop-filter:blur(8px);}
-  .seat.active{border-color:#34f5c5;}
   @keyframes neonPulse{0%,100%{box-shadow:0 0 14px #34f5c566,0 10px 24px #00000088}
     50%{box-shadow:0 0 30px #34f5c5bb,0 0 56px #22d3ee66,0 10px 24px #00000088}}
-  .seat.banker{border-color:#ffd97a;}
-  #bankBar{border-color:#22d3ee55;box-shadow:inset 0 0 8px #000}
+  #bankBar{box-shadow:inset 0 0 8px #000}
   #centerInfo.stuk{
     animation:stukFlash 1s ease-in-out infinite}
   #centerInfo.stuk .big{text-shadow:0 0 18px #ff3355,0 0 40px #f5b942}
@@ -533,7 +503,6 @@
     50%{box-shadow:0 0 48px #ff3355cc,0 0 90px #f5b94277,inset 0 0 36px #ff335566}}
   #myTotal{color:#fff;text-shadow:0 0 16px #22d3ee}
   #betAmount{color:#fff;text-shadow:0 0 14px #22d3ee88}
-  #standBtn{border-color:#22d3ee66;}
   button.chip{border-color:#22d3ee55;background:#0a1a2acc}
   .shoutBubble{border-color:#22d3ee;box-shadow:0 0 18px #22d3ee66,0 8px 20px #000000aa}
   @keyframes ringGlow{0%,100%{box-shadow:0 0 26px #22d3ee4d,0 0 70px #0ea5e933,inset 0 0 40px #22d3ee26,inset 0 0 120px #000000aa,0 24px 50px #000000cc}
@@ -572,7 +541,7 @@
   .aceItem.fresh .card{animation:aceFan .55s cubic-bezier(.22,1.2,.35,1) both}
   @keyframes aceFan{0%{transform:translateY(-46px) rotate(-16deg) scale(.8);opacity:0}
     60%{opacity:1}100%{transform:none;opacity:1}}
-  .aceItem.winAce .card{outline:3px solid #ffd97a;animation:aceGlow .9s ease-in-out infinite}
+  .aceItem.winAce .card{animation:aceGlow .9s ease-in-out infinite}
   .aceItem.winAce div{color:#ffd97a;font-weight:800}
   @keyframes aceGlow{0%,100%{box-shadow:0 0 16px #ffd97a99}
     50%{box-shadow:0 0 34px #ffd97a,0 0 64px #f5b942cc}}
@@ -585,29 +554,23 @@
 
   /* ===== портрет / Telegram Mini App: стол не сжат, панель компактная ===== */
   @media (orientation:portrait){
-    #app{padding:8px}
-    #topbar{flex:none;padding-bottom:2px}
-    #statusLine{flex:none;height:22px;line-height:22px;margin-bottom:2px;
+    #topbar{flex:none;}
+    #statusLine{flex:none;
       position:relative;z-index:5}
     #tableWrap{flex:1;min-height:0;}
-    #eventLine{flex:none;min-height:22px;font-size:12.5px;padding:2px 8px 4px;
+    #eventLine{flex:none;
       position:relative;z-index:5}
     #seats .seat{padding:3px 2px 2px}
     .seat .cards{min-height:37px}
     /* панель ставки сеткой: карта слева, сумма и доли справа, кнопки ниже */
-    #panel{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);
-      column-gap:10px;align-items:center;flex:none}
-    #myHand{grid-column:1;grid-row:1;justify-content:flex-start;gap:5px;padding-left:9px}
+    #panel{display:grid;align-items:center;flex:none}
+    #myHand{grid-column:1;grid-row:1;justify-content:flex-start;}
     #panel:has(#betRow:not(.hidden)) #myHand{grid-row:1/3}
-    #myTotal{font-size:19px;margin-left:4px}
-    #betRow{grid-column:2;grid-row:1;margin-top:0;flex-wrap:nowrap;gap:6px}
-    #betFrac{grid-column:2;grid-row:2;margin-top:0;flex-wrap:nowrap;gap:5px}
-    #betFrac button{font-size:12.5px;white-space:nowrap}
-    #betAmount{font-size:20px;min-width:82px}
-    #betRow .chip{font-size:14.5px}
+    #betRow{grid-column:2;grid-row:1;margin-top:0;flex-wrap:nowrap;}
+    #betFrac{grid-column:2;grid-row:2;margin-top:0;flex-wrap:nowrap;}
+    #betFrac button{white-space:nowrap}
     #panel>.row{grid-column:1/3;margin-top:0;gap:8px}
-    #panel>.row button.act{flex:1;min-width:0;font-size:17px}
-    #waitLine{min-height:0}
+    #panel>.row button.act{flex:1;min-width:0;}
     /* эмоции одной строкой с прокруткой, а не тремя рядами */
     #emoteRow{grid-column:1/3;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;
       margin-top:0;padding-bottom:2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
@@ -618,15 +581,6 @@
   /* ===== результат дуэли поверх стола; много карт — компактно внутри плашки ===== */
   #centerInfo.result{z-index:8;width:min(58%,430px);padding:10px 18px;}
   #seats .seat .cards{max-width:100%}
-  #seats .seat .cards[data-n="5"] .card + .card{margin-left:-14px}
-  #seats .seat .cards[data-n="6"] .card + .card{margin-left:-17px}
-  #seats .seat .cards[data-n="7"] .card + .card{margin-left:-19.5px}
-  #seats .seat .cards[data-n="8"] .card + .card{margin-left:-21px}
-  #seats .seat .cards[data-n="9"] .card + .card{margin-left:-22px}
-  #seats .seat.me .cards[data-n="5"] .card + .card{margin-left:-16px}
-  #seats .seat.me .cards[data-n="6"] .card + .card{margin-left:-20px}
-  #seats .seat.me .cards[data-n="7"] .card + .card{margin-left:-22px}
-  #seats .seat.me .cards[data-n="8"] .card + .card{margin-left:-23.5px}
   @media (orientation:portrait){
     #centerInfo.result{padding:9px 14px}
     #centerInfo.result .big{font-size:15px}
@@ -724,29 +678,22 @@
   .heroTag{color:#cbbd93}
   .heroCard{font-family:'Oswald',sans-serif;background:linear-gradient(165deg,#f6f0e2,#e9dfc8);
     box-shadow:0 10px 22px #000000aa,inset 0 0 0 1px #b88c2855,inset 0 -4px 0 #b88c2833}
-  #statusLine{color:#f3d882;text-transform:uppercase}
+  #statusLine{text-transform:uppercase}
   #topInfo{color:#e6dfd1}#topInfo b{color:#d4af37;text-shadow:none}
-  .iconbtn{border-color:var(--gold-dim);color:#e6dfd1;}
+  .iconbtn{color:#e6dfd1;}
   /* стол: зелёное сукно, деревянная кромка, золотая линия */
-  #tableWrap{outline:1px solid var(--gold-dim);animation:none;
-    box-shadow:inset 0 0 35px rgba(0,0,0,.85),0 0 0 1px var(--gold-dim),0 16px 36px rgba(0,0,0,.75)}
-  #tableWrap::after{border:1px solid var(--gold-dim);}
-  .seat{border:1px solid var(--gold-dim);}
-  .seat .plate{border:1px solid var(--gold-dim);box-shadow:none}
-  .seat .avatar{border-color:var(--gold-dim);box-shadow:none}
+  #tableWrap{animation:none;}
+  .seat .plate{box-shadow:none}
+  .seat .avatar{box-shadow:none}
   .seat .nick{color:#f3efe6;font-weight:700}
   .seat .bal{color:#d4af37;text-shadow:none;font-weight:700}
   .seat .order{color:#9aa69f}
-  .seat.active{border-color:#d4af37;
-    box-shadow:0 0 0 1px var(--gold-dim),0 10px 24px rgba(0,0,0,.7);animation:goldPulse 1.6s ease-in-out infinite}
+  .seat.active{animation:goldPulse 1.6s ease-in-out infinite}
   @keyframes goldPulse{0%,100%{box-shadow:0 0 10px rgba(212,175,55,.35),0 10px 24px rgba(0,0,0,.7)}
     50%{box-shadow:0 0 24px rgba(212,175,55,.65),0 10px 24px rgba(0,0,0,.7)}}
   .seat.active .nick{color:#f3d882}
-  .seat.banker{border-color:#d4af37;}
   .seat.banker .plate{border-color:#f3d57b;box-shadow:none}
-  .seat.me{border-color:var(--gold-dim);}
   .seat.winner{border-color:#d4af37;box-shadow:0 0 26px rgba(212,175,55,.7),0 10px 24px rgba(0,0,0,.7)}
-  #centerInfo{border:1px solid var(--gold-dim);}
   #centerInfo::after{background:linear-gradient(100deg,transparent,rgba(212,175,55,.16),transparent)}
   #centerInfo .big{color:#d4af37;text-shadow:0 2px 10px #000;}
   #centerInfo .small{color:#cbbd93}
@@ -755,7 +702,6 @@
   #bankFill{background:linear-gradient(90deg,#8a6d2f,#d4af37 60%,#f3d882);box-shadow:0 0 10px rgba(212,175,55,.6)}
   #centerInfo.near{border-color:#d4af37;box-shadow:0 0 24px rgba(212,175,55,.55),inset 0 0 24px rgba(212,175,55,.18)}
   #centerInfo.result{border-color:#d4af37}
-  #panel{border:1px solid var(--gold-dim);}
   #myTotal,#betAmount{color:#d4af37;text-shadow:none}
   button.act{background:linear-gradient(180deg,#8f161b,#5e1116);color:#f3efe6;
     border:1px solid var(--gold-dim);box-shadow:0 8px 18px rgba(0,0,0,.65),inset 0 1px 0 #ffffff2e;
@@ -773,7 +719,6 @@
     color:#f3efe6;box-shadow:0 8px 20px rgba(0,0,0,.7)}
   .reactBubble::before{background:#101312;border-color:var(--gold-dim)}
   .seat.posTop .reactBubble::before{background:#1c201d;border-color:var(--gold-dim)}
-  #aceOverlay{box-shadow:inset 0 0 40px rgba(0,0,0,.8),0 0 0 1px var(--gold-dim)}
   #aceOverlay h2{color:#d4af37}
   #drawer{border-top:2px solid #d4af37}
   .card{background:#f6f0e2;box-shadow:0 8px 18px rgba(0,0,0,.7),0 1px 0 rgba(255,255,255,.35)}
@@ -931,7 +876,7 @@
   body.lite .socCard,body.lite .friendRow{box-shadow:0 4px 10px rgba(0,0,0,.55)}
 
   /* таймер хода: 15 секунд, полоса и цифры у активного игрока */
-  .turnTimer{position:relative;border-radius:999px;border:1px solid var(--gold-dim);overflow:hidden}
+  .turnTimer{position:relative;border-radius:999px;overflow:hidden}
   .turnTimerFill{position:absolute;inset:0;width:100%;transform-origin:left;
     background:linear-gradient(90deg,#8a6d2f,#d4af37,#f3d882)}
   .turnTimer span{position:relative;z-index:1;display:block;text-align:center;font-weight:800;color:#141008;
@@ -1040,9 +985,9 @@
     box-shadow:0 0 26px rgba(212,175,55,.38),0 14px 28px rgba(0,0,0,.72)}
   .seat.me{border-color:rgba(212,175,55,.62);
     box-shadow:0 16px 32px rgba(0,0,0,.74),inset 0 1px 0 rgba(255,240,200,.16)}
-  .balRow{display:flex;align-items:center;justify-content:center;gap:6px;}
-  .chipStack{position:relative;width:19px;height:15px;flex:none}
-  .chipStack i{position:absolute;left:0;width:19px;height:7px;border-radius:50%;
+  .balRow{display:flex;align-items:center;justify-content:center;}
+  .chipStack{position:relative;flex:none}
+  .chipStack i{position:absolute;left:0;border-radius:50%;
     border:1px solid rgba(243,239,230,.72);
     background:radial-gradient(ellipse at 50% 42%,#f3d882 0 28%,#8f161b 30% 72%,#5e1116 100%);
     box-shadow:0 1px 2px rgba(0,0,0,.65)}
@@ -1053,8 +998,8 @@
   /* --- банк по центру: фишки стопками + сумма --- */
   #centerInfo{
     box-shadow:0 16px 34px rgba(0,0,0,.76),inset 0 1px 0 rgba(255,240,200,.18),inset 0 0 28px rgba(0,0,0,.55)}
-  #bankChips{display:flex;justify-content:center;align-items:flex-end;gap:3px;margin-bottom:1px}
-  #bankChips .bc{position:relative;width:23px;height:9px;border-radius:50%;flex:none;
+  #bankChips{display:flex;justify-content:center;align-items:flex-end;gap:3px;}
+  #bankChips .bc{position:relative;border-radius:50%;flex:none;
     border:1.5px dashed rgba(243,239,230,.82);box-shadow:0 3px 5px rgba(0,0,0,.62),0 -3px 0 rgba(0,0,0,.28),0 -6px 0 rgba(255,255,255,.10)}
   #bankChips .bc.red{background:radial-gradient(ellipse,#e07880,#8f161b 72%)}
   #bankChips .bc.gold{background:radial-gradient(ellipse,#f3d882,#b68a2e 74%);transform:translateY(-3px)}
@@ -1075,9 +1020,9 @@
   /* таймер хода читаем всегда */
   .turnTimer{border:1px solid rgba(212,175,55,.72);
     background:rgba(5,4,3,.92);box-shadow:0 2px 8px rgba(0,0,0,.62)}
-  .turnTimer span{font-size:11px;letter-spacing:.04em}
+  .turnTimer span{letter-spacing:.04em}
   #emoteRow{
-    overflow:visible;flex-wrap:initial;justify-content:initial;margin-top:8px;padding:0}
+    overflow:visible;flex-wrap:initial;justify-content:initial;padding:0}
   #emoteRow button{min-width:0;background:rgba(18,13,9,.94);
     border:1px solid rgba(212,175,55,.38);color:#f3efe6}
   button.act{border-radius:16px}
@@ -1116,11 +1061,10 @@
 
   /* портрет: стол круглее, места и панель не спорят */
   @media (orientation:portrait){
-    #tableWrap{border-radius:47%/43%;border-width:11px;margin:3px 1px 2px}
+    #tableWrap{border-radius:47%/43%;}
     #tableWrap::before,#tableWrap::after,#feltLayer,#duelShade{border-radius:47%/43%}
-    #railLayer{inset:-11px;border-radius:47%/43%}
+    #railLayer{border-radius:47%/43%}
     #aceOverlay{border-radius:47%/43%;}
-    #chandelier{width:118px;opacity:.82}
   }
   /* альбомный: широкий круглый стол, панель справа, реакции сеткой */
   @media (orientation:landscape) and (max-height:540px){
@@ -1129,10 +1073,6 @@
     #tableWrap::before,#tableWrap::after,#feltLayer,#duelShade,#aceOverlay{border-radius:50%/46%}
     #railLayer{inset:-11px;border-radius:50%/46%}.aceSub{display:none}
     #chandelier{top:-12px;transform:translateX(-50%) scale(.82)}
-    #panel{padding:9px 10px}
-    #emoteRow{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:7px}
-    #emoteRow button{font-size:11.5px;min-height:31px;padding:4px 3px}
-    #flexBtn{grid-column:span 3}
   }
   /* коллекция сукна по-прежнему работает поверх клубной темы */
   body[data-felt="burgundy"] #tableWrap{background:radial-gradient(ellipse 68% 52% at 50% 38%,#7a2430 0%,#4a141d 48%,#1c060a 100%)}
@@ -1159,12 +1099,11 @@
 
   /* клубный редизайн: правки по скриншотам */
   #clubRoom i{opacity:.55}
-  #bankChips{height:15px}
   #aceOverlay{background-color:#071a12}
   .aceItem:not(.winAce){transform:none!important}
   .aceItem>div{max-width:92px;margin:0 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   @media (orientation:portrait){
-    #statusLine{font-size:13.5px;letter-spacing:.045em}
+    #statusLine{letter-spacing:.045em}
     #centerInfo.result{width:min(74%,310px)}
     #aceDeal{grid-template-columns:repeat(3,minmax(0,1fr));}
     .aceItem>div{max-width:86px;font-size:11.5px}
@@ -1195,7 +1134,6 @@
     #centerInfo .big{font-size:15.5px}#centerInfo .small{font-size:10px}
   }
   @media (orientation:landscape) and (max-height:540px){
-    #centerInfo{width:min(34%,178px);padding:5px 11px 6px}
     #bankChips{height:10px}
   }
 
@@ -1220,21 +1158,7 @@
       radial-gradient(circle at 6% 76%,rgba(58,36,18,.55) 0 5px,rgba(212,175,55,.85) 6px 7.5px,transparent 9px),
       radial-gradient(circle at 6% 24%,rgba(58,36,18,.55) 0 5px,rgba(212,175,55,.85) 6px 7.5px,transparent 9px),
       repeating-linear-gradient(93deg,rgba(255,220,160,.045) 0 2px,transparent 2px 9px)}
-  /* места компактнее, центр уже: плашки не спорят за середину стола */
-  #seats .seat{padding:3px 2px 2px}
-  #seats .seat .cards{min-height:34px;margin:1px 0 0}
-  #seats .seat .cards .card{width:24px;height:34px}
-  #seats .seat .cards .card + .card{margin-left:-9px}
-  #seats .seat.me .cards{min-height:40px}
-  #seats .seat.me .cards .card{width:29px;height:40px}
-  #seats .seat.me .cards .card + .card{margin-left:-11px}
-  .balRow{min-height:16px}
-  .turnTimer{height:15px;margin:3px 5px 0}
-  .turnTimer span{line-height:15px}
-  #centerInfo{top:48.5%;}
   @media (orientation:portrait){
-    #seats .seat{width:92px;max-width:92px}
-    #seats .seat.me{width:112px;max-width:112px}
     #seats .seat .cards{min-height:32px}
     #seats .seat .cards .card{width:23px;height:32px}
     #seats .seat.me .cards{min-height:38px}
@@ -1246,60 +1170,31 @@
     #bankHint{font-size:9.5px;line-height:1.28}
     #bankBarWrap{margin-top:3px}
     #bankBar{height:7px}
-    /* панель компактнее — столу больше высоты, плашкам есть куда встать */
-    #panel{row-gap:5px;padding:7px 9px}
-    #myHand{min-height:52px}
-    #myHand .card.big{width:38px;height:53px}
-    #betRow .chip{min-height:37px;padding:7px 11px}
-    #betFrac button{padding:5px 7px}
-    #panel>.row button.act{min-height:43px;padding:9px 12px}
-    #waitLine{font-size:12px;line-height:1.3}
     #emoteRow{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
     #emoteRow button{min-height:30px;padding:3px 2px;font-size:11.5px}
     #flexBtn{grid-column:span 2}
   }
   @media (orientation:landscape) and (max-height:540px){
-    #seats .seat{width:100px;max-width:100px}
-    #seats .seat.me{width:112px;max-width:112px}
-    #seats .seat .cards{min-height:28px}
-    #seats .seat .cards .card{width:20px;height:28px}
-    #seats .seat.me .cards{min-height:30px}
-    #seats .seat.me .cards .card{width:21px;height:30px}
     .balRow{min-height:15px}
     .turnTimer{height:14px;margin-top:2px}
     .turnTimer span{line-height:14px}
-    #centerInfo{top:47%}
-    #eventLine{min-height:20px;font-size:12px;padding:1px 8px 2px}
   }
   /* короткий портрет (браузер с адресной строкой): ещё компактнее */
   @media (orientation:portrait) and (max-height:760px){
-    #topbar .iconbtn{width:34px;height:32px;line-height:32px}
-    #statusLine{height:20px;line-height:20px;font-size:13px}
-    #eventLine{min-height:20px;font-size:12px;padding:1px 8px 3px}
-    #seats .seat{width:88px;max-width:88px}
-    #seats .seat.me{width:108px;max-width:108px}
+    #eventLine{padding:1px 8px 3px}
     #seats .seat .avatar{width:16px;height:16px;font-size:9.5px}
     #seats .seat .nick{font-size:10px}
     #seats .seat.me .nick{font-size:11px}
     #seats .seat .order{font-size:8px}
-    #seats .seat .cards{min-height:29px}
-    #seats .seat .cards .card{width:21px;height:29px}
-    #seats .seat.me .cards{min-height:34px}
-    #seats .seat.me .cards .card{width:24px;height:34px}
     .balRow{min-height:15px}
     #seats .seat .bal{font-size:10.5px}
     .turnTimer{height:14px;margin-top:2px}
     .turnTimer span{line-height:14px;font-size:10px}
-    #centerInfo{width:min(45%,162px);padding:6px 11px 9px}
     #bankChips{height:11px}
-    #centerInfo .big{font-size:15.5px}
-    #panel{row-gap:4px;padding:6px 8px}
-    #myHand{min-height:46px}
-    #myHand .card.big{width:34px;height:48px}
-    #betRow .chip{min-height:34px;padding:6px 10px;font-size:14px}
+    #betRow .chip{padding:6px 10px;font-size:14px}
     #betAmount{font-size:19px;min-width:76px}
-    #panel>.row button.act{min-height:40px;padding:8px 12px;font-size:16px}
-    #emoteRow button{min-height:28px;font-size:11px}
+    #panel>.row button.act{padding:8px 12px;font-size:16px}
+    #emoteRow button{font-size:11px}
   }
   #aceStage{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px}
   #aceStage .card{border-radius:9px;margin:0}
@@ -1368,11 +1263,8 @@
   #myHand .card.big{aspect-ratio:5/7}
   #myTotal{font-variant-numeric:tabular-nums}
   /* реакции: отдельная компактная панель, стол не перекрывает, без прокрутки */
-  #emoteRow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;
-    padding-top:7px;border-top:1px solid rgba(212,175,55,.22)}
-  #emoteRow button{min-height:32px;padding:4px 2px;font-size:11.5px;line-height:1.15;
-    white-space:normal;border-radius:11px}
-  #flexBtn{grid-column:span 2}
+  #emoteRow{display:grid;border-top:1px solid rgba(212,175,55,.22)}
+  #emoteRow button{line-height:1.15;}
   /* сцена Банкира: шесть мест по кругу, колода и текущая карта в центре */
   #aceOverlay{justify-content:flex-start;gap:2px;padding:16px 10px 10px}
   .aceHead{text-align:center;position:relative;z-index:3}
@@ -1430,13 +1322,9 @@
     text-transform:uppercase;color:#d4af37;font-size:13px;text-align:center}
 
   /* геометрия по скриншотам: центр не перекрыт, места внутри стола */
-  #centerInfo{width:min(47%,184px);padding:8px 10px 10px 42px;
+  #centerInfo{
     background:linear-gradient(180deg,rgba(16,24,18,.96),rgba(7,14,10,.97));
-    border:1px solid rgba(212,175,55,.5);border-radius:18px}
-  #centerInfo .big{font-size:17px}
-  #centerInfo .small{font-size:11.5px;line-height:1.3}
-  #bankHint{font-size:11px;line-height:1.35}
-  #centerDeck{left:8px;width:23px;height:33px}
+    border:1px solid rgba(212,175,55,.5);}
   #aceOverlay h2{margin:1px 0}
   .aceSub{line-height:1.3}
   details.settings .setLabel{margin:12px 0 6px;line-height:1.2}
@@ -3396,9 +3284,6 @@ function render(prev) {
       (!s.you.isCreator ? 'Ждём, пока создатель начнёт игру.'
       : canStart ? (s.bankerMode === 'ace' ? 'Все на месте. Банкира определит туз буби.' : 'Все на месте — начинай.')
       : 'Ждём соперника: отправь ему код комнаты.');
-    if (false) $('lobbyHint').textContent = !s.you.isCreator ? 'Ждём, пока создатель начнёт игру.'
-      : canStart ? (s.bankerMode === 'ace' ? 'Все на месте. Банкира определит туз буби.' : 'Все на месте — начинай.')
-      : 'Ждём соперника: отправь ему код комнаты.';
     return;
   }
   stopMusic();
