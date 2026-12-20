@@ -50,7 +50,8 @@ const emptyStats = () => ({ duels: 0, wins: 0, losses: 0, net: 0, bankerDuels: 0
   // честному банку, который соперник раздербанил или Банкир довёз/удержал.
   // leagueLegacyPoints — прежние очки за обычные победы, сохранены при
   // пересчёте, но в новый ранг не входят.
-  leagueLegacyPoints: 0, leagueStukV2: 1, stukHolds: 0, ratedStukHolds: 0,
+  leagueLegacyPoints: 0, leagueStukV2: 1, leagueRankV3: 1, ivoryGrandfather: 0,
+  stukHolds: 0, ratedStukHolds: 0,
   // подъёмные из хаты: долг бесплатных фишек. Рейтинг (net), лига, достижения
   // и «При деньгах» считаются без них — слить подъёмные другу и накрутить
   // рейтинг/баланс нельзя, бесплатные фишки помечены долгом до отыгрыша.
@@ -66,6 +67,7 @@ function normalizeProfile(prof) {
   if (!prof) return prof;
   const hadRated = !!(prof.stats && 'ratedDuels' in prof.stats);
   const hadStukLeague = !!(prof.stats && prof.stats.leagueStukV2);
+  const hadRankV3 = !!(prof.stats && prof.stats.leagueRankV3);
   prof.stats = Object.assign(emptyStats(), prof.stats || {});
   if (!hadRated) { // старые профили: уже заработанное не отбираем задним числом
     const st0 = prof.stats;
@@ -99,6 +101,18 @@ function normalizeProfile(prof) {
   }
   st.leaguePoints = Math.max(0, Number(st.leaguePoints) || 0);
   st.leagueLegacyPoints = Math.max(0, Number(st.leagueLegacyPoints) || 0);
+  if (!hadRankV3) {
+    // Шкала рангов владельца: Залётный → Гость → Свой человек →
+    // Завсегдатай → Бывалый → Уважаемый → Хозяин катрана → Держатель
+    // банка → Легенда хаты. Рубашку «Слоновая кость» теперь даёт
+    // «Бывалый» (100 очк.), но у тех,
+    // кто успел открыть её по прежнему порогу, не отбираем.
+    if (st.leaguePoints >= 60 || st.leagueLegacyPoints >= 80 ||
+        (st.collection && st.collection.back === 'ivory'))
+      st.ivoryGrandfather = 1;
+    st.leagueRankV3 = 1;
+  }
+  st.ivoryGrandfather = st.ivoryGrandfather ? 1 : 0;
   st.stukHolds = Math.max(0, Number(st.stukHolds) || 0);
   st.ratedStukHolds = Math.max(0, Number(st.ratedStukHolds) || 0);
   if (!Array.isArray(st.friends)) st.friends = [];
@@ -449,9 +463,9 @@ const COLLECTION = {
   backs: [
     { id: 'carved', title: 'Резная бордовая', hint: 'стоит сейчас', unlocked: () => true },
     { id: 'rose', title: 'Роза Ветров', hint: 'тюремная классика · 10 дуэлей', unlocked: st => (st.ratedDuels || 0) >= 10 },
-    { id: 'ivory', title: 'Слоновая кость', hint: 'ранг «Казна» за «Стуки» · 60 очк.',
-      // кто успел открыть рубашку по старым очкам — не отбираем
-      unlocked: st => (st.leaguePoints || 0) >= 60 || (st.leagueLegacyPoints || 0) >= 80 },
+    { id: 'ivory', title: 'Слоновая кость', hint: 'ранг «Бывалый» за «Стуки» · 100 очк.',
+      // кто успел открыть рубашку по прежнему порогу — не отбираем
+      unlocked: st => (st.leaguePoints || 0) >= 100 || !!st.ivoryGrandfather },
   ],
   felts: [
     { id: 'green', title: 'Зелёное', hint: 'стоит сейчас', unlocked: () => true },
@@ -807,10 +821,14 @@ function revealFair(room) {
    победой на «Стуке»; Банкир — за честный банк, который довёз/удержал
    до последней руки и забрал. Обычные победы очков ранга не дают,
    подъёмные фишки — тоже (rated-часть).
-   Пороги: «Шиши» — 20 (две трети полного банка «Стука»), «Казна» — 60
-   (два полных банка), «Очко» — 300 (десять полных банков лично взятых/
-   довезённых) — лестница на недели регулярной игры. */
-const LEAGUE_RANKS = [[0,'Бандероль'],[20,'Шиши'],[60,'Казна'],[120,'Васьки'],[200,'Девки'],[300,'Очко']];
+   Шкала владельца, девять ступеней: «Залётный» — 0, «Гость» — 10
+   (треть полного банка «Стука»), «Свой человек» — 25, «Завсегдатай» —
+   50, «Бывалый» — 100. С «Уважаемого» ранги статусные и даются тяжело
+   (позже за них привилегии и скидки): «Уважаемый» — 250, «Хозяин
+   катрана» — 500, «Держатель банка» — 850, «Легенда хаты» — 1 400
+   (около 47 полных банков лично взятых/довезённых) — недели и месяцы
+   регулярных «Стуков», «Легенда хаты» очень редко. */
+const LEAGUE_RANKS = [[0,'Залётный'],[10,'Гость'],[25,'Свой человек'],[50,'Завсегдатай'],[100,'Бывалый'],[250,'Уважаемый'],[500,'Хозяин катрана'],[850,'Держатель банка'],[1400,'Легенда хаты']];
 const leagueRank = pts => LEAGUE_RANKS.filter(([min]) => pts >= min).pop()[1];
 const total = hand => hand.reduce((a, c) => a + c.v, 0);
 const cardStr = c => c.r + c.s;
