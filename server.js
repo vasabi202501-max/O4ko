@@ -545,7 +545,12 @@ function placeBet(room, opp, amount) {
   opp.balance -= amount;
   room.currentBet = amount;
   log(room, `${opp.nick} ставит ${money(amount)} и берёт вторую карту.`);
-  if (opp.bot && amount >= Math.max(minBet * 4, room.bank / 2)) botPhrase(room, opp, 'bigbet', 0.6);
+  if (opp.bot && amount >= room.bank && amount > minBet) {
+    log(room, `${opp.nick} идёт ва-банк — весь банк ${money(amount)}!`, 'stuk');
+    botPhrase(room, opp, 'bigbet', 0.85);
+  } else if (opp.bot && (amount >= minBet * 4 || amount >= room.bank / 3)) {
+    botPhrase(room, opp, 'bigbet', 0.55);
+  }
   opp.hand.push(drawCard(room));
   if (isGolden(opp.hand)) {
     log(room, `«Золотое очко» у ${opp.nick}: ${handStr(opp.hand)} — мгновенная победа, Банкир не играет.`, 'win');
@@ -708,32 +713,66 @@ function scheduleAi(room) {
 }
 
 /* ---------- боты-соперники ---------- */
-function botBet(room, bot) {
-  const v = bot.hand[0] ? bot.hand[0].v : 7;
-  // ставка от первой карты: туз и десятка — крупнее, слабая карта — минимум
-  const minBet = minBetOf(room);
-  let base = v === 11 ? minBet * 6 : v === 10 ? minBet * 4 : v >= 8 ? minBet * 2 : minBet;
-  if (room.stuk) base *= 3; // на «Стуке» боты лезут за банком смелее
-  let amount = Math.round(base * bot.greed / minBet) * minBet;
-  amount = Math.max(minBet, Math.min(amount, room.bank, bot.balance));
-  amount = Math.floor(amount / minBet) * minBet;
-  return Math.max(minBet, amount);
-}
-function botWantsHit(room, bot) {
-  const t = total(bot.hand);
-  if (t <= 14) return true;
-  if (t >= 19) return false;
-  // считаем отбой и свою руку; чужие закрытые карты бот не видит
+// карты, которых бот не видел: своя рука и отбой известны, чужие закрытые — нет
+function unseenForBot(room, bot) {
   const seen = [...room.discard, ...bot.hand];
   const pool = freshDeck();
   for (const c of seen) {
     const i = pool.findIndex(x => x.r === c.r && x.s === c.s);
     if (i >= 0) pool.splice(i, 1);
   }
-  const bust = pool.filter(c => t + c.v > 21).length;
-  const bustP = pool.length ? bust / pool.length : 1;
-  if (t >= bot.standAt && bustP > 0.35) return false;
-  return bustP < 0.55;
+  return pool;
+}
+function botBet(room, bot) {
+  const v = bot.hand[0] ? bot.hand[0].v : 7;
+  const minBet = minBetOf(room);
+  const greed = bot.greed || 1;
+  const bankUnits = Math.max(1, Math.floor(Math.min(room.bank, bot.balance) / minBet));
+  // бот считает отбой: сколько хороших вторых карт ещё в колоде
+  const pool = unseenForBot(room, bot);
+  const good = pool.filter(c => v + c.v >= 19 && v + c.v <= 21).length;
+  const pGood = pool.length ? good / pool.length : 0;
+  const poolFactor = 0.85 + Math.min(0.4, pGood); // много сильных карт осталось — смелее
+  // ва-банк: на тузе при небольшом банке и на «Стуке», жадные боты — чаще
+  let allInP = 0;
+  if (v === 11) allInP = room.stuk ? 0.38 * greed : bankUnits <= 10 ? 0.24 * greed : 0.07 * greed;
+  else if (v === 10) allInP = room.stuk ? 0.20 * greed : bankUnits <= 6 ? 0.06 * greed : 0;
+  else if (v === 9 && room.stuk) allInP = 0.09 * greed;
+  if (bankUnits > 2 && Math.random() < Math.min(0.65, allInP)) return bankUnits * minBet;
+  // целевая ставка в минимумах по первой карте: туз 4–8, десятка 2–4, 9/8 — 1–2,
+  // слабые — около минимума, но жадные и с настроением иногда ставят 2
+  const target = { 11: 5.5, 10: 3.2, 9: 2.0, 8: 1.8, 7: 1.6, 4: 1.4, 3: 1.3, 2: 1.2 }[v] || 1.2;
+  let units = target * greed * poolFactor * (0.8 + Math.random() * 0.65);
+  if (room.stuk) units *= 2.2; // на «Стуке» лезут за банком смелее
+  units = Math.round(units);
+  // обычная ставка не съедает весь банк: ва-банк — только по решению выше;
+  // потолок обычной ставки — 8 минимумов (на «Стуке» выше)
+  units = Math.max(1, Math.min(units, room.stuk ? 24 : 8, bankUnits > 1 ? bankUnits - 1 : 1));
+  return units * minBet;
+}
+function botWantsHit(room, bot) {
+  const t = total(bot.hand);
+  if (t >= 20) return false;
+  if (t <= 13) return true;
+  // добор по оставшейся колоде: сравниваем шанс победы «встать» и «брать»
+  const pool = unseenForBot(room, bot);
+  const n = pool.length || 1;
+  // оценка победы при остановке против Банкира (ничья и «Бетон» — за Банкира)
+  const standWinOf = x => ({ 14: 0.12, 15: 0.18, 16: 0.26, 17: 0.36, 18: 0.46, 19: 0.59, 20: 0.74, 21: 1 }[x] ?? 0.08);
+  let hitWin = 0;
+  for (const c of pool) {
+    const nt = t + c.v;
+    if (nt > 21) continue;
+    // после добора бот ещё сможет решить: на слабом счёте возьмёт ещё, на сильном встанет
+    hitWin += nt <= 14 ? Math.max(standWinOf(nt), 0.30) : standWinOf(nt);
+  }
+  hitWin /= n;
+  const standWin = standWinOf(t);
+  // характер: жадные рискуют охотнее, осторожный Филат встаёт раньше; плюс живая ошибка
+  const bias = (1 - (bot.greed || 1)) * 0.05 + (bot.standAt >= 18 ? 0.03 : bot.standAt <= 16 ? -0.02 : 0)
+    - (t <= 16 ? 0.04 : 0); // на 15–16 стоять почти всегда хуже, чем лезть
+  const noise = (Math.random() - 0.5) * 0.10;
+  return hitWin > standWin + bias + noise;
 }
 function maybeBotAct(room) {
   if (room.botTimer) return;
