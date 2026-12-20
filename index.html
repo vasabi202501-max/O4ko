@@ -90,18 +90,15 @@
     background:#07130df2;box-shadow:0 10px 30px #000000bb,0 0 22px #d4af5f55}
   #centerInfo.result .big{display:block;font-size:16.5px;line-height:1.25;white-space:normal}
   #centerInfo.result .small{display:block;margin:2px 0 0;font-size:13px;white-space:normal}
-  /* карты: белые, чёткая гравировка; рубашка — «Роза Ветров» */
-  .card{width:34px;height:48px;border-radius:6px;color:var(--ink);position:relative;
-    background:linear-gradient(165deg,#ffffff,#f1e9d6);
-    display:flex;flex-direction:column;align-items:center;justify-content:center;
-    font-family:Georgia,serif;font-size:19px;font-weight:700;line-height:1.05;
+  /* карты: колода v3 — орнаментальные масти, рубашка «Роза Ветров» (SVG) */
+  .card{width:34px;height:48px;border-radius:6px;position:relative;overflow:hidden;flex:none;
+    background:
+      radial-gradient(ellipse 90% 70% at 50% 38%,#fbf8f0,transparent),
+      linear-gradient(165deg,#f6f2e7,#efe9da 60%,#eae2cf);
     box-shadow:0 3px 7px #00000077,inset 0 0 0 1px #00000014;
     animation:deal .35s ease-out}
-  .card.red{color:#a01e28}
-  .card.back{border:2px solid #f1e9d6;color:var(--gold);font-size:19px;
-    background:
-      radial-gradient(circle at 50% 50%,#d4af5f88 0 3px,transparent 4px),
-      repeating-conic-gradient(from 0deg at 50% 50%,#7d2430 0deg 22deg,#571620 22deg 45deg)}
+  .card svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .card.back{background:#16294f}
   .card.big{width:56px;height:78px;font-size:26px;border-radius:8px}
   .card.acewin{outline:3px solid var(--gold);box-shadow:0 0 24px var(--gold);transform:scale(1.15)}
   @keyframes deal{from{transform:translateY(-16px) rotate(-4deg);opacity:0}}
@@ -535,12 +532,169 @@ const SEAT_POS_LAND = {
 };
 const isLandscape = () => window.matchMedia('(orientation:landscape) and (max-height:540px)').matches;
 window.addEventListener('resize', () => { if (state && state.phase !== 'lobby') render(state); });
+/* ---------- колода v3 (одобрена владельцем): орнаментальные масти,
+   готические тузы без крестов, рубашка «Роза Ветров», SVG инлайн ---------- */
+const INK='#1a1a1e', RED='#a81c22', PAPER='#f6f2e7';
+const col=s=>(s==='♥'||s==='♦')?RED:INK;
+const acc=s=>(s==='♥'||s==='♦')?INK:RED;
+
+/* ---- орнаментальные пипсы (локальные координаты 0..100) ---- */
+const PIPS={
+ '♠':s=>{const c=col(s),a=acc(s);return `
+  <path d="M50 2 C60 24 90 40 90 64 C90 80 78 90 66 86 C60 84 56 79 55 72 L64 98 L36 98 L45 72 C44 79 40 84 34 86 C22 90 10 80 10 64 C10 40 40 24 50 2 Z" fill="${c}"/>
+  <path d="M50 16 C57 32 78 45 78 62 C78 72 70 78 62 75" fill="none" stroke="${PAPER}" stroke-width="3" stroke-linecap="round"/>
+  <path d="M50 16 C43 32 22 45 22 62 C22 72 30 78 38 75" fill="none" stroke="${PAPER}" stroke-width="3" stroke-linecap="round" opacity=".65"/>
+  <path d="M50 34 C55 44 62 50 62 58 C62 65 56 68 51 65 C46 62 47 55 52 54" fill="none" stroke="${a}" stroke-width="3.4" stroke-linecap="round"/>
+  <circle cx="50" cy="86" r="3.2" fill="${a}"/>`},
+ '♥':s=>{const c=col(s),a=acc(s);return `
+  <path d="M50 97 C18 68 6 48 6 30 C6 13 19 4 32 4 C42 4 48 10 50 19 C52 10 58 4 68 4 C81 4 94 13 94 30 C94 48 82 68 50 97 Z" fill="${c}" stroke="${a}" stroke-width="2.4"/>
+  <path d="M50 82 C30 62 20 48 20 34 C20 24 27 18 34 19 C42 20 47 26 50 33 C53 26 58 20 66 19 C73 18 80 24 80 34 C80 48 70 62 50 82 Z" fill="none" stroke="${PAPER}" stroke-width="3"/>
+  <path d="M50 66 C40 54 34 46 34 38 C34 32 39 29 44 31 C47 32 49 35 50 38 C51 35 53 32 56 31 C61 29 66 32 66 38 C66 46 60 54 50 66 Z" fill="${a}"/>
+  <circle cx="50" cy="47" r="3" fill="${PAPER}"/>`},
+ '♦':s=>{const c=col(s),a=acc(s);return `
+  <path d="M50 0 L80 50 L50 100 L20 50 Z" fill="${c}" stroke="${a}" stroke-width="2.6"/>
+  <path d="M50 14 L69 50 L50 86 L31 50 Z" fill="${PAPER}"/>
+  <path d="M50 25 L61 50 L50 75 L39 50 Z" fill="${c}"/>
+  <path d="M50 38 L55 50 L50 62 L45 50 Z" fill="${PAPER}"/>
+  <circle cx="50" cy="50" r="2.8" fill="${a}"/>
+  <circle cx="13" cy="50" r="3" fill="${a}"/><circle cx="87" cy="50" r="3" fill="${a}"/>`},
+ '♣':s=>{const c=col(s),a=acc(s);return `
+  <circle cx="50" cy="26" r="25" fill="${c}"/><circle cx="26" cy="58" r="25" fill="${c}"/><circle cx="74" cy="58" r="25" fill="${c}"/>
+  <path d="M43 62 L57 62 L65 98 L35 98 Z" fill="${c}"/>
+  <circle cx="50" cy="26" r="14" fill="none" stroke="${PAPER}" stroke-width="3"/>
+  <circle cx="26" cy="58" r="14" fill="none" stroke="${PAPER}" stroke-width="3"/>
+  <circle cx="74" cy="58" r="14" fill="none" stroke="${PAPER}" stroke-width="3"/>
+  <circle cx="50" cy="26" r="4.5" fill="${a}"/><circle cx="26" cy="58" r="4.5" fill="${a}"/><circle cx="74" cy="58" r="4.5" fill="${a}"/>
+  <circle cx="50" cy="52" r="4" fill="${PAPER}"/>`},
+};
+const pip=(suit,x,y,size,rot=0)=>
+  `<g transform="translate(${x-size/2} ${y-size/2}) rotate(${rot} ${size/2} ${size/2}) scale(${size/100})">${PIPS[suit](suit)}</g>`;
+const curl=(x,y,s,flip,c)=>`<path d="M0 0 C ${13*s} ${-17*s}, ${31*s} ${-10*s}, ${30*s} ${5*s} C ${29*s} ${18*s}, ${13*s} ${18*s}, ${14*s} ${6*s} C ${15*s} ${-2*s}, ${23*s} ${-1*s}, ${22*s} ${6*s}" transform="translate(${x} ${y}) scale(${flip} 1)" fill="none" stroke="${c}" stroke-width="3.4" stroke-linecap="round"/>`;
+const dots=(x,y,c,n=3,gap=13)=>Array.from({length:n},(_,i)=>`<circle cx="${x}" cy="${y+i*gap}" r="3.1" fill="${c}"/>`).join('');
+const tinyDia=(x,y,c)=>`<path d="M${x} ${y-7} L${x+5} ${y} L${x} ${y+7} L${x-5} ${y} Z" fill="${c}"/>`;
+
+/* ---- числовые: густая сетка, как на фото ---- */
+const LAYOUTS={
+ '7':[[63,54],[137,54],[100,98],[63,140],[137,140],[63,226],[137,226]],
+ '8':[[63,54],[137,54],[100,96],[63,140],[137,140],[100,184],[63,226],[137,226]],
+ '9':[[63,50],[137,50],[63,112],[137,112],[100,140],[63,168],[137,168],[63,230],[137,230]],
+ '10':[[63,48],[137,48],[100,79],[63,110],[137,110],[63,170],[137,170],[100,201],[63,232],[137,232]],
+};
+function numericArt(rank,suit){
+  let art=LAYOUTS[rank].map(([x,y])=>pip(suit,x,y,46,y>150?180:0)).join('');
+  art+=tinyDia(100,140,acc(suit))+dots(100,58,acc(suit),1)+dots(100,222,acc(suit),1);
+  return art;
+}
+
+/* ---- фигурные: симметричный орнамент без лиц ---- */
+function faceArt(rank,suit){
+  const c=col(suit),a=acc(suit);
+  if(rank==='В'){ /* диагональ из трёх, как на фото */
+    return pip(suit,66,66,54,-16)+pip(suit,100,140,64,0)+pip(suit,134,214,54,164)
+      +pip(suit,154,54,28,0)+pip(suit,46,226,28,180)
+      +curl(26,116,1,1,a)+curl(174,164,1,-1,a)+curl(140,116,.8,-1,c)+curl(60,164,.8,1,c)
+      +dots(168,120,a)+dots(32,132,a);
+  }
+  if(rank==='Д'){ /* две колонки-кластера сверху и снизу */
+    return pip(suit,64,62,54)+pip(suit,136,62,54)+pip(suit,100,108,44)
+      +pip(suit,64,218,54,180)+pip(suit,136,218,54,180)+pip(suit,100,172,44,180)
+      +tinyDia(100,140,a)+curl(20,140,.95,1,a)+curl(180,140,.95,-1,a)
+      +dots(100,30,a,1)+dots(100,250,a,1);
+  }
+  /* К: плотная центральная колонна */
+  return pip(suit,100,50,58)+pip(suit,100,140,68)+pip(suit,100,230,58,180)
+    +pip(suit,40,95,34)+pip(suit,160,95,34)+pip(suit,40,185,34,180)+pip(suit,160,185,34,180)
+    +curl(24,140,1,1,a)+curl(176,140,1,-1,a)
+    +tinyDia(100,95,a)+tinyDia(100,185,a)+dots(100,16,a,1)+dots(100,264,a,1);
+}
+
+/* ---- тузы готические, детализированные ---- */
+function aceArt(suit){
+  const c=col(suit),a=acc(suit);
+  if(suit==='♠'){
+    return pip(suit,100,142,158)
+      +curl(14,86,1.25,1,c)+curl(186,86,1.25,-1,c)+curl(14,206,1.25,1,c)+curl(186,206,1.25,-1,c)
+      +dots(100,26,c)+tinyDia(100,238,a);
+  }
+  if(suit==='♥'){
+    const wing=f=>`<g transform="translate(100 116) scale(${f} 1)">
+      <path d="M-12 -8 C-40 -38 -70 -44 -88 -36 C-72 -28 -68 -20 -86 -16 C-68 -9 -64 -2 -80 3 C-62 10 -58 14 -70 20 C-48 22 -26 16 -14 8 Z" fill="${c}" stroke="${a}" stroke-width="2.2"/>
+      <path d="M-18 -4 C-40 -22 -60 -28 -78 -28 M-18 3 C-38 -8 -56 -11 -72 -10 M-18 9 C-34 4 -48 4 -60 8" fill="none" stroke="${PAPER}" stroke-width="2.6" stroke-linecap="round"/></g>`;
+    return wing(1)+wing(-1)+pip(suit,100,124,92)
+      +`<path d="M100 178 C88 196 84 206 84 214 C84 226 92 232 100 232 C108 232 116 226 116 214 C116 206 112 196 100 178 Z" fill="${c}" stroke="${a}" stroke-width="2.2"/>
+        <path d="M93 214 C93 220 96 224 100 224" fill="none" stroke="${PAPER}" stroke-width="2.6" stroke-linecap="round"/>
+        <circle cx="100" cy="214" r="3.4" fill="${a}"/>`
+      +curl(48,196,1,1,a)+curl(152,196,1,-1,a)
+      +dots(100,34,c)+tinyDia(100,252,a);
+  }
+  if(suit==='♦'){
+    const sword=r=>`<g transform="rotate(${r} 100 140)">
+      <path d="M100 26 L108 54 L104 192 L96 192 L92 54 Z" fill="#2b2f36"/>
+      <path d="M100 40 L100 188" stroke="${PAPER}" stroke-width="2.4" opacity=".8"/>
+      <rect x="76" y="192" width="48" height="9" rx="4.5" fill="${INK}"/>
+      <circle cx="76" cy="196" r="6" fill="${INK}"/><circle cx="124" cy="196" r="6" fill="${INK}"/>
+      <rect x="95" y="201" width="10" height="28" rx="5" fill="${RED}"/>
+      <circle cx="100" cy="237" r="8" fill="${INK}"/><circle cx="100" cy="237" r="3.4" fill="${PAPER}"/></g>`;
+    return sword(40)+sword(-40)+pip(suit,100,140,112)+dots(100,26,c);
+  }
+  /* ♣ большая орнаментальная трефа с завитками, как туз пик */
+  return pip(suit,100,142,158)
+    +curl(14,86,1.25,1,c)+curl(186,86,1.25,-1,c)+curl(14,206,1.25,1,c)+curl(186,206,1.25,-1,c)
+    +dots(100,26,c)+tinyDia(100,238,a);
+}
+
+function cardSVG(rank,suit,big){
+  const c=col(suit);
+  let art='';
+  if(rank==='Т') art=aceArt(suit);
+  else if(LAYOUTS[rank]) art=numericArt(rank,suit);
+  else art=faceArt(rank,suit);
+  const idx=(x,y,rot)=>`<g transform="translate(${x} ${y}) rotate(${rot})">
+    <text x="0" y="2" font-family="Palatino,Georgia,serif" font-size="31" font-weight="bold" fill="${c}" text-anchor="middle">${rank}</text>
+    ${pip(suit,0,20,25)}</g>`;
+  /* маленькая карта за столом: крупный индекс слева сверху на бумажной
+     подложке — номинал и масть читаются мгновенно, веер его не закрывает */
+  const idxSmall=`<g transform="translate(30 46)">
+    <rect x="-27" y="-42" width="54" height="86" rx="12" fill="${PAPER}" opacity=".92"/>
+    <text x="0" y="4" font-family="Palatino,Georgia,serif" font-size="47" font-weight="bold" fill="${c}" text-anchor="middle">${rank}</text>
+    ${pip(suit,0,30,36)}</g>`;
+  return `<svg viewBox="0 0 200 280">
+    <rect x="5" y="5" width="190" height="270" rx="8" fill="none" stroke="${c}" stroke-width="1.4" opacity=".28"/>
+    ${art}${big?idx(22,34,0):idxSmall}${idx(178,246,180)}</svg>`;
+}
+
+/* ---- рубашка: «Роза Ветров» + плотная сетка, как на первом фото ---- */
+let backSeq=0;
+function backSVG(){
+  const latId='lat'+(++backSeq);
+  const cx=100,cy=140;let star='';
+  for(let i=0;i<8;i++){
+    const a=Math.PI*i/4-Math.PI/2, a1=a-0.30, a2=a+0.30, R=i%2?68:94, r=24;
+    const px=(ang,rad)=>(cx+rad*Math.cos(ang)).toFixed(1)+' '+(cy+rad*Math.sin(ang)).toFixed(1);
+    star+=`<path d="M${px(a,R)} L${px(a1,r)} L${cx} ${cy} Z" fill="#f4efe0"/>
+           <path d="M${px(a,R)} L${cx} ${cy} L${px(a2,r)} Z" fill="#b9c4dd"/>`;
+  }
+  return `<svg viewBox="0 0 200 280">
+    <defs><pattern id="${latId}" width="17" height="17" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <path d="M0 0 H17 M0 0 V17" stroke="#e8ecf6" stroke-width="1.7" fill="none"/>
+      <circle cx="0" cy="0" r="2.1" fill="#e8ecf6"/>
+    </pattern></defs>
+    <rect width="200" height="280" fill="#16294f"/>
+    <rect width="200" height="280" fill="url(#${latId})" opacity=".85"/>
+    <circle cx="100" cy="140" r="96" fill="#16294f" opacity=".55"/>
+    ${star}
+    <circle cx="100" cy="140" r="15" fill="#16294f" stroke="#f4efe0" stroke-width="3"/>
+    <circle cx="100" cy="140" r="5.5" fill="#f4efe0"/>
+    <rect x="7" y="7" width="186" height="266" rx="8" fill="none" stroke="#f4efe0" stroke-width="3"/>
+    <rect x="14" y="14" width="172" height="252" rx="6" fill="none" stroke="#f4efe0" stroke-width="1.4" opacity=".8"/>
+  </svg>`;
+}
 function cardEl(c, big, aceWin) {
   const d = document.createElement('div');
-  if (!c) { d.className = 'card back' + (big ? ' big' : ''); d.textContent = '✦'; return d; }
+  if (!c) { d.className = 'card back' + (big ? ' big' : ''); d.innerHTML = backSVG(); return d; }
   d.className = 'card' + (big ? ' big' : '') + (aceWin ? ' acewin' : '') +
     (c.s === '♥' || c.s === '♦' ? ' red' : '');
-  d.innerHTML = '<div>' + c.r + '</div><div>' + c.s + '</div>';
+  d.innerHTML = cardSVG(c.r, c.s, big);
   return d;
 }
 const esc = t => String(t).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
