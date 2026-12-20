@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>21 — Очко · хата</title>
-<!-- версия: без потолка ставки (вплоть до всего банка), классика по очереди (Бах, Моцарт, Бетховен, Шопен), ротация Банкира по часовой -->
+<!-- версия: неоновый круглый стол (на одобрении), без потолка ставки, классика по очереди (Бах, Моцарт, Бетховен, Шопен), ротация Банкира по часовой -->
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   :root{--cream:#f3ead8;--ink:#17201b;--gold:#d4af5f;--gold2:#b98f3e;--wine:#8c2b34;--panel:#141c17;--line:#d4af5f55}
@@ -581,6 +581,167 @@
   }
   @media (prefers-reduced-motion:reduce){#login .heroCard{animation:none}}
   #game.hidden{display:none!important}
+
+  /* ===== круглый стол: места по овалу, ты всегда снизу, банк по центру ===== */
+  #tableWrap{border-radius:50%/46%;overflow:visible;margin:2px 4px;
+    border:10px solid #3a281a;outline:2px solid #d4af5f88;outline-offset:-16px}
+  #tableWrap::before{border-radius:50%/46%}
+  #tableWrap::after{border-radius:50%/46%;inset:8px}
+  #seats{position:absolute;inset:0;display:block;z-index:3}
+  #mySeatRow{display:none}
+  #seats .seat{position:absolute;transform:translate(-50%,-50%);width:118px;max-width:118px;
+    padding:5px 3px 4px}
+  #seats .seat.me{width:138px;max-width:138px;display:block;padding:6px 4px 5px;text-align:center}
+  #seats .seat.me .cards{justify-content:center;min-height:52px;margin:2px 0 0}
+  #seats .seat.me .cards .card{width:37px;height:52px}
+  #centerInfo{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;
+    width:min(46%,300px);border-radius:50%/38%;padding:12px 22px 13px}
+  #centerInfo.result{top:50%}
+  .seat.posTop .shoutBubble{top:calc(100% + 4px);bottom:auto}
+  .seat.posTop .shoutBubble::before{top:-8px;bottom:auto;border:none;
+    border-left:2px solid var(--gold);border-top:2px solid var(--gold);background:#fbf6e8}
+  @media (orientation:portrait){
+    #tableWrap{border-radius:46%/50%;margin:2px 0}
+    #seats .seat{width:104px;max-width:104px}
+    #seats .seat.me{width:124px;max-width:124px}
+    #centerInfo{width:min(54%,260px);padding:12px 18px}
+    .seat .nick{font-size:12px}.seat .bal{font-size:11px}
+  }
+
+  /* круглый стол: компактные места и центр, чтобы ничего не перекрывалось */
+  #seats .seat{width:108px;max-width:108px;padding:4px 2px 3px}
+  #seats .seat .avatar{width:20px;height:20px;font-size:11px}
+  #seats .seat .plate{gap:4px;padding:1px 8px 1px 2px}
+  #seats .seat .nick{font-size:11.5px}
+  #seats .seat.banker .nick{font-size:11px}
+  #seats .seat .order{font-size:9px}
+  #seats .seat .bal{font-size:11px}
+  #seats .seat .cards{min-height:39px;margin:1px 0 0}
+  #seats .seat .cards .card{width:28px;height:39px}
+  #seats .seat .cards .card + .card{margin-left:-10px}
+  #seats .seat.me{width:122px;max-width:122px}
+  #seats .seat.me .nick{font-size:13px}
+  #seats .seat.me .cards{min-height:47px}
+  #seats .seat.me .cards .card{width:34px;height:47px}
+  #centerInfo{width:min(37%,215px);padding:9px 16px 10px}
+  #centerInfo .big{font-size:15.5px}
+  #centerInfo .small{font-size:10.5px;margin-left:5px}
+  #bankHint{font-size:10px}
+  #bankScale{display:none}
+  .shoutBubble{max-width:175px;font-size:11.5px;padding:5px 8px}
+  @media (orientation:portrait){
+    #seats .seat{width:98px;max-width:98px}
+    #seats .seat.me{width:116px;max-width:116px}
+    #centerInfo{width:min(47%,205px);padding:10px 14px}
+    #bankScale{display:block}
+  }
+
+  #centerInfo .small{display:block;margin:1px 0 0;white-space:normal;line-height:1.3}
+  #bankHint{white-space:normal;line-height:1.35}
+  #seats .seat.me .nick{max-width:150px}
+  #seats .seat.me .plate{max-width:100%}
+
+  @media (orientation:portrait){
+    #centerInfo{width:min(43%,190px)}
+    #seats .seat.me{width:128px;max-width:128px}
+  }
+
+  /* ===== НЕОН: голубой неоновый стол (вариант 2, докручен) ===== */
+  body{background:
+    radial-gradient(ellipse 90% 65% at 50% 30%,#0b2a3d 0%,transparent 62%),
+    radial-gradient(ellipse 70% 50% at 85% 110%,#123a5c55,transparent 60%),
+    linear-gradient(180deg,#050b14,#03060d 60%,#02040a)}
+  body::before{opacity:.12}
+  #statusLine{color:#aee6ff;text-shadow:0 0 14px #22d3ee88,0 2px 8px #000}
+  #topInfo b{color:#ffd97a;text-shadow:0 0 10px #f5b94266}
+  .iconbtn{border-color:#22d3ee66;background:#0a1a2acc;box-shadow:0 0 12px #22d3ee33,inset 0 0 8px #22d3ee22}
+  #tableWrap{border:3px solid #22d3ee;outline:1px solid #22d3ee55;outline-offset:5px;
+    background:
+      radial-gradient(ellipse 78% 58% at 50% 42%,#14532d 0%,#0b3d2a 45%,#06231a 78%,#04150f 100%),
+      linear-gradient(165deg,#0e4a33,#072a1e);
+    box-shadow:0 0 34px #22d3ee66,0 0 90px #0ea5e944,inset 0 0 46px #22d3ee33,
+      inset 0 0 120px #000000aa,0 24px 50px #000000cc}
+  #tableWrap::after{border:1px solid #22d3ee44;box-shadow:inset 0 0 26px #22d3ee2e}
+  #tableWrap::before{box-shadow:inset 0 0 0 1px #a5f3fc33,inset 0 -18px 34px #00000088}
+  .seat{background:linear-gradient(180deg,#0a1f33d9,#061222e6);border:1px solid #22d3ee55;
+    backdrop-filter:blur(8px);
+    box-shadow:0 0 14px #22d3ee2e,0 10px 24px #00000088,inset 0 1px 0 #a5f3fc33}
+  .seat .plate{background:#071426f2;border:1px solid #22d3ee66;box-shadow:0 0 10px #22d3ee33}
+  .seat .avatar{border-color:#22d3ee88;box-shadow:0 0 10px #22d3ee55}
+  .seat .nick{color:#eaf7ff}
+  .seat .bal{color:#ffd97a;text-shadow:0 0 8px #f5b94255}
+  .seat .order{color:#7dd3fc}
+  .seat.active{border-color:#34f5c5;background:linear-gradient(180deg,#0a2e2ad9,#061a24e6);
+    box-shadow:0 0 22px #34f5c588,0 0 44px #22d3ee44,0 10px 24px #00000088;
+    animation:neonPulse 1.5s ease-in-out infinite}
+  @keyframes neonPulse{0%,100%{box-shadow:0 0 14px #34f5c566,0 10px 24px #00000088}
+    50%{box-shadow:0 0 30px #34f5c5bb,0 0 56px #22d3ee66,0 10px 24px #00000088}}
+  .seat.active .nick{color:#d9fff4}
+  .seat.banker{border-color:#ffd97a;background:linear-gradient(180deg,#2e2408d9,#171106e6);
+    box-shadow:0 0 22px #f5b94277,0 10px 24px #00000088}
+  .seat.banker .plate{background:linear-gradient(180deg,#ffe1a1,#e8b64c);border-color:#fff3d6;
+    box-shadow:0 0 18px #f5b942aa}
+  .seat.me{border-color:#34f5c5aa;box-shadow:0 0 20px #34f5c555,0 10px 24px #00000088}
+  .seat.winner{border-color:#ffd97a;box-shadow:0 0 30px #f5b942cc,0 10px 24px #00000088}
+  #centerInfo{background:linear-gradient(180deg,#04121fee,#020a14f2);border:1px solid #22d3ee88;
+    box-shadow:0 0 26px #22d3ee44,inset 0 0 24px #22d3ee1f,0 14px 30px #000000aa}
+  #centerInfo .big{color:#fff;font-size:21px;text-shadow:0 0 16px #22d3ee,0 0 34px #0ea5e9aa}
+  #centerInfo .small{color:#aee6ff}
+  #bankHint{color:#cfefff}#bankHint b{color:#ffd97a}
+  #bankBar{background:#020a14;border-color:#22d3ee55;box-shadow:inset 0 0 8px #000}
+  #bankFill{background:linear-gradient(90deg,#22d3ee,#34f5c5 55%,#ffd97a);
+    box-shadow:0 0 12px #22d3eeaa}
+  #centerInfo.near{border-color:#ffd97a;box-shadow:0 0 30px #f5b94288,inset 0 0 24px #f5b94233}
+  #centerInfo.stuk{border:2px solid #ff5a6e;background:linear-gradient(180deg,#2a0710f2,#12030af5);
+    box-shadow:0 0 36px #ff3355aa,0 0 80px #f5b94255,inset 0 0 30px #ff335544;
+    animation:stukFlash 1s ease-in-out infinite}
+  #centerInfo.stuk .big{color:#fff;text-shadow:0 0 18px #ff3355,0 0 40px #f5b942}
+  @keyframes stukFlash{0%,100%{box-shadow:0 0 24px #ff335588,inset 0 0 24px #ff335533}
+    50%{box-shadow:0 0 48px #ff3355cc,0 0 90px #f5b94277,inset 0 0 36px #ff335566}}
+  #panel{background:linear-gradient(180deg,#0a1626f5,#050d18f8);border:1px solid #22d3ee55;
+    box-shadow:0 0 24px #22d3ee2e,0 -8px 26px #000000aa,inset 0 1px 0 #a5f3fc2e}
+  #myTotal{color:#fff;text-shadow:0 0 16px #22d3ee}
+  #betAmount{color:#fff;text-shadow:0 0 14px #22d3ee88}
+  button.act.gold{background:linear-gradient(180deg,#ffe1a1,#f0a83c);color:#241a08;
+    box-shadow:0 0 22px #f5b94277,0 6px 16px #00000099}
+  button.act{background:linear-gradient(180deg,#ff5a76,#c2183f);
+    box-shadow:0 0 20px #ff335566,0 6px 16px #00000099}
+  #standBtn{background:linear-gradient(180deg,#12304d,#0a1f33);border-color:#22d3ee66;
+    box-shadow:0 0 14px #22d3ee33}
+  button.chip{border-color:#22d3ee55;background:#0a1a2acc}
+  #eventLine{color:#cfefff}
+  .shoutBubble{border-color:#22d3ee;box-shadow:0 0 18px #22d3ee66,0 8px 20px #000000aa}
+  @media (orientation:landscape) and (max-height:540px){
+    #centerInfo .big{font-size:17px}
+  }
+
+  /* ===== НЕОН: анимации и чистка наложений ===== */
+  #tableWrap{animation:ringGlow 3.6s ease-in-out infinite}
+  @keyframes ringGlow{0%,100%{box-shadow:0 0 26px #22d3ee4d,0 0 70px #0ea5e933,inset 0 0 40px #22d3ee26,inset 0 0 120px #000000aa,0 24px 50px #000000cc}
+    50%{box-shadow:0 0 44px #22d3ee80,0 0 110px #0ea5e94d,inset 0 0 56px #22d3ee40,inset 0 0 120px #000000aa,0 24px 50px #000000cc}}
+  #centerInfo{overflow:hidden}
+  #centerInfo::after{content:'';position:absolute;top:0;bottom:0;left:0;width:45%;pointer-events:none;
+    background:linear-gradient(100deg,transparent,#a5f3fc2e,transparent);
+    transform:translateX(-130%);animation:bankShineNeon 4.5s ease-in-out infinite}
+  @keyframes bankShineNeon{0%,55%{transform:translateX(-130%)}85%,100%{transform:translateX(280%)}}
+  #centerInfo .big{font-size:19px}
+  #bankScale{display:none!important}
+  #eventLine{padding:2px 10px 6px}
+  #emoteRow{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;overflow:visible}
+  .shoutBubble{max-width:150px}
+  @media (orientation:portrait){
+    #centerInfo{width:min(42%,185px);padding:9px 13px}
+    #centerInfo .big{font-size:17px}
+    #bankHint{font-size:10px}
+  }
+  @media (orientation:landscape) and (max-height:540px){
+    #centerInfo{width:min(34%,200px);padding:8px 14px}
+    #centerInfo .big{font-size:16px}
+    #eventLine{min-height:20px;font-size:12px;padding-bottom:4px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    #tableWrap,#centerInfo,#centerInfo::after,.seat.active,.card.deal{animation:none!important}
+  }
 </style>
 </head>
 <body>
@@ -1534,9 +1695,7 @@ function render(prev) {
     ? [...s.players.slice(myIdx), ...s.players.slice(0, myIdx)] : s.players.slice();
   const meSeat = rotated[0];
   const others = rotated.slice(1);
-  const cols = isLandscape() ? Math.max(1, others.length)
-    : others.length <= 2 ? Math.max(1, others.length) : others.length === 4 ? 2 : 3;
-  seats.className = 'cols-' + cols;
+  seats.className = '';
   const seatEl = (p, isMe) => {
     const seat = document.createElement('div');
     seat.dataset.pid = p.id;
@@ -1584,8 +1743,18 @@ function render(prev) {
     }
     return seat;
   };
-  others.forEach(p => seats.appendChild(seatEl(p, false)));
-  if (meSeat) mySeatRow.appendChild(seatEl(meSeat, true));
+  // места по овалу круглого стола: я снизу по центру, остальные по часовой
+  // стрелке от меня (следующий после меня — слева внизу, дальше вверх по кругу)
+  const total = rotated.length;
+  rotated.forEach((p, i) => {
+    const el = seatEl(p, i === 0);
+    const ang = (90 + i * 360 / Math.max(1, total)) * Math.PI / 180;
+    const rx = isLandscape() ? 41 : 36, ry = isLandscape() ? 36 : 40;
+    el.style.left = (50 + rx * Math.cos(ang)) + '%';
+    el.style.top = (50 + ry * Math.sin(ang)) + '%';
+    if (Math.sin(ang) < -0.4) el.classList.add('posTop');
+    seats.appendChild(el);
+  });
 
   const mh = $('myHand'); mh.innerHTML = '';
   const myShow = s.phase === 'result' && s.lastShowdown
