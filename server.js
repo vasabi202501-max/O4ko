@@ -49,10 +49,12 @@ function makeCode() {
   return code;
 }
 
-function newRoom(creatorNick, aiBanker, testDeck, bots, bankerMode) {
+function newRoom(creatorNick, aiBanker, testDeck, bots, bankerMode, open) {
   const mode = ['ace', 'me', 'ai'].includes(bankerMode) ? bankerMode : (aiBanker ? 'ai' : 'me');
   const room = {
     code: makeCode(),
+    open: open !== false, // открытый стол виден в публичном списке; закрытый — только по коду
+    createdAt: Date.now(), lastLiveAt: Date.now(),
     bankerMode: mode,
     aiBanker: mode === 'ai',
     players: [],          // {id, token, nick, role:'banker'|'opponent', balance, connected, ws, hand:[]}
@@ -135,7 +137,7 @@ function stateFor(room, me) {
     type: 'state',
     code: room.code,
     phase: room.phase,
-    aiBanker: room.aiBanker, bankerMode: room.bankerMode,
+    aiBanker: room.aiBanker, bankerMode: room.bankerMode, open: room.open,
     aceDeal: room.aceDeal, aceWinner: room.aceWinner,
     bank: room.bank,
     round: room.round,
@@ -565,9 +567,63 @@ function maybeBotAct(room) {
   }, delay);
 }
 
+/* ---------- публичный список открытых столов ---------- */
+const MODE_LABEL = { ace: 'Банкир — по тузу буби', ai: 'ИИ-Банкир', me: 'Создатель — Банкир' };
+function phaseLabel(room) {
+  if (room.phase === 'lobby') return 'лобби';
+  if (room.phase === 'ace') return 'туз буби';
+  if (room.stuk) return 'Стук';
+  return 'игра идёт';
+}
+function publicRoom(room) {
+  const creator = room.players.find(p => p.id === room.creatorId);
+  const banker = bankerOf(room);
+  return {
+    code: room.code,
+    creatorNick: creator ? creator.nick : '',
+    bankerMode: room.bankerMode,
+    modeLabel: MODE_LABEL[room.bankerMode] || room.bankerMode,
+    bankerNick: banker ? banker.nick : null,
+    players: room.players.map(p => ({
+      nick: p.nick, role: p.role, isBanker: p.role === 'banker',
+      bot: !!p.bot, ai: !!p.ai, connected: !!p.connected, waiting: !!p.waiting,
+    })),
+    seatsTaken: room.players.length,
+    seatsFree: Math.max(0, MAX_PLAYERS - room.players.length),
+    isFull: room.players.length >= MAX_PLAYERS,
+    bank: room.bank, round: room.round,
+    phase: room.phase, phaseLabel: phaseLabel(room), stuk: !!room.stuk,
+  };
+}
+function listPublicRooms() {
+  const out = [];
+  for (const room of rooms.values()) {
+    if (!room.open) continue; // закрытые столы в список не попадают
+    const liveHumans = room.players.some(p => !p.bot && !p.ai && p.connected);
+    if (!liveHumans) continue; // никого живого онлайн — стол не показываем
+    out.push(publicRoom(room));
+  }
+  return out.sort((a, b) => a.code.localeCompare(b.code));
+}
+// чистка: комнаты без живых игроков онлайн дольше 10 минут удаляем, список не зарастает
+setInterval(() => {
+  const now = Date.now();
+  for (const [code, room] of rooms) {
+    const liveHumans = room.players.some(p => !p.bot && !p.ai && p.connected);
+    if (!liveHumans && now - (room.lastLiveAt || room.createdAt || now) > 10 * 60 * 1000) {
+      clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer);
+      rooms.delete(code);
+    }
+  }
+}, 60 * 1000).unref();
+
 /* ---------- WebSocket протокол ---------- */
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
+  if (url === '/api/rooms') {
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(JSON.stringify({ rooms: listPublicRooms() }));
+  }
   const file = url === '/' ? '/index.html' : url;
   const root = fs.existsSync(path.join(__dirname, 'public')) ? path.join(__dirname, 'public') : __dirname;
   const fp = path.join(root, path.normalize(file));
@@ -587,6 +643,7 @@ wss.on('connection', ws => {
 
   function bind(r, p) {
     room = r; me = p;
+    r.lastLiveAt = Date.now();
     p.ws = ws; p.connected = true;
     ws.send(JSON.stringify({ type: 'joined', code: r.code, playerId: p.id, token: p.token }));
     broadcast(r);
@@ -599,8 +656,8 @@ wss.on('connection', ws => {
       switch (msg.type) {
         case 'create': {
           const testDeck = ALLOW_TEST_DECK && Array.isArray(msg.testDeck) ? msg.testDeck : null;
-          const { room: r, player } = newRoom(msg.nick, msg.aiBanker, testDeck, msg.bots, msg.bankerMode);
-          log(r, `Комната создана. Код: ${r.code}. ${r.bankerMode === 'ai' ? 'Банкир — ИИ.' : r.bankerMode === 'ace' ? 'Банкир — по тузу буби.' : 'Создатель — Банкир.'}` +
+          const { room: r, player } = newRoom(msg.nick, msg.aiBanker, testDeck, msg.bots, msg.bankerMode, msg.open);
+          log(r, `Комната создана. ${r.open ? 'Открытый стол — виден в списке.' : 'Закрытый стол — вход только по коду.'} Код: ${r.code}. ${r.bankerMode === 'ai' ? 'Банкир — ИИ.' : r.bankerMode === 'ace' ? 'Банкир — по тузу буби.' : 'Создатель — Банкир.'}` +
             (r.bots ? ` За столом боты: ${r.players.filter(p => p.bot).map(p => p.nick).join(', ')}.` : ''));
           bind(r, player);
           break;
@@ -696,6 +753,7 @@ wss.on('connection', ws => {
 
   ws.on('close', () => {
     if (room && me && me.ws === ws) {
+      room.lastLiveAt = Date.now();
       me.connected = false;
       me.ws = null;
       broadcast(room);
