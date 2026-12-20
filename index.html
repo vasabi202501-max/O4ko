@@ -229,7 +229,6 @@
   input[type=text]{background:#ffffff0d;border:1px solid var(--line);border-radius:14px;color:var(--cream);
     padding:14px;font-size:17px;font-family:inherit;text-align:center;width:100%;outline:none}
   input[type=text]:focus{border-color:var(--gold)}
-  input.code{text-transform:uppercase;letter-spacing:5px;font-size:21px}
   .modes{display:flex;flex-direction:column;gap:8px}
   .mode{background:#ffffff08;border:1px solid #d4af5f33;border-radius:14px;padding:12px 14px;
     font-size:15.5px;cursor:pointer;text-align:left;color:var(--cream);font-family:inherit}
@@ -567,9 +566,6 @@
   details.settings .modes{gap:6px}
   details.settings .mode{padding:10px 12px;font-size:14.5px}
   details.settings .mode small{display:none}
-  .joinRow{display:flex;gap:8px}
-  .joinRow input{flex:1;min-width:0}
-  .joinRow button{flex:none;min-width:0;padding:12px 18px;font-size:16px}
   @media (orientation:landscape) and (max-height:540px){
     #login{max-width:640px}
     .hero h1{font-size:44px}.hero .heroWord{font-size:18px;letter-spacing:8px}
@@ -751,16 +747,8 @@
     #tableWrap,#centerInfo,#centerInfo::after,.seat.active,.card.deal{animation:none!important}
   }
 
-  /* ===== визуал и звук: искры, антураж, добровольная подсветка, туз буби ===== */
-  #propsLayer,#sparkLayer{position:absolute;inset:0;pointer-events:none;overflow:visible}
-  #propsLayer{z-index:1}
-  #sparkLayer{z-index:9}
-  .prop{position:absolute;filter:drop-shadow(0 5px 7px #000000aa);opacity:.96}
-  .prop svg{display:block}
-  .prop.drop{animation:propDrop .65s cubic-bezier(.25,1.4,.4,1) both}
-  @keyframes propDrop{0%{transform:translateY(-52px) rotate(-14deg);opacity:0}
-    60%{transform:translateY(3px) rotate(3deg);opacity:1}
-    80%{transform:translateY(-3px) rotate(-2deg)}100%{transform:none;opacity:1}}
+  /* ===== визуал и звук: искры, добровольная подсветка, туз буби ===== */
+  #sparkLayer{position:absolute;inset:0;pointer-events:none;overflow:visible;z-index:9}
   .spark{position:absolute;width:7px;height:7px;border-radius:50%;pointer-events:none;
     background:radial-gradient(circle,#fff7d6,#ffd97a 45%,#f0a83c 75%,transparent);
     box-shadow:0 0 10px #ffd97a,0 0 22px #f5b942aa}
@@ -795,7 +783,7 @@
   #bankerBadgeFly{position:absolute;z-index:6;font-size:34px;pointer-events:none;
     filter:drop-shadow(0 4px 10px #000) drop-shadow(0 0 14px #ffd97a)}
   @media (prefers-reduced-motion:reduce){
-    .prop.drop,.aceItem.fresh .card,.aceItem.winAce .card,.seat.flex,.card.bustGrey{animation:none!important}
+    .aceItem.fresh .card,.aceItem.winAce .card,.seat.flex,.card.bustGrey{animation:none!important}
     #tableWrap.shake{animation:none!important}
   }
 
@@ -835,6 +823,62 @@
       margin-top:0;padding-bottom:2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
     #emoteRow::-webkit-scrollbar{display:none}
     #emoteRow button{flex:none;padding:5px 10px;font-size:13.5px;min-height:32px}
+  }
+
+  /* ===== результат дуэли поверх стола; много карт — компактно внутри плашки ===== */
+  #centerInfo.result{z-index:8;width:min(58%,430px);border-radius:18px;padding:10px 18px;
+    background:linear-gradient(180deg,#04121ff8,#020a14fa)}
+  #seats .seat .cards{max-width:100%}
+  #seats .seat .cards[data-n="5"] .card + .card{margin-left:-14px}
+  #seats .seat .cards[data-n="6"] .card + .card{margin-left:-17px}
+  #seats .seat .cards[data-n="7"] .card + .card{margin-left:-19.5px}
+  #seats .seat .cards[data-n="8"] .card + .card{margin-left:-21px}
+  #seats .seat .cards[data-n="9"] .card + .card{margin-left:-22px}
+  #seats .seat.me .cards[data-n="5"] .card + .card{margin-left:-16px}
+  #seats .seat.me .cards[data-n="6"] .card + .card{margin-left:-20px}
+  #seats .seat.me .cards[data-n="7"] .card + .card{margin-left:-22px}
+  #seats .seat.me .cards[data-n="8"] .card + .card{margin-left:-23.5px}
+  @media (orientation:portrait){
+    #centerInfo.result{width:min(74%,310px);padding:9px 14px}
+    #centerInfo.result .big{font-size:15px}
+    #centerInfo.result .small{font-size:12px}
+  }
+
+  /* ===== режимы графики: lite в Telegram Mini App, power в браузере ===== */
+  body.lite .seat{backdrop-filter:none;-webkit-backdrop-filter:none}
+  body.lite #tableWrap{animation:none;
+    box-shadow:0 0 14px #22d3ee33,inset 0 0 60px #00000088,0 10px 24px #000000aa}
+  body.lite #centerInfo::after{display:none}
+  body.lite .seat.active,body.lite .seat.flex,body.lite .seat.winner,
+  body.lite #centerInfo.near,body.lite #centerInfo.stuk,body.lite #tableWrap.shake{animation:none}
+  body.lite .seat,body.lite #centerInfo,body.lite #panel,body.lite .iconbtn{
+    box-shadow:0 4px 10px #00000066}
+  body.lite .seat.banker{box-shadow:0 0 10px #f5b94255,0 4px 10px #00000066}
+  body.lite .card{box-shadow:0 2px 4px #00000066}
+  body.lite .card.deal{animation-duration:.18s}
+  body.lite .spark{display:none}
+  body.lite #statusLine,body.lite #centerInfo .big,body.lite #myTotal,
+  body.lite #betAmount,body.lite .seat .bal{text-shadow:none}
+  body.power #tableWrap{border-width:4px;animation:powerGlow 3.2s ease-in-out infinite}
+  @keyframes powerGlow{0%,100%{box-shadow:0 0 42px #22d3ee88,0 0 120px #0ea5e966,inset 0 0 56px #22d3ee40,inset 0 0 120px #000000aa,0 24px 50px #000000cc}
+    50%{box-shadow:0 0 70px #22d3eebb,0 0 170px #0ea5e988,inset 0 0 84px #22d3ee66,inset 0 0 120px #000000aa,0 24px 50px #000000cc}}
+  body.power .seat{backdrop-filter:blur(12px) saturate(1.35);-webkit-backdrop-filter:blur(12px) saturate(1.35);
+    box-shadow:0 0 22px #22d3ee44,0 12px 28px #00000099,inset 0 1px 0 #a5f3fc44}
+  body.power .seat.active{animation:powerPulse 1.4s ease-in-out infinite}
+  @keyframes powerPulse{0%,100%{box-shadow:0 0 24px #34f5c588,0 0 52px #22d3ee55,0 10px 24px #00000088}
+    50%{box-shadow:0 0 44px #34f5c5cc,0 0 84px #22d3ee88,0 10px 24px #00000088}}
+  body.power .seat.banker{box-shadow:0 0 34px #f5b942aa,0 0 70px #f5b94255,0 10px 24px #00000088}
+  body.power #centerInfo{box-shadow:0 0 40px #22d3ee66,inset 0 0 32px #22d3ee2e,0 14px 30px #000000aa}
+  body.power #centerInfo .big{text-shadow:0 0 22px #22d3ee,0 0 48px #0ea5e9cc}
+  body.power #statusLine{text-shadow:0 0 20px #22d3eeaa,0 2px 8px #000}
+  body.power button.act.gold{box-shadow:0 0 34px #f5b942aa,0 6px 16px #00000099}
+  @media (prefers-reduced-motion:reduce){
+    body.power #tableWrap,body.power .seat.active,body.lite .card.deal{animation:none!important}
+  }
+
+  @media (orientation:landscape) and (max-height:540px){
+    #seats .seat.me .cards{min-height:42px}
+    #seats .seat.me .cards .card{width:30px;height:42px}
   }
 </style>
 </head>
@@ -896,10 +940,6 @@
         <button class="chip" id="botsPlus">+</button>
       </div>
     </details>
-    <div class="joinRow">
-      <input id="joinCode" class="code" type="text" maxlength="6" placeholder="КОД ДРУГА">
-      <button class="act" id="joinBtn">Войти</button>
-    </div>
     <div id="err"></div>
   </div>
 
@@ -927,7 +967,6 @@
     <div id="statusLine"></div>
     <div id="tableWrap">
       <div id="table"></div>
-      <div id="propsLayer" aria-hidden="true"></div>
       <div id="seats"></div>
       <div id="sparkLayer" aria-hidden="true"></div>
       <div id="centerInfo">
@@ -1025,6 +1064,10 @@ if (tg) { try { tg.ready(); tg.expand();
     localStorage.setItem('ochko-nick', (u.first_name || u.username || 'Игрок').slice(0, 20));
 } catch (e) {} }
 const tgInitData = () => (tg && tg.initData) ? tg.initData : undefined;
+/* режим графики: в Telegram Mini App — лёгкий (меньше теней, blur и анимаций,
+   чтобы не глючило), в обычном браузере — мощный неон */
+const isMiniApp = !!(tg && (tg.initData || (tg.platform && tg.platform !== 'unknown')));
+document.body.classList.add(isMiniApp ? 'lite' : 'power');
 /* ежедневные задания: 3 в день, прогресс по серверным счётчикам, награда — звание */
 const QUESTS = [
   { id: 'wins', text: 'Выиграй 3 дуэли', goal: 3, key: 'wins' },
@@ -1323,11 +1366,6 @@ const myNick = () => {
 $('createBtn').onclick = () => { sndChip(); ensureSend({ type: 'create', nick: myNick(), bankerMode: mode, bots, open: openTable,
   initData: tgInitData(),
   settings: { exit: exitSumSel, tournamentMinutes: tournamentSel } }); };
-$('joinBtn').onclick = () => {
-  const code = $('joinCode').value.trim().toUpperCase();
-  const saved = JSON.parse(localStorage.getItem('ochko-room') || 'null');
-  ensureSend({ type: 'join', nick: myNick(), code, initData: tgInitData(), token: saved && saved.code === code ? saved.token : undefined });
-};
 function leaveToMenu() {
   if (!confirm('Выйти из-за катрана?')) return;
   stopMusic();
@@ -1698,67 +1736,6 @@ function spawnSparks(fromEl) {
   }
 }
 
-/* ---------- антураж на сукне от размера банка и ставки ----------
-   Мелкие ставки: спички и мятые купюры по углам. Банк вырос: пачка денег.
-   «Весь банк!»: на сукно падают часы, перстень и пачка. Всё под местами
-   игроков (z-index ниже), карты и текст не перекрывает. */
-const PROP_SVG = {
-  matches: '<svg width="58" height="34" viewBox="0 0 58 34">' +
-    [0, 1, 2, 3, 4].map(i =>
-      `<g transform="rotate(${-16 + i * 9} 29 17)"><rect x="6" y="${13 + i * 2.4}" width="40" height="3.4" rx="1.7" fill="#d8b98a"/><circle cx="48" cy="${14.7 + i * 2.4}" r="3.6" fill="#a81c22"/></g>`).join('') + '</svg>',
-  bills: '<svg width="66" height="42" viewBox="0 0 66 42">' +
-    '<path d="M4 26 L18 12 L34 18 L48 8 L62 20 L54 34 L36 30 L20 38 L8 34 Z" fill="#7fae7a" stroke="#4a6e48" stroke-width="1.6"/>' +
-    '<path d="M12 28 L30 20 L48 24 M20 33 L34 26" stroke="#4a6e48" stroke-width="1.4" fill="none"/>' +
-    '<circle cx="34" cy="23" r="6.5" fill="none" stroke="#3d5c3a" stroke-width="1.6"/>' +
-    '<text x="34" y="27" font-size="9" font-weight="bold" fill="#3d5c3a" text-anchor="middle">500</text></svg>',
-  stack: '<svg width="72" height="46" viewBox="0 0 72 46">' +
-    [0, 1, 2, 3].map(i =>
-      `<rect x="${4 + i * 1.6}" y="${30 - i * 6}" width="62" height="13" rx="2" fill="${i % 2 ? '#8fbc86' : '#7fae7a'}" stroke="#4a6e48" stroke-width="1.3"/>`).join('') +
-    '<rect x="30" y="9" width="13" height="36" fill="#e3c078" stroke="#b98f3e"/>' +
-    '<text x="36.5" y="31" font-size="10" font-weight="bold" fill="#7a5a16" text-anchor="middle">₽</text></svg>',
-  watch: '<svg width="54" height="66" viewBox="0 0 54 66">' +
-    '<rect x="19" y="1" width="16" height="64" rx="6" fill="#3a2c1c" stroke="#241a10"/>' +
-    '<circle cx="27" cy="33" r="19" fill="#e3c078" stroke="#b98f3e" stroke-width="2.4"/>' +
-    '<circle cx="27" cy="33" r="14.5" fill="#f6f2e7"/>' +
-    '<path d="M27 33 L27 24 M27 33 L34 37" stroke="#241a08" stroke-width="2.4" stroke-linecap="round"/>' +
-    '<circle cx="27" cy="33" r="2.2" fill="#a81c22"/></svg>',
-  ring: '<svg width="46" height="46" viewBox="0 0 46 46">' +
-    '<circle cx="23" cy="28" r="14" fill="none" stroke="#e3c078" stroke-width="5.5"/>' +
-    '<circle cx="23" cy="28" r="14" fill="none" stroke="#fff3d6" stroke-width="1.4" stroke-dasharray="10 78"/>' +
-    '<path d="M23 2 L31 12 L23 19 L15 12 Z" fill="#c2183f" stroke="#7d2430" stroke-width="1.4"/>' +
-    '<path d="M18 8 L23 15 L28 8" stroke="#ffb3ba" stroke-width="1.4" fill="none"/></svg>',
-};
-let propsLevelSeen = -1, allInDuel = false;
-function renderProps(s, prev) {
-  const layer = $('propsLayer');
-  if (!layer) return;
-  if (s.currentBet > 0 && s.currentBet >= s.bank) allInDuel = true;
-  if (s.phase === 'bet' && !s.currentBet) allInDuel = false;
-  const exitSum = s.bankerExit || 500;
-  let level = 1;
-  if (s.phase === 'ace' || s.phase === 'finished') level = 0;
-  else if (allInDuel) level = 3;
-  else if (s.stuk || s.stukPending || s.bank >= exitSum * 2 || s.currentBet >= exitSum) level = 2;
-  if (level === propsLevelSeen) return;
-  const wasAllIn = propsLevelSeen === 3;
-  propsLevelSeen = level;
-  const drop = level === 3 && !wasAllIn && !reducedMotion() ? ' drop' : '';
-  let html = '';
-  if (level >= 1) {
-    html += '<div class="prop" style="left:23%;top:8%;transform:rotate(-9deg)">' + PROP_SVG.matches + '</div>';
-    html += '<div class="prop" style="right:23%;top:8%;transform:rotate(8deg)">' + PROP_SVG.bills + '</div>';
-  }
-  if (level >= 2) {
-    html += '<div class="prop" style="left:2.5%;top:44%;transform:rotate(-6deg)">' + PROP_SVG.stack + '</div>';
-  }
-  if (level >= 3) {
-    html += '<div class="prop' + drop + '" style="left:23%;bottom:7%;transform:rotate(-14deg)">' + PROP_SVG.watch + '</div>';
-    html += '<div class="prop' + drop + '" style="right:23%;bottom:7%;transform:rotate(10deg);animation-delay:.12s">' + PROP_SVG.ring + '</div>';
-    html += '<div class="prop' + drop + '" style="right:3%;top:42%;transform:rotate(7deg);animation-delay:.22s">' + PROP_SVG.stack + '</div>';
-  }
-  layer.innerHTML = html;
-  if (level === 3 && !wasAllIn && prev) { sndMetal(); setTimeout(sndThud, 240); }
-}
 let aceBadgeSeen = '';
 
 function render(prev) {
@@ -1982,6 +1959,7 @@ function render(prev) {
     } else if (p.hand && p.hand.length) p.hand.forEach((c, i) => cards.appendChild(cardEl(c, false, false, i >= prevCount)));
     else if (p.cardCount) for (let k = 0; k < p.cardCount; k++) cards.appendChild(cardEl(null, false, false, k >= prevCount));
     else cards.innerHTML = '<span class="nocards">' + (p.waiting ? 'наблюдатель' : 'отыграл') + '</span>';
+    cards.dataset.n = cards.children.length;
     const orderText = p.waiting ? 'наблюдатель'
       : p.role === 'opponent' && p.handOrder
         ? (p.isLastHand ? 'последняя рука' : p.handOrder + '-я рука') : '';
@@ -2007,7 +1985,7 @@ function render(prev) {
   rotated.forEach((p, i) => {
     const el = seatEl(p, i === 0);
     const ang = (90 + i * 360 / Math.max(1, total)) * Math.PI / 180;
-    const rx = isLandscape() ? 41 : 34, ry = isLandscape() ? 36 : 34;
+    const rx = isLandscape() ? 41 : 34, ry = isLandscape() ? 33 : 34;
     el.style.left = (50 + rx * Math.cos(ang)) + '%';
     el.style.top = (50 + ry * Math.sin(ang)) + '%';
     if (Math.sin(ang) < -0.4) el.classList.add('posTop');
@@ -2053,7 +2031,6 @@ function render(prev) {
   $('flexBtn').classList.toggle('hidden', !(flexEligible || flexMine));
   $('flexBtn').classList.toggle('on', flexMine);
   $('flexBtn').textContent = flexMine ? '✨ Подсветка включена' : '✨ Повыпендриваться';
-  renderProps(s, prev);
   $('betBtn').classList.toggle('hidden', !myBet);
   $('hitBtn').classList.toggle('hidden', !(myDraw || myBanker));
   $('standBtn').classList.toggle('hidden', !(myDraw || myBanker));
