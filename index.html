@@ -1742,16 +1742,18 @@
   #game{position:relative}
   #emotePopup{position:absolute;right:8px;bottom:220px;z-index:25;
     display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;
-    width:min(252px,calc(100vw - 16px));padding:8px;border-radius:14px;
+    width:min(304px,calc(100vw - 16px));padding:8px;border-radius:14px;
     background:#141716;border:1px solid rgba(212,175,55,.55);
     box-shadow:0 14px 32px rgba(0,0,0,.85)}
   #emotePopup.hidden{display:none}
-  #emotePopup button{min-height:38px;padding:6px 4px;border-radius:9px;cursor:pointer;
-    font-family:inherit;font-size:13px;font-weight:600;white-space:nowrap;
+  #emotePopup button{min-height:38px;padding:6px 2px;border-radius:9px;cursor:pointer;
+    font-family:inherit;font-size:12.5px;font-weight:600;white-space:nowrap;
     background:#1c201e;border:1px solid rgba(212,175,55,.32);color:#e6dfd1}
   #emotePopup button:active{background:#262b29}
   #emotePopup button:disabled{opacity:.4}
   #emotePopup #flexBtn{grid-column:1/4;border-color:#d4af37;color:#f3d882}
+  #emotePopup button.wide2{grid-column:span 2}
+  #emotePopup button.wide3{grid-column:1/4}
   #emotePopup #flexBtn.on{background:rgba(212,175,55,.22)}
   /* освобождённое строкой эмоций место — картам и ставкам */
   @media (orientation:portrait){
@@ -1827,6 +1829,12 @@
   .botTurnStatus{align-self:center;margin:0 auto;padding:8px 14px;border-radius:999px;
     border:1px solid rgba(212,175,55,.4);background:rgba(20,23,22,.85);
     color:#e6dfd1;font-size:13.5px;font-weight:600;white-space:nowrap}
+  /* своя карта в ожидании чужого хода приглушена: статус хода — отдельной
+     строкой в #waitLine, а не в ряду с картой (патч v2.3) */
+  #myHand .card.big,#myHand #myTotal{transition:opacity .2s ease}
+  #myHand.waitingTurn .card.big,#myHand.waitingTurn #myTotal{opacity:.72}
+  /* ставка упёрлась в минимум/максимум — кнопки −/+ и долей приглушены */
+  #betRow .chip:disabled,#betFrac button:disabled{opacity:.35;pointer-events:none}
   @media (orientation:portrait){#topInfo{font-size:11.5px;letter-spacing:0}}
 
   /* результат дуэли: широкая плашка в центре накрывала карты обеих рук
@@ -2147,6 +2155,14 @@
       <button data-emote="Банкуй!">Банкуй!</button>
       <button data-emote="Красиво!">Красиво!</button>
       <button data-emote="Ещё круг!">Ещё!</button>
+      <button data-emote="Не газуй">Не газуй</button>
+      <button data-emote="Покубаторь">Покубаторь</button>
+      <button data-emote="Сам знаю">Сам знаю</button>
+      <button data-emote="Фильтруй базар" class="wide2">Фильтруй базар</button>
+      <button data-emote="По-свойски">По-свойски</button>
+      <button data-emote="Не мороси 😏">Не мороси 😏</button>
+      <button data-emote="Чифир будешь?" class="wide2">Чифир будешь?</button>
+      <button data-emote="Красиво ушёл" class="wide3">Красиво ушёл</button>
       <button data-emote="✨ Гляньте!" id="flexBtn" class="hidden" title="Повыпендриваться на 19–20">✨ Гляньте! (19–20)</button>
     </div>
   </div>
@@ -2256,6 +2272,7 @@
     <h4>Ранг за «Стуки»</h4>
     <p>Ранг растёт <b>только от «Стуков»</b>: очки даёт банк, который ты раздербанил на «Стуке», и банк, который довёз Банкиром. Очки пропорциональны размеру банка: полный банк «Стука» — 30 очков при любом выходе. Обычные победы и подъёмные фишки очков не дают.</p>
     <p>Лестница: <b>Залётный → Гость (10) → Свой человек (25) → Завсегдатай (50) → Бывалый (100) → Уважаемый (250) → Хозяин катрана (500) → Держатель банка (850) → Легенда хаты (1 400)</b>.</p>
+    <p style="text-align:center;opacity:.85">Не попадайте в тюрьму. Спешите делать добро.</p>
     <button class="rulesClose" id="rulesCloseBtn">Понятно, за стол</button>
   </div>
 </div>
@@ -2901,12 +2918,30 @@ function maxBetNow() {
   const step = state.minBet || 100;
   return Math.floor(Math.min(state.bank, state.you.balance) / step) * step;
 }
-document.querySelectorAll('#betRow .chip[data-d]').forEach(b => b.onclick = () => {
-  const step = state && state.minBet ? state.minBet : 100;
-  bet = Math.max(step, Math.min(bet + Number(b.dataset.d) * step,
-    state ? maxBetNow() : bet));
+/* кнопки ставки в одном месте: сумма, блокировка −/+ на минимуме/максимуме
+   и честная подпись «Ва-банк (сумма)», когда баланса на весь банк не хватает */
+function syncBetControls(s) {
+  if (!s || !s.you) return;
+  const step = s.minBet || 100;
+  const cap = maxBetNow();
+  bet = Math.max(step, Math.min(bet, Math.max(cap, step)));
   bet = Math.floor(bet / step) * step;
   $('betAmount').textContent = bet.toLocaleString('ru-RU') + ' ₽';
+  $('betMinus').disabled = bet <= step;
+  $('betPlus').disabled = bet >= cap;
+  const allInBtn = document.querySelector('#betFrac button[data-frac="1"]');
+  if (allInBtn) {
+    allInBtn.textContent = s.you.balance < s.bank && cap > 0
+      ? 'Ва-банк (' + cap.toLocaleString('ru-RU') + ' ₽)' : 'Весь банк';
+    allInBtn.disabled = cap <= 0;
+  }
+}
+document.querySelectorAll('#betRow .chip[data-d]').forEach(b => b.onclick = () => {
+  if (!state) return;
+  const step = state.minBet || 100;
+  bet = Math.max(step, Math.min(bet + Number(b.dataset.d) * step, maxBetNow()));
+  syncBetControls(state);
+  sndChip();
 });
 const emotePopup = $('emotePopup'), emoteToggleBtn = $('emoteToggleBtn');
 function setEmotePopup(open) {
@@ -2948,7 +2983,7 @@ document.querySelectorAll('#betFrac button').forEach(b => b.onclick = () => {
   const step = state.minBet || 100;
   const cap = maxBetNow();
   bet = Math.max(step, Math.min(cap, Math.floor(state.bank * Number(b.dataset.frac) / step) * step));
-  $('betAmount').textContent = bet.toLocaleString('ru-RU') + ' ₽';
+  syncBetControls(state);
   sndChip();
 });
 $('histBtn').onclick = () => { renderProfile(); $('drawer').classList.toggle('hidden'); };
@@ -4018,6 +4053,12 @@ function render(prev) {
   const myVisibleTotal = myCards === s.you.hand ? s.you.handTotal
     : (s.you.role === 'banker' ? s.lastShowdown.bankerTotal : s.lastShowdown.oppTotal);
   mh.classList.toggle('flex', !!(s.flexId && s.flexId === myId));
+  const myBet = s.phase === 'bet' && s.you.isTurn;
+  const myDraw = s.phase === 'playerDraw' && s.you.isTurn;
+  const myBanker = s.phase === 'banker' && s.you.isBankerTurn;
+  // своя карта приглушена, пока ход не твой; на результате рука яркая
+  mh.classList.toggle('waitingTurn',
+    !(myBet || myDraw || myBanker) && !isResult && myCards.length > 0);
   let botTurnShown = false;
   if (!myCards.length && activeStatus) {
     const st = document.createElement('div');
@@ -4032,9 +4073,6 @@ function render(prev) {
       : (s.you.role === 'banker' ? s.lastShowdown.bankerTotal : s.lastShowdown.oppTotal));
     mh.appendChild(t);
   }
-  const myBet = s.phase === 'bet' && s.you.isTurn;
-  const myDraw = s.phase === 'playerDraw' && s.you.isTurn;
-  const myBanker = s.phase === 'banker' && s.you.isBankerTurn;
   // сигнал твоего хода: ход только что перешёл к тебе (не на каждом рендере)
   if (prev && prev !== s && prev.you && (myBet || myBanker)) {
     const prevMine = (prev.phase === 'bet' && prev.you.isTurn) ||
@@ -4049,12 +4087,20 @@ function render(prev) {
     // первая загрузка/реконнект посреди круга — не новая сдача, не пугаем
     if (prev && prev !== s && prevRound && prev.round && prev.round !== s.round) {
       const prevBanker = prev.players && prev.players.find(p => p.role === 'banker');
+      const bankerChanged = !!(prevBanker && bankerP && prevBanker.nick !== bankerP.nick);
       const cut = $('cutOverlay');
       cut.querySelector('.cutDeck').innerHTML = backSVG(); // рубашка как на столе
+      // «Банк забран» — только если банк реально обнулился в прошлом
+      // состоянии; смена Банкира после отбитого «Стука» или ухода прежнего
+      // Банкира банком не забиралась, там честная подпись про цикл/круг
       cut.querySelector('.cutLabel').textContent =
-        prevBanker && bankerP && prevBanker.nick !== bankerP.nick
-          ? 'Цикл закрыт — новый Банкир ' + bankerP.nick + '. Карты пересданы всем'
-          : 'Новый круг ' + s.round + ' — карты пересданы всем';
+        prev.bank <= 0
+          ? (bankerChanged
+            ? 'Банк забран — новый Банкир ' + bankerP.nick + '. Пересдача всем'
+            : 'Банк забран — пересдача всем новым кругом')
+          : bankerChanged
+            ? 'Цикл закрыт — новый Банкир ' + bankerP.nick + '. Карты пересданы всем'
+            : 'Новый круг ' + s.round + ' — карты пересданы всем';
       cut.classList.remove('hidden');
       clearTimeout(cut._hideTimer);
       cut._hideTimer = setTimeout(() => cut.classList.add('hidden'), 1500);
@@ -4083,10 +4129,7 @@ function render(prev) {
       ? 'Банкир делает выход ' + fmt(exitSum) + ' ₽…'
       : 'Тянем карты до туза буби…';
   } else if (myBet) {
-    const step = s.minBet || 100;
-    bet = Math.max(step, Math.min(bet, maxBetNow()));
-    bet = Math.floor(bet / step) * step;
-    $('betAmount').textContent = bet.toLocaleString('ru-RU') + ' ₽';
+    syncBetControls(s);
     $('waitLine').textContent = 'Первая карта — от неё отталкивайся.';
   } else if (myBanker) {
     const t = s.you.handTotal, n = s.you.hand.length;

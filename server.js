@@ -705,33 +705,33 @@ const BOT_PROFILES = [
   { nick: 'Орёл', standAt: 17, greed: 1.5, phrases: {
     win: ['Орёл не промахивается.', 'С высоты виднее. Моё.', 'Чистая работа — забираю монету.'],
     lose: ['Ладно, ещё круг — и я сверху.', 'Перья помяли, не страшно.'],
-    bust: ['Перебор! Лишняя была карта, как знал.', 'Орёл перелетел… бывает.'],
+    bust: ['Перебор! Лишняя была карта, как знал.', 'Орёл перелетел… бывает.', 'Перебрал. Сам виноват, никто не тянул.'],
     stand: ['Стою ровно — пусть Банкир теперь потеет.', 'Орлу хватит. Вскрывайся.'],
-    bigbet: ['Ставлю по-орлиному!', 'Крупно иду. Держитесь.', 'Гулять так гулять — ставлю по-большому!'],
+    bigbet: ['Ставлю по-орлиному!', 'Крупно иду. Держитесь.', 'Гулять так гулять — ставлю по-большому!', 'Не газуй… хотя ладно, сам знаю, что делаю.'],
     rebuy: ['Рано списывать Орла — подъёмные взял, продолжаем!', 'Не уходим: заначка из хаты, ещё полетаем.'],
-    stuk: ['Стук! Вот теперь полетаем!'] } },
+    stuk: ['Стук! Вот теперь полетаем!', 'Стук! Весь банк на столе, шутки кончились.'] } },
   { nick: 'Рашпиль', standAt: 16, greed: 1.1, phrases: {
     win: ['Подпилил — и моё.', 'Рашпиль своё берёт тихо.', 'Банк пухнет — пора забирать своё.'],
     lose: ['Соскользнуло… бывает.', 'Ещё подпилю, погоди.'],
     bust: ['Перебрал. Забирай монету, Банкир.', 'Эх, жадность фраера сгубила…'],
-    stand: ['Хватит, дальше только перебор кормить.', 'Рашпиль встал ровно. Твой выход.'],
+    stand: ['Хватит, дальше только перебор кормить.', 'Рашпиль встал ровно. Твой выход.', 'Хватит. Дальше только моросить.'],
     bigbet: ['Точим по-крупному.', 'Ставка с зазубринами!', 'Заходим по-взрослому, держи карман шире!'],
-    rebuy: ['Докупился из хаты — точим дальше!', 'Рашпиль не уходит, подъёмные в деле.'],
+    rebuy: ['Докупился из хаты — точим дальше!', 'Рашпиль не уходит, подъёмные в деле.', 'Подъёмные взял. Теперь без газа, аккуратно.'],
     stuk: ['Стук! Точим банк!'] } },
   { nick: 'Филат', standAt: 18, greed: 0.8, phrases: {
-    win: ['Филат не спешит — Филат забирает.', 'Потихоньку, по-свойски.', 'Хорошего понемногу — а монета моя.'],
+    win: ['Филат не спешит — Филат забирает.', 'Потихоньку, по-свойски.', 'Хорошего понемногу — а монета моя.', 'Забираю по-честному, карты всё видели.'],
     lose: ['Эх, Филат, Филат…', 'Не мой круг, видать.'],
     bust: ['Туда её, в отбой… Не пошла масть.', 'Перебор. Филат, ну как так.'],
-    stand: ['Мне хватит, карта сегодня скользкая.', 'Филат стоит. Хорошего понемногу.'],
+    stand: ['Мне хватит, карта сегодня скользкая.', 'Филат стоит. Хорошего понемногу.', 'Встал ровно. Вскрывайся, Банкир.'],
     bigbet: ['Редко, но метко ставлю.', 'Филат решил рискнуть.', 'Не дрогни, Банкир, проверим твою масть.'],
     rebuy: ['Хата подкинула — Филат ещё посидит.', 'Рано уходить, подъёмные взял.'],
     stuk: ['Стук… Филат, соберись.'] } },
   { nick: 'Анри', standAt: 17, greed: 1.0, phrases: {
     win: ['Элегантно. Как в Париже.', 'Анри доволен. Очень.', 'Очко! Снимай шляпу, Банкир.'],
-    lose: ['C’est la vie, господа.', 'Анри сохраняет лицо.'],
+    lose: ['C’est la vie, господа.', 'Анри сохраняет лицо.', 'Не мой круг. Следующий — мой.'],
     bust: ['Перебор… Анри слегка перестарался.', 'Лишняя карта. Quelle tristesse.'],
     stand: ['Анри стоит красиво. Вскрывайтесь.', 'Хватит — дальше только перебор кормить.'],
-    bigbet: ['Ставка с шармом!', 'Анри идёт ва-банк по-французски.', 'Заходим по-взрослому, господа!'],
+    bigbet: ['Ставка с шармом!', 'Анри идёт ва-банк по-французски.', 'Заходим по-взрослому, господа!', 'Покубаторил — и на весь банк.'],
     rebuy: ['Анри докупился — банкет продолжается!', 'Подъёмные из хаты, и снова шарм.'],
     stuk: ['Стук! Шампанское потом.'] } },
   { nick: 'Мамонт', standAt: 16, greed: 1.6, phrases: {
@@ -740,13 +740,13 @@ const BOT_PROFILES = [
     bust: ['Перебор! Мамонт перестарался.', 'Эх, жадность мамонта сгубила…'],
     stand: ['Мамонт встал. Земля не дрогнет.', 'Стою ровно — пусть Банкир потеет.'],
     bigbet: ['Мамонт ставит по-большому!', 'Держите стол, иду крупно.', 'Банк пухнет — Мамонт забирает своё!'],
-    rebuy: ['Мамонт докупился — рано списывать!', 'Подъёмные взял. Поступь продолжается.'],
+    rebuy: ['Мамонт докупился — рано списывать!', 'Подъёмные взял. Поступь продолжается.', 'Хата подкинула — сижу дальше, не ухожу.'],
     stuk: ['СТУК! Мамонт идёт за всем банком!'] } },
   { nick: 'Волчок', standAt: 18, greed: 1.3, phrases: {
-    win: ['Волчок укусил — и утащил.', 'Кручусь-верчусь, банк беру.', 'Чистая работа, забираю монету.'],
+    win: ['Волчок укусил — и утащил.', 'Кручусь-верчусь, банк беру.', 'Чистая работа, забираю монету.', 'Снимай, Банкир, без мороки.'],
     lose: ['Укусили Волчка… отомщу.', 'Ладно, закручусь ещё.'],
     bust: ['Перебор! Волчок перекрутился.', 'Лишняя была карта, как знал…'],
-    stand: ['Волчок встал. Вскрывайся, Банкир.', 'Хватит крутиться — стою.'],
+    stand: ['Волчок встал. Вскрывайся, Банкир.', 'Хватит крутиться — стою.', 'Карта скользкая сегодня, не буду жадничать.'],
     bigbet: ['Волчок закрутился по-крупному!', 'Ставка — как укус!', 'Гулять так гулять!'],
     rebuy: ['Волчок докупился — ещё покрутимся!', 'Не уходим: подъёмные из хаты в деле!'],
     stuk: ['Стук! Волчок уже крутится!'] } },
@@ -762,15 +762,15 @@ const pickPhrase = (arr, avoid) => {
 const BOT_REACTIONS = {
   'Орёл': { flex: ['😏 Высоко сидишь…', 'Прищур орла: посмотрим.'],
     emote: ['😏', 'Сверху всё видно.'],
-    allin: ['Весь банк? Смело. 🦅', 'Орёл насторожился.', 'Ух, на весь банк!', 'Проверяем масть на весь банк!'],
+    allin: ['Весь банк? Смело. 🦅', 'Орёл насторожился.', 'Ух, на весь банк!', 'Проверяем масть на весь банк!', 'Не газуй, вась. Покубаторь.'],
     golden: ['Два туза! Красиво.', '😏 Вот это полёт.'] },
   'Рашпиль': { flex: ['Светится… подпилим.', '😏 Девятнадцать, говоришь?'],
     emote: ['😏', 'Точим дальше.'],
     allin: ['Весь банк — с зазубринами!', 'Рашпиль присвистнул.', 'Иду на весь банк! Держись, Банкир.'],
     golden: ['Два туза. Чисто подпилил.', '😏 Золото, ничего не скажешь.'] },
   'Филат': { flex: ['Эх, красуется…', 'Филат прищурился.'],
-    emote: ['😏', 'По-свойски, по-свойски.'],
-    allin: ['Весь банк?! Филат, держись.', 'Редко так ходят. Уважаю.'],
+    emote: ['😏', 'По-свойски, по-свойски.', 'Чифир будешь?'],
+    allin: ['Весь банк?! Филат, держись.', 'Редко так ходят. Уважаю.', 'Покубаторил крепко, однако.'],
     golden: ['Золотое очко… Филат снял шляпу.', 'Два туза. Бывает же.'] },
   'Анри': { flex: ['✨ Шарм! Анри оценил.', '😏 Très bien…'],
     emote: ['😏', 'Анри улыбается.'],
@@ -779,10 +779,10 @@ const BOT_REACTIONS = {
   'Мамонт': { flex: ['Светится, как бивень.', 'Мамонт фыркнул. 😏'],
     emote: ['😏', 'Земля дрогнула.'],
     allin: ['ВЕСЬ БАНК! Вот это поступь!', 'Мамонт уважает тяжёлый ход.', 'Гулять так гулять — на всю котлету!'],
-    golden: ['Два туза! Мамонт аж сел.', 'Золотое очко. Сильно.'] },
+    golden: ['Два туза! Мамонт аж сел.', 'Золотое очко. Сильно.', 'Два туза. Золото само пришло.'] },
   'Волчок': { flex: ['Крутится-вертится, красуется!', '😏 Волчок прищурился.'],
     emote: ['😏', 'Волчок уже крутится.'],
-    allin: ['Весь банк! Волчок закружился!', 'Ух, на весь банк!', 'Иду на весь банк! Держись, Банкир.', 'Гулять так гулять — на всю котлету!', 'Проверяем масть на весь банк!'],
+    allin: ['Весь банк! Волчок закружился!', 'Ух, на весь банк!', 'Иду на весь банк! Держись, Банкир.', 'Гулять так гулять — на всю котлету!', 'Проверяем масть на весь банк!', 'Фильтруй базар — весь банк идёт!'],
     golden: ['Два туза! Волчок укусил золото!', '😏 Красиво утащил.'] },
 };
 let botReactSeq = 0;
@@ -812,10 +812,31 @@ function botReact(room, kind, actor) {
   }, pace(650));
   return true;
 }
+/* атмосфера катрана по референсу владельца (Толя Киселёв, «Криминальный
+   ликбез»): общие реплики поверх характеров ботов — ставка, добор, «Петля»,
+   ставка на «Стуке». «Казна» и «Бетон» уже канонические выкрики в shoutFor,
+   их не дублируем. Без повторов подряд — через _lastPhrase, как у всех. */
+const ATMOSPHERE_PHRASES = {
+  bet: ['Ставлю по-свойски, без газа.', 'Фильтруй базар, смотри карты.'],
+  minbet: ['По маленькой, для порядка.', 'Ставлю по-свойски, без газа.'],
+  hit: ['Ещё одну. Покубаторил — беру.', 'Ещё карту. Без газа, аккуратно.'],
+  petlya: ['Петля, вась. Хочешь не хочешь — бери.',
+    'Петля… беру. Покубаторил — деваться некуда.',
+    'Петля. Не газуй, карта сама придёт.'],
+  stukBet: ['За весь банк иду. Покубаторил крепко.',
+    'Покубаторил — и на весь банк.', 'Стук есть стук. Иду за всем банком.'],
+};
+function petlyaShout(room, banker) {
+  if (!banker.bot) return shout(room, banker, 'Петля… беру');
+  const text = pickPhrase(ATMOSPHERE_PHRASES.petlya, banker._lastPhrase);
+  banker._lastPhrase = text;
+  shout(room, banker, text);
+}
 function botPhrase(room, player, kind, prob) {
   if (!player || !player.bot || !player.phrases) return false;
   if (Math.random() > (prob == null ? 0.5 : prob)) return false;
-  const text = pickPhrase(player.phrases[kind], player._lastPhrase);
+  const text = pickPhrase(player.phrases[kind] || ATMOSPHERE_PHRASES[kind],
+    player._lastPhrase);
   if (!text) return false;
   player._lastPhrase = text; // та же фраза подряд у этого бота не повторится
   shout(room, player, text);
@@ -1436,6 +1457,7 @@ function awardStukRankPoints(room, player, ratedAmount, kind) {
 
 function settleDuel(room, opp, result, reason, tag) {
   // result: 'opp' | 'banker'; tag — особый исход: '21'|'golden'|'beton'|'banker21'|'kazna'|'bustOpp'|'bustBanker'
+  clearTurnTimer(room); // дуэль окончена: полоса хода на результате не тикает
   const banker = bankerOf(room);
   const bet = room.currentBet;
   const oppTotal = handTotal(opp.hand);
@@ -1601,15 +1623,21 @@ function placeBet(room, opp, amount) {
   if (amount > opp.balance) return 'Ставка не может превышать твой баланс.';
   if (!room.deck.length && !room.discard.length)
     return 'Колода и отбой пусты — вторую карту взять неоткуда.';
+  // allIns стола питает задание «Поставь ва-банк» — считается в момент
+  // ставки; профильный allIns («ва-банков выиграно») отдельный, в settleDuel
   if (amount >= room.bank) statEntry(room, opp).allIns += 1;
   opp.balance -= amount;
   room.currentBet = amount;
   log(room, `${opp.nick} ставит ${money(amount)} и берёт вторую карту.`);
   if (opp.bot && amount >= room.bank && amount > minBet) {
     log(room, `${opp.nick} идёт ва-банк — весь банк ${money(amount)}!`, 'stuk');
-    botPhrase(room, opp, 'bigbet', 0.85);
+    botPhrase(room, opp, room.stuk ? 'stukBet' : 'bigbet', 0.85);
   } else if (opp.bot && (amount >= minBet * 4 || amount >= room.bank / 3)) {
     botPhrase(room, opp, 'bigbet', 0.55);
+  } else if (opp.bot && amount === minBet) {
+    botPhrase(room, opp, 'minbet', 0.3);
+  } else if (opp.bot) {
+    botPhrase(room, opp, 'bet', 0.2);
   }
   const second = drawCard(room);
   if (second) opp.hand.push(second);
@@ -1634,6 +1662,7 @@ function playerHit(room, opp) {
   if (!c) return 'Колода и отбой пусты — добрать неоткуда, жми «Хватит».';
   opp.hand.push(c);
   const t = handTotal(opp.hand);
+  if (opp.bot && t < 21) botPhrase(room, opp, 'hit', 0.25);
   if (t > 21) {
     log(room, `${opp.nick} перебрал: ${handStr(opp.hand)} = ${t}.`);
     settleDuel(room, opp, 'banker', `Перебор соперника (${t}).`, 'bustOpp');
@@ -1686,7 +1715,7 @@ function bankerCheck(room) {
     return true;
   }
   if (banker.hand.length >= 2 && t === 15) {
-    shout(room, banker, 'Петля… беру');
+    petlyaShout(room, banker);
   }
   if (banker.hand.length >= 2 && t === 17) {
     log(room, `«Казна»! У Банкира 17: ${handStr(banker.hand)}. «У меня казна, я больше не могу» — вскрытие.`, 'kazna');
@@ -1714,7 +1743,7 @@ function bankerHit(room) {
   if (banker.hand.length >= 2 && t === 17) return '«Казна»: на 17 добор заблокирован.';
   if (t === 15 && banker.hand.length >= 2 &&
       !(room.shout && room.shout.playerId === banker.id && room.shout.text.startsWith('Петля'))) {
-    shout(room, banker, 'Петля… беру');
+    petlyaShout(room, banker);
   }
   const c = drawCard(room);
   if (!c) { // колода и отбой пусты: вскрываемся с тем, что на руках
@@ -1894,13 +1923,15 @@ function maybeBotAct(room) {
 const humanPlayers = room => room.players.filter(p => !p.bot && !p.ai);
 function closeRoom(room) {
   clearTimeout(room.aceTimer);
-  clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer); clearTurnTimer(room);
+  clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer);
+  clearTimeout(room.reactTimer); clearTurnTimer(room);
   rooms.delete(room.code);
 }
 function toLobby(room) {
   revealFair(room);
   clearTimeout(room.aceTimer);
-  clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer); clearTurnTimer(room);
+  clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer);
+  clearTimeout(room.reactTimer); clearTurnTimer(room);
   room.phase = 'lobby'; room.bank = 0; room.round = 0;
   room.stuk = false; room.stukPending = false; room.currentBet = 0;
   room.tournament.endsAt = null; room.tournament.timeUp = false; room.tournament.finished = false;
@@ -1925,7 +1956,7 @@ function leavePlayer(room, me) {
 
   // Банкир уходит посреди незакрытого банка: банк целиком переходит следующему по часовой
   if (wasBanker && room.phase !== 'lobby') {
-    clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer); clearTurnTimer(room);
+    clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer); clearTimeout(room.reactTimer); clearTurnTimer(room);
     if (room.currentBet > 0) {
       const rescuePart = Math.min(rescueDebtOf(currentOpponent(room)), room.currentBet);
       if (rescuePart > 0) {
@@ -2017,7 +2048,7 @@ function leavePlayer(room, me) {
 /* ---------- турнир вечера ---------- */
 function finishTournament(room) {
   if (room.tournament.finished) return;
-  clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer); clearTurnTimer(room);
+  clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer); clearTimeout(room.reactTimer); clearTurnTimer(room);
   const banker = bankerOf(room);
   if (room.currentBet > 0) { // незавершённая ставка возвращается сопернику
     const cur = currentOpponent(room);
@@ -2108,7 +2139,7 @@ setInterval(() => {
   for (const [code, room] of rooms) {
     const liveHumans = room.players.some(p => !p.bot && !p.ai && p.connected);
     if (!liveHumans && now - (room.lastLiveAt || room.createdAt || now) > 10 * 60 * 1000) {
-      clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer); clearTurnTimer(room);
+      clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer); clearTimeout(room.reactTimer); clearTurnTimer(room);
       rooms.delete(code);
     }
   }
@@ -2522,7 +2553,8 @@ wss.on('connection', ws => {
         }
         case 'emote': {
           if (!room || !me) return;
-          const allowed = ['😏', '🔥', '💀', 'Банкуй!', 'Красиво!', 'Ещё круг!', 'В банке…', 'Иду на…', 'На сколько бьёшь?', '✨ Гляньте!'];
+          const allowed = ['😏', '🔥', '💀', 'Банкуй!', 'Красиво!', 'Ещё круг!', 'В банке…', 'Иду на…', 'На сколько бьёшь?', '✨ Гляньте!',
+            'Не газуй', 'Покубаторь', 'Фильтруй базар', 'Не мороси 😏', 'По-свойски', 'Чифир будешь?', 'Красиво ушёл', 'Сам знаю'];
           const text = String(msg.text || '');
           if (!allowed.includes(text)) return sendError(ws, 'Такая эмоция недоступна.');
           const now = Date.now();
