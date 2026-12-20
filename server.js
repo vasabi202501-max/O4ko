@@ -72,9 +72,10 @@ function freshDeck() {
   return d;
 }
 function shuffled(deck) {
+  // криптографический Fisher–Yates: каждая перестановка равновероятна
   const d = deck.slice();
   for (let i = d.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = crypto.randomInt(i + 1);
     [d[i], d[j]] = [d[j], d[i]];
   }
   return d;
@@ -399,7 +400,10 @@ function aceCeremony(room) {
   broadcast(room);
   const participants = room.players.slice(); // севшие во время церемонии — наблюдатели, в сдаче не участвуют
   room.aceParticipants = participants;
-  let seat = 0;
+  // старт сдачи — случайное место: иначе при 5–6 игроках первые места
+  // получали туз чаще (32 карты не делятся на число мест нацело)
+  let seat = crypto.randomInt(participants.length);
+  log(room, `Сдачу начинает ${participants[seat].nick}.`, 'ace');
   const step = () => {
     const alive = participants.filter(x => room.players.includes(x));
     if (alive.length < 2) { // все разошлись посреди церемонии
