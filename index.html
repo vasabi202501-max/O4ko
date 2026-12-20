@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>21 — Очко · хата</title>
-<!-- версия: хата, боты, туз буби, наблюдатель, дизайн-сукно, маркировка Банкира, пауза результата, публичные столы, выход в меню, стол сеткой без наложений, классика mp3 в меню, стол повёрнут под зрителя: я всегда снизу, индикаторы банка и Стука, дизайн с глубиной, эффекты, выкрики по комбинациям -->
+<!-- версия: современный стол, аватарки и фразы ботов, статистика, эмоции, турнир вечера, настройки выхода Банкира -->
 <style>
   :root{--cream:#f3ead8;--ink:#17201b;--gold:#d4af5f;--gold2:#b98f3e;--wine:#8c2b34;--panel:#141c17;--line:#d4af5f55}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -315,6 +315,165 @@
     .shoutBubble{font-size:12px;padding:5px 9px;max-width:205px}
     #drawer{left:auto;width:min(430px,92vw)}
   }
+  /* ===== современный освежённый стол: тёмное стекло, изумруд и золото ===== */
+  :root{--gold:#e3c078;--emerald:#1fbf8f;--glass:#ffffff12;--glassLine:#ffffff22}
+  body{background:
+    radial-gradient(ellipse 90% 60% at 50% -10%,#14532d66,transparent 60%),
+    radial-gradient(ellipse 70% 50% at 85% 110%,#7d243033,transparent 60%),
+    linear-gradient(180deg,#0b100e,#070a09 60%,#050707)}
+  body::before{opacity:.28}
+  #tableWrap{border:1px solid #ffffff26;border-radius:30px;outline:none;
+    background:
+      radial-gradient(ellipse 80% 50% at 50% 18%,#2f9e6e55,transparent 70%),
+      radial-gradient(ellipse 110% 90% at 50% 45%,transparent 55%,#02120bcc 100%),
+      linear-gradient(165deg,#145c3e,#0b3d2a 55%,#072a1e);
+    box-shadow:0 24px 50px #000000bb,inset 0 1px 0 #ffffff2e,inset 0 -30px 50px #00000088}
+  #tableWrap::before{box-shadow:inset 0 1px 0 #ffffff33,inset 0 -1px 0 #00000088}
+  #tableWrap::after{border:1px solid #e3c0782e;border-radius:24px;inset:7px}
+  .seat{background:linear-gradient(180deg,#ffffff14,#ffffff08);border:1px solid var(--glassLine);
+    border-radius:20px;backdrop-filter:blur(6px);box-shadow:0 10px 24px #00000066,inset 0 1px 0 #ffffff22}
+  .seat .plate{background:#0a120ecc;border:1px solid var(--glassLine);backdrop-filter:blur(6px)}
+  .seat .avatar{overflow:hidden;padding:0}
+  .seat .avatar svg{width:100%;height:100%;display:block}
+  .seat.banker{background:linear-gradient(180deg,#e3c07826,#e3c07812);border:1px solid #e3c078aa;
+    box-shadow:0 0 24px #e3c07844,0 10px 24px #00000066}
+  .seat.active{border-color:var(--emerald);box-shadow:0 0 22px #1fbf8f66,inset 0 1px 0 #ffffff22}
+  .seat.me{background:linear-gradient(180deg,#ffffff1a,#ffffff0a);border:1px solid #e3c07877;
+    border-radius:22px;backdrop-filter:blur(8px)}
+  #centerInfo{background:linear-gradient(180deg,#0d1f16cc,#07130dcc);border:1px solid #e3c07866;
+    border-radius:22px;backdrop-filter:blur(8px);box-shadow:0 14px 30px #00000088,inset 0 1px 0 #ffffff26}
+  #panel{background:linear-gradient(180deg,#ffffff12,#ffffff06);border:1px solid var(--glassLine);
+    border-radius:26px;backdrop-filter:blur(10px);box-shadow:0 -12px 34px #00000099,inset 0 1px 0 #ffffff24}
+  button.act{border-radius:999px;border:1px solid #ffffff2e;
+    background:linear-gradient(180deg,#c94f5a,#8c2b34);box-shadow:0 10px 22px #00000088,inset 0 1px 0 #ffffff44}
+  button.act.gold{background:linear-gradient(180deg,#f0d69a,#c9a259);color:#241a08}
+  #standBtn{background:linear-gradient(180deg,#ffffff1f,#ffffff0d)}
+  button.chip,.iconbtn{background:#ffffff10;border:1px solid var(--glassLine);backdrop-filter:blur(6px)}
+  .mode,.tableCard{background:#ffffff0a;border:1px solid var(--glassLine);border-radius:18px;backdrop-filter:blur(6px)}
+  .mode.sel{border-color:var(--gold);background:#e3c0781f;box-shadow:0 0 0 1px #e3c07855}
+  input[type=text]{background:#ffffff0a;border:1px solid var(--glassLine);border-radius:16px}
+  #statusLine{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;letter-spacing:.2px}
+  .screen h1{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-weight:800}
+  /* настройки стола и турнира на входе */
+  .setLabel{text-align:center;font-size:13px;letter-spacing:1.5px;text-transform:uppercase;opacity:.75;margin:2px 0 -4px}
+  .chipRow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  .chipRow .mode{flex:1;text-align:center;padding:10px 6px;font-size:15px;min-width:70px}
+  .chipRow .mode small{font-size:11.5px}
+  /* быстрые эмоции */
+  #emoteRow{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:9px}
+  #emoteRow button{background:#ffffff10;border:1px solid var(--glassLine);color:var(--cream);
+    border-radius:999px;padding:7px 12px;font-size:15px;font-family:inherit;cursor:pointer;min-height:36px}
+  #emoteRow button:active{background:#e3c07833}
+  #emoteRow button:disabled{opacity:.4}
+  /* статистика в шторке */
+  #statsBox{margin-bottom:12px}
+  #statsBox .stMeta{font-size:13.5px;opacity:.9;line-height:1.6;margin-bottom:8px}
+  #statsBox table{width:100%;border-collapse:collapse;font-size:14px}
+  #statsBox th{text-align:left;color:var(--gold);font-size:12px;letter-spacing:.6px;
+    text-transform:uppercase;padding:4px 6px;border-bottom:1px solid var(--glassLine)}
+  #statsBox td{padding:5px 6px;border-bottom:1px solid #ffffff10;white-space:nowrap}
+  #statsBox td.num,#statsBox th.num{text-align:right}
+  #statsBox .pos{color:#a8e6a1}#statsBox .neg{color:#ffabab}
+  /* финальная таблица турнира */
+  #finishOverlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:10px;background:#07130df0;border-radius:24px;z-index:6;padding:16px;
+    backdrop-filter:blur(8px)}
+  #finishOverlay h2{margin:0;color:var(--gold);font-size:24px;text-align:center}
+  #finishOverlay .winner{font-size:17px;text-align:center}
+  #finishTable{width:min(92%,340px);border-collapse:collapse;font-size:15.5px}
+  #finishTable td{padding:6px 8px;border-bottom:1px solid #ffffff18}
+  #finishTable td.num{text-align:right;color:var(--gold);font-weight:700}
+  #finishTable tr.first td{color:#ffe1a1;font-weight:800;font-size:17px}
+  #finishOverlay .row{margin-top:4px}
+  #finishOverlay button.act{min-width:118px;padding:12px 18px;font-size:16px;min-height:48px}
+
+  /* компактный портрет: 5 соперников + эмоции не должны вытеснять центр и моё место */
+  @media (orientation:portrait){
+    #emoteRow{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;padding-bottom:2px}
+    #emoteRow button{flex:none;padding:5px 10px;font-size:14px;min-height:32px}
+    #panel{padding:8px 10px}
+    #myHand{min-height:68px}
+    #myHand .card.big{width:48px;height:67px}
+    .row{margin-top:7px}
+    button.act{min-height:48px;padding:12px 20px}
+    #eventLine{min-height:24px;font-size:12.5px}
+    #seats{gap:4px}
+    .seat{padding:4px 2px 3px;border-radius:16px}
+    .seat .plate{gap:4px;padding:2px 8px 2px 2px}
+    .seat .avatar{width:22px;height:22px;font-size:12px}
+    .seat .nick{font-size:11.5px}
+    .seat.banker .nick{font-size:11px}
+    .bankerTag{font-size:8px}
+    .seat .order{font-size:9.5px}
+    .seat .cards{min-height:40px;margin:2px 0 0}
+    .seat .cards .card{width:29px;height:40px}
+    .seat .bal{font-size:11px}
+    #centerInfo{padding:5px 12px 6px}
+    #centerInfo .big{font-size:16px}
+    #bankHint{font-size:10.5px}
+    .seat.me{padding:5px 12px 5px 6px;gap:8px}
+    .seat.me .cards{min-height:47px}
+    .seat.me .cards .card{width:34px;height:47px}
+    .seat.me .nick{font-size:13.5px}
+    #topInfo{font-size:12.5px}
+    #topbar .iconbtn{width:34px;height:33px;line-height:33px;font-size:14px}
+  }
+  @media (orientation:landscape) and (max-height:540px){
+    #emoteRow{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start}
+    #emoteRow button{flex:none;padding:4px 9px;font-size:13.5px;min-height:30px}
+  }
+
+  /* ===== премиальная полировка ===== */
+  .screen h1{background:linear-gradient(180deg,#f6e3ae,#c9a259 70%,#8a6d2f);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 3px 10px #00000088);font-size:40px}
+  .heroFan{display:flex;justify-content:center;height:74px;margin:-2px 0 -4px}
+  .heroCard{width:46px;height:64px;border-radius:8px;display:flex;align-items:center;justify-content:center;
+    font-family:Palatino,Georgia,serif;font-weight:800;font-size:19px;color:#1a1a1e;
+    background:linear-gradient(165deg,#fbf8f0,#eae2cf);box-shadow:0 10px 22px #000000aa,inset 0 0 0 1px #00000018;
+    margin:0 -9px;transform-origin:50% 120%;transition:transform .35s cubic-bezier(.2,1.4,.4,1)}
+  .heroCard.red{color:#a81c22}
+  .hc1{transform:rotate(-16deg) translateY(8px)} .hc2{transform:rotate(-8deg) translateY(2px)}
+  .hc3{transform:rotate(0deg) translateY(-2px);z-index:2} .hc4{transform:rotate(8deg) translateY(2px)}
+  .hc5{transform:rotate(16deg) translateY(8px)}
+  .heroFan:hover .hc1{transform:rotate(-20deg) translateY(10px)}
+  .heroFan:hover .hc5{transform:rotate(20deg) translateY(10px)}
+  .mode,.tableCard,button.act,button.chip,.iconbtn,#emoteRow button{
+    transition:transform .16s ease,background .2s ease,border-color .2s ease,box-shadow .2s ease}
+  .mode:active,.tableCard:active{transform:scale(.985)}
+  button.act:active{transform:translateY(1px) scale(.98)}
+  button.chip:active,.iconbtn:active,#emoteRow button:active{transform:scale(.94)}
+  .seat{animation:seatIn .45s cubic-bezier(.2,1.2,.35,1) both}
+  @keyframes seatIn{from{opacity:0;transform:translateY(10px) scale(.96)}}
+  #centerInfo{animation:seatIn .5s cubic-bezier(.2,1.2,.35,1) both}
+  #bankFill{position:relative;overflow:hidden}
+  #bankFill::after{content:'';position:absolute;inset:0;
+    background:linear-gradient(100deg,transparent 20%,#ffffff55 50%,transparent 80%);
+    animation:bankShine 2.6s ease-in-out infinite}
+  @keyframes bankShine{0%{transform:translateX(-110%)}55%,100%{transform:translateX(110%)}}
+  #drawer{animation:drawerUp .32s cubic-bezier(.25,1,.35,1);border-radius:26px 26px 0 0;
+    background:#0d1511f2;backdrop-filter:blur(14px);box-shadow:0 -18px 44px #000000cc}
+  @keyframes drawerUp{from{transform:translateY(46px);opacity:0}}
+  #finishOverlay{animation:finishIn .5s cubic-bezier(.2,1.25,.35,1) both}
+  @keyframes finishIn{from{opacity:0;transform:scale(.94) translateY(14px)}}
+  #finishTable tr{animation:seatIn .5s ease both}
+  #finishTable tr:nth-child(2){animation-delay:.07s}#finishTable tr:nth-child(3){animation-delay:.14s}
+  #finishTable tr:nth-child(4){animation-delay:.21s}#finishTable tr:nth-child(5){animation-delay:.28s}
+  #finishTable tr:nth-child(6){animation-delay:.35s}
+  .shoutBubble{animation:shoutPop .34s cubic-bezier(.2,1.7,.4,1) both}
+  .card.deal{animation:deal .5s cubic-bezier(.22,1,.32,1.12) both}
+  #statusLine{text-shadow:0 2px 12px #000000cc}
+  #betAmount,#myTotal,.seat .bal{font-variant-numeric:tabular-nums}
+  #playerList li{display:flex;align-items:center;justify-content:center;gap:9px;padding:3px 0}
+  .lobbyAvatar{width:30px;height:30px;border-radius:50%;overflow:hidden;flex:none;
+    display:inline-flex;align-items:center;justify-content:center;font-weight:700;
+    background:radial-gradient(circle at 35% 30%,#4a5d50,#223129 70%);border:1px solid #e3c07877}
+  .lobbyAvatar svg{width:100%;height:100%;display:block}
+  #roomCode{text-shadow:0 0 26px #e3c07866}
+  @media (prefers-reduced-motion:reduce){
+    .seat,#centerInfo,#drawer,#finishOverlay,#finishTable tr,.card.deal{animation:none}
+    #bankFill::after{animation:none}
+  }
 </style>
 </head>
 <body>
@@ -322,6 +481,11 @@
   <!-- Вход -->
   <div id="login" class="screen">
     <h1>21 · ОЧКО</h1>
+    <div class="heroFan" aria-hidden="true">
+      <span class="heroCard hc1">Т♠</span><span class="heroCard hc2 red">9♥</span>
+      <span class="heroCard hc3">К♣</span><span class="heroCard hc4 red">Д♦</span>
+      <span class="heroCard hc5">7♠</span>
+    </div>
     <p class="sub">Хата, общак и туз буби. Один с ботами или по сети с другом.</p>
     <input id="nick" type="text" maxlength="20" placeholder="Твой ник (погоняло)">
 
@@ -347,6 +511,19 @@
         <small>Виден в списке, заходят без кода</small></button>
       <button class="mode" data-open="0">С кодом — только свои
         <small>В списке не показывается</small></button>
+    </div>
+    <div class="setLabel">Выход Банкира</div>
+    <div class="chipRow" id="exitModes">
+      <button class="mode" data-exit="200">200 ₽<small>минимум 20 · Стук 600</small></button>
+      <button class="mode sel" data-exit="500">500 ₽<small>минимум 50 · Стук 1 500</small></button>
+      <button class="mode" data-exit="1000">1 000 ₽<small>минимум 100 · Стук 3 000</small></button>
+    </div>
+    <div class="setLabel">Турнир вечера</div>
+    <div class="chipRow" id="tournModes">
+      <button class="mode sel" data-tourn="0">Без турнира<small>играем сколько хотим</small></button>
+      <button class="mode" data-tourn="15">15 мин</button>
+      <button class="mode" data-tourn="30">30 мин</button>
+      <button class="mode" data-tourn="60">60 мин</button>
     </div>
     <div class="botsRow">
       <span>Ботов за столом:</span>
@@ -377,6 +554,7 @@
       <span id="topInfo"></span>
       <button class="iconbtn" id="leaveBtn" title="Выйти в меню" aria-label="Выйти в меню">←</button>
       <button class="iconbtn soundBtn" id="soundBtn" title="Звук" aria-label="Звук">♪</button>
+      <button class="iconbtn" id="statsBtn" title="Статистика" aria-label="Статистика">📊</button>
       <button class="iconbtn" id="histBtn" title="История ходов" aria-label="История ходов">☰</button>
     </div>
     <div id="statusLine"></div>
@@ -393,6 +571,16 @@
       </div>
       <div id="mySeatRow"></div>
       <div id="rotateHint">↻ удобнее перевернуть телефон</div>
+      <div id="finishOverlay" class="hidden">
+        <h2>🏆 Турнир окончен</h2>
+        <div class="winner" id="finishWinner"></div>
+        <table id="finishTable"></table>
+        <div class="row">
+          <button class="act gold hidden" id="rematchBtn">Реванш</button>
+          <button class="act" id="finishLeaveBtn">Выйти в меню</button>
+        </div>
+        <div class="sub" id="finishHint" style="font-size:13px;opacity:.85"></div>
+      </div>
       <div id="aceOverlay" class="hidden">
         <h2>Сдача на Банкира — туз буби</h2>
         <div id="aceDeal"></div>
@@ -403,9 +591,9 @@
     <div id="panel">
       <div id="myHand"></div>
       <div id="betRow" class="row hidden">
-        <button class="chip" data-d="-50">−50</button>
+        <button class="chip" id="betMinus" data-d="-1">−50</button>
         <div id="betAmount">50 ₽</div>
-        <button class="chip" data-d="50">+50</button>
+        <button class="chip" id="betPlus" data-d="1">+50</button>
         <button class="chip" id="betMax">Весь банк</button>
       </div>
       <div class="row">
@@ -414,11 +602,21 @@
         <button class="act hidden" id="standBtn">Хватит</button>
       </div>
       <div class="row" id="waitLine" style="font-size:14px;opacity:.85"></div>
+      <div id="emoteRow">
+        <button data-emote="😏">😏</button>
+        <button data-emote="🔥">🔥</button>
+        <button data-emote="💀">💀</button>
+        <button data-emote="Банкуй!">Банкуй!</button>
+        <button data-emote="Красиво!">Красиво!</button>
+        <button data-emote="Ещё круг!">Ещё круг!</button>
+      </div>
     </div>
   </div>
 </div>
 
 <div id="drawer" class="hidden">
+  <h3>Статистика вечера</h3>
+  <div id="statsBox"></div>
   <h3>Роспись ходов</h3>
   <div id="drawerCode" style="margin:-4px 0 9px;opacity:.85;font-size:14px"></div>
   <div id="history"></div>
@@ -428,6 +626,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 let ws = null, state = null, myId = null, bet = 50, bots = 3, mode = 'ace', openTable = true;
+let exitSumSel = 500, tournamentSel = 0, emoteCooldownUntil = 0;
 let soundOn = localStorage.getItem('ochko-sound') !== '0', audioCtx = null;
 let shoutIdSeen = 0, shoutUntil = 0, shoutTimer = null;
 
@@ -518,6 +717,16 @@ document.querySelectorAll('#openModes .mode').forEach(b => b.onclick = () => {
   document.querySelectorAll('#openModes .mode').forEach(x => x.classList.toggle('sel', x === b));
   sndCard();
 });
+document.querySelectorAll('#exitModes .mode').forEach(b => b.onclick = () => {
+  exitSumSel = Number(b.dataset.exit);
+  document.querySelectorAll('#exitModes .mode').forEach(x => x.classList.toggle('sel', x === b));
+  sndCard();
+});
+document.querySelectorAll('#tournModes .mode').forEach(b => b.onclick = () => {
+  tournamentSel = Number(b.dataset.tourn);
+  document.querySelectorAll('#tournModes .mode').forEach(x => x.classList.toggle('sel', x === b));
+  sndCard();
+});
 $('botsMinus').onclick = () => { bots = Math.max(0, bots - 1); $('botsCount').textContent = bots; };
 $('botsPlus').onclick = () => { bots = Math.min(4, bots + 1); $('botsCount').textContent = bots; };
 
@@ -551,7 +760,8 @@ const myNick = () => {
   localStorage.setItem('ochko-nick', nick);
   return nick;
 };
-$('createBtn').onclick = () => { sndChip(); connect(() => send({ type: 'create', nick: myNick(), bankerMode: mode, bots, open: openTable })); };
+$('createBtn').onclick = () => { sndChip(); connect(() => send({ type: 'create', nick: myNick(), bankerMode: mode, bots, open: openTable,
+  settings: { exit: exitSumSel, tournamentMinutes: tournamentSel } })); };
 $('joinBtn').onclick = () => connect(() => {
   const code = $('joinCode').value.trim().toUpperCase();
   const saved = JSON.parse(localStorage.getItem('ochko-room') || 'null');
@@ -579,9 +789,24 @@ $('betBtn').onclick = () => { sndChip(); send({ type: 'bet', amount: bet }); };
 $('hitBtn').onclick = () => { sndCard(); send({ type: 'hit' }); };
 $('standBtn').onclick = () => send({ type: 'stand' });
 document.querySelectorAll('#betRow .chip[data-d]').forEach(b => b.onclick = () => {
-  bet = Math.max(50, Math.min(bet + Number(b.dataset.d), state ? Math.min(state.bank, state.you.balance) : bet));
+  const step = state && state.minBet ? state.minBet : 50;
+  bet = Math.max(step, Math.min(bet + Number(b.dataset.d) * step,
+    state ? Math.min(state.bank, state.you.balance) : bet));
+  bet = Math.floor(bet / step) * step;
   $('betAmount').textContent = bet.toLocaleString('ru-RU') + ' ₽';
 });
+document.querySelectorAll('#emoteRow button').forEach(b => b.onclick = () => {
+  if (Date.now() < emoteCooldownUntil) return;
+  emoteCooldownUntil = Date.now() + 2000;
+  document.querySelectorAll('#emoteRow button').forEach(x => x.disabled = true);
+  setTimeout(() => document.querySelectorAll('#emoteRow button')
+    .forEach(x => x.disabled = false), 2000);
+  sndChip();
+  send({ type: 'emote', text: b.dataset.emote });
+});
+$('rematchBtn').onclick = () => { sndChip(); send({ type: 'rematch' }); };
+$('finishLeaveBtn').onclick = leaveToMenu;
+$('statsBtn').onclick = () => $('drawer').classList.toggle('hidden');
 $('betMax').onclick = () => {
   if (!state) return;
   bet = Math.min(state.bank, state.you.balance);
@@ -617,7 +842,9 @@ function renderTables(list) {
       '<span class="tPhase">' + esc(r.phaseLabel) + '</span></div>' +
       '<div class="tMeta">' + esc(r.modeLabel) + ' · мест ' + r.seatsTaken + '/6' +
       (r.round ? ' · круг ' + r.round : '') +
-      ' · банк ' + r.bank.toLocaleString('ru-RU') + ' ₽</div>' +
+      ' · банк ' + r.bank.toLocaleString('ru-RU') + ' ₽' +
+      (r.bankerExit ? ' · выход ' + r.bankerExit.toLocaleString('ru-RU') + ' ₽' : '') +
+      (r.tournamentMinutes ? ' · турнир ' + r.tournamentMinutes + ' мин' : '') + '</div>' +
       '<div class="tPlayers">' + players + '</div>';
     const btn = document.createElement('button');
     btn.className = 'act gold';
@@ -827,8 +1054,24 @@ function cardEl(c, big, aceWin, animate) {
   d.innerHTML = cardSVG(c.r, c.s, big);
   return d;
 }
+/* аватарки ботов: рисованные SVG-силуэты в стиле игры, без фото */
+const BOT_AVATARS = {
+  'Орёл': '<svg viewBox="0 0 48 48"><defs><radialGradient id="avE" cx="50%" cy="35%"><stop offset="0%" stop-color="#2e4a63"/><stop offset="100%" stop-color="#101c28"/></radialGradient></defs><rect width="48" height="48" fill="url(#avE)"/><path d="M24 4 L29 14 L43 9 L35 20 L42 29 L31 27 L29 43 L24 35 L19 43 L17 27 L6 29 L13 20 L5 9 L19 14 Z" fill="#e3c078" stroke="#8a6d2f" stroke-width="1.4"/><path d="M24 12 L27 19 L24 26 L21 19 Z" fill="#f4efe0"/><circle cx="19.5" cy="19" r="2.3" fill="#14100a"/><circle cx="28.5" cy="19" r="2.3" fill="#14100a"/><path d="M20.5 24 L27.5 24 L24 30 Z" fill="#8c2b34"/></svg>',
+  'Рашпиль': '<svg viewBox="0 0 48 48"><defs><radialGradient id="avR" cx="50%" cy="30%"><stop offset="0%" stop-color="#4a3826"/><stop offset="100%" stop-color="#1c140c"/></radialGradient></defs><rect width="48" height="48" fill="url(#avR)"/><circle cx="24" cy="19" r="9" fill="#d8b98a"/><path d="M13 16 Q15 6 24 6 Q33 6 35 16 L38 18 L10 18 Z" fill="#3a3f45"/><rect x="9" y="17" width="30" height="3" rx="1.5" fill="#23272c"/><circle cx="20.5" cy="20" r="1.6" fill="#241a08"/><circle cx="27.5" cy="20" r="1.6" fill="#241a08"/><path d="M19 26 Q24 28.5 29 26" stroke="#7a5a38" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M7 46 Q10 32 24 32 Q38 32 41 46 Z" fill="#4a3a26"/><path d="M20 33 L24 40 L28 33 L24 36 Z" fill="#e3c078"/><path d="M32 42 L43 25 L46.5 28.5 L36 45 Z" fill="#c9ccd4" stroke="#6b7280"/><path d="M35 37 L42 27 M37.5 40 L44.5 30" stroke="#6b7280" stroke-width="1.5"/></svg>',
+  'Филат': '<svg viewBox="0 0 48 48"><defs><radialGradient id="avF" cx="50%" cy="30%"><stop offset="0%" stop-color="#33502f"/><stop offset="100%" stop-color="#14220f"/></radialGradient></defs><rect width="48" height="48" fill="url(#avF)"/><circle cx="24" cy="21" r="9" fill="#d8b98a"/><path d="M14 15 L16 7 L32 7 L34 15 Z" fill="#5b4632"/><rect x="8" y="14.5" width="32" height="3.6" rx="1.8" fill="#3d2d1f"/><circle cx="20.5" cy="21" r="1.6" fill="#241a08"/><circle cx="27.5" cy="21" r="1.6" fill="#241a08"/><path d="M16 26 Q24 32 32 26 L31 34 Q24 38 17 34 Z" fill="#9a9a94"/><path d="M20 28.5 Q24 30.5 28 28.5" stroke="#6e6e68" stroke-width="1.6" fill="none"/><path d="M7 47 Q10 35 24 35 Q38 35 41 47 Z" fill="#33452f"/><circle cx="24" cy="41" r="2" fill="#e3c078"/></svg>',
+  'Анри': '<svg viewBox="0 0 48 48"><defs><radialGradient id="avA" cx="50%" cy="30%"><stop offset="0%" stop-color="#4a2f52"/><stop offset="100%" stop-color="#1d1226"/></radialGradient></defs><rect width="48" height="48" fill="url(#avA)"/><circle cx="24" cy="21" r="9" fill="#e2c298"/><ellipse cx="23" cy="13" rx="13.5" ry="5.5" fill="#7d2430"/><circle cx="23" cy="7.5" r="2.4" fill="#a83a46"/><circle cx="20.5" cy="21" r="1.6" fill="#241a08"/><circle cx="27.5" cy="21" r="1.6" fill="#241a08"/><path d="M15.5 27 Q20 24 24 27 Q28 24 32.5 27 Q28.5 30.5 24 29.5 Q19.5 30.5 15.5 27 Z" fill="#2b2118"/><path d="M8 47 Q11 34 24 34 Q37 34 40 47 Z" fill="#3d2b45"/><path d="M24 34 L19.5 41 L24 47 L28.5 41 Z" fill="#f4efe0"/><path d="M24 36 L21.5 40 L24 44 L26.5 40 Z" fill="#8c2b34"/></svg>',
+  'Мамонт': '<svg viewBox="0 0 48 48"><defs><radialGradient id="avM" cx="50%" cy="30%"><stop offset="0%" stop-color="#54402c"/><stop offset="100%" stop-color="#241708"/></radialGradient></defs><rect width="48" height="48" fill="url(#avM)"/><path d="M7 36 Q4 15 22 11 Q39 9 42 24 L42 31 Q37 29 35 34 Q34 43 27 45 L25 35 Q18 37 13 34 L11 44 L7 44 Z" fill="#8a6a4a" stroke="#5e452c" stroke-width="1.2"/><path d="M10 20 Q18 12 30 12 M12 26 Q20 19 31 19" stroke="#6e5236" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M39 30 Q47 32 45 40 Q43 46 36 45 Q43 41 39 35 Z" fill="#f3ead8" stroke="#c9b896"/><circle cx="33" cy="21" r="2.3" fill="#14100a"/><circle cx="33.8" cy="20.2" r=".8" fill="#f4efe0"/></svg>',
+  'Волчок': '<svg viewBox="0 0 48 48"><defs><radialGradient id="avV" cx="50%" cy="30%"><stop offset="0%" stop-color="#2c3e52"/><stop offset="100%" stop-color="#0e1622"/></radialGradient></defs><rect width="48" height="48" fill="url(#avV)"/><path d="M11 6 L19 14 L29 14 L37 6 L36 22 L30 39 L24 45 L18 39 L12 22 Z" fill="#9aa7b4" stroke="#5e6b7a" stroke-width="1.2"/><path d="M16 29 L24 43 L32 29 L28.5 23 L19.5 23 Z" fill="#dfe6ee"/><path d="M15 14 L19 20 M33 14 L29 20" stroke="#5e6b7a" stroke-width="2" stroke-linecap="round"/><circle cx="19" cy="20.5" r="2.2" fill="#e3c078"/><circle cx="29" cy="20.5" r="2.2" fill="#e3c078"/><path d="M20.5 35.5 L27.5 35.5 L24 40 Z" fill="#14100a"/></svg>',
+};
+const avatarHTML = p => (p.bot && BOT_AVATARS[p.nick])
+  ? BOT_AVATARS[p.nick]
+  : esc((p.nick || '?').trim().charAt(0).toUpperCase());
 const esc = t => String(t).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 const fmt = n => Number(n || 0).toLocaleString('ru-RU');
+setInterval(() => {
+  if (state && state.tournament && state.tournament.endsAt && !state.tournament.finished &&
+      state.phase !== 'lobby') render(state);
+}, 1000);
 
 /* фишки летят по столу: ставка — в банк, выплата — победителю */
 function spawnChips(fromEl, toEl) {
@@ -866,13 +1109,20 @@ function render(prev) {
       ? 'Открытый стол — виден в списке на входе. Код, если нужен:'
       : 'Закрытый стол — в списке не показывается. Отправь код своим:';
     $('playerList').innerHTML = s.players.map(p =>
-      '<li>' + (p.role === 'banker' ? '👑 БАНКИР ' : '') + esc(p.nick) + (p.bot ? ' · бот' : p.ai ? ' · ИИ' : '') +
+      '<li><span class="lobbyAvatar">' + avatarHTML(p) + '</span>' +
+      (p.role === 'banker' ? '👑 БАНКИР ' : '') + esc(p.nick) + (p.bot ? ' · бот' : p.ai ? ' · ИИ' : '') +
       (p.id === myId ? ' (ты)' : '') + (p.connected ? '' : ' · нет связи') + '</li>').join('');
     const canStart = s.you.isCreator &&
       (s.bankerMode === 'ace' ? s.players.length >= 2 : s.players.some(p => p.role === 'opponent'));
     $('startBtn').classList.toggle('hidden', !s.you.isCreator);
     $('startBtn').disabled = !canStart;
-    $('lobbyHint').textContent = !s.you.isCreator ? 'Ждём, пока создатель начнёт игру.'
+    $('lobbyHint').textContent = 'Выход Банкира ' + fmt(s.bankerExit || 500) + ' ₽ · минимум ' +
+      fmt(s.minBet || 50) + ' ₽ · «Стук» на ' + fmt(s.stukBank || 1500) + ' ₽' +
+      (s.tournament && s.tournament.minutes ? ' · турнир ' + s.tournament.minutes + ' мин' : '') + '. ' +
+      (!s.you.isCreator ? 'Ждём, пока создатель начнёт игру.'
+      : canStart ? (s.bankerMode === 'ace' ? 'Все на месте. Банкира определит туз буби.' : 'Все на месте — начинай.')
+      : 'Ждём соперника: отправь ему код комнаты.');
+    if (false) $('lobbyHint').textContent = !s.you.isCreator ? 'Ждём, пока создатель начнёт игру.'
       : canStart ? (s.bankerMode === 'ace' ? 'Все на месте. Банкира определит туз буби.' : 'Все на месте — начинай.')
       : 'Ждём соперника: отправь ему код комнаты.';
     return;
@@ -889,8 +1139,42 @@ function render(prev) {
   }
 
   const exitSum = s.bankerExit || 500, stukSum = s.stukBank || 1500;
-  $('topInfo').innerHTML = '<b>Банк ' + fmt(s.bank) + (s.stuk ? ' ₽ · СТУК' : ' / ' + fmt(stukSum) + ' ₽') + '</b>' +
-    ' · Ты ' + fmt(s.you.balance) + ' ₽';
+  const tournLeft = s.tournament && s.tournament.endsAt && !s.tournament.finished
+    ? Math.max(0, s.tournament.endsAt - Date.now()) : null;
+  const tournText = tournLeft === null ? '' : ' · ⏱ ' +
+    Math.floor(tournLeft / 60000) + ':' + String(Math.floor(tournLeft / 1000) % 60).padStart(2, '0');
+  $('topInfo').innerHTML = '<b>Банк ' + fmt(s.bank) + (s.stuk ? ' · СТУК' : '/' + fmt(stukSum)) + '</b>' +
+    ' · Ты ' + fmt(s.you.balance) + tournText;
+  $('betMinus').textContent = '−' + fmt(s.minBet || 50);
+  $('betPlus').textContent = '+' + fmt(s.minBet || 50);
+  // финальная таблица турнира
+  const finished = s.phase === 'finished' && s.tournament && s.tournament.standings;
+  $('finishOverlay').classList.toggle('hidden', !finished);
+  if (finished) {
+    $('finishWinner').textContent = 'Победитель — ' + (s.tournament.winnerNick || '—');
+    $('finishTable').innerHTML = s.tournament.standings.map((r, i) =>
+      '<tr' + (i === 0 ? ' class="first"' : '') + '><td>' + (i + 1) + '. ' + esc(r.nick) +
+      (r.bot ? ' · бот' : '') + '</td><td class="num">' + fmt(r.balance) + ' ₽</td></tr>').join('');
+    $('rematchBtn').classList.toggle('hidden', !s.you.isCreator);
+    $('finishHint').textContent = s.you.isCreator
+      ? 'Реванш — те же настройки, балансы и статистика с нуля.'
+      : 'Создатель стола может запустить реванш.';
+  }
+  // статистика вечера в шторке
+  if (s.stats) {
+    const rows = s.stats.rows.map((r, i) =>
+      '<tr><td>' + (i === 0 && r.duels ? '🥇 ' : i === 1 && r.duels ? '🥈 ' : i === 2 && r.duels ? '🥉 ' : '') + esc(r.nick) + (r.bot ? ' · бот' : r.ai ? ' · ИИ' : '') + '</td>' +
+      '<td class="num ' + (r.net >= 0 ? 'pos' : 'neg') + '">' + (r.net >= 0 ? '+' : '−') +
+      fmt(Math.abs(r.net)) + ' ₽</td>' +
+      '<td class="num">' + r.wins + '/' + r.duels + '</td>' +
+      '<td class="num">' + (r.bestStreak || 0) + '</td></tr>').join('');
+    $('statsBox').innerHTML =
+      '<div class="stMeta">Самый крупный банк: <b>' + fmt(s.stats.biggestBank) + ' ₽</b> · «Стуков»: <b>' +
+      s.stats.stukCount + '</b> · закрытых циклов: <b>' + s.stats.cycles + '</b>' +
+      (s.lastSummary ? '<br>' + esc(s.lastSummary.title) + ' ' + esc(s.lastSummary.text) : '') + '</div>' +
+      '<table><tr><th>Игрок</th><th class="num">Итог</th><th class="num">Побед/дуэлей</th>' +
+      '<th class="num">Серия</th></tr>' + rows + '</table>';
+  }
   $('drawerCode').textContent = s.open ? '' : 'Закрытый стол · код для своих: ' + s.code;
   const activeP = s.players.find(p => p.isTurn || p.isBankerTurn);
   const bankerP = s.players.find(p => p.role === 'banker');
@@ -1005,7 +1289,7 @@ function render(prev) {
       : p.role === 'opponent' && p.handOrder
         ? (p.isLastHand ? 'последняя рука' : p.handOrder + '-я рука') : '';
     seat.innerHTML = '<span class="plate"><span class="avatar">' +
-      esc((p.nick || '?').trim().charAt(0).toUpperCase()) + '</span><span class="plateText">' +
+      avatarHTML(p) + '</span><span class="plateText">' +
       (p.role === 'banker' ? '<span class="bankerTag">👑 БАНКИР</span>' : '') +
       '<span class="nick' + (p.connected ? '' : ' off') + '">' +
       esc(p.nick) + (p.id === myId ? ' (ты)' : '') + '</span>' +
@@ -1051,7 +1335,9 @@ function render(prev) {
   } else if (s.phase === 'ace') {
     $('waitLine').textContent = 'Определяем Банкира по тузу буби…';
   } else if (myBet) {
-    bet = Math.max(50, Math.min(bet, s.bank, s.you.balance));
+    const step = s.minBet || 50;
+    bet = Math.max(step, Math.min(bet, s.bank, s.you.balance));
+    bet = Math.floor(bet / step) * step;
     $('betAmount').textContent = bet.toLocaleString('ru-RU') + ' ₽';
     $('waitLine').textContent = 'Твоя первая карта — от неё отталкивайся при ставке.';
   } else if (myBanker) {

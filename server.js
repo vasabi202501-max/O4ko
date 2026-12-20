@@ -12,16 +12,57 @@ const ALLOW_TEST_DECK = process.env.ALLOW_TEST_DECK === '1'; // только д�
 
 const SUITS = ['♠', '♥', '♦', '♣'];
 const RANKS = [['7', 7], ['8', 8], ['9', 9], ['10', 10], ['В', 2], ['Д', 3], ['К', 4], ['Т', 11]];
-const BANKER_EXIT = 500, START_BALANCE = 2000, MIN_BET = 50, STUK_BANK = 1500, MAX_OPPONENTS = 5, MAX_PLAYERS = 6;
+const MAX_OPPONENTS = 5, MAX_PLAYERS = 6;
+const EXIT_OPTIONS = [200, 500, 1000];
+const TOURNAMENT_OPTIONS = [0, 15, 30, 60];
+// настройки стола: выход Банкира, минимум = 10% выхода, «Стук» = x3 выхода,
+// стартовый баланс = 4 выхода (при выходе 500 — прежние 2000 ₽)
+const exitOf = room => room.settings.exit;
+const minBetOf = room => room.settings.exit / 10;
+const stukOf = room => room.settings.exit * 3;
+const startBalanceOf = room => room.settings.exit * 4;
 // боты владельца, у каждого свой характер: порог добора и жадность ставки
 const BOT_PROFILES = [
-  { nick: 'Орёл', standAt: 17, greed: 1.5 },
-  { nick: 'Рашпиль', standAt: 16, greed: 1.1 },
-  { nick: 'Филат', standAt: 18, greed: 0.8 },
-  { nick: 'Анри', standAt: 17, greed: 1.0 },
-  { nick: 'Мамонт', standAt: 16, greed: 1.6 },
-  { nick: 'Волчок', standAt: 18, greed: 1.3 },
+  { nick: 'Орёл', standAt: 17, greed: 1.5, phrases: {
+    win: ['Орёл не промахивается.', 'С высоты виднее. Моё.'],
+    lose: ['Ладно, ещё круг — и я сверху.', 'Перья помяли, не страшно.'],
+    bigbet: ['Ставлю по-орлиному!', 'Крупно иду. Держитесь.'],
+    stuk: ['Стук! Вот теперь полетаем!'] } },
+  { nick: 'Рашпиль', standAt: 16, greed: 1.1, phrases: {
+    win: ['Подпилил — и моё.', 'Рашпиль своё берёт тихо.'],
+    lose: ['Соскользнуло… бывает.', 'Ещё подпилю, погоди.'],
+    bigbet: ['Точим по-крупному.', 'Ставка с зазубринами!'],
+    stuk: ['Стук! Точим банк!'] } },
+  { nick: 'Филат', standAt: 18, greed: 0.8, phrases: {
+    win: ['Филат не спешит — Филат забирает.', 'Потихоньку, по-свойски.'],
+    lose: ['Эх, Филат, Филат…', 'Не мой круг, видать.'],
+    bigbet: ['Редко, но метко ставлю.', 'Филат решил рискнуть.'],
+    stuk: ['Стук… Филат, соберись.'] } },
+  { nick: 'Анри', standAt: 17, greed: 1.0, phrases: {
+    win: ['Элегантно. Как в Париже.', 'Анри доволен. Очень.'],
+    lose: ['C’est la vie, господа.', 'Анри сохраняет лицо.'],
+    bigbet: ['Ставка с шармом!', 'Анри идёт ва-банк по-французски.'],
+    stuk: ['Стук! Шампанское потом.'] } },
+  { nick: 'Мамонт', standAt: 16, greed: 1.6, phrases: {
+    win: ['Мамонт прошёл — банк мой.', 'Тяжёлая поступь, лёгкие деньги.'],
+    lose: ['Мамонта не свалить одним кругом.', 'Хм. Земля дрогнула, но я стою.'],
+    bigbet: ['Мамонт ставит по-большому!', 'Держите стол, иду крупно.'],
+    stuk: ['СТУК! Мамонт идёт за всем банком!'] } },
+  { nick: 'Волчок', standAt: 18, greed: 1.3, phrases: {
+    win: ['Волчок укусил — и утащил.', 'Кручусь-верчусь, банк беру.'],
+    lose: ['Укусили Волчка… отомщу.', 'Ладно, закручусь ещё.'],
+    bigbet: ['Волчок закрутился по-крупному!', 'Ставка — как укус!'],
+    stuk: ['Стук! Волчок уже крутится!'] } },
 ];
+const pickPhrase = arr => arr && arr.length ? arr[Math.floor(Math.random() * arr.length)] : null;
+function botPhrase(room, player, kind, prob) {
+  if (!player || !player.bot || !player.phrases) return false;
+  if (Math.random() > (prob == null ? 0.5 : prob)) return false;
+  const text = pickPhrase(player.phrases[kind]);
+  if (!text) return false;
+  shout(room, player, text);
+  return true;
+}
 const BOT_DELAY = process.env.BOT_DELAY_MS ? Number(process.env.BOT_DELAY_MS) : null; // тесты ускоряют ботов
 const pace = ms => BOT_DELAY !== null ? BOT_DELAY : ms; // в тестах все паузы ужимаются
 
@@ -57,10 +98,21 @@ function makeCode() {
   return code;
 }
 
-function newRoom(creatorNick, aiBanker, testDeck, bots, bankerMode, open) {
+function newRoom(creatorNick, aiBanker, testDeck, bots, bankerMode, open, settings) {
   const mode = ['ace', 'me', 'ai'].includes(bankerMode) ? bankerMode : (aiBanker ? 'ai' : 'me');
+  const exit = EXIT_OPTIONS.includes(Number(settings && settings.exit)) ? Number(settings.exit) : 500;
+  let tournamentMinutes = TOURNAMENT_OPTIONS.includes(Number(settings && settings.tournamentMinutes))
+    ? Number(settings.tournamentMinutes) : 0;
+  const testTournamentSec = ALLOW_TEST_DECK && settings && Number(settings.tournamentSec) > 0
+    ? Math.min(3600, Number(settings.tournamentSec)) : 0;
   const room = {
     code: makeCode(),
+    settings: { exit, tournamentMinutes },
+    tournament: { minutes: tournamentMinutes, testSec: testTournamentSec, endsAt: null,
+      timeUp: false, finished: false, winnerNick: null, standings: null },
+    stats: { biggestBank: 0, stukCount: 0, cycles: 0, players: {} },
+    emoteAt: {},
+    lastSummary: null,
     open: open !== false, // открытый стол виден в публичном списке; закрытый — только по коду
     createdAt: Date.now(), lastLiveAt: Date.now(),
     bankerMode: mode,
@@ -83,7 +135,7 @@ function newRoom(creatorNick, aiBanker, testDeck, bots, bankerMode, open) {
   const creator = addPlayer(room, creatorNick, mode === 'me' ? 'banker' : 'opponent');
   room.creatorId = creator.id;
   if (room.aiBanker) {
-    room.players.unshift({ id: 'ai-banker', token: null, nick: 'Банкир-ИИ', role: 'banker', balance: START_BALANCE, connected: true, ws: null, hand: [], ai: true });
+    room.players.unshift({ id: 'ai-banker', token: null, nick: 'Банкир-ИИ', role: 'banker', balance: startBalanceOf(room), connected: true, ws: null, hand: [], ai: true });
   }
   addBots(room, bots);
   return { room, player: creator };
@@ -96,9 +148,10 @@ function addPlayer(room, nick, role, waiting) {
     role: role || 'opponent',
     // waiting: сел посреди круга — наблюдатель до следующего круга
     waiting: !!waiting,
-    balance: START_BALANCE, connected: true, ws: null, hand: [],
+    balance: startBalanceOf(room), connected: true, ws: null, hand: [],
   };
   room.players.push(p);
+  statEntry(room, p);
   return p;
 }
 function addBots(room, count) {
@@ -110,11 +163,13 @@ function addBots(room, count) {
     const prof = profiles[i] || { nick: 'Бот ' + (i + 1), standAt: 17, greed: 1 };
     room.players.push({
       id: 'bot-' + uid(), token: null, nick: prof.nick,
-      role: 'opponent', balance: START_BALANCE, connected: true, ws: null, hand: [],
+      role: 'opponent', balance: startBalanceOf(room), connected: true, ws: null, hand: [],
       bot: true,
       standAt: prof.standAt,
       greed: prof.greed,
+      phrases: prof.phrases || null,
     });
+    statEntry(room, room.players[room.players.length - 1]);
   }
   room.bots = room.players.filter(p => p.bot).length;
   return room.bots;
@@ -136,6 +191,39 @@ function log(room, text, kind) {
   room.log.push({ text, kind: kind || '' });
   if (room.log.length > 200) room.log.splice(0, room.log.length - 200);
   room.lastEvent = text;
+}
+
+/* ---------- статистика стола/вечера ---------- */
+function statEntry(room, p) {
+  if (!room.stats.players[p.id]) {
+    room.stats.players[p.id] = { id: p.id, nick: p.nick, bot: !!p.bot, ai: !!p.ai,
+      won: 0, lost: 0, duels: 0, wins: 0, losses: 0, streak: 0, bestStreak: 0 };
+  }
+  room.stats.players[p.id].nick = p.nick;
+  return room.stats.players[p.id];
+}
+function statDuel(room, winner, loser, bet) {
+  const w = statEntry(room, winner), l = statEntry(room, loser);
+  w.won += bet; w.duels += 1; w.wins += 1;
+  w.streak = w.streak > 0 ? w.streak + 1 : 1;
+  w.bestStreak = Math.max(w.bestStreak, w.streak);
+  l.lost += bet; l.duels += 1; l.losses += 1;
+  l.streak = l.streak < 0 ? l.streak - 1 : -1;
+  room.stats.biggestBank = Math.max(room.stats.biggestBank, room.bank);
+}
+function statsState(room) {
+  const rows = Object.values(room.stats.players)
+    .map(r => ({ ...r, net: r.won - r.lost }))
+    .sort((a, b) => b.net - a.net);
+  return { biggestBank: room.stats.biggestBank, stukCount: room.stats.stukCount,
+    cycles: room.stats.cycles, rows };
+}
+function cycleSummary(room, title) {
+  const st = statsState(room);
+  const top = st.rows.slice(0, 3)
+    .map(r => `${r.nick} ${r.net >= 0 ? '+' : ''}${money(r.net)}`).join(' · ');
+  room.lastSummary = { title, text: top, at: Date.now() };
+  log(room, `${title} Итоги вечера: ${top}. Самый крупный банк: ${money(st.biggestBank)}. «Стуков»: ${st.stukCount}.`, 'stuk');
 }
 
 /* ---------- выкрики по комбинациям (пузырь у места + роспись) ---------- */
@@ -182,7 +270,13 @@ function stateFor(room, me) {
     aiBanker: room.aiBanker, bankerMode: room.bankerMode, open: room.open,
     aceDeal: room.aceDeal, aceWinner: room.aceWinner,
     bank: room.bank,
-    bankerExit: BANKER_EXIT, stukBank: STUK_BANK, stukPending: room.stukPending,
+    bankerExit: exitOf(room), minBet: minBetOf(room), stukBank: stukOf(room),
+    startBalance: startBalanceOf(room), stukPending: room.stukPending,
+    settings: room.settings,
+    tournament: { minutes: room.tournament.minutes, endsAt: room.tournament.endsAt,
+      finished: room.tournament.finished, winnerNick: room.tournament.winnerNick,
+      standings: room.tournament.standings },
+    stats: statsState(room), lastSummary: room.lastSummary,
     round: room.round,
     stuk: room.stuk,
     currentBet: room.currentBet,
@@ -238,8 +332,14 @@ function drawCard(room) {
 }
 
 function startGame(room) {
-  for (const p of room.players) p.balance = START_BALANCE;
+  for (const p of room.players) { p.balance = startBalanceOf(room); statEntry(room, p); }
   room.round = 0;
+  room.tournament.finished = false; room.tournament.timeUp = false;
+  room.tournament.winnerNick = null; room.tournament.standings = null;
+  const durMs = room.tournament.testSec ? room.tournament.testSec * 1000
+    : room.tournament.minutes ? room.tournament.minutes * 60 * 1000 : 0;
+  room.tournament.endsAt = durMs ? Date.now() + durMs : null;
+  if (durMs) log(room, `Турнир вечера: ${room.tournament.minutes ? room.tournament.minutes + ' минут' : 'короткий тест'}, стартовые балансы равны — ${money(startBalanceOf(room))}.`, 'stuk');
   if (room.bankerMode === 'ace' && !bankerOf(room)) return aceCeremony(room);
   newCycle(room, true);
 }
@@ -272,7 +372,7 @@ function aceCeremony(room) {
       room.aceWinner = p.nick;
       p.role = 'banker';
       for (const x of participants) if (x.id !== p.id) x.role = 'opponent';
-      log(room, `Туз буби у ${p.nick} — он Банкир и делает выход ${money(BANKER_EXIT)}.`, 'ace');
+      log(room, `Туз буби у ${p.nick} — он Банкир и делает выход ${money(exitOf(room))}.`, 'ace');
       broadcast(room);
       setTimeout(() => { room.aceDeal = []; newCycle(room, true); broadcast(room); },
         BOT_DELAY !== null ? BOT_DELAY * 2 : 1600);
@@ -287,11 +387,12 @@ function aceCeremony(room) {
 
 function newCycle(room, first) {
   const banker = bankerOf(room);
-  banker.balance -= BANKER_EXIT;
-  room.bank = BANKER_EXIT;
+  banker.balance -= exitOf(room);
+  room.bank = exitOf(room);
+  room.stats.biggestBank = Math.max(room.stats.biggestBank, room.bank);
   room.stuk = false; room.stukPending = false;
   log(room, (first ? 'Игра началась. ' : 'Новый цикл. ') +
-    `Банкир ${banker.nick} вышел на ${money(BANKER_EXIT)}. Банк: ${money(room.bank)}. «Стук» — на ${money(STUK_BANK)}.`);
+    `Банкир ${banker.nick} вышел на ${money(exitOf(room))}. Банк: ${money(room.bank)}. «Стук» — на ${money(stukOf(room))}.`);
   newRound(room);
 }
 
@@ -316,9 +417,9 @@ function newRound(room) {
   bankerOf(room).hand.push(drawCard(room));
   for (const p of opponentsOf(room)) p.hand.push(drawCard(room));
   for (const p of opponentsOf(room)) {
-    if (p.bot && p.balance < MIN_BET) {
-      p.balance = START_BALANCE;
-      log(room, `${p.nick} остался без гроша — хата подкинула ему из общака ${money(START_BALANCE)}.`);
+    if (p.bot && p.balance < minBetOf(room)) {
+      p.balance = startBalanceOf(room);
+      log(room, `${p.nick} остался без гроша — хата подкинула ему из общака ${money(startBalanceOf(room))}.`);
     }
   }
   room.turnSeat = 0;
@@ -362,6 +463,7 @@ function settleDuel(room, opp, result, reason, tag) {
     bankerNick: banker.nick, bankerHand: banker.hand, bankerTotal,
     result, reason, bet, headline,
   };
+  statDuel(room, result === 'opp' ? opp : banker, result === 'opp' ? banker : opp, bet);
   if (result === 'opp') {
     room.bank -= bet;
     opp.balance += bet * 2; // ставка назад + выплата 1 к 1 из банка
@@ -370,6 +472,13 @@ function settleDuel(room, opp, result, reason, tag) {
     room.bank += bet;
     log(room, `${opp.nick} проигрывает ставку ${money(bet)} в банк. ${reason} Банк: ${money(room.bank)}.`, 'lose');
   }
+  if (!winShout && !loseShout) {
+    // фраза бота на выигрыш/проигрыш — не чаще раза в дуэль и с вероятностью
+    const winner = result === 'opp' ? opp : banker;
+    const loser = result === 'opp' ? banker : opp;
+    if (!botPhrase(room, winner, 'win', 0.5)) botPhrase(room, loser, 'lose', 0.4);
+  }
+  room.stats.biggestBank = Math.max(room.stats.biggestBank, room.bank);
   room.discard.push(...opp.hand, ...banker.hand);
   opp.hand = []; banker.hand = [];
   room.currentBet = 0;
@@ -384,11 +493,15 @@ function settleDuel(room, opp, result, reason, tag) {
 }
 
 function advance(room) {
+  if (room.tournament.timeUp) return finishTournament(room);
   if (room.bank <= 0) {
+    room.stats.cycles += 1;
     log(room, 'Банк опустел — цикл закрыт.');
+    cycleSummary(room, 'Цикл закрыт.');
+    if (room.tournament.timeUp) return finishTournament(room);
     return newCycle(room, false);
   }
-  if (!room.stuk && room.bank >= STUK_BANK) room.stukPending = true;
+  if (!room.stuk && room.bank >= stukOf(room)) room.stukPending = true;
   room.turnSeat += 1;
   if (room.turnSeat < opponentsOf(room).length) {
     // следующая рука по часовой стрелке; Банкир берёт новую первую карту
@@ -404,12 +517,20 @@ function advance(room) {
     log(room, `Банкир устоял до последней руки и забирает весь банк ${money(room.bank)}. Цикл закрыт.`, 'stuk');
     banker.balance += room.bank;
     room.bank = 0;
+    room.stats.cycles += 1;
+    cycleSummary(room, '«Стук» отбит, цикл закрыт.');
+    if (room.tournament.timeUp) return finishTournament(room);
     return newCycle(room, false);
   }
   if (room.stukPending) {
     room.stukPending = false;
     room.stuk = true;
-    log(room, `Банк достиг ${money(room.bank)} («Стук» на ${money(STUK_BANK)}) — «Стук»! Главный решающий круг за весь банк.`, 'stuk');
+    room.stats.stukCount += 1;
+    room.stats.biggestBank = Math.max(room.stats.biggestBank, room.bank);
+    log(room, `Банк достиг ${money(room.bank)} («Стук» на ${money(stukOf(room))}) — «Стук»! Главный решающий круг за весь банк.`, 'stuk');
+    cycleSummary(room, '«Стук» объявлен!');
+    const botAtTable = room.players.find(p => p.bot);
+    if (botAtTable) botPhrase(room, botAtTable, 'stuk', 0.85);
   }
   newRound(room);
 }
@@ -417,12 +538,14 @@ function advance(room) {
 /* ---------- действия соперника ---------- */
 function placeBet(room, opp, amount) {
   amount = Math.floor(Number(amount) || 0);
-  if (amount < MIN_BET || amount % MIN_BET !== 0) return `Ставка — от ${MIN_BET} ₽ и кратна ${MIN_BET} ₽.`;
+  const minBet = minBetOf(room);
+  if (amount < minBet || amount % minBet !== 0) return `Ставка — от ${minBet} ₽ и кратна ${minBet} ₽.`;
   if (amount > room.bank) return 'Ставка не может превышать банк.';
   if (amount > opp.balance) return 'Ставка не может превышать твой баланс.';
   opp.balance -= amount;
   room.currentBet = amount;
   log(room, `${opp.nick} ставит ${money(amount)} и берёт вторую карту.`);
+  if (opp.bot && amount >= Math.max(minBet * 4, room.bank / 2)) botPhrase(room, opp, 'bigbet', 0.6);
   opp.hand.push(drawCard(room));
   if (isGolden(opp.hand)) {
     log(room, `«Золотое очко» у ${opp.nick}: ${handStr(opp.hand)} — мгновенная победа, Банкир не играет.`, 'win');
@@ -588,12 +711,13 @@ function scheduleAi(room) {
 function botBet(room, bot) {
   const v = bot.hand[0] ? bot.hand[0].v : 7;
   // ставка от первой карты: туз и десятка — крупнее, слабая карта — минимум
-  let base = v === 11 ? 300 : v === 10 ? 200 : v >= 8 ? 100 : MIN_BET;
+  const minBet = minBetOf(room);
+  let base = v === 11 ? minBet * 6 : v === 10 ? minBet * 4 : v >= 8 ? minBet * 2 : minBet;
   if (room.stuk) base *= 3; // на «Стуке» боты лезут за банком смелее
-  let amount = Math.round(base * bot.greed / MIN_BET) * MIN_BET;
-  amount = Math.max(MIN_BET, Math.min(amount, room.bank, bot.balance));
-  amount = Math.floor(amount / MIN_BET) * MIN_BET;
-  return Math.max(MIN_BET, amount);
+  let amount = Math.round(base * bot.greed / minBet) * minBet;
+  amount = Math.max(minBet, Math.min(amount, room.bank, bot.balance));
+  amount = Math.floor(amount / minBet) * minBet;
+  return Math.max(minBet, amount);
 }
 function botWantsHit(room, bot) {
   const t = total(bot.hand);
@@ -622,7 +746,7 @@ function maybeBotAct(room) {
     const c = currentOpponent(room);
     if (!c || !c.bot) return;
     if (room.phase === 'bet') {
-      if (c.balance < MIN_BET) c.balance = START_BALANCE;
+      if (c.balance < minBetOf(room)) c.balance = startBalanceOf(room);
       const err = placeBet(room, c, botBet(room, c));
       if (err) { log(room, `${c.nick} не смог поставить: ${err}`); }
     } else if (room.phase === 'playerDraw') {
@@ -643,6 +767,7 @@ function toLobby(room) {
   clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer);
   room.phase = 'lobby'; room.bank = 0; room.round = 0;
   room.stuk = false; room.stukPending = false; room.currentBet = 0;
+  room.tournament.endsAt = null; room.tournament.timeUp = false; room.tournament.finished = false;
   room.lastShowdown = null; room.aceDeal = []; room.aceWinner = null;
   for (const p of room.players) {
     p.hand = []; p.waiting = false;
@@ -681,7 +806,7 @@ function leavePlayer(room, me) {
     if (!next) return toLobby(room);
     next.role = 'banker'; next.waiting = false;
     if (wasCreator) { const h = humanPlayers(room)[0]; if (h) room.creatorId = h.id; }
-    log(room, `Банк ${money(room.bank)} переходит следующему Банкиру — ${next.nick}. «Стук» — на ${money(STUK_BANK)}.`, 'stuk');
+    log(room, `Банк ${money(room.bank)} переходит следующему Банкиру — ${next.nick}. «Стук» — на ${money(stukOf(room))}.`, 'stuk');
     if (room.bank <= 0) newCycle(room, false); else newRound(room);
     return;
   }
@@ -741,11 +866,57 @@ function leavePlayer(room, me) {
   else if (oppIdx >= 0 && oppIdx === room.turnSeat && room.phase === 'result') room.turnSeat -= 1;
 }
 
+/* ---------- турнир вечера ---------- */
+function finishTournament(room) {
+  if (room.tournament.finished) return;
+  clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer);
+  const banker = bankerOf(room);
+  if (room.currentBet > 0) { // незавершённая ставка возвращается сопернику
+    const cur = currentOpponent(room);
+    if (cur) cur.balance += room.currentBet;
+    room.currentBet = 0;
+  }
+  if (banker && room.bank > 0) { banker.balance += room.bank; room.bank = 0; }
+  for (const p of room.players) p.hand = [];
+  room.phase = 'finished';
+  room.tournament.finished = true;
+  const st = statsState(room);
+  const netById = Object.fromEntries(st.rows.map(r => [r.id, r.net]));
+  room.tournament.standings = room.players
+    .map(p => ({ id: p.id, nick: p.nick, bot: !!p.bot, ai: !!p.ai,
+      balance: p.balance, net: netById[p.id] || 0 }))
+    .sort((a, b) => b.balance - a.balance);
+  room.tournament.winnerNick = room.tournament.standings.length
+    ? room.tournament.standings[0].nick : null;
+  log(room, `Турнир окончен! Победитель — ${room.tournament.winnerNick}. ` +
+    room.tournament.standings.map((r, i) => `${i + 1}. ${r.nick} — ${money(r.balance)}`).join(' · '), 'stuk');
+  cycleSummary(room, 'Турнир окончен.');
+}
+// проверка времени турнира: в фазе ставки без ставки — финиш сразу,
+// посреди дуэли — доигрываем дуэль и финишируем в advance()
+setInterval(() => {
+  for (const room of rooms.values()) {
+    const t = room.tournament;
+    if (!t.endsAt || t.finished || room.phase === 'lobby' || room.phase === 'finished') continue;
+    if (Date.now() < t.endsAt) continue;
+    if (!t.timeUp) {
+      t.timeUp = true;
+      log(room, 'Время турнира вышло — доигрываем текущую дуэль.', 'stuk');
+      broadcast(room);
+    }
+    if (room.phase === 'bet' && room.currentBet === 0) {
+      finishTournament(room);
+      broadcast(room);
+    }
+  }
+}, 500).unref();
+
 /* ---------- публичный список открытых столов ---------- */
 const MODE_LABEL = { ace: 'Банкир — по тузу буби', ai: 'ИИ-Банкир', me: 'Создатель — Банкир' };
 function phaseLabel(room) {
   if (room.phase === 'lobby') return 'лобби';
   if (room.phase === 'ace') return 'туз буби';
+  if (room.phase === 'finished') return 'турнир окончен';
   if (room.stuk) return 'Стук';
   return 'игра идёт';
 }
@@ -766,6 +937,8 @@ function publicRoom(room) {
     seatsFree: Math.max(0, MAX_PLAYERS - room.players.length),
     isFull: room.players.length >= MAX_PLAYERS,
     bank: room.bank, round: room.round,
+    bankerExit: exitOf(room), minBet: minBetOf(room), stukBank: stukOf(room),
+    tournamentMinutes: room.tournament.minutes,
     phase: room.phase, phaseLabel: phaseLabel(room), stuk: !!room.stuk,
   };
 }
@@ -831,7 +1004,9 @@ wss.on('connection', ws => {
       switch (msg.type) {
         case 'create': {
           const testDeck = ALLOW_TEST_DECK && Array.isArray(msg.testDeck) ? msg.testDeck : null;
-          const { room: r, player } = newRoom(msg.nick, msg.aiBanker, testDeck, msg.bots, msg.bankerMode, msg.open);
+          const { room: r, player } = newRoom(msg.nick, msg.aiBanker, testDeck, msg.bots, msg.bankerMode, msg.open, msg.settings);
+          log(r, `Стол: выход Банкира ${money(exitOf(r))}, минимум ${money(minBetOf(r))}, «Стук» на ${money(stukOf(r))}` +
+            (r.tournament.minutes ? `, турнир ${r.tournament.minutes} мин` : '') + '.');
           log(r, `Комната создана. ${r.open ? 'Открытый стол — виден в списке.' : 'Закрытый стол — вход только по коду.'} Код: ${r.code}. ${r.bankerMode === 'ai' ? 'Банкир — ИИ.' : r.bankerMode === 'ace' ? 'Банкир — по тузу буби.' : 'Создатель — Банкир.'}` +
             (r.bots ? ` За столом боты: ${r.players.filter(p => p.bot).map(p => p.nick).join(', ')}.` : ''));
           bind(r, player);
@@ -923,6 +1098,29 @@ wss.on('connection', ws => {
             const err = bankerStand(room);
             if (err) sendError(ws, err);
           } else return sendError(ws, 'Сейчас нельзя встать.');
+          broadcast(room);
+          break;
+        }
+        case 'emote': {
+          if (!room || !me) return;
+          const allowed = ['😏', '🔥', '💀', 'Банкуй!', 'Красиво!', 'Ещё круг!'];
+          const text = String(msg.text || '');
+          if (!allowed.includes(text)) return sendError(ws, 'Такая эмоция недоступна.');
+          const now = Date.now();
+          if (now - (room.emoteAt[me.id] || 0) < 2000) return; // антиспам: кулдаун 2 с
+          room.emoteAt[me.id] = now;
+          shout(room, me, text);
+          broadcast(room);
+          break;
+        }
+        case 'rematch': {
+          if (!room || me.id !== room.creatorId) return sendError(ws, 'Реванш запускает создатель стола.');
+          if (room.phase !== 'finished') return;
+          room.stats = { biggestBank: 0, stukCount: 0, cycles: 0, players: {} };
+          room.lastSummary = null;
+          if (room.bankerMode === 'ace') for (const p of room.players) if (!p.ai) p.role = 'opponent';
+          log(room, 'Реванш! Балансы и статистика с нуля.', 'stuk');
+          startGame(room);
           broadcast(room);
           break;
         }
