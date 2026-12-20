@@ -1958,6 +1958,7 @@ function finishTournament(room) {
   log(room, `Турнир окончен! Победитель — ${room.tournament.winnerNick}. ` +
     room.tournament.standings.map((r, i) => `${i + 1}. ${r.nick} — ${money(r.balance)}`).join(' · '), 'stuk');
   cycleSummary(room, 'Турнир окончен.');
+  for (const p of room.players) syncProfile(p);
 }
 // проверка времени турнира: в фазе ставки без ставки — финиш сразу,
 // посреди дуэли — доигрываем дуэль и финишируем в advance()

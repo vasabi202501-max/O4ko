@@ -2440,7 +2440,6 @@ function finishLeaveToMenu() {
   document.body.classList.remove('allin');
   stopMusic();
   localStorage.removeItem('ochko-room'); // токен сброшен — обратно не затянет
-  send({ type: 'leave' });
   state = null; myId = null;
   if (ws) { const w = ws; ws = null; w.onclose = null; w.close(); }
   $('game').classList.add('hidden');
