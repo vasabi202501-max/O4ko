@@ -1771,6 +1771,44 @@
   body.lite .seat,body.lite #centerInfo,body.lite #panel,body.lite #emotePopup{
     box-shadow:0 4px 10px rgba(0,0,0,.55)}
 
+  /* сцена Банкира: места центрируются по овалу (раньше transform:none
+     сдвигал плашки вправо-вниз и правая уезжала за край), подпись
+     сдачи — узкой плашкой в две строки между боковыми местами,
+     подсказка — короткой плашкой под ней, на плашки не наезжают */
+  #aceDeal .aceItem{transform:translate(-50%,-50%)!important}
+  #aceDeal .aceItem.winAce{transform:translate(-50%,-50%) scale(1.12)!important}
+  #aceCenter{width:min(196px,54vw);gap:4px}
+  #aceText{max-width:min(136px,42vw);white-space:normal;text-align:center;
+    font-size:13px;padding:5px 8px 6px;border-radius:16px;line-height:1.2}
+  .aceTextMain{display:block;max-width:118px;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  .aceTextSub{display:block;margin-top:1px;font-family:'Manrope',sans-serif;
+    font-size:11px;font-weight:600;letter-spacing:.03em;color:#cbbd93}
+  #aceOverlay.hasWinner #aceText{max-width:min(140px,44vw);margin-top:4px;font-size:13.5px}
+  .aceSkipHint{max-width:132px;white-space:normal;text-align:center;
+    font-size:10.5px;line-height:1.25;padding:2px 9px;border-radius:999px;
+    background:rgba(10,7,5,.72);border:1px solid rgba(212,175,55,.30)}
+  @media (orientation:landscape) and (max-height:540px){
+    #aceOverlay{padding:10px 12px 8px}
+    /* низкий стол: карта и подпись рядом, подсказка под ними —
+       стопкой центр наезжал на верхнее и нижнее места */
+    #aceCenter{width:284px;top:50%;gap:3px 8px;flex-direction:row;
+      flex-wrap:wrap;justify-content:center;align-items:center}
+    #aceStage .card{width:34px;height:48px}
+    #aceText{font-size:12.5px;padding:4px 9px 5px}
+    .aceTextSub{font-size:10px}
+    .aceSkipHint{flex-basis:100%;margin:0 auto;font-size:10px;padding:1px 8px}
+    .aceItem{width:62px;padding:3px 2px}
+    .aceItem .card{width:24px;height:34px}
+    .aceNick{font-size:10.5px}
+  }
+  @media (orientation:portrait) and (max-height:760px){
+    #aceText{font-size:12.5px}
+    .aceTextSub{font-size:10px}
+    .aceSkipHint{font-size:10px}
+  }
+  body.lite #aceText,body.lite .aceSkipHint{box-shadow:none}
+
 </style>
 </head>
 <body>
@@ -1918,7 +1956,7 @@
           <div id="aceCenter">
             <div id="aceDeck" aria-hidden="true"><i></i><i></i><i></i></div>
             <div id="aceStage"></div>
-            <div id="aceText"></div><div class="aceSkipHint">Нажми на стол — сдача пойдёт быстрее</div>
+            <div id="aceText"></div><div class="aceSkipHint">Нажми — быстрее</div>
           </div>
         </div>
       </div>
@@ -3607,15 +3645,21 @@ function render(prev) {
       nick.textContent = pile.nick + (pile.nick === s.you.nick ? ' (ты)' : '');
       item.appendChild(nick);
       const ang = (90 + pi * 360 / Math.max(1, orderedPiles.length)) * Math.PI / 180;
-      item.style.left = (50 + 36 * Math.cos(ang)) + '%';
-      item.style.top = (50 + 35 * Math.sin(ang)) + '%';
+      // альбомный стол широкий и низкий: овал шире и ниже, чтобы
+      // верхнее и нижнее места не уезжали за край и под заголовок
+      const aceRx = isLandscape() ? 37 : 36, aceRy = isLandscape() ? 30 : 35;
+      item.style.left = (50 + aceRx * Math.cos(ang)) + '%';
+      item.style.top = (50 + aceRy * Math.sin(ang)) + '%';
       $('aceDeal').appendChild(item);
     });
-    $('aceText').textContent = s.aceWinner
-      ? 'Банкир — ' + s.aceWinner
+    // подпись в две строки узкой плашкой: длинная строка одним рядом
+    // вылезала за плашку и наезжала на боковые места и подсказку
+    $('aceText').innerHTML = s.aceWinner
+      ? '<span class="aceTextMain">Банкир — ' + esc(s.aceWinner) + '</span>'
       : last
-        ? last.nick + ' · карта ' + deal.length + ' · Т♦ ещё в колоде'
-        : 'Первая карта — по кругу';
+        ? '<span class="aceTextMain">' + esc(last.nick) + ' · карта ' + deal.length + '</span>' +
+          '<span class="aceTextSub">Т♦ ещё в колоде</span>'
+        : '<span class="aceTextMain">Первая карта — по кругу</span>';
     if (prev && deal.length > (prev.aceDeal || []).length) {
       if (s.aceWinner && !prev.aceWinner) { sndMetal(); setTimeout(sndGolden, 200); }
       else sndCard();
