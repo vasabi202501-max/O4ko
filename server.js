@@ -251,8 +251,9 @@ function placeBet(room, opp, amount) {
     return null;
   }
   if (total(opp.hand) === 21) {
-    log(room, `${opp.nick} собрал 21: ${handStr(opp.hand)}. Ход Банкира.`);
-    return bankerTurn(room);
+    log(room, `21 у ${opp.nick}: ${handStr(opp.hand)} — мгновенная победа, Банкир не играет.`, 'win');
+    settleDuel(room, opp, 'opp', '21 у соперника — мгновенная победа.');
+    return null;
   }
   room.phase = 'playerDraw';
   return null;
@@ -266,8 +267,8 @@ function playerHit(room, opp) {
     log(room, `${opp.nick} перебрал: ${handStr(opp.hand)} = ${t}.`);
     settleDuel(room, opp, 'banker', `Перебор соперника (${t}).`);
   } else if (t === 21) {
-    log(room, `${opp.nick} собрал 21: ${handStr(opp.hand)}. Ход Банкира.`);
-    bankerTurn(room);
+    log(room, `21 у ${opp.nick}: ${handStr(opp.hand)} — мгновенная победа, Банкир не играет.`, 'win');
+    settleDuel(room, opp, 'opp', '21 у соперника — мгновенная победа.');
   }
   return null;
 }
