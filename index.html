@@ -1515,6 +1515,68 @@
   .leaveBtns button.gold{background:linear-gradient(180deg,#e5be5c,#b68a2e);color:#141008;border-color:#f3d57b}
   .leaveBtns button:active{transform:scale(.97)}
   body.lite #leaveModal{backdrop-filter:none}
+
+  /* обучение новых игроков и правила игры */
+  #onboardModal,#tutorialModal,#rulesModal{position:fixed;inset:0;z-index:50;display:flex;
+    align-items:center;justify-content:center;padding:18px;background:rgba(3,5,4,.78);
+    backdrop-filter:blur(3px)}
+  #onboardModal.hidden,#tutorialModal.hidden,#rulesModal.hidden{display:none!important}
+  body.lite #onboardModal,body.lite #tutorialModal,body.lite #rulesModal{backdrop-filter:none}
+  .onbCard{width:min(94vw,400px);max-height:92dvh;overflow-y:auto;text-align:center;
+    padding:24px 20px 18px;border-radius:22px;background:linear-gradient(180deg,#1d150d,#0d0906);
+    border:1px solid #d4af37;box-shadow:0 24px 54px #000d,inset 0 1px 0 rgba(255,240,200,.16);
+    animation:screenIn .26s cubic-bezier(.25,1,.35,1) both}
+  .onbCard h3{margin:0 0 8px;font-family:'Oswald',sans-serif;font-size:23px;letter-spacing:.05em;
+    text-transform:uppercase;color:#f3d882;line-height:1.25}
+  .onbCard p{margin:0 0 16px;color:#e8dcc0;font-size:15.5px;line-height:1.55}
+  .onbBtns{display:flex;flex-direction:column;gap:10px}
+  .onbBtns button{min-height:54px;border-radius:999px;cursor:pointer;font-family:inherit;
+    font-size:16px;font-weight:800;border:1px solid rgba(212,175,55,.5);
+    background:#171008;color:#f3efe6;padding:10px 14px}
+  .onbBtns button.gold{background:linear-gradient(180deg,#e5be5c,#b68a2e);color:#141008;border-color:#f3d57b}
+  .onbBtns button:active{transform:scale(.97)}
+  .tutCards{display:flex;justify-content:center;gap:8px;margin:6px 0 16px;min-height:86px;align-items:center}
+  .tutCard{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;
+    width:58px;height:82px;border-radius:9px;background:linear-gradient(160deg,#f7efdb,#e9dcbc);
+    color:#1c1710;font-family:'Oswald',sans-serif;font-size:24px;font-weight:700;line-height:1.05;
+    box-shadow:0 8px 18px #000a,inset 0 0 0 1px #c9b586}
+  .tutCard.red{color:#a81c22}
+  .tutCard.back{background:linear-gradient(160deg,#6b1d24,#431016);color:#e3c078;
+    box-shadow:0 8px 18px #000a,inset 0 0 0 2px #d4af37}
+  .tutBadge{display:inline-block;padding:5px 14px;border-radius:999px;border:1px solid #d4af37;
+    color:#f3d882;font-weight:800;font-size:15px;background:rgba(212,175,55,.12)}
+  .tutDots{display:flex;justify-content:center;gap:6px;margin:14px 0 4px}
+  .tutDots i{width:8px;height:8px;border-radius:50%;background:#5a4a28}
+  .tutDots i.on{background:#e5be5c}
+  .tutNav{display:flex;gap:9px;margin-top:12px}
+  .tutNav button{flex:1;min-height:50px;border-radius:999px;cursor:pointer;font-family:inherit;
+    font-size:15.5px;font-weight:800;border:1px solid rgba(212,175,55,.5);
+    background:#171008;color:#f3efe6}
+  .tutNav button.gold{background:linear-gradient(180deg,#e5be5c,#b68a2e);color:#141008;border-color:#f3d57b}
+  .tutNav button:disabled{opacity:.35}
+  .tutSkip{margin-top:12px;background:none;border:none;color:#cbbd93;font-family:inherit;
+    font-size:14.5px;text-decoration:underline;cursor:pointer;padding:6px}
+  .rulesCard{width:min(94vw,460px);max-height:92dvh;overflow-y:auto;text-align:left;
+    padding:22px 20px 16px;border-radius:22px;background:linear-gradient(180deg,#1d150d,#0d0906);
+    border:1px solid #d4af37;box-shadow:0 24px 54px #000d;
+    animation:screenIn .26s cubic-bezier(.25,1,.35,1) both}
+  .rulesCard h3{margin:0 0 4px;font-family:'Oswald',sans-serif;font-size:24px;letter-spacing:.05em;
+    text-transform:uppercase;color:#f3d882;text-align:center}
+  .rulesCard h4{margin:18px 0 6px;font-family:'Oswald',sans-serif;font-size:16.5px;letter-spacing:.05em;
+    text-transform:uppercase;color:#e5be5c}
+  .rulesCard p,.rulesCard li{color:#e8dcc0;font-size:14.5px;line-height:1.55}
+  .rulesCard p{margin:0 0 8px}
+  .rulesCard ul{margin:0 0 8px;padding-left:19px}
+  .rulesCard li{margin-bottom:4px}
+  .rulesCard b{color:#f3d882}
+  .rulesClose{position:sticky;bottom:0;width:100%;min-height:52px;margin-top:16px;border-radius:999px;
+    cursor:pointer;font-family:inherit;font-size:16px;font-weight:800;
+    background:linear-gradient(180deg,#e5be5c,#b68a2e);color:#141008;border:1px solid #f3d57b;
+    box-shadow:0 20px 0 8px #0d0906}
+  .helpRow{display:flex;gap:9px;margin-top:14px}
+  .helpRow button{flex:1;min-height:48px;border-radius:999px;cursor:pointer;font-family:inherit;
+    font-size:15px;font-weight:800;border:1px solid rgba(212,175,55,.55);
+    background:#171008;color:#f3d882}
 </style>
 </head>
 <body>
@@ -1584,6 +1646,10 @@
         <button class="chip" id="botsMinus">−</button>
         <span id="botsCount">3</span>
         <button class="chip" id="botsPlus">+</button>
+      </div>
+      <div class="helpRow">
+        <button id="rulesBtn">📜 Правила игры</button>
+        <button id="tutorialBtn">🎓 Обучение</button>
       </div>
     </details>
     <div id="err"></div>
@@ -1731,6 +1797,80 @@
   </div>
 </div>
 
+
+<div id="onboardModal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="onboardTitle">
+  <div class="onbCard">
+    <h3 id="onboardTitle">Первый раз за катраном?</h3>
+    <p>Вы опытный игрок или никогда не играли в «21 — Очко»?</p>
+    <div class="onbBtns">
+      <button id="onboardNewBtn" class="gold">Никогда не играл — пройти обучение</button>
+      <button id="onboardProBtn">Я опытный — сразу за стол</button>
+    </div>
+  </div>
+</div>
+
+<div id="tutorialModal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="tutTitle">
+  <div class="onbCard">
+    <h3 id="tutTitle"></h3>
+    <div class="tutCards" id="tutCards"></div>
+    <p id="tutText"></p>
+    <div class="tutDots" id="tutDots"></div>
+    <div class="tutNav">
+      <button id="tutBackBtn">Назад</button>
+      <button id="tutNextBtn" class="gold">Дальше</button>
+    </div>
+    <button class="tutSkip" id="tutSkipBtn">Пропустить обучение</button>
+  </div>
+</div>
+
+<div id="rulesModal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
+  <div class="rulesCard">
+    <h3 id="rulesTitle">Правила игры «21 — Очко»</h3>
+    <h4>Стол и колода</h4>
+    <ul>
+      <li>За столом до шести: <b>Банкир</b> и до пяти соперников. Руки идут по часовой стрелке: 1-я, 2-я … последняя.</li>
+      <li>Колода — <b>32 карты</b>: 7, 8, 9, 10, валет, дама, король, туз. Шестёрок нет.</li>
+      <li>Очки: 7–10 — по номиналу, <b>валет — 2, дама — 3, король — 4, туз — 11</b>.</li>
+      <li>После каждого круга все 32 карты тасуются заново.</li>
+    </ul>
+    <h4>Банк и ставки</h4>
+    <ul>
+      <li>Банкир выходит с <b>выходом</b> (обычно 500 ₽) — это начальный банк. Баланс соперника на старте — 2 000 ₽.</li>
+      <li>Минимальная ставка — <b>50 ₽</b>, ставки кратны минимуму. Бить можно <b>вплоть до всего банка</b>, если позволяет баланс.</li>
+      <li>Первый Банкир определяется <b>по тузу буби</b>: сдача по одной карте по кругу, кому выпал Т♦ — тот Банкир. Дальше право банковать переходит <b>по часовой стрелке через всех</b> после каждого закрытого цикла.</li>
+    </ul>
+    <h4>Как идёт круг</h4>
+    <ul>
+      <li>Банкир раздаёт всем по одной карте. Поединки идут <b>один на один против Банкира</b> по часовой стрелке.</li>
+      <li>Свою первую карту ты видишь <b>до ставки</b>. Чужие карты закрыты и вскрываются только в конце твоего поединка.</li>
+      <li>Поставил — добирай кнопкой <b>«Ещё»</b> или вставай кнопкой <b>«Хватит»</b>. Цель — ближе к 21, но не больше.</li>
+      <li>Перебор — ставка уходит в банк. Перебор Банкира — выплата 1 к 1 из банка.</li>
+      <li><b>Равенство очков — победа Банкира</b>, включая 21 против 21.</li>
+      <li>На ход даётся <b>15 секунд</b>: не успел поставить — минимальная ставка, не успел добрать — «Хватит».</li>
+    </ul>
+    <h4>Особые правила</h4>
+    <ul>
+      <li><b>21 у игрока — мгновенная победа</b> с выплатой 1 к 1, Банкир против такой руки не играет.</li>
+      <li><b>«Золотое очко»</b> — два туза первыми двумя картами: автоматическая победа 1 к 1, его не бьёт ничто.</li>
+      <li><b>«Петля»</b>: у Банкира ровно 15 — он обязан брать ещё карту.</li>
+      <li><b>«Казна»</b>: у Банкира ровно 17 — брать больше нельзя, он встаёт и вскрывается.</li>
+      <li><b>«Бетон»</b>: 20 у Банкира — как 21: мгновенная победа Банкира, ставка в банк. 21 у Банкира — тоже мгновенная победа.</li>
+      <li>Туз третьей картой к 12 и больше — обычные 11 очков, то есть перебор.</li>
+    </ul>
+    <h4>«Стук»</h4>
+    <ul>
+      <li>Когда банк вырастает до <b>трёх выходов Банкира</b> (при выходе 500 ₽ — 1 500 ₽), объявляется <b>«Стук»</b> — главный решающий круг за весь банк.</li>
+      <li>Соперники по часовой ставят вплоть до всего банка, Банкир отбивается до последней руки.</li>
+      <li>Устоял Банкир — забирает весь банк и закрывает цикл. Раздербанили банк — деньги у соперников.</li>
+      <li>Банк опустел — цикл закрыт, следующий Банкир выходит заново.</li>
+    </ul>
+    <h4>Ранг за «Стуки»</h4>
+    <p>Ранг растёт <b>только от «Стуков»</b>: очки даёт банк, который ты раздербанил на «Стуке», и банк, который довёз Банкиром. Очки пропорциональны размеру банка: 1 очко за каждый минимум ставки, полный банк «Стука» — 30 очков. Обычные победы и подъёмные фишки очков не дают.</p>
+    <p>Лестница: <b>Бандероль → Шиши (20) → Казна (60) → Васьки (120) → Девки (200) → Очко (300)</b>.</p>
+    <button class="rulesClose" id="rulesCloseBtn">Понятно, за стол</button>
+  </div>
+</div>
+
 <div id="drawer" class="hidden">
   <div class="drawerNav">
     <button data-goto="drawerProfile">Профиль</button>
@@ -1747,6 +1887,8 @@
     <button data-soc="collection">🎴 Коллекция</button>
     <button id="shareBtn">📤 Поделиться игрой</button>
     <button id="fairBtn">🔍 Проверить колоду</button>
+    <button id="rulesBtn2">📜 Правила игры</button>
+    <button id="tutorialBtn2">🎓 Обучение</button>
   </div>
   <div id="fairBox"></div>
   <h3 id="drawerStats">Статистика вечера · ранг за «Стуки»</h3>
@@ -3585,6 +3727,79 @@ document.querySelectorAll('.chetki').forEach(el => {
   svg.appendChild(knot);
   el.appendChild(svg);
 });
+
+/* ---------- обучение новых игроков и правила ---------- */
+const ONBOARD_KEY = 'ochko-onboard';
+const TUT_STEPS = [
+  { title: 'Ты против Банкира', cards: [['Т','♠',''],['?','','back']],
+    text: 'За столом до шести человек, но поединок всегда один на один: ты против Банкира. Цель — набрать ближе к 21, но не перебрать. Колода — 32 карты: валет 2, дама 3, король 4, туз 11.' },
+  { title: 'Твоя карта и ставка', cards: [['9','♥','red']],
+    text: 'Свою первую карту ты видишь до ставки — по ней и решай, сколько бить. Минимум 50 ₽, а бить можно вплоть до всего банка, если позволяет баланс.' },
+  { title: '«Ещё» или «Хватит»', cards: [['9','♥','red'],['8','♠','']],
+    text: 'Поставил — добирай кнопкой «Ещё» или вставай кнопкой «Хватит». Тут 17: брать рискованно, любая карта от 7 — перебор, а перебор — ставка в банк. На ход 15 секунд.' },
+  { title: 'Банкир играет после тебя', cards: [['К','♣',''],['7','♠','']],
+    text: 'Встал ты — теперь добирает Банкир, твоих карт он не видит. У кого больше очков, тот и выиграл. Равенство — победа Банкира.' },
+  { title: '«Петля» и «Казна»', cards: [['8','♦','red'],['7','♣','']],
+    text: 'Особые правила Банкира: ровно 15 — «Петля», обязан брать ещё. Ровно 17 — «Казна», брать больше нельзя, он встаёт и вскрывается.' },
+  { title: '«Бетон» и 21', cards: [['10','♠',''],['10','♥','red']],
+    text: '20 у Банкира — «Бетон», как 21: его мгновенная победа. А вот 21 у тебя — твоя мгновенная победа с выплатой 1 к 1, Банкир против такой руки не играет.' },
+  { title: 'Золотое очко', cards: [['Т','♥','red'],['Т','♠','']],
+    text: 'Два туза первыми двумя картами — «золотое очко»: автоматическая победа 1 к 1. Его не бьёт даже «Бетон».' },
+  { title: '«Стук»', cards: [['badge','Банк 1 500 ₽']],
+    text: 'Банк вырос до трёх выходов Банкира (1 500 ₽ при выходе 500 ₽) — «Стук»: решающий круг за весь банк. Устоял Банкир до последней руки — банк его. Первый Банкир — по тузу буби, дальше право банковать идёт по часовой стрелке через всех.' },
+  { title: 'Готов за катран', cards: [['21','','']],
+    text: 'Вот и вся наука. Ранг растёт только от «Стуков». Правила всегда под рукой: настройки катрана → «Правила игры», обучение — там же.' },
+];
+let tutStep = 0;
+function tutRender() {
+  const st = TUT_STEPS[tutStep];
+  $('tutTitle').textContent = st.title;
+  $('tutText').textContent = st.text;
+  $('tutCards').innerHTML = st.cards.map(c => c[0] === 'badge'
+    ? '<span class="tutBadge">' + c[1] + '</span>'
+    : '<span class="tutCard ' + c[2] + '">' + (c[2] === 'back' ? '21' : c[0] + '<span>' + c[1] + '</span>') + '</span>').join('');
+  $('tutDots').innerHTML = TUT_STEPS.map((_, i) =>
+    '<i class="' + (i === tutStep ? 'on' : '') + '"></i>').join('');
+  $('tutBackBtn').disabled = tutStep === 0;
+  $('tutNextBtn').textContent = tutStep === TUT_STEPS.length - 1 ? 'За стол!' : 'Дальше';
+}
+function tutClose(done) {
+  $('tutorialModal').classList.add('hidden');
+  localStorage.setItem(ONBOARD_KEY, done ? 'tutorial-done' : 'skipped');
+}
+function openTutorial() {
+  tutStep = 0; tutRender();
+  $('onboardModal').classList.add('hidden');
+  $('tutorialModal').classList.remove('hidden');
+}
+$('onboardNewBtn').onclick = openTutorial;
+$('onboardProBtn').onclick = () => {
+  localStorage.setItem(ONBOARD_KEY, 'experienced');
+  $('onboardModal').classList.add('hidden');
+};
+$('tutNextBtn').onclick = () => {
+  if (tutStep >= TUT_STEPS.length - 1) tutClose(true);
+  else { tutStep++; tutRender(); }
+};
+$('tutBackBtn').onclick = () => { if (tutStep > 0) { tutStep--; tutRender(); } };
+$('tutSkipBtn').onclick = () => tutClose(false);
+const openRules = () => $('rulesModal').classList.remove('hidden');
+$('rulesBtn').onclick = openRules;
+$('rulesBtn2').onclick = openRules;
+$('tutorialBtn').onclick = openTutorial;
+$('tutorialBtn2').onclick = openTutorial;
+$('rulesCloseBtn').onclick = () => $('rulesModal').classList.add('hidden');
+$('rulesModal').onclick = e => { if (e.target === $('rulesModal')) $('rulesModal').classList.add('hidden'); };
+/* вопрос про опыт — только совсем новым: ни ника, ни профиля, ни комнаты */
+if (!localStorage.getItem(ONBOARD_KEY)) {
+  if (localStorage.getItem('ochko-nick') || localStorage.getItem('ochko-room') ||
+      localStorage.getItem(SESSION_KEY)) {
+    localStorage.setItem(ONBOARD_KEY, 'experienced');
+  } else {
+    $('onboardModal').classList.remove('hidden');
+  }
+}
+
 renderProfile();
 </script>
 </body>
