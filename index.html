@@ -1522,6 +1522,113 @@
     #bankChips{height:10px}
   }
 
+  /* ============================================================
+     «Клубный катран»: правки по скриншоту владельца (18:24).
+     Плашки непрозрачные и не заходят на центр, подстаканники —
+     золотые кольца в кромке, а не чёрные дырки.
+     ============================================================ */
+  .seat{opacity:1;background:linear-gradient(180deg,#20170f,#0d0a08)}
+  .seat.active{background:linear-gradient(180deg,#3a2a10,#181109)}
+  .seat.banker{background:linear-gradient(180deg,#481419,#1c0a0d)}
+  .seat.me{background:linear-gradient(180deg,#261c11,#0f0b08)}
+  .seat .plate{background:linear-gradient(180deg,#100c09,#080605)}
+  .seat.banker .plate{background:linear-gradient(180deg,#e3c078,#b98f3e)}
+  /* не дуэлянты приглушены светом, а не прозрачностью: плашка плотная */
+  body.scene-duel .seat:not(.duelSide),body.scene-stuk .seat:not(.duelSide),
+  body.scene-result .seat:not(.duelSide){opacity:1;filter:brightness(.84) saturate(.78)}
+  .seat.loser{opacity:1;filter:brightness(.86) saturate(.72)}
+  /* подстаканники: тонкие золотые кольца-инкрустация по кромке */
+  #railLayer{background:
+      radial-gradient(circle at 50% 2.2%,rgba(58,36,18,.55) 0 5px,rgba(212,175,55,.92) 6px 7.5px,transparent 9px),
+      radial-gradient(circle at 94% 24%,rgba(58,36,18,.55) 0 5px,rgba(212,175,55,.85) 6px 7.5px,transparent 9px),
+      radial-gradient(circle at 94% 76%,rgba(58,36,18,.55) 0 5px,rgba(212,175,55,.85) 6px 7.5px,transparent 9px),
+      radial-gradient(circle at 50% 97.8%,rgba(58,36,18,.55) 0 5px,rgba(212,175,55,.92) 6px 7.5px,transparent 9px),
+      radial-gradient(circle at 6% 76%,rgba(58,36,18,.55) 0 5px,rgba(212,175,55,.85) 6px 7.5px,transparent 9px),
+      radial-gradient(circle at 6% 24%,rgba(58,36,18,.55) 0 5px,rgba(212,175,55,.85) 6px 7.5px,transparent 9px),
+      repeating-linear-gradient(93deg,rgba(255,220,160,.045) 0 2px,transparent 2px 9px)}
+  /* места компактнее, центр уже: плашки не спорят за середину стола */
+  #seats .seat{padding:3px 2px 2px}
+  #seats .seat .cards{min-height:34px;margin:1px 0 0}
+  #seats .seat .cards .card{width:24px;height:34px}
+  #seats .seat .cards .card + .card{margin-left:-9px}
+  #seats .seat.me .cards{min-height:40px}
+  #seats .seat.me .cards .card{width:29px;height:40px}
+  #seats .seat.me .cards .card + .card{margin-left:-11px}
+  .balRow{min-height:16px}
+  .turnTimer{height:15px;margin:3px 5px 0}
+  .turnTimer span{line-height:15px}
+  #centerInfo{top:48.5%;padding-top:8px;padding-bottom:10px}
+  @media (orientation:portrait){
+    #seats .seat{width:92px;max-width:92px}
+    #seats .seat.me{width:112px;max-width:112px}
+    #seats .seat .cards{min-height:32px}
+    #seats .seat .cards .card{width:23px;height:32px}
+    #seats .seat.me .cards{min-height:38px}
+    #seats .seat.me .cards .card{width:27px;height:38px}
+    #centerInfo{width:min(46%,168px);padding:7px 12px 10px;border-radius:46%/38%}
+    #bankChips{height:12px}
+    #centerInfo .big{font-size:16.5px}
+    #centerInfo .small{font-size:10px}
+    #bankHint{font-size:9.5px;line-height:1.28}
+    #bankBarWrap{margin-top:3px}
+    #bankBar{height:7px}
+    #bankScale{height:12px;font-size:9px}
+    /* панель компактнее — столу больше высоты, плашкам есть куда встать */
+    #panel{row-gap:5px;padding:7px 9px}
+    #myHand{min-height:52px}
+    #myHand .card.big{width:38px;height:53px}
+    #betRow .chip{min-height:37px;padding:7px 11px}
+    #betFrac button{padding:5px 7px}
+    #panel>.row button.act{min-height:43px;padding:9px 12px}
+    #waitLine{font-size:12px;line-height:1.3}
+    #emoteRow{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+    #emoteRow button{min-height:30px;padding:3px 2px;font-size:11.5px}
+    #flexBtn{grid-column:span 2}
+  }
+  @media (orientation:landscape) and (max-height:540px){
+    #seats .seat{width:100px;max-width:100px}
+    #seats .seat.me{width:112px;max-width:112px}
+    #seats .seat .cards{min-height:28px}
+    #seats .seat .cards .card{width:20px;height:28px}
+    #seats .seat.me .cards{min-height:30px}
+    #seats .seat.me .cards .card{width:21px;height:30px}
+    .balRow{min-height:15px}
+    .turnTimer{height:14px;margin-top:2px}
+    .turnTimer span{line-height:14px}
+    #centerInfo{top:47%}
+    #eventLine{min-height:20px;font-size:12px;padding:1px 8px 2px}
+  }
+  /* короткий портрет (браузер с адресной строкой): ещё компактнее */
+  @media (orientation:portrait) and (max-height:760px){
+    #topbar .iconbtn{width:34px;height:32px;line-height:32px}
+    #statusLine{height:20px;line-height:20px;font-size:13px}
+    #eventLine{min-height:20px;font-size:12px;padding:1px 8px 3px}
+    #seats .seat{width:88px;max-width:88px}
+    #seats .seat.me{width:108px;max-width:108px}
+    #seats .seat .avatar{width:16px;height:16px;font-size:9.5px}
+    #seats .seat .nick{font-size:10px}
+    #seats .seat.me .nick{font-size:11px}
+    #seats .seat .order{font-size:8px}
+    #seats .seat .cards{min-height:29px}
+    #seats .seat .cards .card{width:21px;height:29px}
+    #seats .seat.me .cards{min-height:34px}
+    #seats .seat.me .cards .card{width:24px;height:34px}
+    .balRow{min-height:15px}
+    #seats .seat .bal{font-size:10.5px}
+    .turnTimer{height:14px;margin-top:2px}
+    .turnTimer span{line-height:14px;font-size:10px}
+    #centerInfo{width:min(45%,162px);padding:6px 11px 9px}
+    #bankChips{height:11px}
+    #centerInfo .big{font-size:15.5px}
+    #panel{row-gap:4px;padding:6px 8px}
+    #myHand{min-height:46px}
+    #myHand .card.big{width:34px;height:48px}
+    #betRow .chip{min-height:34px;padding:6px 10px;font-size:14px}
+    #betAmount{font-size:19px;min-width:76px}
+    #panel>.row button.act{min-height:40px;padding:8px 12px;font-size:16px}
+    #emoteRow button{min-height:28px;font-size:11px}
+  }
+
 </style>
 </head>
 <body>
@@ -3255,7 +3362,7 @@ function render(prev) {
   rotated.forEach((p, i) => {
     const el = seatEl(p, i === 0);
     const ang = (90 + i * 360 / Math.max(1, total)) * Math.PI / 180;
-    const rx = isLandscape() ? 41 : 34, ry = isLandscape() ? 33 : 34;
+    const rx = isLandscape() ? 42 : 37.5, ry = isLandscape() ? 35 : 38;
     el.style.left = (50 + rx * Math.cos(ang)) + '%';
     el.style.top = (50 + ry * Math.sin(ang)) + '%';
     if (Math.sin(ang) < -0.4) el.classList.add('posTop');
