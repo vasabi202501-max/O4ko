@@ -631,7 +631,15 @@
   .shoutBubble{max-width:175px;font-size:11.5px;padding:5px 8px}
   @media (orientation:portrait){
     #seats .seat{width:98px;max-width:98px}
-    #seats .seat.me{width:116px;max-width:116px}
+    #seats .seat.me{width:126px;max-width:126px}
+    #seats .seat.me .nick{font-size:12.5px}
+    #seats .seat .plate{width:100%;justify-content:center}
+    #seats .seat .plateText{flex:1;text-align:center}
+    #seats .seat .plate{gap:3px;padding:1px 5px 1px 1px}
+    #seats .seat .avatar{width:17px;height:17px;font-size:10px}
+    #seats .seat .nick{font-size:10.5px}
+    #seats .seat.me .nick{font-size:11.5px}
+    #seats .seat .order{font-size:8.5px}
     #centerInfo{width:min(47%,205px);padding:10px 14px}
     #bankScale{display:block}
   }
@@ -742,6 +750,92 @@
   @media (prefers-reduced-motion:reduce){
     #tableWrap,#centerInfo,#centerInfo::after,.seat.active,.card.deal{animation:none!important}
   }
+
+  /* ===== визуал и звук: искры, антураж, добровольная подсветка, туз буби ===== */
+  #propsLayer,#sparkLayer{position:absolute;inset:0;pointer-events:none;overflow:visible}
+  #propsLayer{z-index:1}
+  #sparkLayer{z-index:9}
+  .prop{position:absolute;filter:drop-shadow(0 5px 7px #000000aa);opacity:.96}
+  .prop svg{display:block}
+  .prop.drop{animation:propDrop .65s cubic-bezier(.25,1.4,.4,1) both}
+  @keyframes propDrop{0%{transform:translateY(-52px) rotate(-14deg);opacity:0}
+    60%{transform:translateY(3px) rotate(3deg);opacity:1}
+    80%{transform:translateY(-3px) rotate(-2deg)}100%{transform:none;opacity:1}}
+  .spark{position:absolute;width:7px;height:7px;border-radius:50%;pointer-events:none;
+    background:radial-gradient(circle,#fff7d6,#ffd97a 45%,#f0a83c 75%,transparent);
+    box-shadow:0 0 10px #ffd97a,0 0 22px #f5b942aa}
+  /* добровольная янтарная подсветка: только по кнопке игрока на 19–20 */
+  .seat.flex{border-color:#ffb84d!important;
+    box-shadow:0 0 26px #ffb84dcc,0 0 54px #f59e0b77,0 10px 24px #00000088!important;
+    animation:flexPulse 1.1s ease-in-out infinite}
+  @keyframes flexPulse{0%,100%{box-shadow:0 0 16px #ffb84d99,0 10px 24px #00000088}
+    50%{box-shadow:0 0 34px #ffb84dff,0 0 66px #f59e0baa,0 10px 24px #00000088}}
+  #myHand.flex .card.big{box-shadow:0 0 22px #ffb84dcc,0 0 44px #f59e0b66}
+  #myHand.flex #myTotal{color:#ffd97a;text-shadow:0 0 18px #ffb84d}
+  #flexBtn{border-color:#ffb84d;color:#ffd97a;font-weight:700;
+    box-shadow:0 0 14px #ffb84d66,inset 0 0 10px #ffb84d33}
+  #flexBtn.on{background:linear-gradient(180deg,#ffb84d,#f59e0b);color:#241a08}
+  /* перебор: последняя карта падает и сереет */
+  .card.bustGrey{filter:grayscale(.9) brightness(.72);animation:bustDrop .5s cubic-bezier(.3,1.6,.5,1) both}
+  @keyframes bustDrop{0%{transform:translateY(-16px) rotate(-5deg)}
+    55%{transform:translateY(2px) rotate(2deg)}100%{transform:none}}
+  /* сдача на туза буби: веер, подсветка Т♦, летящий значок Банкира */
+  #aceOverlay{background:radial-gradient(ellipse 90% 70% at 50% 40%,#0b3d2a,#04150f 75%);
+    border:2px solid #22d3ee66;box-shadow:inset 0 0 60px #22d3ee33}
+  .aceItem{transform-origin:50% 130%;transition:transform .4s cubic-bezier(.2,1.3,.35,1)}
+  .aceItem.fresh .card{animation:aceFan .55s cubic-bezier(.22,1.2,.35,1) both}
+  @keyframes aceFan{0%{transform:translateY(-46px) rotate(-16deg) scale(.8);opacity:0}
+    60%{opacity:1}100%{transform:none;opacity:1}}
+  .aceItem.winAce{transform:scale(1.18)}
+  .aceItem.winAce .card{outline:3px solid #ffd97a;
+    box-shadow:0 0 26px #ffd97a,0 0 54px #f5b942aa;animation:aceGlow .9s ease-in-out infinite}
+  .aceItem.winAce div{color:#ffd97a;font-weight:800}
+  @keyframes aceGlow{0%,100%{box-shadow:0 0 16px #ffd97a99}
+    50%{box-shadow:0 0 34px #ffd97a,0 0 64px #f5b942cc}}
+  #bankerBadgeFly{position:absolute;z-index:6;font-size:34px;pointer-events:none;
+    filter:drop-shadow(0 4px 10px #000) drop-shadow(0 0 14px #ffd97a)}
+  @media (prefers-reduced-motion:reduce){
+    .prop.drop,.aceItem.fresh .card,.aceItem.winAce .card,.seat.flex,.card.bustGrey{animation:none!important}
+    #tableWrap.shake{animation:none!important}
+  }
+
+  /* ===== портрет / Telegram Mini App: стол не сжат, панель компактная ===== */
+  @media (orientation:portrait){
+    #app{padding:8px}
+    #topbar{flex:none;padding-bottom:2px}
+    #statusLine{flex:none;height:22px;line-height:22px;font-size:15px;margin-bottom:2px;
+      position:relative;z-index:5}
+    #tableWrap{flex:1;min-height:0;margin:4px 0 2px}
+    #eventLine{flex:none;min-height:22px;font-size:12.5px;padding:2px 8px 4px;
+      position:relative;z-index:5}
+    #centerInfo{width:min(40%,172px);padding:8px 12px}
+    #centerInfo .big{font-size:15.5px}
+    #bankHint{font-size:9.5px}
+    #seats .seat{width:94px;max-width:94px;padding:3px 2px 2px}
+    #seats .seat.me{width:116px;max-width:116px}
+    .seat .cards{min-height:37px}
+    #seats .seat.me .cards{min-height:44px}
+    /* панель ставки сеткой: карта слева, сумма и доли справа, кнопки ниже */
+    #panel{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);
+      column-gap:10px;row-gap:6px;align-items:center;padding:8px 10px;flex:none}
+    #myHand{grid-column:1;grid-row:1;min-height:58px;justify-content:flex-start;gap:5px;padding-left:9px}
+    #panel:has(#betRow:not(.hidden)) #myHand{grid-row:1/3}
+    #myHand .card.big{width:42px;height:59px}
+    #myTotal{font-size:19px;margin-left:4px}
+    #betRow{grid-column:2;grid-row:1;margin-top:0;flex-wrap:nowrap;gap:6px}
+    #betFrac{grid-column:2;grid-row:2;margin-top:0;flex-wrap:nowrap;gap:5px}
+    #betFrac button{padding:6px 8px;font-size:12.5px;white-space:nowrap}
+    #betAmount{font-size:20px;min-width:82px}
+    #betRow .chip{padding:8px 12px;min-height:40px;font-size:14.5px}
+    #panel>.row{grid-column:1/3;margin-top:0;gap:8px}
+    #panel>.row button.act{flex:1;min-width:0;min-height:46px;padding:10px 14px;font-size:17px}
+    #waitLine{font-size:12.5px;min-height:0}
+    /* эмоции одной строкой с прокруткой, а не тремя рядами */
+    #emoteRow{grid-column:1/3;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;
+      margin-top:0;padding-bottom:2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+    #emoteRow::-webkit-scrollbar{display:none}
+    #emoteRow button{flex:none;padding:5px 10px;font-size:13.5px;min-height:32px}
+  }
 </style>
 </head>
 <body>
@@ -833,7 +927,9 @@
     <div id="statusLine"></div>
     <div id="tableWrap">
       <div id="table"></div>
+      <div id="propsLayer" aria-hidden="true"></div>
       <div id="seats"></div>
+      <div id="sparkLayer" aria-hidden="true"></div>
       <div id="centerInfo">
         <div><div class="big" id="centerBig">21</div><div class="small" id="centerSmall"></div></div>
         <div id="bankHint"></div>
@@ -890,6 +986,7 @@
         <button data-emote="В банке…">В банке…</button>
         <button data-emote="Иду на…">Иду на…</button>
         <button data-emote="На сколько бьёшь?">На сколько бьёшь?</button>
+        <button data-emote="✨ Гляньте!" id="flexBtn" class="hidden" title="Повыпендриваться на 19–20">✨ Повыпендриваться</button>
       </div>
     </div>
   </div>
@@ -1030,19 +1127,22 @@ function tone(freq, dur, gain, type, slideTo) {
     o.start(); o.stop(ctx.currentTime + dur);
   } catch (e) {}
 }
-function noise(dur, gain, freq) { // шорох карты
+function noise(dur, gain, freq, freqEnd) { // шорох карты, с пролётом частоты
   if (!soundOn) return;
   try {
     const ctx = ac(), len = ctx.sampleRate * dur;
     const buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
     const src = ctx.createBufferSource(); src.buffer = buf;
-    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq || 1800;
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass';
+    f.frequency.setValueAtTime(freq || 1800, ctx.currentTime);
+    if (freqEnd) f.frequency.exponentialRampToValueAtTime(freqEnd, ctx.currentTime + dur);
     const g = ctx.createGain(); g.gain.value = gain;
     src.connect(f).connect(g).connect(ctx.destination); src.start();
   } catch (e) {}
 }
-const sndCard = () => noise(0.09, 0.05, 2200);
+const sndCard = () => { noise(0.17, 0.055, 650, 2900); // карта вылетает из колоды
+  setTimeout(() => tone(215, 0.05, 0.028, 'triangle', 145), 125); }; // и ложится на сукно
 const sndChip = () => { tone(1500, 0.05, 0.025, 'square'); setTimeout(() => tone(1150, 0.05, 0.02, 'square'), 45); };
 const sndWin = () => { tone(523, 0.16, 0.04); setTimeout(() => tone(659, 0.16, 0.04), 100); setTimeout(() => tone(784, 0.24, 0.045), 200); };
 const sndLose = () => tone(190, 0.3, 0.045, 'sine', 120);
@@ -1052,6 +1152,38 @@ const sndClank = () => { // лязг решётки на «Стуке» — в �
   setTimeout(() => tone(540, 0.3, 0.018, 'square', 515), 90);
 };
 const sndAce = () => { sndThud(); setTimeout(sndWin, 160); };
+/* тактильные звуки хаты: короткие эффекты, не музыка */
+const sndKnock = () => { // стук костяшками по дереву на «Хватит»
+  const knock = () => { tone(138, 0.09, 0.13, 'sine', 88); noise(0.045, 0.05, 420); };
+  knock(); setTimeout(knock, 115);
+};
+const sndBills = () => { // шелест купюр при ставке
+  noise(0.13, 0.045, 4200, 2600);
+  setTimeout(() => noise(0.11, 0.04, 3400, 4800), 70);
+  setTimeout(() => noise(0.09, 0.032, 4600, 3000), 145);
+};
+const sndMug = () => { // стук кружки о стол — акцент быстрого чата
+  tone(318, 0.13, 0.085, 'triangle', 205);
+  tone(1240, 0.07, 0.02, 'sine', 980);
+  noise(0.05, 0.035, 520);
+};
+const sndGolden = () => { // торжественный звон золотого очка
+  [1568, 2093, 2637, 3136].forEach((f, i) =>
+    setTimeout(() => tone(f, 0.34, 0.038, 'triangle'), i * 85));
+  noise(0.3, 0.018, 6200, 8800);
+};
+const sndMetal = () => { // металлический значок Банкира / часы на сукно
+  tone(742, 0.3, 0.035, 'square', 715);
+  tone(1187, 0.24, 0.026, 'square', 1140);
+  tone(1763, 0.18, 0.018, 'square', 1700);
+  noise(0.06, 0.03, 2400);
+};
+const sndBust = () => { // глухой стук упавшей карты при переборе
+  tone(64, 0.36, 0.15, 'sine', 44);
+  noise(0.13, 0.055, 230);
+};
+const EMOTE_TEXTS = ['😏', '🔥', '💀', 'Банкуй!', 'Красиво!', 'Ещё круг!',
+  'В банке…', 'Иду на…', 'На сколько бьёшь?', '✨ Гляньте!'];
 function syncSoundBtn() { document.querySelectorAll('.soundBtn').forEach(b => b.textContent = soundOn ? '♪' : '✕'); }
 document.querySelectorAll('.soundBtn').forEach(b => b.onclick = () => {
   soundOn = !soundOn;
@@ -1214,9 +1346,9 @@ function leaveToMenu() {
 $('leaveBtn').onclick = leaveToMenu;
 $('lobbyLeaveBtn').onclick = leaveToMenu;
 $('startBtn').onclick = () => { sndChip(); send({ type: 'start' }); };
-$('betBtn').onclick = () => { sndChip(); send({ type: 'bet', amount: bet }); };
+$('betBtn').onclick = () => { sndBills(); sndChip(); send({ type: 'bet', amount: bet }); };
 $('hitBtn').onclick = () => { sndCard(); send({ type: 'hit' }); };
-$('standBtn').onclick = () => send({ type: 'stand' });
+$('standBtn').onclick = () => { sndKnock(); send({ type: 'stand' }); };
 function maxBetNow() {
   if (!state) return bet;
   // потолка нет: максимум — сколько в банке и сколько позволяет свой баланс
@@ -1235,7 +1367,7 @@ document.querySelectorAll('#emoteRow button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#emoteRow button').forEach(x => x.disabled = true);
   setTimeout(() => document.querySelectorAll('#emoteRow button')
     .forEach(x => x.disabled = false), 2000);
-  sndChip();
+  sndMug();
   send({ type: 'emote', text: b.dataset.emote });
 });
 $('rematchBtn').onclick = () => { sndChip(); send({ type: 'rematch' }); };
@@ -1483,11 +1615,12 @@ function backSVG(){
     <rect x="14" y="14" width="172" height="252" rx="6" fill="none" stroke="#f4efe0" stroke-width="1.4" opacity=".8"/>
   </svg>`;
 }
-function cardEl(c, big, aceWin, animate) {
+function cardEl(c, big, aceWin, animate, extraCls) {
   const d = document.createElement('div');
   const dealCls = animate === false ? '' : ' deal';
   if (!c) { d.className = 'card back' + dealCls + (big ? ' big' : ''); d.innerHTML = backSVG(); return d; }
   d.className = 'card' + dealCls + (big ? ' big' : '') + (aceWin ? ' acewin' : '') +
+    (extraCls ? ' ' + extraCls : '') +
     (c.s === '♥' || c.s === '♦' ? ' red' : '');
   d.innerHTML = cardSVG(c.r, c.s, big);
   return d;
@@ -1537,6 +1670,97 @@ function spawnChips(fromEl, toEl) {
 }
 const seatByPid = pid => document.querySelector('.seat[data-pid="' + pid + '"]');
 
+
+/* ---------- золотые искры «Золотого очка» ---------- */
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function spawnSparks(fromEl) {
+  const layer = $('sparkLayer'), wrap = $('tableWrap');
+  if (!layer || !wrap || reducedMotion()) return;
+  const wr = wrap.getBoundingClientRect();
+  const r = fromEl ? fromEl.getBoundingClientRect() : wr;
+  const cx = r.left + r.width / 2 - wr.left, cy = r.top + r.height / 2 - wr.top;
+  for (let i = 0; i < 42; i++) {
+    const sp = document.createElement('div');
+    sp.className = 'spark';
+    const sz = 6 + Math.random() * 8;
+    sp.style.width = sp.style.height = sz + 'px';
+    sp.style.left = cx + 'px'; sp.style.top = cy + 'px';
+    layer.appendChild(sp);
+    const ang = Math.random() * Math.PI * 2, dist = 60 + Math.random() * 170;
+    const dx = Math.cos(ang) * dist, dy = Math.sin(ang) * dist - 34;
+    const anim = sp.animate([
+      { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 },
+      { transform: `translate(calc(-50% + ${dx * .6}px), calc(-50% + ${dy * .6 - 22}px)) scale(1.15)`, opacity: 1, offset: .45 },
+      { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy + 56}px)) scale(.25)`, opacity: 0 },
+    ], { duration: 780 + Math.random() * 420, easing: 'cubic-bezier(.2,.8,.35,1)', fill: 'backwards' });
+    anim.onfinish = () => sp.remove();
+    setTimeout(() => sp.remove(), 1500);
+  }
+}
+
+/* ---------- антураж на сукне от размера банка и ставки ----------
+   Мелкие ставки: спички и мятые купюры по углам. Банк вырос: пачка денег.
+   «Весь банк!»: на сукно падают часы, перстень и пачка. Всё под местами
+   игроков (z-index ниже), карты и текст не перекрывает. */
+const PROP_SVG = {
+  matches: '<svg width="58" height="34" viewBox="0 0 58 34">' +
+    [0, 1, 2, 3, 4].map(i =>
+      `<g transform="rotate(${-16 + i * 9} 29 17)"><rect x="6" y="${13 + i * 2.4}" width="40" height="3.4" rx="1.7" fill="#d8b98a"/><circle cx="48" cy="${14.7 + i * 2.4}" r="3.6" fill="#a81c22"/></g>`).join('') + '</svg>',
+  bills: '<svg width="66" height="42" viewBox="0 0 66 42">' +
+    '<path d="M4 26 L18 12 L34 18 L48 8 L62 20 L54 34 L36 30 L20 38 L8 34 Z" fill="#7fae7a" stroke="#4a6e48" stroke-width="1.6"/>' +
+    '<path d="M12 28 L30 20 L48 24 M20 33 L34 26" stroke="#4a6e48" stroke-width="1.4" fill="none"/>' +
+    '<circle cx="34" cy="23" r="6.5" fill="none" stroke="#3d5c3a" stroke-width="1.6"/>' +
+    '<text x="34" y="27" font-size="9" font-weight="bold" fill="#3d5c3a" text-anchor="middle">500</text></svg>',
+  stack: '<svg width="72" height="46" viewBox="0 0 72 46">' +
+    [0, 1, 2, 3].map(i =>
+      `<rect x="${4 + i * 1.6}" y="${30 - i * 6}" width="62" height="13" rx="2" fill="${i % 2 ? '#8fbc86' : '#7fae7a'}" stroke="#4a6e48" stroke-width="1.3"/>`).join('') +
+    '<rect x="30" y="9" width="13" height="36" fill="#e3c078" stroke="#b98f3e"/>' +
+    '<text x="36.5" y="31" font-size="10" font-weight="bold" fill="#7a5a16" text-anchor="middle">₽</text></svg>',
+  watch: '<svg width="54" height="66" viewBox="0 0 54 66">' +
+    '<rect x="19" y="1" width="16" height="64" rx="6" fill="#3a2c1c" stroke="#241a10"/>' +
+    '<circle cx="27" cy="33" r="19" fill="#e3c078" stroke="#b98f3e" stroke-width="2.4"/>' +
+    '<circle cx="27" cy="33" r="14.5" fill="#f6f2e7"/>' +
+    '<path d="M27 33 L27 24 M27 33 L34 37" stroke="#241a08" stroke-width="2.4" stroke-linecap="round"/>' +
+    '<circle cx="27" cy="33" r="2.2" fill="#a81c22"/></svg>',
+  ring: '<svg width="46" height="46" viewBox="0 0 46 46">' +
+    '<circle cx="23" cy="28" r="14" fill="none" stroke="#e3c078" stroke-width="5.5"/>' +
+    '<circle cx="23" cy="28" r="14" fill="none" stroke="#fff3d6" stroke-width="1.4" stroke-dasharray="10 78"/>' +
+    '<path d="M23 2 L31 12 L23 19 L15 12 Z" fill="#c2183f" stroke="#7d2430" stroke-width="1.4"/>' +
+    '<path d="M18 8 L23 15 L28 8" stroke="#ffb3ba" stroke-width="1.4" fill="none"/></svg>',
+};
+let propsLevelSeen = -1, allInDuel = false;
+function renderProps(s, prev) {
+  const layer = $('propsLayer');
+  if (!layer) return;
+  if (s.currentBet > 0 && s.currentBet >= s.bank) allInDuel = true;
+  if (s.phase === 'bet' && !s.currentBet) allInDuel = false;
+  const exitSum = s.bankerExit || 500;
+  let level = 1;
+  if (s.phase === 'ace' || s.phase === 'finished') level = 0;
+  else if (allInDuel) level = 3;
+  else if (s.stuk || s.stukPending || s.bank >= exitSum * 2 || s.currentBet >= exitSum) level = 2;
+  if (level === propsLevelSeen) return;
+  const wasAllIn = propsLevelSeen === 3;
+  propsLevelSeen = level;
+  const drop = level === 3 && !wasAllIn && !reducedMotion() ? ' drop' : '';
+  let html = '';
+  if (level >= 1) {
+    html += '<div class="prop" style="left:23%;top:8%;transform:rotate(-9deg)">' + PROP_SVG.matches + '</div>';
+    html += '<div class="prop" style="right:23%;top:8%;transform:rotate(8deg)">' + PROP_SVG.bills + '</div>';
+  }
+  if (level >= 2) {
+    html += '<div class="prop" style="left:2.5%;top:44%;transform:rotate(-6deg)">' + PROP_SVG.stack + '</div>';
+  }
+  if (level >= 3) {
+    html += '<div class="prop' + drop + '" style="left:23%;bottom:7%;transform:rotate(-14deg)">' + PROP_SVG.watch + '</div>';
+    html += '<div class="prop' + drop + '" style="right:23%;bottom:7%;transform:rotate(10deg);animation-delay:.12s">' + PROP_SVG.ring + '</div>';
+    html += '<div class="prop' + drop + '" style="right:3%;top:42%;transform:rotate(7deg);animation-delay:.22s">' + PROP_SVG.stack + '</div>';
+  }
+  layer.innerHTML = html;
+  if (level === 3 && !wasAllIn && prev) { sndMetal(); setTimeout(sndThud, 240); }
+}
+let aceBadgeSeen = '';
+
 function render(prev) {
   const s = state;
   if (s.phase === 'lobby') {
@@ -1572,7 +1796,7 @@ function render(prev) {
   if (s.shout && s.shout.id !== shoutIdSeen) {
     shoutIdSeen = s.shout.id;
     shoutUntil = Date.now() + 3000;
-    tone(880, 0.09, 0.025, 'triangle');
+    if (EMOTE_TEXTS.includes(s.shout.text)) sndMug(); else tone(880, 0.09, 0.025, 'triangle');
     clearTimeout(shoutTimer);
     shoutTimer = setTimeout(() => { if (state) render(state); }, 3050);
   }
@@ -1672,18 +1896,49 @@ function render(prev) {
   $('aceOverlay').classList.toggle('hidden', !aceOn);
   if (aceOn) {
     $('aceDeal').innerHTML = '';
-    (s.aceDeal || []).forEach(a => {
-      const item = document.createElement('div'); item.className = 'aceItem';
-      item.appendChild(cardEl(a.card, false, a.isAce));
+    const deal = s.aceDeal || [];
+    deal.forEach((a, i) => {
+      const item = document.createElement('div');
+      item.className = 'aceItem' + (a.isAce ? ' winAce' : '') +
+        (i === deal.length - 1 ? ' fresh' : '');
+      item.style.transform = a.isAce ? '' :
+        'rotate(' + ((i - (deal.length - 1) / 2) * 6) + 'deg)';
+      item.appendChild(cardEl(a.card, false, a.isAce, false));
       item.innerHTML += '<div>' + esc(a.nick) + '</div>';
       $('aceDeal').appendChild(item);
     });
     $('aceText').textContent = s.aceWinner
       ? 'Туз буби у ' + s.aceWinner + ' — он Банкир!'
       : 'Карты в открытую по кругу… кому выпадет Т♦?';
-    if (prev && (s.aceDeal || []).length > (prev.aceDeal || []).length) {
-      if (s.aceWinner && !prev.aceWinner) sndAce(); else sndCard();
+    if (prev && deal.length > (prev.aceDeal || []).length) {
+      if (s.aceWinner && !prev.aceWinner) { sndMetal(); setTimeout(sndGolden, 200); }
+      else sndCard();
     }
+    // значок Банкира перелетает к счастливчику с Т♦
+    const badgeKey = s.aceWinner ? s.aceWinner + ':' + deal.length : '';
+    if (badgeKey && badgeKey !== aceBadgeSeen && !reducedMotion()) {
+      aceBadgeSeen = badgeKey;
+      requestAnimationFrame(() => {
+        const overlay = $('aceOverlay');
+        const winItem = overlay.querySelector('.aceItem.winAce');
+        if (!winItem || overlay.classList.contains('hidden')) return;
+        const or = overlay.getBoundingClientRect(), wr2 = winItem.getBoundingClientRect();
+        const badge = document.createElement('div');
+        badge.id = 'bankerBadgeFly'; badge.textContent = '👑';
+        badge.style.left = (or.width / 2 - 17) + 'px'; badge.style.top = '8px';
+        overlay.appendChild(badge);
+        const dx = wr2.left + wr2.width / 2 - or.left - or.width / 2;
+        const dy = wr2.top - or.top - 16;
+        const anim = badge.animate([
+          { transform: 'translate(0,0) rotate(-18deg) scale(.7)', opacity: 0 },
+          { transform: `translate(${dx * .55}px,${dy * .5 - 44}px) rotate(10deg) scale(1.25)`, opacity: 1, offset: .55 },
+          { transform: `translate(${dx}px,${dy}px) rotate(0deg) scale(1)`, opacity: 1 },
+        ], { duration: 780, easing: 'cubic-bezier(.3,.8,.35,1)', fill: 'forwards' });
+        anim.onfinish = () => setTimeout(() => badge.remove(), 700);
+        setTimeout(() => badge.remove(), 2200);
+      });
+    }
+    if (!s.aceWinner) aceBadgeSeen = '';
   }
 
   // стол повёрнут под зрителя: я всегда снизу по центру, остальные сверху
@@ -1706,7 +1961,8 @@ function render(prev) {
       ((p.role === 'opponent' && s.lastShowdown.oppNick === p.nick) ||
        (p.role === 'banker' && s.lastShowdown.bankerNick === p.nick));
     seat.className = 'seat' + (isMe ? ' me' : '') + (p.role === 'banker' ? ' banker' : '') +
-      ((p.isTurn || p.isBankerTurn) ? ' active' : '') + (isWinner ? ' winner' : '') + (isLoser ? ' loser' : '');
+      ((p.isTurn || p.isBankerTurn) ? ' active' : '') + (isWinner ? ' winner' : '') + (isLoser ? ' loser' : '') +
+      (s.flexId && s.flexId === p.id ? ' flex' : '');
     const showdownHand = s.phase === 'result' && s.lastShowdown && (
       (p.role === 'banker' && s.lastShowdown.bankerNick === p.nick) ||
       (p.role === 'opponent' && s.lastShowdown.oppNick === p.nick));
@@ -1720,7 +1976,9 @@ function render(prev) {
       : (prevP.hand && prevP.hand.length) || prevP.cardCount || 0;
     if (showdownHand) {
       const hand = p.role === 'banker' ? s.lastShowdown.bankerHand : s.lastShowdown.oppHand;
-      hand.forEach((c, i) => cards.appendChild(cardEl(c, false, false, i >= prevCount)));
+      const bust = (p.role === 'banker' ? s.lastShowdown.bankerTotal : s.lastShowdown.oppTotal) > 21;
+      hand.forEach((c, i) => cards.appendChild(cardEl(c, false, false, i >= prevCount,
+        bust && i === hand.length - 1 ? 'bustGrey' : '')));
     } else if (p.hand && p.hand.length) p.hand.forEach((c, i) => cards.appendChild(cardEl(c, false, false, i >= prevCount)));
     else if (p.cardCount) for (let k = 0; k < p.cardCount; k++) cards.appendChild(cardEl(null, false, false, k >= prevCount));
     else cards.innerHTML = '<span class="nocards">' + (p.waiting ? 'наблюдатель' : 'отыграл') + '</span>';
@@ -1749,7 +2007,7 @@ function render(prev) {
   rotated.forEach((p, i) => {
     const el = seatEl(p, i === 0);
     const ang = (90 + i * 360 / Math.max(1, total)) * Math.PI / 180;
-    const rx = isLandscape() ? 41 : 36, ry = isLandscape() ? 36 : 40;
+    const rx = isLandscape() ? 41 : 34, ry = isLandscape() ? 36 : 34;
     el.style.left = (50 + rx * Math.cos(ang)) + '%';
     el.style.top = (50 + ry * Math.sin(ang)) + '%';
     if (Math.sin(ang) < -0.4) el.classList.add('posTop');
@@ -1763,7 +2021,11 @@ function render(prev) {
     (s.you.role === 'banker' ? s.lastShowdown.bankerNick === s.you.nick
                              : s.lastShowdown.oppNick === s.you.nick) ? myShow : s.you.hand;
   const prevMyCount = prev && prev.you ? (prev.you.hand || []).length : 0;
-  myCards.forEach((c, i) => mh.appendChild(cardEl(c, true, false, i >= prevMyCount)));
+  const myVisibleTotal = myCards === s.you.hand ? s.you.handTotal
+    : (s.you.role === 'banker' ? s.lastShowdown.bankerTotal : s.lastShowdown.oppTotal);
+  mh.classList.toggle('flex', !!(s.flexId && s.flexId === myId));
+  myCards.forEach((c, i) => mh.appendChild(cardEl(c, true, false, i >= prevMyCount,
+    myVisibleTotal > 21 && i === myCards.length - 1 ? 'bustGrey' : '')));
   if (myCards.length) {
     const t = document.createElement('div'); t.id = 'myTotal';
     t.textContent = '= ' + (myCards === s.you.hand ? s.you.handTotal
@@ -1785,6 +2047,13 @@ function render(prev) {
   if (s.stuk && !lastStukSeen && navigator.vibrate) navigator.vibrate([90, 60, 140]);
   lastStukSeen = !!s.stuk;
   renderProfile();
+  const flexMine = !!(s.flexId && s.flexId === myId);
+  const flexEligible = (myVisibleTotal === 19 || myVisibleTotal === 20) &&
+    (myDraw || myBanker || (s.phase === 'result' && myShow));
+  $('flexBtn').classList.toggle('hidden', !(flexEligible || flexMine));
+  $('flexBtn').classList.toggle('on', flexMine);
+  $('flexBtn').textContent = flexMine ? '✨ Подсветка включена' : '✨ Повыпендриваться';
+  renderProps(s, prev);
   $('betBtn').classList.toggle('hidden', !myBet);
   $('hitBtn').classList.toggle('hidden', !(myDraw || myBanker));
   $('standBtn').classList.toggle('hidden', !(myDraw || myBanker));
@@ -1825,6 +2094,26 @@ function render(prev) {
       else spawnChips(oppP && seatByPid(oppP.id), $('centerInfo'));
     }
   }
+  // «Золотое очко»: вспышка золотых искр, встряска стола, торжественный звон
+  if (prev && prev.phase !== 'result' && s.phase === 'result' && s.lastShowdown &&
+      /^Золотое очко/.test(s.lastShowdown.headline || '')) {
+    const oppP2 = s.players.find(x => x.role === 'opponent' && x.nick === s.lastShowdown.oppNick);
+    spawnSparks((oppP2 && seatByPid(oppP2.id)) || $('centerInfo'));
+    spawnSparks($('centerInfo'));
+    sndGolden();
+    if (navigator.vibrate) navigator.vibrate([60, 40, 90]);
+    if (!reducedMotion()) {
+      const tw2 = $('tableWrap');
+      tw2.classList.remove('shake'); void tw2.offsetWidth; tw2.classList.add('shake');
+      setTimeout(() => tw2.classList.remove('shake'), 500);
+    }
+  }
+  // перебор: последняя карта падает с глухим стуком и сереет (класс bustGrey)
+  if (prev && prev.phase !== 'result' && s.phase === 'result' && s.lastShowdown &&
+      (s.lastShowdown.oppTotal > 21 || s.lastShowdown.bankerTotal > 21) &&
+      !/^Золотое очко/.test(s.lastShowdown.headline || '')) {
+    sndBust();
+  }
   if (prev && s.lastEvent !== prev.lastEvent) {
     if (/«Стук»|«Бетон»/.test(s.lastEvent)) {
       const tw = $('tableWrap');
@@ -1835,8 +2124,10 @@ function render(prev) {
     else if (/«Бетон»/.test(s.lastEvent)) sndThud();
     else if (/выигрывает/.test(s.lastEvent)) sndWin();
     else if (/проигрывает/.test(s.lastEvent)) sndLose();
+    else if (/говорит «Хватит»|Банкир встаёт/.test(s.lastEvent)) sndKnock();
     else if (/«Казна»|«Петля»/.test(s.lastEvent)) tone(440, 0.12, 0.03);
-    else if (/ставит|берёт вторую|Ход переходит/.test(s.lastEvent)) sndCard();
+    else if (/ставит/.test(s.lastEvent)) { sndBills(); }
+    else if (/берёт вторую|Ход переходит/.test(s.lastEvent)) sndCard();
   }
 }
 

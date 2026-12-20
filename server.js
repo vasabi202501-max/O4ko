@@ -315,6 +315,7 @@ function newRoom(creatorNick, aiBanker, testDeck, bots, bankerMode, open, settin
     lastEvent: '',
     lastShowdown: null,   // публичное вскрытие последней дуэли
     shout: null,          // выкрик по комбинации: {id, playerId, nick, text}
+    flexId: null,         // добровольная янтарная подсветка руки на 19–20 (право повыпендриваться)
     testDeck: testDeck || null, fair: null, fairRevealed: null,
     aiTimer: null, botTimer: null, resultTimer: null, bots: 0, aceDeal: [], aceWinner: null,
   };
@@ -507,6 +508,7 @@ function stateFor(room, me) {
     lastEvent: room.lastEvent,
     lastShowdown: room.lastShowdown,
     shout: room.shout,
+    flexId: room.flexId || null,
     log: room.log.slice(-60),
     you: me ? {
       id: me.id, nick: me.nick, role: me.role, balance: me.balance, waiting: !!me.waiting,
@@ -772,6 +774,7 @@ function settleDuel(room, opp, result, reason, tag) {
 }
 
 function advance(room) {
+  room.flexId = null;
   if (room.tournament.timeUp) return finishTournament(room);
   if (room.bank <= 0) {
     room.stats.cycles += 1;
@@ -816,6 +819,7 @@ function advance(room) {
 
 /* ---------- действия соперника ---------- */
 function placeBet(room, opp, amount) {
+  if (room.flexId === opp.id) room.flexId = null;
   amount = Math.floor(Number(amount) || 0);
   const minBet = minBetOf(room);
   if (amount < minBet || amount % minBet !== 0) return `Ставка — от ${minBet} ₽ и кратна ${minBet} ₽.`;
@@ -847,6 +851,7 @@ function placeBet(room, opp, amount) {
 }
 
 function playerHit(room, opp) {
+  if (room.flexId === opp.id) room.flexId = null; // добрал — выпендрёж закончился
   const c = drawCard(room);
   opp.hand.push(c);
   const t = total(opp.hand);
@@ -918,6 +923,7 @@ function showdown(room, tag) {
 
 function bankerHit(room) {
   const banker = bankerOf(room);
+  if (room.flexId === banker.id) room.flexId = null;
   const t = total(banker.hand);
   if (banker.hand.length >= 2 && t === 17) return '«Казна»: на 17 добор заблокирован.';
   if (t === 15 && banker.hand.length >= 2 &&
@@ -1650,11 +1656,33 @@ wss.on('connection', ws => {
         }
         case 'emote': {
           if (!room || !me) return;
-          const allowed = ['😏', '🔥', '💀', 'Банкуй!', 'Красиво!', 'Ещё круг!', 'В банке…', 'Иду на…', 'На сколько бьёшь?'];
+          const allowed = ['😏', '🔥', '💀', 'Банкуй!', 'Красиво!', 'Ещё круг!', 'В банке…', 'Иду на…', 'На сколько бьёшь?', '✨ Гляньте!'];
           const text = String(msg.text || '');
           if (!allowed.includes(text)) return sendError(ws, 'Такая эмоция недоступна.');
           const now = Date.now();
           if (now - (room.emoteAt[me.id] || 0) < 2000) return; // антиспам: кулдаун 2 с
+          if (text === '✨ Гляньте!') {
+            // янтарная подсветка — добровольная, только на своих 19–20;
+            // повторное нажатие выключает. Видят все за столом (flexId в состоянии).
+            if (room.flexId === me.id) {
+              room.flexId = null;
+            } else {
+              const sd = room.phase === 'result' ? room.lastShowdown : null;
+              const myTotal = sd
+                ? (me.role === 'banker' && sd.bankerNick === me.nick ? sd.bankerTotal
+                  : me.role === 'opponent' && sd.oppNick === me.nick ? sd.oppTotal : 0)
+                : total(me.hand);
+              const myMove = (room.phase === 'playerDraw' && currentOpponent(room)?.id === me.id) ||
+                (room.phase === 'banker' && bankerOf(room)?.id === me.id) || !!sd;
+              if (!myMove || (myTotal !== 19 && myTotal !== 20))
+                return sendError(ws, 'Повыпендриваться можно только на своих 19–20.');
+              room.flexId = me.id;
+              shout(room, me, text);
+            }
+            room.emoteAt[me.id] = now;
+            broadcast(room);
+            break;
+          }
           room.emoteAt[me.id] = now;
           shout(room, me, text);
           broadcast(room);
