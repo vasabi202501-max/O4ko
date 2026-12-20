@@ -55,7 +55,7 @@ const emptyStats = () => ({ duels: 0, wins: 0, losses: 0, net: 0, bankerDuels: 0
   // подъёмные из хаты: долг бесплатных фишек. Рейтинг (net), лига, достижения
   // и «При деньгах» считаются без них — слить подъёмные другу и накрутить
   // рейтинг/баланс нельзя, бесплатные фишки помечены долгом до отыгрыша.
-  rescueDebt: 0, rescueTotal: 0, rescueCount: 0, lastRescueAt: 0,
+  rescueDebt: 0, rescueTotal: 0, rescueCount: 0, lastRescueAt: 0, balanceRounded100: 0,
   ratedDuels: 0, ratedWins: 0, ratedBankerDuels: 0, ratedStukWins: 0,
   ratedGoldenWins: 0, ratedAllIns: 0,
   friends: [], history: [], achievements: {},
@@ -69,6 +69,14 @@ function normalizeProfile(prof) {
   const hadStukLeague = !!(prof.stats && prof.stats.leagueStukV2);
   const hadRankV3 = !!(prof.stats && prof.stats.leagueRankV3);
   prof.stats = Object.assign(emptyStats(), prof.stats || {});
+  if (!prof.stats.balanceRounded100) {
+    // Все суммы в игре круглые (правило владельца 20.12.2026): старый
+    // баланс вида 1 450 ₽ один раз округляем вверх до сотни, никого не
+    // обделяя. Флаг — чтобы ставки с шагом 150 ₽ (выход 1 500 ₽) потом
+    // не округлялись повторно и не печатали деньги.
+    prof.balance = Math.ceil(Math.max(0, Number(prof.balance) || 0) / 100) * 100;
+    prof.stats.balanceRounded100 = 1;
+  }
   if (!hadRated) { // старые профили: уже заработанное не отбираем задним числом
     const st0 = prof.stats;
     st0.ratedDuels = st0.duels || 0; st0.ratedWins = st0.wins || 0;
@@ -84,8 +92,8 @@ function normalizeProfile(prof) {
     // Переход на ранг за «Стуки»: прежние очки за обычные победы не
     // обнуляем молча — сохраняем в leagueLegacyPoints, а новый счёт
     // пересчитываем из истории: победы соперником на «Стуке» по честной
-    // (rated) части выигрыша, 1 очко за 50 ₽ (минимум при выходе 500 ₽;
-    // выход стола в истории не хранится). Отбитые Банкиром «Стуки» в
+    // (rated) части выигрыша из расчёта «полный банк „Стука“ при выходе
+    // 500 ₽ (1 500 ₽) = 30 очк.»; выход стола в истории не хранится. Отбитые Банкиром «Стуки» в
     // истории дуэлей не записаны — их задним числом не восстановить.
     st.leagueLegacyPoints = Math.max(0, Number(st.leaguePoints) || 0);
     let pts = 0;
@@ -608,16 +616,23 @@ function recordProfileDuel(room, opp, banker, result, bet, tag, oppTotal, banker
 const SUITS = ['♠', '♥', '♦', '♣'];
 const RANKS = [['7', 7], ['8', 8], ['9', 9], ['10', 10], ['В', 2], ['Д', 3], ['К', 4], ['Т', 11]];
 const MAX_OPPONENTS = 5, MAX_PLAYERS = 6;
-const EXIT_OPTIONS = [200, 500, 1000];
+const EXIT_OPTIONS = [200, 500, 1000, 1500, 2000];
 const TOURNAMENT_OPTIONS = [0, 15, 30, 60];
-// настройки стола: выход Банкира, минимум = 10% выхода, «Стук» = x3 выхода,
-// стартовый баланс = 4 выхода (при выходе 500 — прежние 2000 ₽)
+// Настройки стола (правила владельца 20.12.2026): выход Банкира — круглый,
+// «Стук» = x3 выхода, стартовый баланс = 4 выхода (при выходе 500 — 2 000 ₽).
+// Минимум ставки: выход до 500 ₽ включительно — 100 ₽; выход больше 500 ₽ —
+// 10% выхода (1 000 → 100, 1 500 → 150, 2 000 → 200). Шаг ставки равен
+// минимуму, все суммы (банк, ставки, балансы, выход) круглые и кратные
+// минимуму — никаких 340/40/20.
 const exitOf = room => room.settings.exit;
-const minBetOf = room => room.settings.exit / 10;
+const minBetOf = room => Math.max(100, room.settings.exit / 10);
 const stukOf = room => room.settings.exit * 3;
 // потолка ставки нет (решение владельца 20.12.2026): бить можно на любую
 // сумму, сколько лежит в банке, если позволяет свой баланс (кратно минимуму).
 const startBalanceOf = room => room.settings.exit * 4;
+// очки ранга: полный банк «Стука» = 30 очк. при любом выходе (шкала и
+// пороги владельца не меняются от размера выхода и минимума ставки)
+const rankUnitOf = room => stukOf(room) / 30;
 /* ---------- подъёмные из хаты: бесплатные фишки помечены долгом ----------
    Игрок без гроша получает подъёмный набор и продолжает играть, но эти
    фишки не накручивают рейтинг, лигу, достижения и «При деньгах»:
@@ -814,9 +829,9 @@ function revealFair(room) {
   room.fair = null;
 }
 /* Ранг — только за «Стуки», очки пропорциональны размеру честного банка:
-   1 очко за каждый минимум ставки (при выходе 500 ₽ минимум 50 ₽, полный
-   банк «Стука» 1 500 ₽ = 30 очк.; при выходе 200/1 000 ₽ банк «Стука»
-   600/3 000 ₽ даёт те же 30 очк. — столы не фармятся размером выхода).
+   полный банк «Стука» = 30 очк. при любом выходе (600/1 500/3 000/4 500/
+   6 000 ₽) — столы не фармятся размером выхода, а минимум ставки на
+   скорость ранга не влияет.
    Соперник получает очки за честную часть банка, которую раздербанил
    победой на «Стуке»; Банкир — за честный банк, который довёз/удержал
    до последней руки и забрал. Обычные победы очков ранга не дают,
@@ -1361,10 +1376,10 @@ function newRound(room) {
    kind 'opp' — соперник раздербанил часть банка победой на «Стуке»
    (ratedAmount — честная часть выигрыша); kind 'banker' — Банкир устоял
    до последней руки и забрал банк (ratedAmount — честная часть банка
-   без подъёмных). 1 очко за каждый минимум ставки стола. */
+   без подъёмных). Полный банк «Стука» = 30 очк. */
 function awardStukRankPoints(room, player, ratedAmount, kind) {
   if (!player || !(ratedAmount > 0)) return 0;
-  const pts = Math.round(ratedAmount / minBetOf(room));
+  const pts = Math.round(ratedAmount / rankUnitOf(room));
   if (!(pts > 0)) return 0;
   const e = statEntry(room, player);
   e.leaguePoints = (e.leaguePoints || 0) + pts;
@@ -1431,12 +1446,13 @@ function settleDuel(room, opp, result, reason, tag) {
   // рейтинг на подъёмном выходе, а проигрывать «не в рейтинг»
   const bankTaint = (room.bankRescueOwn || 0) + (room.bankRescueOther || 0);
   const taintShare = bankBefore > 0 && bankTaint > 0
-    ? Math.min(bet, Math.round(bet * bankTaint / bankBefore)) : 0;
+    ? Math.min(bet, Math.round(bet * bankTaint / bankBefore / minBetOf(room)) * minBetOf(room)) : 0;
   let taintPaid = 0;
   if (result === 'opp') {
     taintPaid = taintShare;
     const ownPaid = bankTaint > 0
-      ? Math.min(room.bankRescueOwn || 0, Math.round(taintPaid * (room.bankRescueOwn || 0) / bankTaint)) : 0;
+      ? Math.min(room.bankRescueOwn || 0,
+          Math.round(taintPaid * (room.bankRescueOwn || 0) / bankTaint / minBetOf(room)) * minBetOf(room)) : 0;
     room.bankRescueOwn = (room.bankRescueOwn || 0) - ownPaid;
     room.bankRescueOther = Math.max(0, (room.bankRescueOther || 0) - (taintPaid - ownPaid));
     if (ownPaid > 0) repayRescueDebt(banker, ownPaid); // подъёмный выход Банкира ушёл сопернику
@@ -1739,28 +1755,34 @@ function botBet(room, bot) {
   const v = bot.hand[0] ? bot.hand[0].v : 7;
   const minBet = minBetOf(room);
   const greed = bot.greed || 1;
-  const bankUnits = Math.max(1, Math.floor(Math.min(room.bank, bot.balance) / minBet));
+  // предел — банк и свой баланс, округлённые вниз до кратных минимуму:
+  // ставка бота всегда круглая, не ниже минимума и не выше банка/баланса
+  const cap = Math.floor(Math.min(room.bank, bot.balance) / minBet) * minBet;
+  if (cap <= minBet) return Math.max(minBet, cap);
   // бот считает отбой: сколько хороших вторых карт ещё в колоде
   const pool = unseenForBot(room, bot);
   const good = pool.filter(c => (v === 11 && c.v === 11) || (v + c.v >= 19 && v + c.v <= 21)).length;
   const pGood = pool.length ? good / pool.length : 0;
   const poolFactor = 0.85 + Math.min(0.4, pGood); // много сильных карт осталось — смелее
-  // ва-банк: на тузе при небольшом банке и на «Стуке», жадные боты — чаще
+  // ва-банк: на тузе при небольшом банке и на «Стуке», жадные боты — чаще.
+  // «Небольшой банк» — в выходах Банкира, как раньше (банк <= выход на тузе)
+  const bankExits = room.bank / exitOf(room);
   let allInP = 0;
-  if (v === 11) allInP = room.stuk ? 0.38 * greed : bankUnits <= 10 ? 0.24 * greed : 0.07 * greed;
-  else if (v === 10) allInP = room.stuk ? 0.20 * greed : bankUnits <= 6 ? 0.06 * greed : 0;
+  if (v === 11) allInP = room.stuk ? 0.38 * greed : bankExits <= 1 ? 0.24 * greed : 0.07 * greed;
+  else if (v === 10) allInP = room.stuk ? 0.20 * greed : bankExits <= 0.6 ? 0.06 * greed : 0;
   else if (v === 9 && room.stuk) allInP = 0.09 * greed;
   // ва-банк возможен всегда: потолка ставки нет, предел — банк и свой баланс
-  if (bankUnits > 2 && Math.random() < Math.min(0.65, allInP)) return bankUnits * minBet;
-  // целевая ставка в минимумах по первой карте: туз 4–8, десятка 2–4, 9/8 — 1–2,
-  // слабые — около минимума, но жадные и с настроением иногда ставят 2
+  if (cap > minBet * 2 && Math.random() < Math.min(0.65, allInP)) return cap;
+  // целевая ставка в единицах по 10% выхода (прежняя рублёвая шкала бота:
+  // туз ~5,5 единиц, десятка ~3,2, слабые — около одной), затем округляем
+  // до кратной минимуму: при выходе 500 ₽ туз бьёт ~300 ₽, слабые — 100 ₽
+  const unit = exitOf(room) / 10;
   const target = { 11: 5.5, 10: 3.2, 9: 2.0, 8: 1.8, 7: 1.6, 4: 1.4, 3: 1.3, 2: 1.2 }[v] || 1.2;
-  let units = target * greed * poolFactor * (0.8 + Math.random() * 0.65);
-  if (room.stuk) units *= 2.2; // на «Стуке» лезут за банком смелее
-  units = Math.round(units);
+  let amount = target * unit * greed * poolFactor * (0.8 + Math.random() * 0.65);
+  if (room.stuk) amount *= 2.2; // на «Стуке» лезут за банком смелее
+  amount = Math.round(amount / minBet) * minBet;
   // обычная ставка не съедает весь банк: ва-банк — только по решению выше
-  units = Math.max(1, Math.min(units, bankUnits > 1 ? bankUnits - 1 : 1));
-  return units * minBet;
+  return Math.max(minBet, Math.min(amount, cap - minBet));
 }
 function botWantsHit(room, bot) {
   const t = handTotal(bot.hand);

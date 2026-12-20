@@ -1633,7 +1633,10 @@
         <button class="mode" data-exit="200">200 ₽</button>
         <button class="mode sel" data-exit="500">500 ₽</button>
         <button class="mode" data-exit="1000">1 000 ₽</button>
+        <button class="mode" data-exit="1500">1 500 ₽</button>
+        <button class="mode" data-exit="2000">2 000 ₽</button>
       </div>
+      <div class="sub" id="exitHint" style="font-size:13px;opacity:.85;margin-top:6px">Минимум ставки — 100 ₽; при выходе больше 500 ₽ — 10% выхода (1 500 → 150 ₽, 2 000 → 200 ₽). Все суммы круглые, шаг ставки равен минимуму.</div>
       <div class="setLabel" style="margin-top:10px">Турнир</div>
       <div class="chipRow" id="tournModes">
         <button class="mode sel" data-tourn="0">Без турнира</button>
@@ -1733,9 +1736,9 @@
     <div id="panel">
       <div id="myHand"></div>
       <div id="betRow" class="row hidden">
-        <button class="chip" id="betMinus" data-d="-1">−50</button>
-        <div id="betAmount">50 ₽</div>
-        <button class="chip" id="betPlus" data-d="1">+50</button>
+        <button class="chip" id="betMinus" data-d="-1">−100</button>
+        <div id="betAmount">100 ₽</div>
+        <button class="chip" id="betPlus" data-d="1">+100</button>
               </div>
       <div id="betFrac" class="hidden">
         <button data-frac="0.3333">⅓ банка</button>
@@ -1836,7 +1839,7 @@
     <h4>Банк и ставки</h4>
     <ul>
       <li>Банкир выходит с <b>выходом</b> (обычно 500 ₽) — это начальный банк. Баланс соперника на старте — 2 000 ₽.</li>
-      <li>Минимальная ставка — <b>50 ₽</b>, ставки кратны минимуму. Бить можно <b>вплоть до всего банка</b>, если позволяет баланс.</li>
+      <li>Минимальная ставка: при выходе Банкира до 500 ₽ включительно — <b>100 ₽</b>, при выходе больше 500 ₽ — <b>10% выхода</b> (выход 1 500 ₽ → минимум 150 ₽, выход 2 000 ₽ → 200 ₽). Все суммы круглые, ставки кратны минимуму, шаг ставки равен минимуму. Бить можно <b>вплоть до всего банка</b>, если позволяет баланс.</li>
       <li>Первый Банкир определяется <b>по тузу буби</b>: сдача по одной карте по кругу, кому выпал Т♦ — тот Банкир. Дальше право банковать переходит <b>по часовой стрелке через всех</b> после каждого закрытого цикла.</li>
     </ul>
     <h4>Как идёт круг</h4>
@@ -1865,7 +1868,7 @@
       <li>Банк опустел — цикл закрыт, следующий Банкир выходит заново.</li>
     </ul>
     <h4>Ранг за «Стуки»</h4>
-    <p>Ранг растёт <b>только от «Стуков»</b>: очки даёт банк, который ты раздербанил на «Стуке», и банк, который довёз Банкиром. Очки пропорциональны размеру банка: 1 очко за каждый минимум ставки, полный банк «Стука» — 30 очков. Обычные победы и подъёмные фишки очков не дают.</p>
+    <p>Ранг растёт <b>только от «Стуков»</b>: очки даёт банк, который ты раздербанил на «Стуке», и банк, который довёз Банкиром. Очки пропорциональны размеру банка: полный банк «Стука» — 30 очков при любом выходе. Обычные победы и подъёмные фишки очков не дают.</p>
     <p>Лестница: <b>Залётный → Гость (10) → Свой человек (25) → Завсегдатай (50) → Бывалый (100) → Уважаемый (250) → Хозяин катрана (500) → Держатель банка (850) → Легенда хаты (1 400)</b>.</p>
     <button class="rulesClose" id="rulesCloseBtn">Понятно, за стол</button>
   </div>
@@ -1901,7 +1904,7 @@
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
-let ws = null, state = null, myId = null, bet = 50, bots = 3, mode = 'ace', openTable = true;
+let ws = null, state = null, myId = null, bet = 100, bots = 3, mode = 'ace', openTable = true;
 let exitSumSel = 500, tournamentSel = 0, emoteCooldownUntil = 0;
 let soundOn = localStorage.getItem('ochko-sound') !== '0', audioCtx = null;
 let tgProfile = null; // профиль Telegram с сервера: ник, баланс, статистика
@@ -2192,7 +2195,7 @@ const sndPack = () => { // пачка денег: глухой удар, шел�
     setTimeout(() => tone(f, 0.06, 0.022, 'square'), 130 + i * 55));
 };
 function sndBet(amount, bank) {
-  const min = (state && state.minBet) || 50;
+  const min = (state && state.minBet) || 100;
   if (bank > 0 && amount >= bank) sndPack();               // весь банк
   else if (bank > 0 && amount >= bank * 0.3) { sndBills(); setTimeout(sndChip, 150); } // ⅓–½ банка
   else if (amount <= min * 2) sndCoins();                  // мелкая ставка
@@ -2467,11 +2470,13 @@ $('hitBtn').onclick = () => { sndCard(); send({ type: 'hit' }); };
 $('standBtn').onclick = () => { sndKnock(); buzz([28, 50, 28]); send({ type: 'stand' }); };
 function maxBetNow() {
   if (!state) return bet;
-  // потолка нет: максимум — сколько в банке и сколько позволяет свой баланс
-  return Math.min(state.bank, state.you.balance);
+  // потолка нет: максимум — сколько в банке и сколько позволяет свой баланс,
+  // округлённый вниз до кратного минимуму (все суммы круглые)
+  const step = state.minBet || 100;
+  return Math.floor(Math.min(state.bank, state.you.balance) / step) * step;
 }
 document.querySelectorAll('#betRow .chip[data-d]').forEach(b => b.onclick = () => {
-  const step = state && state.minBet ? state.minBet : 50;
+  const step = state && state.minBet ? state.minBet : 100;
   bet = Math.max(step, Math.min(bet + Number(b.dataset.d) * step,
     state ? maxBetNow() : bet));
   bet = Math.floor(bet / step) * step;
@@ -2494,7 +2499,7 @@ document.querySelectorAll('.drawerNav button').forEach(b=>b.onclick=()=>{const t
 $('fairBtn').onclick = e => { e.stopPropagation(); verifyFair(); };
 document.querySelectorAll('#betFrac button').forEach(b => b.onclick = () => {
   if (!state) return;
-  const step = state.minBet || 50;
+  const step = state.minBet || 100;
   const cap = maxBetNow();
   bet = Math.max(step, Math.min(cap, Math.floor(state.bank * Number(b.dataset.frac) / step) * step));
   $('betAmount').textContent = bet.toLocaleString('ru-RU') + ' ₽';
@@ -2781,8 +2786,8 @@ function renderProfileTab(d) {
     '<div class="rankBar"><div class="rankFill" style="width:' + pct + '%"></div></div>' +
     '<p style="font-size:12.5px;opacity:.8;margin-top:6px">Очки даёт только «Стук», ' +
     'и чем больше банк — тем больше очков: сопернику за честную часть банка, которую ' +
-    'раздербанил, Банкиру за банк, который довёз и удержал. 1 очко за каждый минимум ' +
-    'ставки: полный банк «Стука» при выходе 500 ₽ — 30 очк. Обычные победы и ' +
+    'раздербанил, Банкиру за банк, который довёз и удержал. Очки пропорциональны ' +
+    'банку: полный банк «Стука» — 30 очк. при любом выходе. Обычные победы и ' +
     'подъёмные фишки очков ранга не дают.<br>Залётный → Гость (10) → ' +
     'Свой человек (25) → Завсегдатай (50) → Бывалый (100) → Уважаемый (250) → ' +
     'Хозяин катрана (500) → Держатель банка (850) → Легенда хаты (1 400).</p></div>';
@@ -3244,7 +3249,7 @@ function render(prev) {
     $('startBtn').classList.toggle('hidden', !s.you.isCreator);
     $('startBtn').disabled = !canStart;
     $('lobbyHint').textContent = 'Выход Банкира ' + fmt(s.bankerExit || 500) + ' ₽ · минимум ' +
-      fmt(s.minBet || 50) + ' ₽ · ставка вплоть до всего банка' +
+      fmt(s.minBet || 100) + ' ₽ · ставка вплоть до всего банка' +
       ' · «Стук» на ' + fmt(s.stukBank || 1500) + ' ₽' +
       (s.tournament && s.tournament.minutes ? ' · турнир ' + s.tournament.minutes + ' мин' : '') + '. ' +
       (!s.you.isCreator ? 'Ждём, пока создатель начнёт игру.'
@@ -3295,8 +3300,8 @@ function render(prev) {
     Math.floor(tournLeft / 60000) + ':' + String(Math.floor(tournLeft / 1000) % 60).padStart(2, '0');
   $('topInfo').innerHTML = '<b>Банк ' + fmt(s.bank) + (s.stuk ? ' · СТУК' : '/' + fmt(stukSum)) + '</b>' +
     ' · Ты ' + fmt(s.you.balance) + tournText;
-  $('betMinus').textContent = '−' + fmt(s.minBet || 50);
-  $('betPlus').textContent = '+' + fmt(s.minBet || 50);
+  $('betMinus').textContent = '−' + fmt(s.minBet || 100);
+  $('betPlus').textContent = '+' + fmt(s.minBet || 100);
   // финальная таблица турнира
   const finished = s.phase === 'finished' && s.tournament && s.tournament.standings;
   $('finishOverlay').classList.toggle('hidden', !finished);
@@ -3327,7 +3332,7 @@ function render(prev) {
       '<th class="num">Серия</th><th>Ранг за «Стуки»</th></tr>' + rows + '</table>' +
       '<div style="font-size:12.5px;opacity:.8;margin-top:6px">Ранг растёт только от «Стуков»: ' +
       'очки пропорциональны честному банку — сопернику за раздербаненную часть, Банкиру за ' +
-      'довезённый банк (1 очко за каждый минимум ставки, полный банк «Стука» — 30 очк.). ' +
+      'довезённый банк (полный банк «Стука» — 30 очк. при любом выходе). ' +
       'Обычные победы очков не дают. Ранги: Залётный → Гость (10) → Свой человек (25) → ' +
       'Завсегдатай (50) → Бывалый (100) → Уважаемый (250) → Хозяин катрана (500) → ' +
       'Держатель банка (850) → Легенда хаты (1 400).</div>';
@@ -3614,7 +3619,7 @@ function render(prev) {
   } else if (s.phase === 'ace') {
     $('waitLine').textContent = 'Определяем Банкира по тузу буби…';
   } else if (myBet) {
-    const step = s.minBet || 50;
+    const step = s.minBet || 100;
     bet = Math.max(step, Math.min(bet, maxBetNow()));
     bet = Math.floor(bet / step) * step;
     $('betAmount').textContent = bet.toLocaleString('ru-RU') + ' ₽';
@@ -3737,7 +3742,7 @@ const TUT_STEPS = [
   { title: 'Ты против Банкира', cards: [['Т','♠',''],['?','','back']],
     text: 'За столом до шести человек, но поединок всегда один на один: ты против Банкира. Цель — набрать ближе к 21, но не перебрать. Колода — 32 карты: валет 2, дама 3, король 4, туз 11.' },
   { title: 'Твоя карта и ставка', cards: [['9','♥','red']],
-    text: 'Свою первую карту ты видишь до ставки — по ней и решай, сколько бить. Минимум 50 ₽, а бить можно вплоть до всего банка, если позволяет баланс.' },
+    text: 'Свою первую карту ты видишь до ставки — по ней и решай, сколько бить. Минимум 100 ₽ (при выходе Банкира больше 500 ₽ — 10% выхода), все суммы круглые, а бить можно вплоть до всего банка, если позволяет баланс.' },
   { title: '«Ещё» или «Хватит»', cards: [['9','♥','red'],['8','♠','']],
     text: 'Поставил — добирай кнопкой «Ещё» или вставай кнопкой «Хватит». Тут 17: брать рискованно, любая карта от 7 — перебор, а перебор — ставка в банк. На ход 15 секунд.' },
   { title: 'Банкир играет после тебя', cards: [['К','♣',''],['7','♠','']],
