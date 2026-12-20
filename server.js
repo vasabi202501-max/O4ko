@@ -1413,23 +1413,24 @@ function settleDuel(room, opp, result, reason, tag) {
   const bet = room.currentBet;
   const oppTotal = handTotal(opp.hand);
   const bankerTotal = handTotal(banker.hand);
-  const score = `${oppTotal} против ${bankerTotal}`;
+  // короткий заголовок итога: не обрезается на узких экранах,
+  // подробности (банк, «Стук») клиент показывает второй строкой
+  const score = `${oppTotal}:${bankerTotal}`;
   let headline;
   if (result === 'opp') {
-    const win = `${opp.nick} выиграл ${money(bet)} из банка`;
-    headline = tag === 'golden' ? `Золотое очко! ${win} · ${score}`
-      : tag === '21' ? `21! ${win} · ${score}`
-      : tag === 'bustBanker' ? `Перебор Банкира! ${win} · ${score}`
-      : tag === 'kazna' ? `Казна 17! ${win} · ${score}`
-      : `${win} · ${score}`;
+    const win = `${opp.nick} +${money(bet)}`;
+    headline = tag === 'golden' ? `Золотое очко! ${win}`
+      : tag === '21' ? `21! ${win}`
+      : tag === 'bustBanker' ? `Перебор Банкира · ${win}`
+      : tag === 'kazna' ? `Казна 17 · ${win}`
+      : `${win} (${score})`;
   } else {
-    const win = `Банкир ${banker.nick} выиграл · ставка ${money(bet)} в банк`;
-    headline = tag === 'golden' ? `Золотое очко у Банкира! ${win} · ${bankerTotal} против ${oppTotal}`
-      : tag === 'beton' ? `Бетон 20! ${win} · ${bankerTotal} против ${oppTotal}`
-      : tag === 'banker21' ? `21 у Банкира! ${win} · ${bankerTotal} против ${oppTotal}`
-      : tag === 'bustOpp' ? `Перебор! ${win} · ${score}`
-      : tag === 'kazna' ? `Казна 17! ${win} · ${score}`
-      : `${win} · ${bankerTotal} против ${oppTotal}`;
+    headline = tag === 'golden' ? `Золотое очко Банкира · +${money(bet)}`
+      : tag === 'beton' ? `Бетон 20 · Банкир +${money(bet)}`
+      : tag === 'banker21' ? `21 у Банкира · +${money(bet)}`
+      : tag === 'bustOpp' ? `Перебор (${oppTotal}) · Банкир +${money(bet)}`
+      : tag === 'kazna' ? `Казна 17 · Банкир +${money(bet)}`
+      : `Банкир ${banker.nick} +${money(bet)} (${bankerTotal}:${oppTotal})`;
   }
   // выкрик по комбинации: сначала победитель, иначе перебор на тузе у проигравшего
   const winShout = result === 'opp' ? shoutFor(opp.hand, 'opp', tag) : shoutFor(banker.hand, 'banker', tag);

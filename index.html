@@ -1705,6 +1705,72 @@
   body.lite #centerInfo .big{filter:none}
   body.lite .aceItem.winAce{box-shadow:0 0 14px rgba(255,217,122,.5)}
 
+
+  /* ============================================================
+     «СТРОГИЙ МИНИМАЛИЗМ» (документ владельца 21:55, идеи внедрены
+     поверх живого клиента, полный файл из документа не вставлялся):
+     матовое сукно, глубокий тёмный фон, ноль тяжёлых анимаций,
+     blur и пыли; эмоции — кнопка 💬 с всплывающим меню.
+     ============================================================ */
+  body{background:#0a0c0b}
+  body::before,body::after{display:none}
+  .heroGlow{display:none}
+  /* blur дорог на слабом телефоне — нигде */
+  *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  /* бесконечные пульсации свечения выключены; короткие анимации
+     раздачи/результата и предупреждение таймера оставлены */
+  body.power #tableWrap,.seat.active,body.power .seat.active,
+  #centerInfo.near,#centerInfo.stuk,.seat.winner,.seat.flex,
+  #login .heroCard,.aceItem.winAce .card,#bankFill::after{animation:none!important}
+  /* стол: матовое зелёное сукно без бликов и декора зала */
+  #tableWrap{background:radial-gradient(ellipse 75% 60% at 50% 45%,#153b2b 0%,#0d261c 100%);
+    border-color:#1e1610;box-shadow:inset 0 0 36px rgba(0,0,0,.75)}
+  #tableWrap::before{box-shadow:none}
+  #tableWrap::after{border-color:rgba(212,175,55,.22);box-shadow:none}
+  #railLayer{display:none} /* подстаканники и полоски кромки — шум */
+  body[data-felt="burgundy"] #tableWrap{background:radial-gradient(ellipse 75% 60% at 50% 45%,#4a141d 0%,#1c060a 100%)}
+  body[data-felt="neon"] #tableWrap{background:radial-gradient(ellipse 75% 60% at 50% 45%,#0d3350 0%,#04101f 100%)}
+  .seat .cards{filter:none}
+  .seat,#centerInfo,#panel{box-shadow:0 6px 16px rgba(0,0,0,.6)}
+  #centerInfo.result{box-shadow:0 10px 26px rgba(0,0,0,.8)}
+  #statusLine{text-shadow:none}
+  /* эмоции: компактная кнопка 💬 в шапке + всплывающее меню */
+  #game{position:relative}
+  #emotePopup{position:absolute;right:8px;bottom:220px;z-index:25;
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;
+    width:min(252px,calc(100vw - 16px));padding:8px;border-radius:14px;
+    background:#141716;border:1px solid rgba(212,175,55,.55);
+    box-shadow:0 14px 32px rgba(0,0,0,.85)}
+  #emotePopup.hidden{display:none}
+  #emotePopup button{min-height:38px;padding:6px 4px;border-radius:9px;cursor:pointer;
+    font-family:inherit;font-size:13px;font-weight:600;white-space:nowrap;
+    background:#1c201e;border:1px solid rgba(212,175,55,.32);color:#e6dfd1}
+  #emotePopup button:active{background:#262b29}
+  #emotePopup button:disabled{opacity:.4}
+  #emotePopup #flexBtn{grid-column:1/4;border-color:#d4af37;color:#f3d882}
+  #emotePopup #flexBtn.on{background:rgba(212,175,55,.22)}
+  /* освобождённое строкой эмоций место — картам и ставкам */
+  @media (orientation:portrait){
+    #topbar .iconbtn{width:32px;height:31px;line-height:31px;font-size:13.5px}
+    #topInfo{font-size:12.5px}
+    #myHand{min-height:82px}
+    #myHand .card.big{width:56px;height:79px;margin:0 -14px 0 0}
+    #panel>.row button.act{min-height:48px}
+  }
+  @media (orientation:portrait) and (max-height:760px){
+    #myHand{min-height:70px}
+    #myHand .card.big{width:49px;height:69px}
+    #panel>.row button.act{min-height:43px}
+  }
+  @media (orientation:landscape) and (max-height:540px){
+    #myHand{min-height:70px}
+    #myHand .card.big{width:49px;height:69px}
+    #emotePopup{right:12px}
+  }
+  /* lite в Telegram: тот же минимализм, тени ещё слабее */
+  body.lite .seat,body.lite #centerInfo,body.lite #panel,body.lite #emotePopup{
+    box-shadow:0 4px 10px rgba(0,0,0,.55)}
+
 </style>
 </head>
 <body>
@@ -1806,6 +1872,7 @@
   <div id="game" class="hidden" style="display:flex;flex-direction:column;flex:1;min-height:0">
     <div id="topbar">
       <span id="topInfo"></span>
+      <button class="iconbtn" id="emoteToggleBtn" title="Реплики" aria-label="Реплики" aria-haspopup="true" aria-expanded="false">💬</button>
       <button class="iconbtn" id="leaveBtn" title="Выйти в меню" aria-label="Выйти в меню">←</button>
       <button class="iconbtn soundBtn" id="soundBtn" title="Звук" aria-label="Звук">♪</button>
       <button class="iconbtn" id="statsBtn" title="Статистика" aria-label="Статистика">📊</button>
@@ -1813,12 +1880,8 @@
     </div>
     <div id="statusLine"></div>
     <div id="tableWrap">
-      <div id="clubRoom" aria-hidden="true"><i></i><i></i><i></i></div>
-      <div id="feltLayer" aria-hidden="true"></div>
       <div id="railLayer" aria-hidden="true"></div>
-      <div id="chandelier" aria-hidden="true"><span></span></div>
       <div id="duelShade" aria-hidden="true"></div>
-      <div id="lampLayer" aria-hidden="true"><canvas id="dustCanvas"></canvas></div>
       <div id="table"></div>
       <div id="seats"></div>
       <div id="sparkLayer" aria-hidden="true"></div>
@@ -1879,15 +1942,15 @@
         <button class="act hidden" id="standBtn">Хватит</button>
       </div>
       <div class="row" id="waitLine" style="font-size:14px;opacity:.85"></div>
-      <div id="emoteRow">
-        <button data-emote="😏">😏</button>
-        <button data-emote="🔥">🔥</button>
-        <button data-emote="💀">💀</button>
-        <button data-emote="Банкуй!">Банкуй!</button>
-        <button data-emote="Красиво!">Красиво!</button>
-        <button data-emote="Ещё круг!">Ещё!</button>
-        <button data-emote="✨ Гляньте!" id="flexBtn" class="hidden" title="Повыпендриваться на 19–20">✨ Гляньте!</button>
-      </div>
+    </div>
+    <div id="emotePopup" class="hidden" role="menu" aria-label="Реплики">
+      <button data-emote="😏">😏</button>
+      <button data-emote="🔥">🔥</button>
+      <button data-emote="💀">💀</button>
+      <button data-emote="Банкуй!">Банкуй!</button>
+      <button data-emote="Красиво!">Красиво!</button>
+      <button data-emote="Ещё круг!">Ещё!</button>
+      <button data-emote="✨ Гляньте!" id="flexBtn" class="hidden" title="Повыпендриваться на 19–20">✨ Гляньте! (19–20)</button>
     </div>
   </div>
 
@@ -2608,11 +2671,31 @@ document.querySelectorAll('#betRow .chip[data-d]').forEach(b => b.onclick = () =
   bet = Math.floor(bet / step) * step;
   $('betAmount').textContent = bet.toLocaleString('ru-RU') + ' ₽';
 });
-document.querySelectorAll('#emoteRow button').forEach(b => b.onclick = () => {
+const emotePopup = $('emotePopup'), emoteToggleBtn = $('emoteToggleBtn');
+function setEmotePopup(open) {
+  if (open) {
+    // меню всплывает над нижней панелью, справа
+    const panel = $('panel');
+    emotePopup.style.bottom = ((panel ? panel.offsetHeight : 0) + 36) + 'px';
+  }
+  emotePopup.classList.toggle('hidden', !open);
+  emoteToggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+emoteToggleBtn.onclick = e => {
+  e.stopPropagation();
+  setEmotePopup(emotePopup.classList.contains('hidden'));
+};
+document.addEventListener('click', e => {
+  if (!emotePopup.classList.contains('hidden') && !emotePopup.contains(e.target))
+    setEmotePopup(false);
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') setEmotePopup(false); });
+document.querySelectorAll('#emotePopup button').forEach(b => b.onclick = () => {
+  setEmotePopup(false);
   if (Date.now() < emoteCooldownUntil) return;
   emoteCooldownUntil = Date.now() + 2000;
-  document.querySelectorAll('#emoteRow button').forEach(x => x.disabled = true);
-  setTimeout(() => document.querySelectorAll('#emoteRow button')
+  document.querySelectorAll('#emotePopup button').forEach(x => x.disabled = true);
+  setTimeout(() => document.querySelectorAll('#emotePopup button')
     .forEach(x => x.disabled = false), 2000);
   sndMug();
   send({ type: 'emote', text: b.dataset.emote });
@@ -3120,7 +3203,15 @@ function carvedBackSVG(){
       <circle r="4" fill="#d4af37"/>
     </g></svg>`;
 }
-function cardSVG(rank,suit,big){
+/* кэш SVG карт: одна и та же карта не перерисовывается на каждом рендере */
+const SVG_CACHE = new Map();
+function cardSVG(rank, suit, big) {
+  const key = rank + suit + (big ? 'B' : 'S');
+  let svg = SVG_CACHE.get(key);
+  if (!svg) { svg = cardSVGRaw(rank, suit, big); SVG_CACHE.set(key, svg); }
+  return svg;
+}
+function cardSVGRaw(rank,suit,big){
   const isRed=(suit==='♥'||suit==='♦');
   const c=isRed?'#8f161b':'#16181a', gold='#b88c28';
   const suitPatterns={
@@ -3221,9 +3312,17 @@ function ivoryBackSVG(){
     </g></svg>`;
 }
 function backSVG(){
-  if (collectionSel.back === 'rose') return roseBackSVG();
-  if (collectionSel.back === 'ivory') return ivoryBackSVG();
-  return carvedBackSVG();
+  const kind = collectionSel.back === 'rose' ? 'rose'
+    : collectionSel.back === 'ivory' ? 'ivory' : 'carved';
+  const key = 'back:' + kind;
+  let svg = SVG_CACHE.get(key);
+  if (!svg) {
+    svg = kind === 'rose' ? roseBackSVG() : kind === 'ivory' ? ivoryBackSVG() : carvedBackSVG();
+    SVG_CACHE.set(key, svg);
+  }
+  // id паттерна гильоша должен быть уникальным у каждой рубашки на экране,
+  // иначе url(#...) цепляется за первый (возможно уже удалённый) SVG
+  return svg.replace(/(guilloche|ivory)\d+/g, '$1' + (++backSeq));
 }
 function cardEl(c, big, aceWin, animate, extraCls) {
   const d = document.createElement('div');
@@ -3307,51 +3406,6 @@ function spawnSparks(fromEl) {
   }
 }
 
-
-/* плавающая пыль в луче лампы над центром сукна: только режим power,
-   в lite (Telegram) и при reduced-motion пыли нет вовсе */
-(function initDust() {
-  if (isMiniApp || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const cv = $('dustCanvas');
-  if (!cv) return;
-  const ctx = cv.getContext('2d');
-  const N = 32, parts = [];
-  for (let i = 0; i < N; i++) parts.push({
-    x: 0.5 + (Math.random() + Math.random() - 1) * 0.30,
-    y: Math.random() * 0.85 + 0.05,
-    r: 0.7 + Math.random() * 1.5,
-    vx: (Math.random() - 0.5) * 0.008,
-    vy: -(0.004 + Math.random() * 0.010),
-    ph: Math.random() * Math.PI * 2,
-  });
-  let last = 0;
-  function frame(ts) {
-    requestAnimationFrame(frame);
-    if (ts - last < 33 || document.hidden) return; // ~30 fps, в фоне спим
-    const dt = Math.min(0.1, (ts - last) / 1000 || 0.033);
-    last = ts;
-    const w = cv.clientWidth, h = cv.clientHeight;
-    if (!w || !h || $('game').classList.contains('hidden')) return;
-    const dpr = Math.min(1.5, window.devicePixelRatio || 1);
-    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
-      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
-    }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, w, h);
-    for (const q of parts) {
-      q.x += q.vx * dt + Math.sin(ts / 2400 + q.ph) * 0.00012;
-      q.y += q.vy * dt;
-      if (q.y < 0.03) { q.y = 0.88; q.x = 0.5 + (Math.random() + Math.random() - 1) * 0.30; }
-      if (q.x < 0.12) q.x = 0.12; else if (q.x > 0.88) q.x = 0.88;
-      const tw = 0.55 + 0.45 * Math.sin(ts / 900 + q.ph * 3);
-      ctx.beginPath();
-      ctx.arc(q.x * w, q.y * h, q.r, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255,240,200,' + (0.30 * tw).toFixed(3) + ')';
-      ctx.fill();
-    }
-  }
-  requestAnimationFrame(frame);
-})();
 
 function render(prev) {
   const s = state;
