@@ -75,6 +75,7 @@ function newRoom(creatorNick, aiBanker, testDeck, bots, bankerMode, open) {
     log: [],
     lastEvent: '',
     lastShowdown: null,   // публичное вскрытие последней дуэли
+    shout: null,          // выкрик по комбинации: {id, playerId, nick, text}
     testDeck: testDeck || null,
     aiTimer: null, botTimer: null, resultTimer: null, bots: 0, aceDeal: [], aceWinner: null,
   };
@@ -137,6 +138,39 @@ function log(room, text, kind) {
   room.lastEvent = text;
 }
 
+/* ---------- выкрики по комбинациям (пузырь у места + роспись) ---------- */
+let shoutSeq = 0;
+function shout(room, player, text) {
+  if (!player || !text) return;
+  room.shout = { id: ++shoutSeq, playerId: player.id, nick: player.nick, text };
+  log(room, `💬 ${player.nick}: «${text}»`, 'shout');
+}
+/* текст выкрика по руке; role: 'opp'|'banker', tag — особый исход дуэли */
+function shoutFor(hand, role, tag) {
+  if (!hand || hand.length < 2) return null;
+  const ranks = hand.map(c => c.r).sort().join(',');
+  const t = total(hand);
+  if (isGolden(hand)) return 'Золотое очко! Два туза!';
+  if (tag === 'beton') return 'Бетон! Двадцать — банкирское очко!';
+  if (tag === 'kazna') return 'У меня казна, я больше не могу';
+  if (t > 21 && hand[hand.length - 1].r === 'Т') return 'Туз подвёл… перебор!';
+  if (t !== 21) return null;
+  const combo = {
+    '8,9,К': 'Девять, восемь, король — получите бандероль!',
+    '9,9,Д': 'Тёлочка на девяносто девятке подъехала!',
+    '7,7,7': 'Три семёрки!',
+    '10,Т': 'Очко с двух карт!',
+    '10,9,В': 'Десять, девять, валет — очко, вопросов нет!',
+    '10,8,Д': 'Десять, восемь, дама — банк едет к нам!',
+    '10,7,К': 'Десять, семь, король — ещё одна бандероль!',
+    '7,Д,Т': 'Туз, семь, дама — очко по всем правилам!',
+    '8,В,Т': 'Туз, восемь, валет — очко, обратного хода нет!',
+  }[ranks];
+  if (combo) return combo;
+  return role === 'banker' ? 'Очко у Банкира! Банк остаётся дома.'
+                           : 'Очко! Двадцать одно — всё моё!';
+}
+
 /* ---------- публичное состояние (персонально для каждого) ---------- */
 function stateFor(room, me) {
   const cur = currentOpponent(room);
@@ -155,6 +189,7 @@ function stateFor(room, me) {
     deckLeft: room.deck.length,
     lastEvent: room.lastEvent,
     lastShowdown: room.lastShowdown,
+    shout: room.shout,
     log: room.log.slice(-60),
     you: me ? {
       id: me.id, nick: me.nick, role: me.role, balance: me.balance, waiting: !!me.waiting,
@@ -275,6 +310,7 @@ function newRound(room) {
     : shuffled(freshDeck());
   room.discard = [];
   room.lastShowdown = null;
+  room.shout = null;
   for (const p of room.players) p.hand = [];
   // по одной закрытой карте: Банкир, затем соперники по часовой стрелке
   bankerOf(room).hand.push(drawCard(room));
@@ -316,6 +352,11 @@ function settleDuel(room, opp, result, reason, tag) {
       : tag === 'kazna' ? `Казна 17! ${win} · ${score}`
       : `${win} · ${bankerTotal} против ${oppTotal}`;
   }
+  // выкрик по комбинации: сначала победитель, иначе перебор на тузе у проигравшего
+  const winShout = result === 'opp' ? shoutFor(opp.hand, 'opp', tag) : shoutFor(banker.hand, 'banker', tag);
+  const loseShout = result === 'opp' ? shoutFor(banker.hand, 'banker', tag) : shoutFor(opp.hand, 'opp', tag);
+  if (winShout) shout(room, result === 'opp' ? opp : banker, winShout);
+  else if (loseShout) shout(room, result === 'opp' ? banker : opp, loseShout);
   room.lastShowdown = {
     oppNick: opp.nick, oppHand: opp.hand, oppTotal,
     bankerNick: banker.nick, bankerHand: banker.hand, bankerTotal,
@@ -446,6 +487,9 @@ function bankerCheck(room) {
     settleDuel(room, opp, 'opp', `Перебор Банкира (${t}).`, 'bustBanker');
     return true;
   }
+  if (banker.hand.length >= 2 && t === 15) {
+    shout(room, banker, 'Петля… беру');
+  }
   if (banker.hand.length >= 2 && t === 17) {
     log(room, `«Казна»! У Банкира 17: ${handStr(banker.hand)}. «У меня казна, я больше не могу» — вскрытие.`, 'kazna');
     showdown(room, 'kazna');
@@ -468,6 +512,10 @@ function bankerHit(room) {
   const banker = bankerOf(room);
   const t = total(banker.hand);
   if (banker.hand.length >= 2 && t === 17) return '«Казна»: на 17 добор заблокирован.';
+  if (t === 15 && banker.hand.length >= 2 &&
+      !(room.shout && room.shout.playerId === banker.id && room.shout.text.startsWith('Петля'))) {
+    shout(room, banker, 'Петля… беру');
+  }
   const c = drawCard(room);
   banker.hand.push(c);
   const nt = total(banker.hand);
