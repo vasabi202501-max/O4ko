@@ -46,6 +46,12 @@ const PROFILE_UPSERT_SQL = `INSERT INTO profiles (tg_id, nick, username, balance
 const emptyStats = () => ({ duels: 0, wins: 0, losses: 0, net: 0, bankerDuels: 0,
   bankerWins: 0, playerDuels: 0, playerWins: 0, stukWins: 0,
   goldenWins: 0, allIns: 0, bestWin: 0, leaguePoints: 0,
+  // подъёмные из хаты: долг бесплатных фишек. Рейтинг (net), лига, достижения
+  // и «При деньгах» считаются без них — слить подъёмные другу и накрутить
+  // рейтинг/баланс нельзя, бесплатные фишки помечены долгом до отыгрыша.
+  rescueDebt: 0, rescueTotal: 0, rescueCount: 0, lastRescueAt: 0,
+  ratedDuels: 0, ratedWins: 0, ratedBankerDuels: 0, ratedStukWins: 0,
+  ratedGoldenWins: 0, ratedAllIns: 0,
   friends: [], history: [], achievements: {},
   collection: { back: 'carved', felt: 'green' },
   weekly: { key: '', net: 0, duels: 0, wins: 0 } });
@@ -53,7 +59,18 @@ const emptyStats = () => ({ duels: 0, wins: 0, losses: 0, net: 0, bankerDuels: 0
    всё социальное живёт внутри stats JSONB */
 function normalizeProfile(prof) {
   if (!prof) return prof;
+  const hadRated = !!(prof.stats && 'ratedDuels' in prof.stats);
   prof.stats = Object.assign(emptyStats(), prof.stats || {});
+  if (!hadRated) { // старые профили: уже заработанное не отбираем задним числом
+    const st0 = prof.stats;
+    st0.ratedDuels = st0.duels || 0; st0.ratedWins = st0.wins || 0;
+    st0.ratedBankerDuels = st0.bankerDuels || 0; st0.ratedStukWins = st0.stukWins || 0;
+    st0.ratedGoldenWins = st0.goldenWins || 0; st0.ratedAllIns = st0.allIns || 0;
+  }
+  for (const k of ['rescueDebt', 'rescueTotal', 'rescueCount', 'lastRescueAt',
+    'ratedDuels', 'ratedWins', 'ratedBankerDuels', 'ratedStukWins',
+    'ratedGoldenWins', 'ratedAllIns'])
+    prof.stats[k] = Math.max(0, Number(prof.stats[k]) || 0);
   const st = prof.stats;
   if (!Array.isArray(st.friends)) st.friends = [];
   if (!Array.isArray(st.history)) st.history = [];
@@ -85,14 +102,31 @@ async function loadProfilesFromDb(pool) {
   for (const row of res.rows) out[String(row.tg_id)] = profileFromRow(row);
   return out;
 }
+function profileList(profs) {
+  if (!profs) return [];
+  if (Array.isArray(profs)) return profs.filter(Boolean);
+  if (profs instanceof Set)
+    return [...profs].map(id => profiles[String(id)]).filter(Boolean);
+  return Object.values(profs);
+}
 async function upsertProfilesToDb(pool, profs) {
-  for (const prof of Object.values(profs)) {
+  for (const prof of profileList(profs)) {
     await pool.query(PROFILE_UPSERT_SQL, [String(prof.tgId), prof.nick || 'Игрок',
       prof.username || '', Math.round(prof.balance) || 0, JSON.stringify(prof.stats || {}),
       prof.createdAt || Date.now(), prof.updatedAt || Date.now()]);
   }
 }
 let pgPool = null, pgReady = false, pgSavePending = false;
+/* dirty-set: в Postgres уходят только изменённые профили, а не все подряд.
+   saveProfiles(prof) помечает профиль; дебаунс 150 мс склеивает пачку. */
+const dirtyProfileIds = new Set();
+function markProfilesDirty(...items) {
+  for (const item of items.flat()) {
+    if (item === null || item === undefined) continue;
+    const id = typeof item === 'object' ? item.tgId : item;
+    if (id !== null && id !== undefined && id !== '') dirtyProfileIds.add(String(id));
+  }
+}
 function initProfileDb() {
   if (!DATABASE_URL) {
     console.log('DATABASE_URL не задан: профили хранятся в файле ' + PROFILE_DB_PATH +
@@ -116,11 +150,15 @@ function initProfileDb() {
     profiles = Object.assign({}, profiles, fromDb); // база главнее файла
     pgReady = true;
     console.log('Профили: внешняя Postgres подключена, загружено профилей: ' + Object.keys(fromDb).length);
-    if (fileOnly.length) { // переносим профили из файла в базу
-      await upsertProfilesToDb(pgPool, profiles);
+    if (fileOnly.length) { // переносим в базу только профили, которых там нет
+      await upsertProfilesToDb(pgPool, fileOnly.map(id => profiles[id]));
       console.log('Профили: перенесено из файла в базу: ' + fileOnly.length);
     }
-    if (pgSavePending) { pgSavePending = false; saveProfiles(); }
+    if (pgSavePending || dirtyProfileIds.size) {
+      pgSavePending = false;
+      flushProfiles().catch(e =>
+        console.error('Не удалось сохранить профили в Postgres:', e.message));
+    }
   })().catch(e => {
     console.error('Не удалось подключиться к Postgres, профили пока в файле:', e.message || e.code || e);
     pgPool = null; pgReady = false;
@@ -128,21 +166,46 @@ function initProfileDb() {
 }
 initProfileDb();
 
-let profileSaveTimer = null;
-function saveProfiles() {
+let profileSaveTimer = null, profileFlushPromise = null;
+function writeProfilesFile() {
+  // файл пишем всегда: локальный фолбэк и кэш на случай падения базы
+  try {
+    const tmp = PROFILE_DB_PATH + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(profiles));
+    fs.renameSync(tmp, PROFILE_DB_PATH);
+  } catch (e) { console.error('Не удалось сохранить профили в файл:', e.message); }
+}
+/* принудительный сброс: файл + только dirty-профили в Postgres.
+   Вызывается по дебаунсу и при SIGTERM/SIGINT перед выходом. */
+async function flushProfiles() {
+  if (profileFlushPromise) return profileFlushPromise;
+  profileFlushPromise = (async () => {
+    if (profileSaveTimer) { clearTimeout(profileSaveTimer); profileSaveTimer = null; }
+    writeProfilesFile();
+    while (pgPool && pgReady && dirtyProfileIds.size) {
+      const ids = [...dirtyProfileIds];
+      dirtyProfileIds.clear();
+      try {
+        await upsertProfilesToDb(pgPool, ids.map(id => profiles[id]).filter(Boolean));
+      } catch (e) {
+        ids.forEach(id => dirtyProfileIds.add(id)); // не потеряли — попробуем ещё
+        throw e;
+      }
+      if (dirtyProfileIds.size) writeProfilesFile(); // успели измениться во время записи
+    }
+    if (pgPool && !pgReady && dirtyProfileIds.size)
+      pgSavePending = true; // база ещё подключается — сохраним после загрузки
+  })();
+  try { await profileFlushPromise; }
+  finally { profileFlushPromise = null; }
+}
+function saveProfiles(...changed) {
+  markProfilesDirty(...changed);
   if (profileSaveTimer) return;
   profileSaveTimer = setTimeout(() => {
     profileSaveTimer = null;
-    // файл пишем всегда: локальный фолбэк и кэш на случай падения базы
-    try {
-      const tmp = PROFILE_DB_PATH + '.tmp';
-      fs.writeFileSync(tmp, JSON.stringify(profiles));
-      fs.renameSync(tmp, PROFILE_DB_PATH);
-    } catch (e) { console.error('Не удалось сохранить профили в файл:', e.message); }
-    if (pgPool && pgReady) {
-      upsertProfilesToDb(pgPool, profiles)
-        .catch(e => console.error('Не удалось сохранить профили в Postgres:', e.message));
-    } else if (pgPool) pgSavePending = true; // база ещё подключается — сохраним после загрузки
+    flushProfiles().catch(e =>
+      console.error('Не удалось сохранить профили в Postgres:', e.message));
   }, 150);
   if (profileSaveTimer.unref) profileSaveTimer.unref();
 }
@@ -230,11 +293,10 @@ function profileFromTelegramUser(user, verified) {
       stats: emptyStats(),
       createdAt: Date.now(), updatedAt: Date.now(),
     };
-    saveProfiles();
   }
   prof.username = user.username || prof.username || '';
   prof.updatedAt = Date.now(); // последняя активность — для админки владельца
-  saveProfiles();
+  saveProfiles(prof);
   return { profile: prof, verified };
 }
 function profileFromInitData(initData) {
@@ -249,12 +311,63 @@ function profileFromTelegramLogin(data) {
   if (!v.ok) return { error: 'Проверка Telegram не прошла: ' + v.error + '.', code: v.code };
   return profileFromTelegramUser(v.user, v.verified);
 }
-/* общий резолвер для auth/create/join: initData (Mini App) в приоритете,
-   иначе tgLogin (Login Widget в обычном браузере), иначе гость */
-function resolveProfile(msg) {
-  if (msg && msg.initData) return profileFromInitData(msg.initData);
-  if (msg && msg.tgLogin) return profileFromTelegramLogin(msg.tgLogin);
-  return null;
+/* Сессионный токен: сырой tgLogin с hash больше не лежит в localStorage
+   30 дней и не гоняется в каждом WebSocket-пакете. Подпись Telegram
+   проверяется один раз при auth, сервер выдаёт короткий подписанный
+   токен на 7 дней; клиент хранит только его и шлёт полем sessionToken.
+   Плюс профиль привязывается к соединению (ws._prof): сообщения того же
+   сокета без полей входа идут от уже проверенного профиля. */
+const SESSION_TTL_MS = 7 * 24 * 3600 * 1000;
+const SESSION_SECRET = TG_BOT_TOKEN
+  ? crypto.createHash('sha256').update('ochko-session:' + TG_BOT_TOKEN).digest()
+  : crypto.randomBytes(32); // тестовый режим без токена: сессии живут до рестарта
+function issueSessionToken(prof, verified) {
+  const payload = Buffer.from(JSON.stringify({
+    tgId: String(prof.tgId), exp: Date.now() + SESSION_TTL_MS, verified: !!verified,
+  })).toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  return 'v1.' + payload + '.' + sig;
+}
+function profileFromSessionToken(token) {
+  const parts = String(token || '').split('.');
+  if (parts.length !== 3 || parts[0] !== 'v1')
+    return { error: 'Сессия входа не разобралась — войди через Telegram ещё раз.',
+      code: 'session_invalid' };
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(parts[1]).digest('base64url');
+  const a = Buffer.from(sig), b = Buffer.from(parts[2]);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b))
+    return { error: 'Сессия входа не сошлась — войди через Telegram ещё раз.',
+      code: 'session_invalid' };
+  let data = null;
+  try { data = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')); } catch (e) {}
+  if (!data || !data.tgId)
+    return { error: 'Сессия входа не разобралась — войди через Telegram ещё раз.',
+      code: 'session_invalid' };
+  if (!data.exp || data.exp < Date.now())
+    return { error: 'Сессия входа устарела — войди через Telegram ещё раз.',
+      code: 'session_expired' };
+  const prof = normalizeProfile(profiles[String(data.tgId)]);
+  if (!prof)
+    return { error: 'Профиль сессии не нашёлся — войди через Telegram ещё раз.',
+      code: 'session_invalid' };
+  prof.updatedAt = Date.now();
+  saveProfiles(prof);
+  return { profile: prof, verified: !!data.verified, viaSession: true };
+}
+/* общий резолвер для auth/create/join/social/...: sessionToken в приоритете,
+   иначе initData (Mini App) / tgLogin (Login Widget) — только для первого
+   входа, иначе профиль, уже привязанный к этому соединению, иначе гость */
+function resolveProfile(msg, ws) {
+  let auth = null;
+  if (msg && msg.sessionToken) auth = profileFromSessionToken(msg.sessionToken);
+  else if (msg && msg.initData) auth = profileFromInitData(msg.initData);
+  else if (msg && msg.tgLogin) auth = profileFromTelegramLogin(msg.tgLogin);
+  else if (ws && ws._prof) auth = { profile: ws._prof, verified: !!ws._profVerified };
+  if (auth && auth.profile && ws) {
+    ws._prof = auth.profile;
+    ws._profVerified = !!auth.verified;
+  }
+  return auth;
 }
 const publicProfile = (prof, verified) => prof ? {
   tgId: prof.tgId, nick: prof.nick, balance: prof.balance, stats: prof.stats,
@@ -268,7 +381,7 @@ function syncProfile(player) {
   if (!prof) return;
   if (prof.balance !== player.balance || prof.nick !== player.nick) {
     prof.balance = player.balance; prof.nick = player.nick; prof.updatedAt = Date.now();
-    saveProfiles();
+    saveProfiles(prof);
   }
 }
 
@@ -276,17 +389,20 @@ function syncProfile(player) {
    Оболочка вокруг игры: правила и математику стола не трогает. Коллекция —
    только косметика, преимущества не даёт. В рейтинге только живые профили
    Telegram, боты туда не попадают. */
+/* достижения считаются по рейтинговым счётчикам: дуэли на подъёмных
+   фишках их не открывают, «При деньгах» — баланс минус долг подъёмных */
 const ACHIEVEMENTS = [
-  { id: 'first_duel', icon: '🃏', title: 'Первая дуэль', text: 'Сыграть первую дуэль', test: st => st.duels >= 1 },
-  { id: 'first_win', icon: '🏆', title: 'Первая победа', text: 'Выиграть первую дуэль', test: st => st.wins >= 1 },
-  { id: 'wins10', icon: '🔥', title: 'Десятка побед', text: 'Выиграть 10 дуэлей', test: st => st.wins >= 10 },
-  { id: 'golden', icon: '✨', title: 'Золотое очко', text: 'Выиграть двумя тузами', test: st => (st.goldenWins || 0) >= 1 },
-  { id: 'allin', icon: '💀', title: 'Весь банк', text: 'Поставить ва-банк и выиграть', test: st => (st.allIns || 0) >= 1 },
-  { id: 'stuk', icon: '👑', title: 'Стук взят', text: 'Выиграть дуэль на «Стуке»', test: st => st.stukWins >= 1 },
-  { id: 'banker10', icon: '🎩', title: 'Свой Банкир', text: 'Сыграть Банкиром 10 дуэлей', test: st => st.bankerDuels >= 10 },
-  { id: 'duels50', icon: '♠', title: 'Свой в хате', text: 'Сыграть 50 дуэлей', test: st => st.duels >= 50 },
+  { id: 'first_duel', icon: '🃏', title: 'Первая дуэль', text: 'Сыграть первую дуэль', test: st => (st.ratedDuels || 0) >= 1 },
+  { id: 'first_win', icon: '🏆', title: 'Первая победа', text: 'Выиграть первую дуэль', test: st => (st.ratedWins || 0) >= 1 },
+  { id: 'wins10', icon: '🔥', title: 'Десятка побед', text: 'Выиграть 10 дуэлей', test: st => (st.ratedWins || 0) >= 10 },
+  { id: 'golden', icon: '✨', title: 'Золотое очко', text: 'Выиграть двумя тузами', test: st => (st.ratedGoldenWins || 0) >= 1 },
+  { id: 'allin', icon: '💀', title: 'Весь банк', text: 'Поставить ва-банк и выиграть', test: st => (st.ratedAllIns || 0) >= 1 },
+  { id: 'stuk', icon: '👑', title: 'Стук взят', text: 'Выиграть дуэль на «Стуке»', test: st => (st.ratedStukWins || 0) >= 1 },
+  { id: 'banker10', icon: '🎩', title: 'Свой Банкир', text: 'Сыграть Банкиром 10 дуэлей', test: st => (st.ratedBankerDuels || 0) >= 10 },
+  { id: 'duels50', icon: '♠', title: 'Свой в хате', text: 'Сыграть 50 дуэлей', test: st => (st.ratedDuels || 0) >= 50 },
   { id: 'friend', icon: '🤝', title: 'Свои люди', text: 'Добавить первого друга', test: st => (st.friends || []).length >= 1 },
-  { id: 'rich', icon: '💰', title: 'При деньгах', text: 'Баланс 5 000 ₽ и выше', test: (st, prof) => prof.balance >= 5000 },
+  { id: 'rich', icon: '💰', title: 'При деньгах', text: 'Баланс 5 000 ₽ и выше (без подъёмных)',
+    test: (st, prof) => prof.balance - (st.rescueDebt || 0) >= 5000 },
 ];
 function refreshAchievements(prof) {
   normalizeProfile(prof);
@@ -301,13 +417,13 @@ function refreshAchievements(prof) {
 const COLLECTION = {
   backs: [
     { id: 'carved', title: 'Резная бордовая', hint: 'стоит сейчас', unlocked: () => true },
-    { id: 'rose', title: 'Роза Ветров', hint: 'тюремная классика · 10 дуэлей', unlocked: st => st.duels >= 10 },
+    { id: 'rose', title: 'Роза Ветров', hint: 'тюремная классика · 10 дуэлей', unlocked: st => (st.ratedDuels || 0) >= 10 },
     { id: 'ivory', title: 'Слоновая кость', hint: 'ранг «Казна» лиги', unlocked: st => (st.leaguePoints || 0) >= 80 },
   ],
   felts: [
     { id: 'green', title: 'Зелёное', hint: 'стоит сейчас', unlocked: () => true },
-    { id: 'burgundy', title: 'Бордовое', hint: '10 побед', unlocked: st => st.wins >= 10 },
-    { id: 'neon', title: 'Голубой неон', hint: '«Стук» взять', unlocked: st => st.stukWins >= 1 },
+    { id: 'burgundy', title: 'Бордовое', hint: '10 побед', unlocked: st => (st.ratedWins || 0) >= 10 },
+    { id: 'neon', title: 'Голубой неон', hint: '«Стук» взять', unlocked: st => (st.ratedStukWins || 0) >= 1 },
   ],
 };
 function collectionState(prof) {
@@ -355,7 +471,8 @@ function leaderboard(period, meId) {
   return { period, rows: rows.slice(0, 50), me: rows.find(r => r.me) || null, total: rows.length };
 }
 function socialData(prof) {
-  normalizeProfile(prof); refreshAchievements(prof);
+  normalizeProfile(prof);
+  if (refreshAchievements(prof).length) saveProfiles(prof);
   const st = prof.stats;
   const friends = (st.friends || []).map(id => profiles[String(id)]).filter(Boolean)
     .map(fp => { normalizeProfile(fp); const on = onlineInfo(fp.tgId);
@@ -373,7 +490,8 @@ function socialData(prof) {
         bankerDuels: st.bankerDuels, bankerWins: st.bankerWins,
         playerDuels: st.playerDuels, playerWins: st.playerWins,
         stukWins: st.stukWins, goldenWins: st.goldenWins || 0,
-        allIns: st.allIns || 0, bestWin: st.bestWin || 0 },
+        allIns: st.allIns || 0, bestWin: st.bestWin || 0,
+        rescueDebt: st.rescueDebt || 0, rescueTotal: st.rescueTotal || 0 },
       leaguePoints: rankPts, leagueRank: leagueRank(rankPts),
       nextRank: nextRank ? { name: nextRank[1], points: nextRank[0] } : null },
     friends,
@@ -402,7 +520,8 @@ function findProfileByQuery(query) {
 }
 /* запись дуэли в профиль: история, неделя, лига, достижения.
    Базовую статистику уже посчитал statDuel — здесь только оболочка. */
-function recordProfileDuel(room, opp, banker, result, bet, tag, oppTotal, bankerTotal, bankBefore) {
+function recordProfileDuel(room, opp, banker, result, bet, tag, oppTotal, bankerTotal, bankBefore, ratedBet) {
+  if (ratedBet === undefined) ratedBet = bet; // рейтинговая часть ставки (без подъёмных)
   const entries = [
     { p: opp, isWin: result === 'opp', role: 'opponent', foe: banker, myTotal: oppTotal, foeTotal: bankerTotal },
     { p: banker, isWin: result === 'banker', role: 'banker', foe: opp, myTotal: bankerTotal, foeTotal: oppTotal },
@@ -412,23 +531,30 @@ function recordProfileDuel(room, opp, banker, result, bet, tag, oppTotal, banker
     const prof = normalizeProfile(e.p.profile), st = prof.stats;
     const wk = weekKeyOf();
     if (!st.weekly || st.weekly.key !== wk) st.weekly = { key: wk, net: 0, duels: 0, wins: 0 };
-    st.weekly.duels += 1; st.weekly.net += e.isWin ? bet : -bet;
-    if (e.isWin) {
+    st.weekly.duels += 1; st.weekly.net += e.isWin ? ratedBet : -ratedBet;
+    if (e.isWin && ratedBet > 0) {
       st.weekly.wins += 1;
-      st.bestWin = Math.max(st.bestWin || 0, bet);
-      st.leaguePoints = (st.leaguePoints || 0) + 10 + Math.floor(bet / minBetOf(room));
-      if (tag === 'golden' && e.role === 'opponent') st.goldenWins = (st.goldenWins || 0) + 1;
-      if (e.role === 'opponent' && bankBefore > 0 && bet >= bankBefore) st.allIns = (st.allIns || 0) + 1;
+      st.bestWin = Math.max(st.bestWin || 0, ratedBet);
+      st.leaguePoints = (st.leaguePoints || 0) + 10 + Math.floor(ratedBet / minBetOf(room));
+      if (tag === 'golden' && e.role === 'opponent') {
+        st.goldenWins = (st.goldenWins || 0) + 1;
+        st.ratedGoldenWins = (st.ratedGoldenWins || 0) + 1;
+      }
+      if (e.role === 'opponent' && bankBefore > 0 && bet >= bankBefore) {
+        st.allIns = (st.allIns || 0) + 1;
+        st.ratedAllIns = (st.ratedAllIns || 0) + 1;
+      }
     }
     st.history.unshift({ at: Date.now(), code: room.code, role: e.role,
       foeNick: e.foe.nick, bankerNick: banker.nick, result: e.isWin ? 'win' : 'loss',
-      bet, net: e.isWin ? bet : -bet, myTotal: e.myTotal, foeTotal: e.foeTotal,
+      bet, net: e.isWin ? bet : -bet, ratedNet: e.isWin ? ratedBet : -ratedBet,
+      myTotal: e.myTotal, foeTotal: e.foeTotal,
       tag: tag || '', stuk: !!room.stuk, round: room.round });
     if (st.history.length > 100) st.history.length = 100;
     refreshAchievements(prof);
     prof.updatedAt = Date.now();
   }
-  saveProfiles();
+  saveProfiles(opp.profile, banker.profile);
 }
 
 const SUITS = ['♠', '♥', '♦', '♣'];
@@ -444,6 +570,72 @@ const stukOf = room => room.settings.exit * 3;
 // потолка ставки нет (решение владельца 20.12.2026): бить можно на любую
 // сумму, сколько лежит в банке, если позволяет свой баланс (кратно минимуму).
 const startBalanceOf = room => room.settings.exit * 4;
+/* ---------- подъёмные из хаты: бесплатные фишки помечены долгом ----------
+   Игрок без гроша получает подъёмный набор и продолжает играть, но эти
+   фишки не накручивают рейтинг, лигу, достижения и «При деньгах»:
+   - ставка подъёмными (полностью или частично) даёт ratedBet меньше bet,
+     рейтинг/лига/достижения считаются только по ratedBet — ни у ставившего,
+     ни у того, кому он слил подъёмные;
+   - выигрыш из банка, где лежат подъёмные, тоже помечается долгом у
+     получившего (taint в банке: bankRescueOwn — выход Банкира подъёмными,
+     bankRescueOther — проигранные подъёмные ставки соперников);
+   - долг гасится отыгрышем: подъёмная часть ставки уходит из долга при
+     любом исходе, нерейтинговый выигрыш Банкира при взятии банка — тоже.
+   Бесконечно сливать и получать можно только ради самой игры: рейтинг,
+   достижения и эффективный баланс (баланс минус долг) от этого не растут. */
+const rescueDebtOf = p => (p && p.profile)
+  ? Math.max(0, normalizeProfile(p.profile).stats.rescueDebt || 0) : 0;
+function addRescueDebt(p, amount) {
+  if (!p || !p.profile || !(amount > 0)) return 0;
+  const st = normalizeProfile(p.profile).stats;
+  st.rescueDebt = Math.max(0, (st.rescueDebt || 0) + amount);
+  p.profile.updatedAt = Date.now();
+  saveProfiles(p.profile);
+  return amount;
+}
+function repayRescueDebt(p, amount) {
+  if (!p || !p.profile || !(amount > 0)) return 0;
+  const st = normalizeProfile(p.profile).stats;
+  const repaid = Math.min(st.rescueDebt || 0, amount);
+  if (repaid > 0) {
+    st.rescueDebt -= repaid;
+    p.profile.updatedAt = Date.now();
+    saveProfiles(p.profile);
+  }
+  return repaid;
+}
+function grantRescue(room, p, announce) {
+  const target = startBalanceOf(room);
+  const grant = Math.max(0, target - p.balance);
+  p.balance = target;
+  if (p.profile && grant > 0) {
+    const st = normalizeProfile(p.profile).stats;
+    st.rescueDebt = (st.rescueDebt || 0) + grant;
+    st.rescueTotal = (st.rescueTotal || 0) + grant;
+    st.rescueCount = (st.rescueCount || 0) + 1;
+    st.lastRescueAt = Date.now();
+    p.profile.updatedAt = Date.now();
+    saveProfiles(p.profile);
+  }
+  if (announce !== false)
+    log(room, `${p.nick} остался без гроша — хата подкинула подъёмный набор ${money(target)} (бесплатные фишки, в рейтинг не идут).`);
+  return grant;
+}
+/* Банкир забирает банк целиком: подъёмные ставки соперников в банке
+   становятся его долгом, а честный выигрыш сверх выхода долг гасит. */
+function bankerTakesBank(room, banker) {
+  const bank = room.bank;
+  if (banker && bank > 0) {
+    const otherTaint = Math.min(room.bankRescueOther || 0, bank);
+    if (otherTaint > 0) addRescueDebt(banker, otherTaint);
+    const honestProfit = Math.max(0, bank - exitOf(room) - otherTaint);
+    if (honestProfit > 0) repayRescueDebt(banker, honestProfit);
+    banker.balance += bank;
+  }
+  room.bank = 0;
+  room.bankRescueOwn = 0;
+  room.bankRescueOther = 0;
+}
 // боты владельца, у каждого свой характер: порог добора и жадность ставки
 const BOT_PROFILES = [
   { nick: 'Орёл', standAt: 17, greed: 1.5, phrases: {
@@ -619,7 +811,7 @@ function newRoom(creatorNick, aiBanker, testDeck, bots, bankerMode, open, settin
     players: [],          // {id, token, nick, role:'banker'|'opponent', balance, connected, ws, hand:[]}
     creatorId: null,
     phase: 'lobby',       // lobby | bet | playerDraw | banker | pause
-    bank: 0, round: 0, stuk: false, stukPending: false,
+    bank: 0, bankRescueOwn: 0, bankRescueOther: 0, round: 0, stuk: false, stukPending: false,
     deck: [], discard: [],
     turnSeat: 0,          // индекс в opponents()
     currentBet: 0,
@@ -694,9 +886,11 @@ const opponentsOf = room => {
 };
 const currentOpponent = room => opponentsOf(room)[room.turnSeat] || null;
 
+const ROOM_LOG_LIMIT = 1000; // роспись длинной партии не обрезается на 200 строках
 function log(room, text, kind) {
   room.log.push({ text, kind: kind || '' });
-  if (room.log.length > 200) room.log.splice(0, room.log.length - 200);
+  if (room.log.length > ROOM_LOG_LIMIT)
+    room.log.splice(0, room.log.length - ROOM_LOG_LIMIT);
   room.lastEvent = text;
 }
 
@@ -712,7 +906,8 @@ function statEntry(room, p) {
   room.stats.players[p.id].nick = p.nick;
   return room.stats.players[p.id];
 }
-function statDuel(room, winner, loser, bet) {
+function statDuel(room, winner, loser, bet, ratedBet) {
+  if (ratedBet === undefined) ratedBet = bet;
   const w = statEntry(room, winner), l = statEntry(room, loser);
   w.won += bet; w.duels += 1; w.wins += 1;
   w.streak = w.streak > 0 ? w.streak + 1 : 1;
@@ -725,22 +920,31 @@ function statDuel(room, winner, loser, bet) {
     else { e.playerDuels += 1; if (isWin) e.playerWins += 1; }
   }
   if (room.stuk && banker && winner.id !== banker.id) w.stukWins += 1;
-  // постоянная статистика профиля Telegram
+  // постоянная статистика профиля Telegram: net — чистый рейтинговый итог,
+  // подъёмная часть ставки в него не попадает ни у победителя, ни у проигравшего
   for (const [p, isWin] of [[winner, true], [loser, false]]) {
     if (!p.profile) continue;
-    const ps = p.profile.stats;
-    ps.duels += 1; ps.net += isWin ? bet : -bet;
+    const ps = normalizeProfile(p.profile).stats;
+    ps.duels += 1; ps.net += isWin ? ratedBet : -ratedBet;
     if (isWin) ps.wins += 1; else ps.losses += 1;
     if (banker && p.id === banker.id) { ps.bankerDuels += 1; if (isWin) ps.bankerWins += 1; }
     else { ps.playerDuels += 1; if (isWin) ps.playerWins += 1; }
-    if (room.stuk && isWin && banker && p.id !== banker.id) ps.stukWins += 1;
+    if (ratedBet > 0) {
+      ps.ratedDuels += 1;
+      if (isWin) ps.ratedWins += 1;
+      if (banker && p.id === banker.id) ps.ratedBankerDuels += 1;
+      if (room.stuk && isWin && banker && p.id !== banker.id) {
+        ps.stukWins += 1; ps.ratedStukWins += 1;
+      }
+    }
     p.profile.updatedAt = Date.now();
   }
-  saveProfiles();
+  saveProfiles(winner.profile, loser.profile);
   // лига стола: очки за результат, дневной кап 100
   const today = new Date().toISOString().slice(0, 10);
   if (w.leagueDay !== today) { w.leagueDay = today; w.leagueDayPoints = 0; }
-  const pts = Math.min(100 - w.leagueDayPoints, 10 + Math.floor(bet / minBetOf(room)));
+  const pts = ratedBet > 0
+    ? Math.min(100 - w.leagueDayPoints, 10 + Math.floor(ratedBet / minBetOf(room))) : 0;
   if (pts > 0) { w.leaguePoints += pts; w.leagueDayPoints += pts; }
   room.stats.biggestBank = Math.max(room.stats.biggestBank, room.bank);
 }
@@ -827,7 +1031,7 @@ function stateFor(room, me) {
     shout: room.shout,
     flexId: room.flexId || null,
     botReact: room.botReact || null,
-    log: room.log.slice(-60),
+    log: room.log.slice(-200),
     you: me ? {
       id: me.id, nick: me.nick, role: me.role, balance: me.balance, waiting: !!me.waiting,
       profile: publicProfile(me.profile, true),
@@ -1033,12 +1237,12 @@ function newCycle(room, first, keepBanker) {
   // keepBanker — Банкир уже назначен (уход прежнего Банкира из-за стола)
   if (!first && !keepBanker) rotateBanker(room);
   const banker = bankerOf(room);
-  if (banker.balance < exitOf(room)) {
-    banker.balance = startBalanceOf(room);
-    log(room, `${banker.nick} остался без гроша — хата подкинула подъёмный набор ${money(startBalanceOf(room))} (бесплатные фишки).`);
-  }
+  if (banker.balance < exitOf(room)) grantRescue(room, banker);
   banker.balance -= exitOf(room);
   room.bank = exitOf(room);
+  // выход подъёмными помечен в банке: выигрыш соперника из него — не рейтинговый
+  room.bankRescueOwn = Math.min(rescueDebtOf(banker), exitOf(room));
+  room.bankRescueOther = 0;
   room.stats.biggestBank = Math.max(room.stats.biggestBank, room.bank);
   room.stuk = false; room.stukPending = false;
   log(room, (first ? 'Игра началась. ' : 'Новый цикл. ') +
@@ -1075,10 +1279,7 @@ function newRound(room) {
   bankerOf(room).hand.push(drawCard(room));
   for (const p of opponentsOf(room)) p.hand.push(drawCard(room));
   for (const p of opponentsOf(room)) {
-    if (p.balance < minBetOf(room)) {
-      p.balance = startBalanceOf(room);
-      log(room, `${p.nick} остался без гроша — хата подкинула подъёмный набор ${money(startBalanceOf(room))} (бесплатные фишки).`);
-    }
+    if (p.balance < minBetOf(room)) grantRescue(room, p);
   }
   room.turnSeat = 0;
   room.currentBet = 0;
@@ -1123,8 +1324,31 @@ function settleDuel(room, opp, result, reason, tag) {
     result, reason, bet, headline,
   };
   const bankBefore = room.bank;
-  statDuel(room, result === 'opp' ? opp : banker, result === 'opp' ? banker : opp, bet);
-  recordProfileDuel(room, opp, banker, result, bet, tag, oppTotal, bankerTotal, bankBefore);
+  // рейтинговая часть ставки: подъёмная часть ставки соперника и подъёмная
+  // часть выигрыша из банка рейтинг не создают ни одной из сторон
+  const rescueStake = Math.min(rescueDebtOf(opp), bet);
+  // доля подъёмных в банке: капитал Банкира в дуэли тоже может быть бесплатным,
+  // поэтому рейтинговая часть симметрична при любом исходе — нельзя выигрывать
+  // рейтинг на подъёмном выходе, а проигрывать «не в рейтинг»
+  const bankTaint = (room.bankRescueOwn || 0) + (room.bankRescueOther || 0);
+  const taintShare = bankBefore > 0 && bankTaint > 0
+    ? Math.min(bet, Math.round(bet * bankTaint / bankBefore)) : 0;
+  let taintPaid = 0;
+  if (result === 'opp') {
+    taintPaid = taintShare;
+    const ownPaid = bankTaint > 0
+      ? Math.min(room.bankRescueOwn || 0, Math.round(taintPaid * (room.bankRescueOwn || 0) / bankTaint)) : 0;
+    room.bankRescueOwn = (room.bankRescueOwn || 0) - ownPaid;
+    room.bankRescueOther = Math.max(0, (room.bankRescueOther || 0) - (taintPaid - ownPaid));
+    if (ownPaid > 0) repayRescueDebt(banker, ownPaid); // подъёмный выход Банкира ушёл сопернику
+  } else if (rescueStake > 0) {
+    room.bankRescueOther = (room.bankRescueOther || 0) + rescueStake; // подъёмные осели в банке
+  }
+  if (rescueStake > 0) repayRescueDebt(opp, rescueStake);
+  if (taintPaid > 0) addRescueDebt(opp, taintPaid);
+  const ratedBet = Math.max(0, bet - Math.max(rescueStake, taintShare));
+  statDuel(room, result === 'opp' ? opp : banker, result === 'opp' ? banker : opp, bet, ratedBet);
+  recordProfileDuel(room, opp, banker, result, bet, tag, oppTotal, bankerTotal, bankBefore, ratedBet);
   const winEntry = statEntry(room, result === 'opp' ? opp : banker);
   const winHand = result === 'opp' ? opp.hand : banker.hand;
   if (isGolden(winHand)) winEntry.bestCombo = 'Золотое очко (два туза)';
@@ -1161,6 +1385,7 @@ function advance(room) {
   room.flexId = null;
   if (room.tournament.timeUp) return finishTournament(room);
   if (room.bank <= 0) {
+    room.bankRescueOwn = 0; room.bankRescueOther = 0;
     room.stats.cycles += 1;
     log(room, 'Банк опустел — цикл закрыт.');
     cycleSummary(room, 'Цикл закрыт.');
@@ -1181,8 +1406,7 @@ function advance(room) {
   if (room.stuk) {
     const banker = bankerOf(room);
     log(room, `Банкир устоял до последней руки и забирает весь банк ${money(room.bank)}. Цикл закрыт.`, 'stuk');
-    banker.balance += room.bank;
-    room.bank = 0;
+    bankerTakesBank(room, banker);
     room.stats.cycles += 1;
     cycleSummary(room, '«Стук» отбит, цикл закрыт.');
     if (room.tournament.timeUp) return finishTournament(room);
@@ -1456,7 +1680,7 @@ function maybeBotAct(room) {
     const c = currentOpponent(room);
     if (!c || !c.bot) return;
     if (room.phase === 'bet') {
-      if (c.balance < minBetOf(room)) c.balance = startBalanceOf(room);
+      if (c.balance < minBetOf(room)) grantRescue(room, c, false);
       const err = placeBet(room, c, botBet(room, c));
       if (err) { log(room, `${c.nick} не смог поставить: ${err}`); }
     } else if (room.phase === 'playerDraw') {
@@ -1504,6 +1728,11 @@ function leavePlayer(room, me) {
   if (wasBanker && room.phase !== 'lobby') {
     clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer); clearTurnTimer(room);
     if (room.currentBet > 0) {
+      const rescuePart = Math.min(rescueDebtOf(currentOpponent(room)), room.currentBet);
+      if (rescuePart > 0) {
+        room.bankRescueOther = (room.bankRescueOther || 0) + rescuePart;
+        repayRescueDebt(currentOpponent(room), rescuePart);
+      }
       room.bank += room.currentBet;
       log(room, `Ставка ${money(room.currentBet)} остаётся в банке.`);
       room.currentBet = 0;
@@ -1518,6 +1747,8 @@ function leavePlayer(room, me) {
     }
     if (!next) return toLobby(room);
     next.role = 'banker'; next.waiting = false;
+    room.bankRescueOther = (room.bankRescueOther || 0) + (room.bankRescueOwn || 0);
+    room.bankRescueOwn = 0;
     if (wasCreator) { const h = humanPlayers(room)[0]; if (h) room.creatorId = h.id; }
     log(room, `Банк ${money(room.bank)} переходит следующему Банкиру — ${next.nick}. «Стук» — на ${money(stukOf(room))}.`, 'stuk');
     if (room.bank <= 0) newCycle(room, false, true); else newRound(room);
@@ -1528,6 +1759,11 @@ function leavePlayer(room, me) {
   if (isCurrent && (room.phase === 'playerDraw' || room.phase === 'banker')) {
     const banker = bankerOf(room);
     if (room.currentBet > 0) {
+      const rescuePart = Math.min(rescueDebtOf(me), room.currentBet);
+      if (rescuePart > 0) {
+        room.bankRescueOther = (room.bankRescueOther || 0) + rescuePart;
+        repayRescueDebt(me, rescuePart);
+      }
       room.bank += room.currentBet;
       log(room, `Ставка ${me.nick} ${money(room.currentBet)} остаётся в банке. Банк: ${money(room.bank)}.`);
       room.currentBet = 0;
@@ -1589,7 +1825,7 @@ function finishTournament(room) {
     if (cur) cur.balance += room.currentBet;
     room.currentBet = 0;
   }
-  if (banker && room.bank > 0) { banker.balance += room.bank; room.bank = 0; }
+  if (banker && room.bank > 0) bankerTakesBank(room, banker);
   for (const p of room.players) p.hand = [];
   revealFair(room);
   room.phase = 'finished';
@@ -1929,16 +2165,24 @@ wss.on('connection', ws => {
         case 'auth': {
           // вход через Telegram: initData (Mini App) или tgLogin (Login Widget
           // в браузере); сервер проверяет подпись и отдаёт профиль на экран входа
-          const auth = resolveProfile(msg);
+          const auth = resolveProfile(msg, ws);
           if (!auth) { ws.send(JSON.stringify({ type: 'profile', profile: null })); break; }
           if (auth.error) return sendError(ws, auth.error, auth.code);
           registerSocket(ws, auth.profile);
           ws.send(JSON.stringify({ type: 'profile',
-            profile: publicProfile(auth.profile, auth.verified) }));
+            profile: publicProfile(auth.profile, auth.verified),
+            sessionToken: issueSessionToken(auth.profile, auth.verified) }));
+          break;
+        }
+        case 'logout': {
+          // выход из Telegram-профиля: отвязываем профиль от соединения
+          unregisterSocket(ws);
+          ws._prof = null; ws._profVerified = false;
+          ws.send(JSON.stringify({ type: 'profile', profile: null }));
           break;
         }
         case 'create': {
-          const auth = resolveProfile(msg);
+          const auth = resolveProfile(msg, ws);
           if (auth && auth.error) return sendError(ws, auth.error, auth.code);
           const testDeck = ALLOW_TEST_DECK && Array.isArray(msg.testDeck) ? msg.testDeck : null;
           const { room: r, player } = newRoom(msg.nick, msg.aiBanker, testDeck, msg.bots, msg.bankerMode, msg.open, msg.settings, auth && auth.profile);
@@ -1950,7 +2194,7 @@ wss.on('connection', ws => {
           break;
         }
         case 'join': {
-          const auth = resolveProfile(msg);
+          const auth = resolveProfile(msg, ws);
           if (auth && auth.error) return sendError(ws, auth.error, auth.code);
           const r = rooms.get(String(msg.code || '').toUpperCase().trim());
           if (!r) return sendError(ws, 'Комната с таким кодом не найдена.');
@@ -1969,8 +2213,10 @@ wss.on('connection', ws => {
           }
           if (r.players.length >= MAX_PLAYERS) return sendError(ws, 'Стол полон (6 участников).');
           const creatorP = r.players.find(x => x.id === r.creatorId);
-          if (auth && auth.profile && creatorP && creatorP.profile)
+          if (auth && auth.profile && creatorP && creatorP.profile) {
             addMutualFriends(auth.profile, creatorP.profile);
+            saveProfiles(auth.profile, creatorP.profile);
+          }
           if (r.phase === 'lobby') {
             const p = addPlayer(r, nick, 'opponent', false, auth && auth.profile);
             log(r, `${p.nick} сел за стол.`);
@@ -2095,7 +2341,7 @@ wss.on('connection', ws => {
         }
 
         case 'social': {
-          const auth = resolveProfile(msg);
+          const auth = resolveProfile(msg, ws);
           if (auth && auth.error) return sendError(ws, auth.error, auth.code);
           if (!auth) { // гость: рейтинг виден, личное — после входа через Telegram
             ws.send(JSON.stringify({ type: 'social', guest: true, me: null, friends: [],
@@ -2113,28 +2359,28 @@ wss.on('connection', ws => {
           break;
         }
         case 'friendAdd': {
-          const auth = resolveProfile(msg);
+          const auth = resolveProfile(msg, ws);
           if (!auth || auth.error) return sendError(ws, 'Сначала войди через Telegram.', auth && auth.code);
           const prof = normalizeProfile(auth.profile);
           const target = msg.tgId ? profiles[String(msg.tgId)] : findProfileByQuery(msg.query);
           if (!target) return sendError(ws, 'Такого игрока не нашлось. Друг должен хоть раз зайти в игру через Telegram.');
           if (String(target.tgId) === String(prof.tgId)) return sendError(ws, 'Себя в друзья не добавить.');
           addMutualFriends(prof, target); // дружба взаимная
-          prof.updatedAt = Date.now(); saveProfiles();
+          prof.updatedAt = Date.now(); saveProfiles(prof, target);
           ws.send(JSON.stringify(socialData(prof)));
           break;
         }
         case 'friendRemove': {
-          const auth = resolveProfile(msg);
+          const auth = resolveProfile(msg, ws);
           if (!auth || auth.error) return sendError(ws, 'Сначала войди через Telegram.', auth && auth.code);
           const prof = normalizeProfile(auth.profile);
           prof.stats.friends = prof.stats.friends.filter(id => id !== String(msg.tgId));
-          saveProfiles();
+          saveProfiles(prof);
           ws.send(JSON.stringify(socialData(prof)));
           break;
         }
         case 'collectionSet': {
-          const auth = resolveProfile(msg);
+          const auth = resolveProfile(msg, ws);
           if (!auth || auth.error) return sendError(ws, 'Оформление сохраняется после входа через Telegram.', auth && auth.code);
           const prof = normalizeProfile(auth.profile);
           const kind = msg.kind === 'felt' ? 'felt' : 'back';
@@ -2144,14 +2390,15 @@ wss.on('connection', ws => {
           if (!item.unlocked(prof.stats, prof))
             return sendError(ws, 'Ещё закрыто: ' + item.hint + '.');
           prof.stats.collection[kind] = item.id;
-          prof.updatedAt = Date.now(); saveProfiles();
+          prof.updatedAt = Date.now(); saveProfiles(prof);
           ws.send(JSON.stringify(socialData(prof)));
           ws.send(JSON.stringify({ type: 'profile',
-            profile: publicProfile(prof, auth.verified) }));
+            profile: publicProfile(prof, auth.verified),
+            sessionToken: issueSessionToken(prof, auth.verified) }));
           break;
         }
         case 'inviteFriend': {
-          const auth = resolveProfile(msg);
+          const auth = resolveProfile(msg, ws);
           if (!auth || auth.error) return sendError(ws, 'Сначала войди через Telegram.', auth && auth.code);
           const code = String(msg.code || (room && room.code) || '').toUpperCase().trim();
           if (!code || !rooms.has(code)) return sendError(ws, 'Сначала сядь за катран — звать некуда.');
@@ -2195,10 +2442,37 @@ wss.on('connection', ws => {
   });
 });
 
+/* Render Free усыпляет/пересобирает инстанс SIGTERM-ом: дебаунс сохранения
+   профилей может не успеть — перед выходом принудительно сбрасываем
+   dirty-профили в базу и файл, и только потом закрываемся. */
+let shuttingDown = false;
+async function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log('Получен ' + signal + ': сохраняю профили перед выходом…');
+  try {
+    await Promise.race([
+      flushProfiles(),
+      new Promise(r => setTimeout(r, 5000)), // не висим вечно, если база молчит
+    ]);
+  } catch (e) {
+    console.error('Не удалось сохранить профили перед выходом:', e.message);
+  }
+  try { wss.close(); } catch (e) {}
+  try { server.close(); } catch (e) {}
+  if (pgPool) { try { await pgPool.end(); } catch (e) {} }
+  process.exit(0);
+}
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
+
 if (require.main === module) {
   server.listen(PORT, () => console.log(`«21 — Очко» сервер слушает порт ${PORT}`));
 }
 module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshDeck,
   profileFromInitData, profileFromTelegramLogin, resolveProfile,
+  issueSessionToken, profileFromSessionToken, SESSION_TTL_MS,
   _profileDb: { ensureProfileTable, loadProfilesFromDb, upsertProfilesToDb,
-    profileFromRow, emptyStats, PROFILE_TABLE_SQL, PROFILE_UPSERT_SQL } };
+    profileFromRow, emptyStats, PROFILE_TABLE_SQL, PROFILE_UPSERT_SQL,
+    markProfilesDirty, saveProfiles, flushProfiles, dirtyProfileIds,
+    getProfiles: () => profiles } };
