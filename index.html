@@ -1209,6 +1209,319 @@
   @keyframes timerUrgent{0%,100%{box-shadow:0 0 4px #ff335555}50%{box-shadow:0 0 14px #ff3355cc}}
   body.lite .turnTimer.urgent{animation:none}
   @media (prefers-reduced-motion:reduce){.turnTimer.urgent{animation:none}}
+
+  /* ============================================================
+     РЕДИЗАЙН «КЛУБНЫЙ КАТРАН» по примеру владельца (20.12.2026):
+     тёмный клуб, люстра, круглый зелёный стол, бордо и золото,
+     фишки стопками. Обычная игра — удобный стол; Банкир — сцена;
+     дуэль/«Стук» — затемнение и напряжение. Не казино, а «Очко».
+     Прежний «Резной катран» сохранён: decks/design-carved-index.html
+     ============================================================ */
+  :root{--club-gold:#d4af37;--club-gold2:#f3d882;--club-wine:#5e1116;
+    --club-wood:#2a1a0e;--club-leather:#17110c;--club-cream:#f3efe6}
+  body{background:
+    radial-gradient(ellipse 76% 42% at 50% -8%,rgba(255,205,120,.20),transparent 62%),
+    radial-gradient(ellipse 90% 70% at 50% 46%,transparent 48%,rgba(0,0,0,.72) 100%),
+    repeating-linear-gradient(90deg,rgba(212,175,55,.045) 0 1px,transparent 1px 92px),
+    repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 1px,transparent 1px 118px),
+    linear-gradient(180deg,#17120d 0%,#0b0908 46%,#050404 100%)}
+  body::before{opacity:.05}
+  #app{max-width:560px}
+  #topbar{padding-bottom:4px}
+  #topInfo{font-weight:700;letter-spacing:.01em}
+  .iconbtn{background:linear-gradient(180deg,#241a10,#120d09);border-color:rgba(212,175,55,.42);
+    box-shadow:inset 0 1px 0 rgba(255,240,200,.14),0 4px 10px rgba(0,0,0,.5)}
+  #statusLine{color:var(--club-gold2);font-size:16px;letter-spacing:.09em;
+    text-shadow:0 2px 12px #000,0 0 22px rgba(212,175,55,.25)}
+  #eventLine{color:#e9dec4;text-shadow:0 1px 6px #000}
+
+  /* --- зал за столом: панели, тёплые пятна света --- */
+  #clubRoom{position:absolute;inset:-4px;z-index:0;pointer-events:none;border-radius:30px;
+    background:
+      radial-gradient(ellipse 42% 30% at 12% 8%,rgba(255,190,100,.16),transparent 70%),
+      radial-gradient(ellipse 42% 30% at 88% 8%,rgba(255,190,100,.14),transparent 70%),
+      radial-gradient(ellipse 70% 46% at 50% -6%,rgba(255,220,150,.18),transparent 66%),
+      repeating-linear-gradient(90deg,rgba(212,175,55,.07) 0 1px,transparent 1px 76px),
+      linear-gradient(180deg,#1b140e,#0d0a08 58%,#070505);
+    box-shadow:inset 0 0 0 1px rgba(212,175,55,.14),inset 0 -34px 54px rgba(0,0,0,.72)}
+  #clubRoom i{position:absolute;top:12px;width:34px;height:52px;border:1px solid rgba(212,175,55,.28);
+    border-radius:17px 17px 5px 5px;background:radial-gradient(ellipse at 50% 42%,rgba(255,220,160,.34),rgba(120,70,20,.10) 62%,transparent 78%)}
+  #clubRoom i:nth-child(1){left:5%}#clubRoom i:nth-child(2){right:5%}
+  #clubRoom i:nth-child(3){left:50%;top:6px;width:54px;height:34px;transform:translateX(-50%);border-radius:50%;
+    background:radial-gradient(ellipse,rgba(255,232,180,.42),rgba(212,175,55,.10) 58%,transparent 76%)}
+
+  /* --- стол: круглый, деревянная кромка, подстаканники, золотая линия --- */
+  #tableWrap{border:13px solid #241407;border-radius:50%/44%;margin:3px 5px 2px;
+    outline:1px solid rgba(212,175,55,.55);outline-offset:-19px;
+    background:
+      radial-gradient(ellipse 68% 52% at 50% 38%,#2b7a52 0%,#1d5c3e 42%,#123d2a 72%,#0a2a1e 100%);
+    box-shadow:
+      inset 0 0 0 2px rgba(0,0,0,.55),inset 0 18px 34px rgba(255,240,200,.10),
+      inset 0 -34px 54px rgba(0,0,0,.72),0 0 0 1px rgba(212,175,55,.30),
+      0 22px 44px rgba(0,0,0,.78),0 0 54px rgba(212,175,55,.13)}
+  #tableWrap::before{border-radius:50%/44%;
+    box-shadow:inset 0 4px 0 rgba(255,226,170,.20),inset 0 -8px 14px rgba(0,0,0,.78),
+      inset 7px 0 12px rgba(0,0,0,.52),inset -7px 0 12px rgba(0,0,0,.52)}
+  #tableWrap::after{inset:9px;border-radius:50%/44%;border:1px solid rgba(212,175,55,.42);
+    box-shadow:inset 0 0 42px rgba(0,0,0,.34)}
+  #feltLayer{border-radius:50%/44%}
+  #railLayer{position:absolute;inset:-13px;z-index:1;pointer-events:none;border-radius:50%/44%;
+    background:
+      radial-gradient(circle at 50% 3.5%,#0a0603 0 9px,rgba(212,175,55,.75) 10px 11px,transparent 12px),
+      radial-gradient(circle at 88% 24%,#0a0603 0 9px,rgba(212,175,55,.65) 10px 11px,transparent 12px),
+      radial-gradient(circle at 88% 76%,#0a0603 0 9px,rgba(212,175,55,.65) 10px 11px,transparent 12px),
+      radial-gradient(circle at 50% 96.5%,#0a0603 0 9px,rgba(212,175,55,.75) 10px 11px,transparent 12px),
+      radial-gradient(circle at 12% 76%,#0a0603 0 9px,rgba(212,175,55,.65) 10px 11px,transparent 12px),
+      radial-gradient(circle at 12% 24%,#0a0603 0 9px,rgba(212,175,55,.65) 10px 11px,transparent 12px),
+      repeating-linear-gradient(93deg,rgba(255,220,160,.045) 0 2px,transparent 2px 9px);
+    box-shadow:inset 0 0 0 13px rgba(58,36,18,.30),inset 0 3px 0 rgba(255,226,170,.18)}
+  /* люстра над центром: тёплое пятно, не перекрывает игру */
+  #chandelier{position:absolute;left:50%;top:-8px;transform:translateX(-50%);z-index:4;
+    width:150px;height:54px;pointer-events:none;opacity:.92}
+  #chandelier::before{content:'';position:absolute;left:50%;top:0;width:2px;height:15px;
+    transform:translateX(-50%);background:linear-gradient(180deg,transparent,#d4af37)}
+  #chandelier::after{content:'';position:absolute;left:50%;top:13px;width:118px;height:25px;
+    transform:translateX(-50%);border-radius:50%;
+    background:radial-gradient(ellipse,rgba(255,240,200,.95) 0%,rgba(243,216,130,.72) 34%,rgba(212,175,55,.24) 58%,transparent 76%);
+    filter:blur(1px)}
+  #chandelier span{position:absolute;left:50%;top:24px;width:190px;height:88px;transform:translateX(-50%);
+    background:radial-gradient(ellipse at 50% 0%,rgba(255,226,160,.24),transparent 68%);
+    clip-path:polygon(38% 0,62% 0,100% 100%,0 100%)}
+  #lampLayer{z-index:1}
+  /* затемнение дуэли/«Стука»: сукно уходит в тень, центр и дуэлянты в свете */
+  #duelShade{position:absolute;inset:0;z-index:1;pointer-events:none;border-radius:50%/44%;opacity:0;
+    transition:opacity .55s ease;
+    background:radial-gradient(ellipse 58% 48% at 50% 50%,transparent 34%,rgba(0,0,0,.58) 78%,rgba(0,0,0,.82) 100%)}
+  body.scene-duel #duelShade{opacity:.42}
+  body.scene-stuk #duelShade{opacity:.86;
+    background:radial-gradient(ellipse 52% 44% at 50% 50%,rgba(94,17,22,.10) 0%,transparent 38%,rgba(0,0,0,.72) 80%,rgba(0,0,0,.90) 100%)}
+  body.scene-result #duelShade{opacity:.62}
+  body.scene-stuk #feltLayer{filter:contrast(1.16) saturate(1.08) brightness(.86)}
+  body.scene-duel .seat:not(.duelSide),body.scene-stuk .seat:not(.duelSide){opacity:.78}
+  body.scene-stuk #statusLine{color:#ffd9a8;text-shadow:0 2px 12px #000,0 0 26px rgba(201,79,90,.65)}
+
+  /* --- места: кожаные кресла-плашки, внимание на картах --- */
+  .seat{background:linear-gradient(180deg,rgba(32,23,15,.92),rgba(13,10,8,.94));
+    border:1px solid rgba(212,175,55,.34);border-radius:18px;
+    box-shadow:0 12px 24px rgba(0,0,0,.68),inset 0 1px 0 rgba(255,240,200,.13),inset 0 -12px 20px rgba(0,0,0,.42)}
+  .seat .plate{background:linear-gradient(180deg,rgba(16,12,9,.96),rgba(8,6,5,.96));
+    border:1px solid rgba(212,175,55,.36)}
+  .seat .avatar{border-color:rgba(212,175,55,.58);
+    background:radial-gradient(circle at 35% 28%,#4b3a24,#1c130b 72%)}
+  .seat .cards{filter:drop-shadow(0 5px 7px rgba(0,0,0,.55))}
+  .seat.active{border-color:var(--club-gold);
+    background:linear-gradient(180deg,rgba(58,42,16,.96),rgba(24,17,9,.96));
+    box-shadow:0 0 0 1px rgba(212,175,55,.45),0 0 30px rgba(212,175,55,.42),0 14px 28px rgba(0,0,0,.72)}
+  .seat.banker{border-color:var(--club-gold);
+    background:linear-gradient(180deg,rgba(72,20,25,.94),rgba(28,10,13,.96));
+    box-shadow:0 0 26px rgba(212,175,55,.38),0 14px 28px rgba(0,0,0,.72)}
+  .seat.me{border-color:rgba(212,175,55,.62);
+    background:linear-gradient(180deg,rgba(38,28,17,.96),rgba(15,11,8,.97));
+    box-shadow:0 16px 32px rgba(0,0,0,.74),inset 0 1px 0 rgba(255,240,200,.16)}
+  .balRow{display:flex;align-items:center;justify-content:center;gap:6px;min-height:18px}
+  .chipStack{position:relative;width:19px;height:15px;flex:none}
+  .chipStack i{position:absolute;left:0;width:19px;height:7px;border-radius:50%;
+    border:1px solid rgba(243,239,230,.72);
+    background:radial-gradient(ellipse at 50% 42%,#f3d882 0 28%,#8f161b 30% 72%,#5e1116 100%);
+    box-shadow:0 1px 2px rgba(0,0,0,.65)}
+  .chipStack i:nth-child(1){bottom:0}.chipStack i:nth-child(2){bottom:3px;left:1px}
+  .chipStack i:nth-child(3){bottom:6px}.chipStack i:nth-child(4){bottom:9px;left:1px}
+  .seat .bal{font-variant-numeric:tabular-nums}
+
+  /* --- банк по центру: фишки стопками + сумма --- */
+  #centerInfo{border-radius:50%/40%;border:1px solid rgba(212,175,55,.58);
+    background:radial-gradient(ellipse at 50% 34%,rgba(46,34,18,.94),rgba(12,9,7,.96) 74%);
+    box-shadow:0 16px 34px rgba(0,0,0,.76),inset 0 1px 0 rgba(255,240,200,.18),inset 0 0 28px rgba(0,0,0,.55)}
+  #bankChips{display:flex;justify-content:center;align-items:flex-end;gap:3px;height:19px;margin-bottom:1px}
+  #bankChips .bc{position:relative;width:23px;height:9px;border-radius:50%;flex:none;
+    border:1.5px dashed rgba(243,239,230,.82);box-shadow:0 3px 5px rgba(0,0,0,.62),0 -3px 0 rgba(0,0,0,.28),0 -6px 0 rgba(255,255,255,.10)}
+  #bankChips .bc.red{background:radial-gradient(ellipse,#e07880,#8f161b 72%)}
+  #bankChips .bc.gold{background:radial-gradient(ellipse,#f3d882,#b68a2e 74%);transform:translateY(-3px)}
+  #bankChips .bc.green{background:radial-gradient(ellipse,#4fae7d,#14532d 74%)}
+  #bankChips .bc.black{background:radial-gradient(ellipse,#4a4a52,#111116 74%);transform:translateY(-1px)}
+  #centerInfo .big{font-size:20px;letter-spacing:.045em;font-variant-numeric:tabular-nums}
+  #centerInfo.stuk{border:2px solid #c94f5a;
+    background:radial-gradient(ellipse at 50% 34%,rgba(94,17,22,.96),rgba(18,5,8,.97) 76%);
+    box-shadow:0 0 38px rgba(201,79,90,.55),0 18px 38px rgba(0,0,0,.82),inset 0 0 30px rgba(0,0,0,.58)}
+  #centerInfo.stuk .big{color:#ffe1a1;letter-spacing:.16em}
+  #centerInfo.result{border-radius:20px;border:2px solid var(--club-gold);
+    background:linear-gradient(180deg,rgba(28,20,13,.98),rgba(10,8,6,.98));
+    box-shadow:0 22px 48px rgba(0,0,0,.86),0 0 38px rgba(212,175,55,.34),inset 0 1px 0 rgba(255,240,200,.20)}
+  #centerInfo.result #bankChips{display:none}
+  #centerInfo.result .big{font-size:18px;line-height:1.28}
+  #centerInfo.result .small{font-size:13.5px;color:#e9dec4}
+
+  /* таймер хода читаем всегда */
+  .turnTimer{height:17px;margin:4px 6px 1px;border:1px solid rgba(212,175,55,.72);
+    background:rgba(5,4,3,.92);box-shadow:0 2px 8px rgba(0,0,0,.62)}
+  .turnTimer span{font-size:11px;line-height:17px;letter-spacing:.04em}
+
+  /* --- нижняя панель: дерево/кожа, реакции компактной сеткой без обрезки --- */
+  #panel{border:1px solid rgba(212,175,55,.48);border-radius:22px;
+    background:
+      repeating-linear-gradient(93deg,rgba(255,220,160,.035) 0 2px,transparent 2px 9px),
+      linear-gradient(180deg,rgba(34,25,16,.97),rgba(14,10,8,.98));
+    box-shadow:0 -14px 34px rgba(0,0,0,.78),inset 0 1px 0 rgba(255,240,200,.16)}
+  #emoteRow{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:5px;
+    overflow:visible;flex-wrap:initial;justify-content:initial;margin-top:8px;padding:0}
+  #emoteRow button{min-width:0;min-height:34px;padding:5px 6px;font-size:13px;line-height:1.15;
+    white-space:normal;border-radius:12px;background:rgba(18,13,9,.94);
+    border:1px solid rgba(212,175,55,.38);color:#f3efe6}
+  #flexBtn{grid-column:span 2}
+  button.act{border-radius:16px}
+  button.act.gold{background:linear-gradient(180deg,#f0d69a,#c9a259 58%,#9a742f)}
+  #standBtn{background:linear-gradient(180deg,#2b2118,#17110c)}
+
+  /* --- сцена определения Банкира --- */
+  #aceOverlay{inset:0;border-radius:50%/44%;z-index:10;padding:34px 18px 20px;gap:9px;
+    background:
+      radial-gradient(ellipse 62% 42% at 50% 12%,rgba(255,226,160,.28),transparent 66%),
+      radial-gradient(ellipse 86% 72% at 50% 48%,rgba(29,92,62,.96),rgba(8,32,22,.98) 72%,rgba(3,12,8,.99));
+    border:2px solid rgba(212,175,55,.58);
+    box-shadow:inset 0 0 70px rgba(0,0,0,.82),inset 0 0 0 8px rgba(36,20,7,.55),0 22px 48px rgba(0,0,0,.82)}
+  #aceOverlay::before{content:'';position:absolute;left:50%;top:8px;width:170px;height:42px;
+    transform:translateX(-50%);pointer-events:none;border-radius:50%;
+    background:radial-gradient(ellipse,rgba(255,240,200,.92),rgba(212,175,55,.30) 48%,transparent 74%)}
+  .aceKicker{position:relative;font-family:'Oswald',sans-serif;color:#cbbd93;font-size:12px;
+    letter-spacing:.34em;text-transform:uppercase;text-align:center}
+  #aceOverlay h2{position:relative;font-size:25px;line-height:1.16;letter-spacing:.07em;
+    text-transform:uppercase;text-shadow:0 3px 16px #000,0 0 28px rgba(212,175,55,.34)}
+  .aceSub{position:relative;max-width:430px;text-align:center;color:#e9dec4;font-size:13.5px;line-height:1.42}
+  #aceDeal{position:relative;gap:12px;align-items:flex-end;margin-top:4px}
+  .aceItem{font-weight:700;color:#f3efe6;text-shadow:0 2px 8px #000}
+  .aceItem .card{width:50px;height:70px;border-radius:8px;margin-bottom:6px}
+  .aceItem.winAce{transform:translateY(-8px) scale(1.16)}
+  .aceItem.winAce .card{outline:3px solid var(--club-gold2)}
+  #aceText{position:relative;font-family:'Oswald',sans-serif;font-size:18px;letter-spacing:.04em;
+    color:#f3d882;text-shadow:0 2px 12px #000;min-height:24px}
+  #aceOverlay.hasWinner #aceText{font-size:21px;color:#ffe9b0}
+  #aceOverlay.hasWinner{background:
+      radial-gradient(ellipse 62% 42% at 50% 12%,rgba(255,226,160,.36),transparent 66%),
+      radial-gradient(ellipse 86% 72% at 50% 48%,rgba(94,17,22,.72),rgba(8,32,22,.98) 68%,rgba(3,12,8,.99))}
+
+  /* --- остальные экраны в той же клубной стилистике --- */
+  .screen{scrollbar-width:thin}
+  .hero,.mode,.tableCard,.socCard,.friendRow,.histRow,.leadRow,.ach,.collItem{
+    background:linear-gradient(180deg,rgba(34,25,16,.92),rgba(14,10,8,.95));
+    border-color:rgba(212,175,55,.36)}
+  .hero{border-radius:28px;box-shadow:inset 0 1px 0 rgba(255,240,200,.13),0 18px 38px rgba(0,0,0,.66)}
+  #mainNav{background:linear-gradient(180deg,rgba(20,14,9,.72),rgba(8,6,5,.97));
+    border-top-color:rgba(212,175,55,.38)}
+  #drawer{background:linear-gradient(180deg,rgba(28,20,13,.98),rgba(10,8,6,.98))}
+
+  /* портрет: стол круглее, места и панель не спорят */
+  @media (orientation:portrait){
+    #tableWrap{border-radius:47%/43%;border-width:11px;margin:3px 1px 2px}
+    #tableWrap::before,#tableWrap::after,#feltLayer,#duelShade{border-radius:47%/43%}
+    #railLayer{inset:-11px;border-radius:47%/43%}
+    #aceOverlay{border-radius:47%/43%;padding:30px 12px 16px}
+    #aceOverlay h2{font-size:21px}.aceSub{font-size:12.5px}
+    .aceItem .card{width:42px;height:59px}
+    #chandelier{width:118px;opacity:.82}
+    #centerInfo{width:min(46%,205px)}
+    #centerInfo .big{font-size:17px}
+    #emoteRow{grid-template-columns:repeat(4,minmax(0,1fr))}
+    #emoteRow button{font-size:12.5px;min-height:33px;padding:4px 4px}
+    #flexBtn{grid-column:span 2}
+  }
+  /* альбомный: широкий круглый стол, панель справа, реакции сеткой */
+  @media (orientation:landscape) and (max-height:540px){
+    #app{max-width:none}
+    #tableWrap{border-radius:50%/46%;border-width:11px;margin:2px 4px}
+    #tableWrap::before,#tableWrap::after,#feltLayer,#duelShade,#aceOverlay{border-radius:50%/46%}
+    #railLayer{inset:-11px;border-radius:50%/46%}
+    #aceOverlay{padding:24px 18px 14px}
+    #aceOverlay h2{font-size:22px}.aceSub{display:none}
+    .aceItem .card{width:44px;height:62px}
+    #chandelier{top:-12px;transform:translateX(-50%) scale(.82)}
+    #centerInfo{width:min(38%,225px)}
+    #centerInfo .big{font-size:17px}
+    #panel{padding:9px 10px}
+    #emoteRow{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:7px}
+    #emoteRow button{font-size:11.5px;min-height:31px;padding:4px 3px}
+    #flexBtn{grid-column:span 3}
+  }
+  /* коллекция сукна по-прежнему работает поверх клубной темы */
+  body[data-felt="burgundy"] #tableWrap{background:radial-gradient(ellipse 68% 52% at 50% 38%,#7a2430 0%,#4a141d 48%,#1c060a 100%)}
+  body[data-felt="neon"] #tableWrap{background:radial-gradient(ellipse 68% 52% at 50% 38%,#14507c 0%,#0d3350 52%,#04101f 100%)}
+
+  /* lite: тот же клуб, легче для Telegram */
+  body.lite #chandelier span,body.lite #lampLayer::before,body.lite #dustCanvas{display:none}
+  body.lite #chandelier{opacity:.62}
+  body.lite #tableWrap{animation:none;box-shadow:inset 0 0 30px rgba(0,0,0,.78),0 12px 28px rgba(0,0,0,.72)}
+  body.lite .seat,body.lite #centerInfo,body.lite #panel{backdrop-filter:none;-webkit-backdrop-filter:none;
+    box-shadow:0 5px 14px rgba(0,0,0,.62)}
+  body.lite .seat.active{animation:none;box-shadow:0 0 16px rgba(212,175,55,.42),0 6px 16px rgba(0,0,0,.66)}
+  body.lite #duelShade{transition:none}
+  /* power: тёплое свечение люстры и золота в браузере */
+  body.power #tableWrap{animation:clubGlow 3.8s ease-in-out infinite}
+  @keyframes clubGlow{0%,100%{box-shadow:inset 0 0 0 2px rgba(0,0,0,.55),inset 0 18px 34px rgba(255,240,200,.10),inset 0 -34px 54px rgba(0,0,0,.72),0 22px 44px rgba(0,0,0,.78),0 0 42px rgba(212,175,55,.16)}
+    50%{box-shadow:inset 0 0 0 2px rgba(0,0,0,.55),inset 0 18px 38px rgba(255,240,200,.16),inset 0 -34px 54px rgba(0,0,0,.72),0 22px 44px rgba(0,0,0,.78),0 0 72px rgba(212,175,55,.30)}}
+  body.power .seat{backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+  body.power #centerInfo{box-shadow:0 16px 34px rgba(0,0,0,.76),0 0 34px rgba(212,175,55,.24),inset 0 1px 0 rgba(255,240,200,.18)}
+  @media (prefers-reduced-motion:reduce){
+    body.power #tableWrap,.seat.active,#centerInfo.near,#centerInfo.stuk{animation:none!important}
+    #duelShade{transition:none}
+  }
+
+  /* клубный редизайн: правки по скриншотам */
+  #clubRoom i{opacity:.55}
+  #centerInfo{top:49%;padding-top:7px;padding-bottom:8px}
+  #bankChips{height:15px}
+  #bankHint{font-size:9.5px;line-height:1.28}
+  #aceOverlay{background-color:#071a12}
+  #aceDeal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:min(100%,460px);gap:10px 14px}
+  .aceItem{min-width:0}
+  .aceItem:not(.winAce){transform:none!important}
+  .aceItem>div{max-width:92px;margin:0 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  @media (orientation:portrait){
+    #statusLine{font-size:13.5px;letter-spacing:.045em}
+    #centerInfo{width:min(44%,196px);padding:7px 13px 8px}
+    #centerInfo.result{width:min(74%,310px)}
+    #aceDeal{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 6px}
+    .aceItem>div{max-width:86px;font-size:11.5px}
+  }
+  @media (orientation:landscape) and (max-height:540px){
+    #aceOverlay{padding:18px 16px 10px;gap:5px}
+    #aceOverlay h2{font-size:19px}
+    .aceKicker{font-size:10px}
+    #aceDeal{grid-template-columns:repeat(6,minmax(0,1fr));width:min(100%,560px);gap:8px}
+    .aceItem .card{width:40px;height:56px}
+    .aceItem>div{max-width:76px;font-size:11px}
+    #aceText{font-size:17px;min-height:20px}
+  }
+  @media (orientation:landscape) and (min-width:900px) and (min-height:541px){
+    #app{max-width:1180px;padding:12px 16px}
+    #game{display:grid!important;grid-template-columns:minmax(0,1fr) 360px;
+      grid-template-rows:auto auto minmax(0,1fr) auto;column-gap:14px;height:100%}
+    #topbar{grid-column:1/3}
+    #statusLine{grid-column:1;text-align:left;padding-left:8px}
+    #tableWrap{grid-column:1;min-height:0}
+    #eventLine{grid-column:1;min-height:26px}
+    #panel{grid-column:2;grid-row:2/5;display:flex;flex-direction:column;justify-content:center;gap:5px}
+    #emoteRow{grid-template-columns:repeat(3,minmax(0,1fr))}
+    #flexBtn{grid-column:span 3}
+    #centerInfo{width:min(34%,250px)}
+    #aceDeal{grid-template-columns:repeat(6,minmax(0,1fr));width:min(100%,620px)}
+  }
+
+  body.scene-ace #seats,body.scene-ace #centerInfo{visibility:hidden}
+  #aceOverlay.hasWinner{background:
+      radial-gradient(ellipse 62% 42% at 50% 12%,rgba(255,226,160,.36),transparent 66%),
+      radial-gradient(ellipse 86% 72% at 50% 48%,#3d1116 0%,#082016 68%,#030c08 100%)}
+  @media (orientation:landscape) and (max-height:540px){
+    #centerInfo{width:min(36%,190px);padding:6px 12px 7px}
+    #bankChips{height:12px}#bankHint{display:none}
+    #centerInfo .big{font-size:15.5px}#centerInfo .small{font-size:10px}
+  }
+
+  .aceItem.winAce{transform:translateY(-2px) scale(1.14)}
+  @media (orientation:portrait){#aceDeal{row-gap:20px}}
+  @media (orientation:landscape) and (max-height:540px){
+    #centerInfo{top:46%;width:min(34%,178px);padding:5px 11px 6px}
+    #bankChips{height:10px}
+  }
+
 </style>
 </head>
 <body>
@@ -1308,12 +1621,17 @@
     </div>
     <div id="statusLine"></div>
     <div id="tableWrap">
+      <div id="clubRoom" aria-hidden="true"><i></i><i></i><i></i></div>
       <div id="feltLayer" aria-hidden="true"></div>
+      <div id="railLayer" aria-hidden="true"></div>
+      <div id="chandelier" aria-hidden="true"><span></span></div>
+      <div id="duelShade" aria-hidden="true"></div>
       <div id="lampLayer" aria-hidden="true"><canvas id="dustCanvas"></canvas></div>
       <div id="table"></div>
       <div id="seats"></div>
       <div id="sparkLayer" aria-hidden="true"></div>
       <div id="centerInfo">
+        <div id="bankChips" aria-hidden="true"><i class="bc red"></i><i class="bc gold"></i><i class="bc green"></i><i class="bc black"></i></div>
         <div><div class="big" id="centerBig">21</div><div class="small" id="centerSmall"></div></div>
         <div id="bankHint"></div>
         <div id="bankBarWrap">
@@ -1335,7 +1653,9 @@
         <div class="sub" id="finishHint" style="font-size:13px;opacity:.85"></div>
       </div>
       <div id="aceOverlay" class="hidden">
+        <div class="aceKicker">Катран замер</div>
         <h2>Сдача на Банкира — туз буби</h2>
+        <div class="aceSub">Карты в открытую по кругу. Кому выпадет Т♦ — тот держит банк.</div>
         <div id="aceDeal"></div>
         <div id="aceText" style="text-align:center"></div>
       </div>
@@ -2701,6 +3021,13 @@ function render(prev) {
   // «Весь банк»: свет над столом контрастнее, пока ставка на сукне
   document.body.classList.toggle('allin',
     s.currentBet > 0 && s.bank > 0 && s.currentBet >= s.bank);
+  // клубная сцена: обычная игра / Банкир / дуэль / «Стук» / результат
+  const sceneDuel = ['bet','playerDraw','banker'].includes(s.phase);
+  document.body.classList.toggle('scene-ace', s.phase === 'ace');
+  document.body.classList.toggle('scene-stuk', !!s.stuk && s.phase !== 'ace');
+  document.body.classList.toggle('scene-duel', sceneDuel);
+  document.body.classList.toggle('scene-result', s.phase === 'result' && !!s.lastShowdown);
+  document.body.dataset.phase = s.phase || '';
 
   const exitSum = s.bankerExit || 500, stukSum = s.stukBank || 1500;
   const tournLeft = s.tournament && s.tournament.endsAt && !s.tournament.finished
@@ -2795,6 +3122,7 @@ function render(prev) {
   // церемония туза буби
   const aceOn = s.phase === 'ace' || (s.aceDeal && s.aceDeal.length && s.aceWinner);
   $('aceOverlay').classList.toggle('hidden', !aceOn);
+  $('aceOverlay').classList.toggle('hasWinner', !!(aceOn && s.aceWinner));
   if (aceOn) {
     $('aceDeal').innerHTML = '';
     const deal = s.aceDeal || [];
@@ -2862,7 +3190,9 @@ function render(prev) {
       ((p.role === 'opponent' && s.lastShowdown.oppNick === p.nick) ||
        (p.role === 'banker' && s.lastShowdown.bankerNick === p.nick));
     seat.className = 'seat' + (isMe ? ' me' : '') + (p.role === 'banker' ? ' banker' : '') +
-      ((p.isTurn || p.isBankerTurn) ? ' active' : '') + (isWinner ? ' winner' : '') + (isLoser ? ' loser' : '') +
+      ((p.isTurn || p.isBankerTurn) ? ' active' : '') +
+      ((p.role === 'banker' || p.id === s.currentId) ? ' duelSide' : '') +
+      (isWinner ? ' winner' : '') + (isLoser ? ' loser' : '') +
       (s.flexId && s.flexId === p.id ? ' flex' : '');
     const showdownHand = s.phase === 'result' && s.lastShowdown && (
       (p.role === 'banker' && s.lastShowdown.bankerNick === p.nick) ||
@@ -2894,7 +3224,10 @@ function render(prev) {
       esc(p.nick) + (p.id === myId ? ' (ты)' : '') + '</span>' +
       (orderText ? '<span class="order">' + orderText + '</span>' : '') + '</span></span>';
     seat.appendChild(cards);
-    seat.innerHTML += '<div class="bal">' + p.balance.toLocaleString('ru-RU') + ' ₽</div>';
+    const chipN = p.balance >= 2500 ? 4 : p.balance >= 1500 ? 3 : p.balance >= 700 ? 2 : p.balance > 0 ? 1 : 0;
+    seat.innerHTML += '<div class="balRow"><span class="chipStack" aria-hidden="true">' +
+      '<i></i>'.repeat(chipN) + '</span><span class="bal">' +
+      p.balance.toLocaleString('ru-RU') + ' ₽</span></div>';
     if (s.turnActorId && p.id === s.turnActorId && s.turnDeadline) {
       const tt = document.createElement('div');
       tt.className = 'turnTimer'; tt.dataset.deadline = s.turnDeadline;
