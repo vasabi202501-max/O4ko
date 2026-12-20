@@ -46,6 +46,11 @@ const PROFILE_UPSERT_SQL = `INSERT INTO profiles (tg_id, nick, username, balance
 const emptyStats = () => ({ duels: 0, wins: 0, losses: 0, net: 0, bankerDuels: 0,
   bankerWins: 0, playerDuels: 0, playerWins: 0, stukWins: 0,
   goldenWins: 0, allIns: 0, bestWin: 0, leaguePoints: 0,
+  // ранг теперь только за «Стуки» (leagueStukV2): очки пропорциональны
+  // честному банку, который соперник раздербанил или Банкир довёз/удержал.
+  // leagueLegacyPoints — прежние очки за обычные победы, сохранены при
+  // пересчёте, но в новый ранг не входят.
+  leagueLegacyPoints: 0, leagueStukV2: 1, stukHolds: 0, ratedStukHolds: 0,
   // подъёмные из хаты: долг бесплатных фишек. Рейтинг (net), лига, достижения
   // и «При деньгах» считаются без них — слить подъёмные другу и накрутить
   // рейтинг/баланс нельзя, бесплатные фишки помечены долгом до отыгрыша.
@@ -60,6 +65,7 @@ const emptyStats = () => ({ duels: 0, wins: 0, losses: 0, net: 0, bankerDuels: 0
 function normalizeProfile(prof) {
   if (!prof) return prof;
   const hadRated = !!(prof.stats && 'ratedDuels' in prof.stats);
+  const hadStukLeague = !!(prof.stats && prof.stats.leagueStukV2);
   prof.stats = Object.assign(emptyStats(), prof.stats || {});
   if (!hadRated) { // старые профили: уже заработанное не отбираем задним числом
     const st0 = prof.stats;
@@ -72,6 +78,29 @@ function normalizeProfile(prof) {
     'ratedGoldenWins', 'ratedAllIns'])
     prof.stats[k] = Math.max(0, Number(prof.stats[k]) || 0);
   const st = prof.stats;
+  if (!hadStukLeague) {
+    // Переход на ранг за «Стуки»: прежние очки за обычные победы не
+    // обнуляем молча — сохраняем в leagueLegacyPoints, а новый счёт
+    // пересчитываем из истории: победы соперником на «Стуке» по честной
+    // (rated) части выигрыша, 1 очко за 50 ₽ (минимум при выходе 500 ₽;
+    // выход стола в истории не хранится). Отбитые Банкиром «Стуки» в
+    // истории дуэлей не записаны — их задним числом не восстановить.
+    st.leagueLegacyPoints = Math.max(0, Number(st.leaguePoints) || 0);
+    let pts = 0;
+    for (const h of (Array.isArray(st.history) ? st.history : [])) {
+      if (h && h.stuk && h.role === 'opponent' && h.result === 'win') {
+        const rated = Math.max(0, Number(h.ratedNet !== undefined ? h.ratedNet
+          : (h.net !== undefined ? h.net : h.bet)) || 0);
+        pts += Math.round(rated / 50);
+      }
+    }
+    st.leaguePoints = pts;
+    st.leagueStukV2 = 1;
+  }
+  st.leaguePoints = Math.max(0, Number(st.leaguePoints) || 0);
+  st.leagueLegacyPoints = Math.max(0, Number(st.leagueLegacyPoints) || 0);
+  st.stukHolds = Math.max(0, Number(st.stukHolds) || 0);
+  st.ratedStukHolds = Math.max(0, Number(st.ratedStukHolds) || 0);
   if (!Array.isArray(st.friends)) st.friends = [];
   if (!Array.isArray(st.history)) st.history = [];
   if (!st.achievements || typeof st.achievements !== 'object') st.achievements = {};
@@ -91,7 +120,9 @@ const weekKeyOf = (d = new Date()) => {
 function profileFromRow(row) {
   return normalizeProfile({
     tgId: String(row.tg_id), nick: row.nick || 'Игрок', username: row.username || '',
-    balance: Number(row.balance), stats: Object.assign(emptyStats(), row.stats || {}),
+    // stats не сливаем с emptyStats до normalizeProfile: иначе дефолтный
+    // leagueStukV2=1 замаскирует старый профиль и пересчёт ранга не сработает
+    balance: Number(row.balance), stats: row.stats || {},
     createdAt: Number(row.created_at) || Date.now(), updatedAt: Number(row.updated_at) || Date.now(),
   });
 }
@@ -418,7 +449,9 @@ const COLLECTION = {
   backs: [
     { id: 'carved', title: 'Резная бордовая', hint: 'стоит сейчас', unlocked: () => true },
     { id: 'rose', title: 'Роза Ветров', hint: 'тюремная классика · 10 дуэлей', unlocked: st => (st.ratedDuels || 0) >= 10 },
-    { id: 'ivory', title: 'Слоновая кость', hint: 'ранг «Казна» лиги', unlocked: st => (st.leaguePoints || 0) >= 80 },
+    { id: 'ivory', title: 'Слоновая кость', hint: 'ранг «Казна» за «Стуки» · 60 очк.',
+      // кто успел открыть рубашку по старым очкам — не отбираем
+      unlocked: st => (st.leaguePoints || 0) >= 60 || (st.leagueLegacyPoints || 0) >= 80 },
   ],
   felts: [
     { id: 'green', title: 'Зелёное', hint: 'стоит сейчас', unlocked: () => true },
@@ -489,7 +522,8 @@ function socialData(prof) {
       stats: { duels: st.duels, wins: st.wins, losses: st.losses, net: st.net,
         bankerDuels: st.bankerDuels, bankerWins: st.bankerWins,
         playerDuels: st.playerDuels, playerWins: st.playerWins,
-        stukWins: st.stukWins, goldenWins: st.goldenWins || 0,
+        stukWins: st.stukWins, stukHolds: st.stukHolds || 0,
+        goldenWins: st.goldenWins || 0,
         allIns: st.allIns || 0, bestWin: st.bestWin || 0,
         rescueDebt: st.rescueDebt || 0, rescueTotal: st.rescueTotal || 0 },
       leaguePoints: rankPts, leagueRank: leagueRank(rankPts),
@@ -518,7 +552,8 @@ function findProfileByQuery(query) {
     all.find(p => (p.username || '').toLowerCase() === q) ||
     all.find(p => (p.nick || '').toLowerCase() === q) || null;
 }
-/* запись дуэли в профиль: история, неделя, лига, достижения.
+/* запись дуэли в профиль: история, неделя, достижения. Очки ранга здесь
+   не начисляются: ранг растёт только от «Стуков» (awardStukRankPoints).
    Базовую статистику уже посчитал statDuel — здесь только оболочка. */
 function recordProfileDuel(room, opp, banker, result, bet, tag, oppTotal, bankerTotal, bankBefore, ratedBet) {
   if (ratedBet === undefined) ratedBet = bet; // рейтинговая часть ставки (без подъёмных)
@@ -535,7 +570,6 @@ function recordProfileDuel(room, opp, banker, result, bet, tag, oppTotal, banker
     if (e.isWin && ratedBet > 0) {
       st.weekly.wins += 1;
       st.bestWin = Math.max(st.bestWin || 0, ratedBet);
-      st.leaguePoints = (st.leaguePoints || 0) + 10 + Math.floor(ratedBet / minBetOf(room));
       if (tag === 'golden' && e.role === 'opponent') {
         st.goldenWins = (st.goldenWins || 0) + 1;
         st.ratedGoldenWins = (st.ratedGoldenWins || 0) + 1;
@@ -765,7 +799,18 @@ function revealFair(room) {
   room.fairRevealed = { round: room.fair.round, hash: room.fair.hash, seed: room.fair.seed, deck: room.fair.deck };
   room.fair = null;
 }
-const LEAGUE_RANKS = [[0,'Бандероль'],[30,'Шиши'],[80,'Казна'],[150,'Васьки'],[250,'Девки'],[400,'Очко']];
+/* Ранг — только за «Стуки», очки пропорциональны размеру честного банка:
+   1 очко за каждый минимум ставки (при выходе 500 ₽ минимум 50 ₽, полный
+   банк «Стука» 1 500 ₽ = 30 очк.; при выходе 200/1 000 ₽ банк «Стука»
+   600/3 000 ₽ даёт те же 30 очк. — столы не фармятся размером выхода).
+   Соперник получает очки за честную часть банка, которую раздербанил
+   победой на «Стуке»; Банкир — за честный банк, который довёз/удержал
+   до последней руки и забрал. Обычные победы очков ранга не дают,
+   подъёмные фишки — тоже (rated-часть).
+   Пороги: «Шиши» — 20 (две трети полного банка «Стука»), «Казна» — 60
+   (два полных банка), «Очко» — 300 (десять полных банков лично взятых/
+   довезённых) — лестница на недели регулярной игры. */
+const LEAGUE_RANKS = [[0,'Бандероль'],[20,'Шиши'],[60,'Казна'],[120,'Васьки'],[200,'Девки'],[300,'Очко']];
 const leagueRank = pts => LEAGUE_RANKS.filter(([min]) => pts >= min).pop()[1];
 const total = hand => hand.reduce((a, c) => a + c.v, 0);
 const cardStr = c => c.r + c.s;
@@ -899,7 +944,7 @@ function statEntry(room, p) {
   if (!room.stats.players[p.id]) {
     room.stats.players[p.id] = { id: p.id, nick: p.nick, bot: !!p.bot, ai: !!p.ai,
       won: 0, lost: 0, duels: 0, wins: 0, losses: 0, streak: 0, bestStreak: 0,
-      leaguePoints: 0, leagueDay: '', leagueDayPoints: 0,
+      leaguePoints: 0, stukHolds: 0,
       bankerDuels: 0, bankerWins: 0, playerDuels: 0, playerWins: 0,
       stukWins: 0, allIns: 0, bestCombo: '' };
   }
@@ -940,12 +985,7 @@ function statDuel(room, winner, loser, bet, ratedBet) {
     p.profile.updatedAt = Date.now();
   }
   saveProfiles(winner.profile, loser.profile);
-  // лига стола: очки за результат, дневной кап 100
-  const today = new Date().toISOString().slice(0, 10);
-  if (w.leagueDay !== today) { w.leagueDay = today; w.leagueDayPoints = 0; }
-  const pts = ratedBet > 0
-    ? Math.min(100 - w.leagueDayPoints, 10 + Math.floor(ratedBet / minBetOf(room))) : 0;
-  if (pts > 0) { w.leaguePoints += pts; w.leagueDayPoints += pts; }
+  // очков ранга за обычную победу нет: ранг — только за «Стуки»
   room.stats.biggestBank = Math.max(room.stats.biggestBank, room.bank);
 }
 function statsState(room) {
@@ -1261,8 +1301,13 @@ function newRound(room) {
   }
   revealFair(room); // прошлый круг раскрываем: seed и порядок колоды — в проверку
   room.round += 1;
-  if (room.testDeck && room.round === 1) {
-    room.deck = room.testDeck.map(r => { const f = RANKS.find(x => x[0] === r); return { r, s: '♠', v: f[1] }; });
+  // тестовая колода: плоский массив — только первый круг; массив массивов —
+  // колода на каждый круг (нужно детерминированно дойти до «Стука»)
+  const testDeckRound = room.testDeck
+    ? (Array.isArray(room.testDeck[0]) ? room.testDeck[room.round - 1]
+      : (room.round === 1 ? room.testDeck : null)) : null;
+  if (testDeckRound) {
+    room.deck = testDeckRound.map(r => { const f = RANKS.find(x => x[0] === r); return { r, s: '♠', v: f[1] }; });
     const seed = 'test-seed-' + room.round;
     room.fair = { round: room.round, seed, deck: deckCode(room.deck), hash: fairHash(seed, room.deck) };
   } else {
@@ -1287,6 +1332,36 @@ function newRound(room) {
   const cur = currentOpponent(room);
   log(room, (room.stuk ? '«Стук»! Решающий круг за весь банк. ' : `Новый круг — ${room.round}. `) +
     `Банк: ${money(room.bank)}. Ход: ${cur.nick} (1-я рука) — смотрит свою карту и ставит.`);
+}
+
+/* Очки ранга за «Стук»: пропорциональны честному размеру банка.
+   kind 'opp' — соперник раздербанил часть банка победой на «Стуке»
+   (ratedAmount — честная часть выигрыша); kind 'banker' — Банкир устоял
+   до последней руки и забрал банк (ratedAmount — честная часть банка
+   без подъёмных). 1 очко за каждый минимум ставки стола. */
+function awardStukRankPoints(room, player, ratedAmount, kind) {
+  if (!player || !(ratedAmount > 0)) return 0;
+  const pts = Math.round(ratedAmount / minBetOf(room));
+  if (!(pts > 0)) return 0;
+  const e = statEntry(room, player);
+  e.leaguePoints = (e.leaguePoints || 0) + pts;
+  if (kind === 'banker') e.stukHolds = (e.stukHolds || 0) + 1;
+  if (player.profile) {
+    const st = normalizeProfile(player.profile).stats;
+    st.leaguePoints = (st.leaguePoints || 0) + pts;
+    if (kind === 'banker') {
+      st.stukHolds = (st.stukHolds || 0) + 1;
+      st.ratedStukHolds = (st.ratedStukHolds || 0) + 1;
+    }
+    refreshAchievements(player.profile);
+    player.profile.updatedAt = Date.now();
+    saveProfiles(player.profile);
+  }
+  log(room, kind === 'banker'
+    ? `🏆 Банкир ${player.nick} довёз банк «Стука» ${money(ratedAmount)} — +${pts} очк. ранга (ранг: ${leagueRank(player.profile ? player.profile.stats.leaguePoints : e.leaguePoints)}).`
+    : `🏆 ${player.nick} раздербанил на «Стуке» ${money(ratedAmount)} из банка — +${pts} очк. ранга (ранг: ${leagueRank(player.profile ? player.profile.stats.leaguePoints : e.leaguePoints)}).`,
+    'stuk');
+  return pts;
 }
 
 function settleDuel(room, opp, result, reason, tag) {
@@ -1349,6 +1424,10 @@ function settleDuel(room, opp, result, reason, tag) {
   const ratedBet = Math.max(0, bet - Math.max(rescueStake, taintShare));
   statDuel(room, result === 'opp' ? opp : banker, result === 'opp' ? banker : opp, bet, ratedBet);
   recordProfileDuel(room, opp, banker, result, bet, tag, oppTotal, bankerTotal, bankBefore, ratedBet);
+  // ранг за «Стук»: соперник раздербанил честную часть банка — очки
+  // пропорционально размеру взятого; Банкир получит свои, только если
+  // устоит до последней руки и заберёт оставшийся банк (см. advance).
+  if (room.stuk && result === 'opp') awardStukRankPoints(room, opp, ratedBet, 'opp');
   const winEntry = statEntry(room, result === 'opp' ? opp : banker);
   const winHand = result === 'opp' ? opp.hand : banker.hand;
   if (isGolden(winHand)) winEntry.bestCombo = 'Золотое очко (два туза)';
@@ -1406,6 +1485,11 @@ function advance(room) {
   if (room.stuk) {
     const banker = bankerOf(room);
     log(room, `Банкир устоял до последней руки и забирает весь банк ${money(room.bank)}. Цикл закрыт.`, 'stuk');
+    // ранг за «Стук»: очки Банкиру пропорционально размеру банка, который
+    // он довёз/удержал, без подъёмной части банка
+    const ratedBank = Math.max(0, room.bank -
+      (room.bankRescueOwn || 0) - (room.bankRescueOther || 0));
+    awardStukRankPoints(room, banker, ratedBank, 'banker');
     bankerTakesBank(room, banker);
     room.stats.cycles += 1;
     cycleSummary(room, '«Стук» отбит, цикл закрыт.');

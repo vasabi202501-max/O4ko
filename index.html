@@ -1749,7 +1749,7 @@
     <button id="fairBtn">🔍 Проверить колоду</button>
   </div>
   <div id="fairBox"></div>
-  <h3 id="drawerStats">Статистика вечера · лига стола</h3>
+  <h3 id="drawerStats">Статистика вечера · ранг за «Стуки»</h3>
   <div id="statsBox"></div>
   <h3 id="drawerHistory">Роспись ходов</h3>
   <div id="drawerCode" style="margin:-4px 0 9px;opacity:.85;font-size:14px"></div>
@@ -1904,13 +1904,16 @@ function renderProfile() {
   const q = questState(counters);
   const nick = (state && state.you && state.you.nick) || localStorage.getItem('ochko-nick') ||
     (tgProfile && tgProfile.nick) || 'Игрок';
-  const rank = counters ? counters.leagueRank + ' · ' + counters.leaguePoints + ' очк. лиги' : 'Бандероль';
   const prof = (state && state.you && state.you.profile) || tgProfile;
+  const rank = prof && prof.leagueRank
+    ? prof.leagueRank + ' · ' + (prof.leaguePoints || 0) + ' очк. за «Стуки»'
+    : counters ? counters.leagueRank + ' · ' + counters.leaguePoints + ' очк. за «Стуки» за этим столом'
+    : 'Бандероль · 0 очк. за «Стуки»';
   const html = '<b>' + esc(nick) + '</b>' + (q.title ? ' · 🏅 ' + esc(q.title) : '') +
     (prof ? '<br>✈️ Telegram-профиль · баланс: <b>' + prof.balance.toLocaleString('ru-RU') + ' ₽</b>' +
       '<br>Дуэлей: ' + prof.stats.duels + ' · побед: ' + prof.stats.wins +
       ' · итог: ' + (prof.stats.net >= 0 ? '+' : '') + prof.stats.net.toLocaleString('ru-RU') + ' ₽' : '') +
-    '<br>Ранг лиги стола: <b>' + esc(rank) + '</b>' +
+    '<br>Ранг за «Стуки»: <b>' + esc(rank) + '</b>' +
     (counters ? '<br>Игроком: ' + counters.playerWins + '/' + counters.playerDuels +
       ' · Банкиром: ' + counters.bankerWins + '/' + counters.bankerDuels +
       (counters.bestCombo ? '<br>Лучшая комбинация: ' + esc(counters.bestCombo) : '') : '');
@@ -2628,18 +2631,24 @@ function renderProfileTab(d) {
     '<h3 style="font-size:21px;margin-top:8px">' + esc(me.nick) + '</h3>' +
     '<p>' + (me.username ? '@' + esc(me.username) + ' · ' : '') +
     'баланс <b style="color:#f3d882">' + fmt(me.balance) + ' ₽</b></p>' +
-    '<p style="margin-top:6px">Ранг лиги: <b style="color:#f3d882">' + esc(me.leagueRank) +
+    '<p style="margin-top:6px">Ранг за «Стуки»: <b style="color:#f3d882">' + esc(me.leagueRank) +
     '</b> · ' + me.leaguePoints + ' очк.' +
     (me.nextRank ? ' · до «' + esc(me.nextRank.name) + '» ещё ' +
       (me.nextRank.points - me.leaguePoints) : ' · высший ранг') + '</p>' +
-    '<div class="rankBar"><div class="rankFill" style="width:' + pct + '%"></div></div></div>';
+    '<div class="rankBar"><div class="rankFill" style="width:' + pct + '%"></div></div>' +
+    '<p style="font-size:12.5px;opacity:.8;margin-top:6px">Очки даёт только «Стук», ' +
+    'и чем больше банк — тем больше очков: сопернику за честную часть банка, которую ' +
+    'раздербанил, Банкиру за банк, который довёз и удержал. 1 очко за каждый минимум ' +
+    'ставки: полный банк «Стука» при выходе 500 ₽ — 30 очк. Обычные победы и ' +
+    'подъёмные фишки очков ранга не дают.<br>Бандероль → Шиши (20) → Казна (60) → ' +
+    'Васьки (120) → Девки (200) → Очко (300).</p></div>';
   const cell = (v, label) => '<div class="statCell"><b>' + v + '</b><span>' + label + '</span></div>';
   h += '<div class="statGrid">' +
     cell(st.duels, 'дуэлей') + cell(st.wins, 'побед') +
     cell('<span class="' + (st.net >= 0 ? 'pos' : 'neg') + '">' + moneyFmt(st.net) + '</span>', 'итог') +
     cell(st.playerWins + '/' + st.playerDuels, 'игроком') +
     cell(st.bankerWins + '/' + st.bankerDuels, 'Банкиром') +
-    cell(st.stukWins, '«Стуков» взято') +
+    cell(st.stukWins + '/' + (st.stukHolds || 0), '«Стуки» взято/отбито') +
     cell(st.goldenWins, 'золотых очков') + cell(st.allIns, 'ва-банков выиграно') +
     cell(fmt(st.bestWin) + ' ₽', 'лучший выигрыш') + '</div>';
   h += '<div class="socSection">Достижения</div><div class="achGrid">' +
@@ -3171,8 +3180,12 @@ function render(prev) {
       s.stats.stukCount + '</b> · закрытых циклов: <b>' + s.stats.cycles + '</b>' +
       (s.lastSummary ? '<br>' + esc(s.lastSummary.title) + ' ' + esc(s.lastSummary.text) : '') + '</div>' +
       '<table><tr><th>Игрок</th><th class="num">Итог</th><th class="num">Побед/дуэлей</th>' +
-      '<th class="num">Серия</th><th>Лига стола</th></tr>' + rows + '</table>' +
-      '<div style="font-size:12.5px;opacity:.8;margin-top:6px">Лига стола/вечера: очки за победы, дневной кап 100. Ранги: Бандероль → Шиши → Казна → Васьки → Девки → Очко.</div>';
+      '<th class="num">Серия</th><th>Ранг за «Стуки»</th></tr>' + rows + '</table>' +
+      '<div style="font-size:12.5px;opacity:.8;margin-top:6px">Ранг растёт только от «Стуков»: ' +
+      'очки пропорциональны честному банку — сопернику за раздербаненную часть, Банкиру за ' +
+      'довезённый банк (1 очко за каждый минимум ставки, полный банк «Стука» — 30 очк.). ' +
+      'Обычные победы очков не дают. Ранги: Бандероль → Шиши (20) → Казна (60) → Васьки (120) → ' +
+      'Девки (200) → Очко (300).</div>';
   }
   $('drawerCode').textContent = s.open ? '' : 'Закрытый катран · код для своих: ' + s.code;
   const activeP = s.players.find(p => p.isTurn || p.isBankerTurn);
