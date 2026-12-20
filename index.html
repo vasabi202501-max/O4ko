@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>21 — Очко · хата</title>
-<!-- версия: хата, боты, туз буби, наблюдатель, дизайн-сукно, маркировка Банкира, пауза результата, публичные столы, выход в меню, шансон в меню -->
+<!-- версия: хата, боты, туз буби, наблюдатель, дизайн-сукно, маркировка Банкира, пауза результата, публичные столы, выход в меню, шансон в меню богаче -->
 <style>
   :root{--cream:#f3ead8;--ink:#17201b;--gold:#d4af5f;--gold2:#b98f3e;--wine:#8c2b34;--panel:#141c17;--line:#d4af5f55}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -304,49 +304,118 @@ syncSoundBtn();
 document.addEventListener('pointerdown', () => { if (soundOn) try { ac(); } catch (e) {} }, { once: true });
 
 /* ---------- шансон в меню: собственная тема, WebAudio, без файлов ----------
-   Минорный перебор «гитары» + тихая гармошка-подкладка, медленная петля.
-   Am — Dm — E — Am, играет только в меню и лобби. */
+   Оригинальная минорная тема в духе русского шансона: ведущая «гармошка»
+   с фразами и паузами, гитарный перебор и бой, бас, тихая щётка.
+   Петля 8 тактов (~19 c): вступление, тема, ответная фраза.
+   Играет только в меню и лобби, за столом выключается. */
 let musicTimer = null, musicBar = 0, musicGain = null;
-const CHORDS = [
-  { bass: 110.00, notes: [220.00, 261.63, 329.63, 440.00] },   // Am
-  { bass: 146.83, notes: [220.00, 293.66, 349.23, 440.00] },   // Dm
-  { bass: 164.81, notes: [246.94, 329.63, 415.30, 493.88] },   // E
-  { bass: 110.00, notes: [220.00, 261.63, 329.63, 440.00] },   // Am
+const mf = m => 440 * Math.pow(2, (m - 69) / 12); // MIDI -> Гц
+/* bass — корень, chord — аккорд (MIDI), mel — [нота, шаг из 8, длина в шагах],
+   strum — гитарный бой на долях вместо перебора */
+const BARS = [
+  { bass: 45, chord: [57, 60, 64], mel: [] },                                            // Am, вступление
+  { bass: 45, chord: [57, 60, 64], mel: [[76,0,2],[72,2,1],[71,3,1],[69,4,3]] },       // Am, тема
+  { bass: 50, chord: [57, 62, 65], mel: [[74,0,2],[77,2,1],[76,3,1],[74,4,3]] },       // Dm
+  { bass: 40, chord: [56, 59, 64], mel: [[71,0,2],[68,2,1],[71,3,1],[76,4,3]] },       // E
+  { bass: 45, chord: [57, 60, 64], mel: [[69,0,4],[72,5,1],[71,6,2]] },                // Am, пауза-ответ
+  { bass: 45, chord: [57, 60, 64], mel: [[72,0,1],[76,1,1],[81,2,2],[79,4,1],[76,5,3]], strum: true }, // Am, подъём
+  { bass: 50, chord: [57, 62, 65], mel: [[77,0,2],[76,2,1],[74,3,1],[72,4,3]], strum: true },           // Dm
+  { bass: 40, chord: [56, 59, 62], mel: [[71,0,2],[68,2,1],[71,3,1],[74,4,1],[71,5,1],[68,6,2]] },      // E7, ход к тонике
+  { bass: 45, chord: [57, 60, 64], mel: [[69,0,6],[64,6,1],[69,7,1]] },                // Am, финал петли
 ];
-function pluck(freq, at, gain) {
-  const ctx = ac(), o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain();
-  o.type = 'triangle'; o.frequency.value = freq;
-  o2.type = 'sine'; o2.frequency.value = freq * 2;
-  const g2 = ctx.createGain(); g2.gain.value = 0.25;
+function pluck(midi, at, gain, dur) { // щипковая струна: треугольник + пила через фильтр, быстрый спад
+  const ctx = ac(), f = mf(midi);
+  const flt = ctx.createBiquadFilter(); flt.type = 'lowpass';
+  flt.frequency.setValueAtTime(3200, at);
+  flt.frequency.exponentialRampToValueAtTime(700, at + (dur || 0.55));
+  const g = ctx.createGain();
   g.gain.setValueAtTime(gain, at);
-  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.55);
-  o.connect(g); o2.connect(g2).connect(g); g.connect(musicGain);
-  o.start(at); o2.start(at); o.stop(at + 0.6); o2.stop(at + 0.6);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + (dur || 0.55));
+  flt.connect(g).connect(musicGain);
+  [['triangle', 1, 1], ['sawtooth', 1, 0.18], ['sine', 2, 0.22]].forEach(([type, mult, amp]) => {
+    const o = ctx.createOscillator(), og = ctx.createGain();
+    o.type = type; o.frequency.value = f * mult; og.gain.value = amp;
+    o.connect(og).connect(flt); o.start(at); o.stop(at + (dur || 0.55) + 0.05);
+  });
 }
-function pad(freq, at, dur) { // гармошка: два расстроенных пилы через фильтр, очень тихо
-  const ctx = ac(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-  f.type = 'lowpass'; f.frequency.value = 900;
+function reed(midi, at, dur) { // ведущая гармошка: две расстроенные пилы, фильтр, лёгкое вибрато
+  const ctx = ac(), f = mf(midi);
+  const flt = ctx.createBiquadFilter(); flt.type = 'lowpass'; flt.frequency.value = 1500; flt.Q.value = 0.7;
+  const g = ctx.createGain();
   g.gain.setValueAtTime(0.0001, at);
-  g.gain.exponentialRampToValueAtTime(0.011, at + 0.35);
-  g.gain.setValueAtTime(0.011, at + dur - 0.35);
+  g.gain.exponentialRampToValueAtTime(0.026, at + 0.07);
+  g.gain.setValueAtTime(0.026, Math.max(at + 0.07, at + dur - 0.12));
   g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-  f.connect(g).connect(musicGain);
+  flt.connect(g).connect(musicGain);
+  const lfo = ctx.createOscillator(), lfoG = ctx.createGain();
+  lfo.frequency.value = 5.2; lfoG.gain.value = f * 0.004;
+  lfo.connect(lfoG); lfo.start(at + 0.15); lfo.stop(at + dur);
+  [-5, 5].forEach(det => {
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = det;
+    lfoG.connect(o.frequency);
+    o.connect(flt); o.start(at); o.stop(at + dur + 0.05);
+  });
+}
+function pad(midi, at, dur) { // тихая подкладка аккорда
+  const ctx = ac(), flt = ctx.createBiquadFilter(), g = ctx.createGain();
+  flt.type = 'lowpass'; flt.frequency.value = 850;
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(0.008, at + 0.4);
+  g.gain.setValueAtTime(0.008, at + dur - 0.4);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  flt.connect(g).connect(musicGain);
   [-4, 4].forEach(det => {
     const o = ctx.createOscillator();
-    o.type = 'sawtooth'; o.frequency.value = freq; o.detune.value = det;
-    o.connect(f); o.start(at); o.stop(at + dur);
+    o.type = 'sawtooth'; o.frequency.value = mf(midi); o.detune.value = det;
+    o.connect(flt); o.start(at); o.stop(at + dur);
   });
+}
+function bassNote(midi, at, gain) {
+  const ctx = ac(), o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain();
+  o.type = 'sine'; o.frequency.value = mf(midi);
+  o2.type = 'triangle'; o2.frequency.value = mf(midi);
+  const g2 = ctx.createGain(); g2.gain.value = 0.35;
+  g.gain.setValueAtTime(gain, at);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.7);
+  o.connect(g); o2.connect(g2).connect(g); g.connect(musicGain);
+  o.start(at); o2.start(at); o.stop(at + 0.75); o2.stop(at + 0.75);
+}
+function brush(at, gain, dur) { // щётка/шейкер шумом
+  const ctx = ac(), len = Math.floor(ctx.sampleRate * dur);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = ctx.createBufferSource(); src.buffer = buf;
+  const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 6500;
+  const g = ctx.createGain(); g.gain.value = gain;
+  src.connect(f).connect(g).connect(musicGain); src.start(at);
 }
 function scheduleBar() {
   if (!musicTimer) return;
   const ctx = ac(), t0 = ctx.currentTime + 0.06, barDur = 2.4, step = barDur / 8;
-  const ch = CHORDS[musicBar % CHORDS.length];
+  const bar = BARS[musicBar % BARS.length];
+  const barNo = musicBar % BARS.length;
   musicBar += 1;
-  pluck(ch.bass, t0, 0.055);
-  pluck(ch.bass, t0 + step * 4, 0.04);
-  const pattern = [0, 1, 2, 3, 2, 1, 2, 3];
-  pattern.forEach((n, i) => pluck(ch.notes[n], t0 + step * i, i % 2 ? 0.032 : 0.042));
-  ch.notes.slice(0, 3).forEach(f => pad(f, t0, barDur));
+  // бас: корень на 1-й доле, квинта на 3-й
+  bassNote(bar.bass, t0, 0.075);
+  bassNote(bar.bass + 7, t0 + step * 4, 0.05);
+  // гитара: перебор, в подъёмных тактах — бой с акцентом
+  if (bar.strum) {
+    [0, 2, 4, 6].forEach((s, i) => {
+      bar.chord.forEach((n, j) => pluck(n + 12, t0 + step * s + j * 0.018, i % 2 ? 0.02 : 0.03, 0.4));
+      if (s === 6) bar.chord.forEach((n, j) => pluck(n + 12, t0 + step * 7 + j * 0.018, 0.016, 0.3));
+    });
+  } else {
+    const pattern = [0, 1, 2, 1, 0, 1, 2, 1];
+    pattern.forEach((n, i) => pluck(bar.chord[n] + 12, t0 + step * i, i % 2 ? 0.024 : 0.034));
+  }
+  bar.chord.forEach(n => pad(n, t0, barDur));
+  // щётка на слабых долях, шейкер восьмыми в середине петли
+  brush(t0 + step * 2, 0.012, 0.09);
+  brush(t0 + step * 6, 0.012, 0.09);
+  if (barNo >= 4 && barNo <= 6) for (let i = 0; i < 8; i += 2) brush(t0 + step * i + step / 2, 0.005, 0.05);
+  // ведущая мелодия
+  bar.mel.forEach(([n, s, len]) => reed(n, t0 + step * s, step * len * 0.96));
   musicTimer = setTimeout(scheduleBar, barDur * 1000);
 }
 function inMenu() {
