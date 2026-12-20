@@ -14,27 +14,107 @@ const ALLOW_TEST_DECK = process.env.ALLOW_TEST_DECK === '1'; // только д�
    Внутри Telegram Mini App клиент присылает initData; сервер проверяет подпись
    HMAC по токену бота из TELEGRAM_BOT_TOKEN. Без переменной — честный тестовый
    режим без проверки подписи (игра не падает, в логе пометка).
-   Профили хранятся в JSON-файле рядом с сервером (PROFILE_DB_PATH).
-   ВАЖНО: на Render Free диск эфемерный — файл сгорит при пересборке/перезапуске,
-   пока не подключена внешняя БД. Интерфейс хранения изолирован (loadProfiles/
-   saveProfiles), DATABASE_URL зарезервирован под внешний драйвер. */
+   Профили: если задан DATABASE_URL — внешняя база Postgres (Neon/Supabase,
+   бесплатного тарифа хватает), профили и балансы переживают пересборку Render.
+   Без DATABASE_URL — JSON-файл рядом с сервером (PROFILE_DB_PATH); на Render
+   Free диск эфемерный, файл сгорит при пересборке. В памяти — кэш профилей,
+   игровая логика синхронная; сохранения уходят в базу/файл с дебаунсом. */
 const TG_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
 const PROFILE_DB_PATH = process.env.PROFILE_DB_PATH || path.join(__dirname, 'profiles.json');
+const DATABASE_URL = process.env.DATABASE_URL || '';
 if (!TG_BOT_TOKEN) console.log('TELEGRAM_BOT_TOKEN не задан: вход через Telegram работает БЕЗ проверки подписи (тестовый режим). Задайте переменную в Render для боевой проверки.');
-if (process.env.DATABASE_URL) console.log('DATABASE_URL задан, но внешний драйвер БД пока не подключён: профили хранятся в файле ' + PROFILE_DB_PATH);
 let profiles = {};
 try { profiles = JSON.parse(fs.readFileSync(PROFILE_DB_PATH, 'utf8')) || {}; }
 catch (e) { profiles = {}; }
+
+/* --- драйвер Postgres по DATABASE_URL (таблица создаётся автоматически) --- */
+const PROFILE_TABLE_SQL = `CREATE TABLE IF NOT EXISTS profiles (
+  tg_id TEXT PRIMARY KEY,
+  nick TEXT NOT NULL DEFAULT 'Игрок',
+  username TEXT NOT NULL DEFAULT '',
+  balance INTEGER NOT NULL DEFAULT 2000,
+  stats JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at BIGINT NOT NULL DEFAULT 0,
+  updated_at BIGINT NOT NULL DEFAULT 0
+)`;
+const PROFILE_UPSERT_SQL = `INSERT INTO profiles (tg_id, nick, username, balance, stats, created_at, updated_at)
+  VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7)
+  ON CONFLICT (tg_id) DO UPDATE SET nick = EXCLUDED.nick, username = EXCLUDED.username,
+    balance = EXCLUDED.balance, stats = EXCLUDED.stats, updated_at = EXCLUDED.updated_at`;
+const emptyStats = () => ({ duels: 0, wins: 0, losses: 0, net: 0, bankerDuels: 0,
+  bankerWins: 0, playerDuels: 0, playerWins: 0, stukWins: 0 });
+function profileFromRow(row) {
+  return {
+    tgId: String(row.tg_id), nick: row.nick || 'Игрок', username: row.username || '',
+    balance: Number(row.balance), stats: Object.assign(emptyStats(), row.stats || {}),
+    createdAt: Number(row.created_at) || Date.now(), updatedAt: Number(row.updated_at) || Date.now(),
+  };
+}
+async function ensureProfileTable(pool) { await pool.query(PROFILE_TABLE_SQL); }
+async function loadProfilesFromDb(pool) {
+  const res = await pool.query('SELECT tg_id, nick, username, balance, stats, created_at, updated_at FROM profiles');
+  const out = {};
+  for (const row of res.rows) out[String(row.tg_id)] = profileFromRow(row);
+  return out;
+}
+async function upsertProfilesToDb(pool, profs) {
+  for (const prof of Object.values(profs)) {
+    await pool.query(PROFILE_UPSERT_SQL, [String(prof.tgId), prof.nick || 'Игрок',
+      prof.username || '', Math.round(prof.balance) || 0, JSON.stringify(prof.stats || {}),
+      prof.createdAt || Date.now(), prof.updatedAt || Date.now()]);
+  }
+}
+let pgPool = null, pgReady = false, pgSavePending = false;
+function initProfileDb() {
+  if (!DATABASE_URL) {
+    console.log('DATABASE_URL не задан: профили хранятся в файле ' + PROFILE_DB_PATH +
+      ' (на Render Free сгорят при пересборке). Задайте DATABASE_URL внешней Postgres для вечных профилей.');
+    return;
+  }
+  let Pool;
+  try { ({ Pool } = require('pg')); }
+  catch (e) { console.error('DATABASE_URL задан, но пакет pg не установлен — профили в файле:', e.message); return; }
+  const local = /@(localhost|127\.0\.0\.1)[:/]/.test(DATABASE_URL);
+  pgPool = new Pool({
+    connectionString: DATABASE_URL, max: 3,
+    idleTimeoutMillis: 30000, connectionTimeoutMillis: 10000,
+    ssl: local ? false : { rejectUnauthorized: false }, // Neon/Supabase требуют SSL
+  });
+  pgPool.on('error', e => console.error('Ошибка пула Postgres:', e.message));
+  (async () => {
+    await ensureProfileTable(pgPool);
+    const fromDb = await loadProfilesFromDb(pgPool);
+    const fileOnly = Object.keys(profiles).filter(id => !fromDb[id]);
+    profiles = Object.assign({}, profiles, fromDb); // база главнее файла
+    pgReady = true;
+    console.log('Профили: внешняя Postgres подключена, загружено профилей: ' + Object.keys(fromDb).length);
+    if (fileOnly.length) { // переносим профили из файла в базу
+      await upsertProfilesToDb(pgPool, profiles);
+      console.log('Профили: перенесено из файла в базу: ' + fileOnly.length);
+    }
+    if (pgSavePending) { pgSavePending = false; saveProfiles(); }
+  })().catch(e => {
+    console.error('Не удалось подключиться к Postgres, профили пока в файле:', e.message || e.code || e);
+    pgPool = null; pgReady = false;
+  });
+}
+initProfileDb();
+
 let profileSaveTimer = null;
 function saveProfiles() {
   if (profileSaveTimer) return;
   profileSaveTimer = setTimeout(() => {
     profileSaveTimer = null;
+    // файл пишем всегда: локальный фолбэк и кэш на случай падения базы
     try {
       const tmp = PROFILE_DB_PATH + '.tmp';
       fs.writeFileSync(tmp, JSON.stringify(profiles));
       fs.renameSync(tmp, PROFILE_DB_PATH);
-    } catch (e) { console.error('Не удалось сохранить профили:', e.message); }
+    } catch (e) { console.error('Не удалось сохранить профили в файл:', e.message); }
+    if (pgPool && pgReady) {
+      upsertProfilesToDb(pgPool, profiles)
+        .catch(e => console.error('Не удалось сохранить профили в Postgres:', e.message));
+    } else if (pgPool) pgSavePending = true; // база ещё подключается — сохраним после загрузки
   }, 150);
   if (profileSaveTimer.unref) profileSaveTimer.unref();
 }
@@ -73,8 +153,7 @@ function profileFromInitData(initData) {
     prof = profiles[tgId] = {
       tgId, nick: String(v.user.first_name || v.user.username || 'Игрок').slice(0, 20),
       username: v.user.username || '', balance: 2000,
-      stats: { duels: 0, wins: 0, losses: 0, net: 0, bankerDuels: 0, bankerWins: 0,
-        playerDuels: 0, playerWins: 0, stukWins: 0 },
+      stats: emptyStats(),
       createdAt: Date.now(), updatedAt: Date.now(),
     };
     saveProfiles();
@@ -1403,4 +1482,6 @@ wss.on('connection', ws => {
 if (require.main === module) {
   server.listen(PORT, () => console.log(`«21 — Очко» сервер слушает порт ${PORT}`));
 }
-module.exports = { verifyTelegramInitData, profileFromInitData };
+module.exports = { verifyTelegramInitData, profileFromInitData,
+  _profileDb: { ensureProfileTable, loadProfilesFromDb, upsertProfilesToDb,
+    profileFromRow, emptyStats, PROFILE_TABLE_SQL, PROFILE_UPSERT_SQL } };

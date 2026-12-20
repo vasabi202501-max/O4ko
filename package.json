@@ -1,1 +1,1 @@
-{"dependencies":{"ws":"^8.17.0"},"description":"Мультиплеерная игра «21 — Очко»: комнаты по коду, живой Банкир или ИИ-Банкир","engines":{"node":">=18"},"main":"server.js","name":"igra-21-server","scripts":{"start":"node server.js","test":"node test.js"},"version":"1.0.0"}
+{"dependencies":{"pg":"^8.23.1","ws":"^8.17.0"},"description":"Мультиплеерная игра «21 — Очко»: комнаты по коду, живой Банкир или ИИ-Банкир","engines":{"node":">=18"},"main":"server.js","name":"igra-21-server","scripts":{"start":"node server.js","test":"node test.js"},"version":"1.0.0"}
