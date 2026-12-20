@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>21 — Очко · хата</title>
-<!-- версия: хата, боты, туз буби, наблюдатель, дизайн-сукно, маркировка Банкира, пауза результата, публичные столы, выход в меню, шансон в меню богаче, полировка вёрстки -->
+<!-- версия: хата, боты, туз буби, наблюдатель, дизайн-сукно, маркировка Банкира, пауза результата, публичные столы, выход в меню, стол сеткой без наложений, классика mp3 в меню -->
 <style>
   :root{--cream:#f3ead8;--ink:#17201b;--gold:#d4af5f;--gold2:#b98f3e;--wine:#8c2b34;--panel:#141c17;--line:#d4af5f55}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -31,46 +31,55 @@
     padding:6px 13px;font-size:14px;font-family:inherit;cursor:pointer;white-space:nowrap}
   #topbar .iconbtn{width:38px;height:36px;padding:0;font-size:16px;line-height:36px;text-align:center;flex:none}
   .iconbtn:active{background:#ffffff1f}
-  /* стол: тёмно-зелёное сукно, чёткая кромка, мягкая тень, тёплый свет сверху */
-  #tableWrap{flex:1;position:relative;min-height:0}
-  #table{position:absolute;inset:1% 0.5%;border-radius:50%/43%;
-    background:
-      radial-gradient(ellipse 75% 55% at 50% 32%,#1d6a4a 0%,#14503a 45%,#0c3829 78%,#082a1f 100%);
-    border:10px solid #2e2118;
-    outline:2px solid #d4af5f88;outline-offset:-16px;
-    box-shadow:inset 0 18px 34px #ffffff14,inset 0 -26px 44px #00000055,0 18px 38px #000000aa}
-  #centerInfo{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;
-    background:#07130d99;border:1px solid var(--line);border-radius:16px;padding:8px 14px;min-width:150px;max-width:56%;
-    box-shadow:0 8px 22px #00000066;backdrop-filter:blur(2px)}
-  #centerInfo .big{font-family:Georgia,serif;font-size:26px;white-space:nowrap;font-weight:700;color:var(--gold);letter-spacing:1px;line-height:1.1}
-  #centerInfo .small{font-size:12.5px;color:#e8dfc9;margin-top:2px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .seat{position:absolute;transform:translate(-50%,-50%);text-align:center;width:96px;z-index:2}
+  /* стол — аккуратная сетка без абсолютных наложений:
+     сверху Банкир, по центру банк, ниже соперники ровной сеткой */
+  #tableWrap{flex:1;position:relative;min-height:0;display:flex;flex-direction:column;
+    gap:6px;padding:8px 10px;border-radius:24px;overflow:hidden;
+    background:radial-gradient(ellipse 80% 60% at 50% 30%,#1d6a4a 0%,#14503a 48%,#0c3829 80%,#082a1f 100%);
+    border:6px solid #2e2118;outline:1px solid #d4af5f88;outline-offset:-11px;
+    box-shadow:inset 0 14px 28px #ffffff12,inset 0 -20px 36px #00000055,0 14px 30px #000000aa}
+  #table{display:none}
+  #bankerSeat{display:flex;justify-content:center;flex:none}
+  #centerInfo{align-self:center;text-align:center;pointer-events:none;flex:none;
+    background:#07130d99;border:1px solid var(--line);border-radius:999px;padding:4px 16px;
+    box-shadow:0 6px 16px #00000055}
+  #centerInfo .big{display:inline;font-family:Georgia,serif;font-size:19px;white-space:nowrap;font-weight:700;color:var(--gold);letter-spacing:.5px}
+  #centerInfo .small{display:inline;font-size:12.5px;color:#e8dfc9;margin-left:8px;white-space:nowrap}
+  #seats{flex:1;min-height:0;display:grid;gap:6px;align-content:center;justify-items:center}
+  #seats.cols-1{grid-template-columns:minmax(0,180px);justify-content:center}
+  #seats.cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #seats.cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .seat{text-align:center;width:100%;max-width:150px;padding:5px 4px 4px;border-radius:14px;
+    background:#07130d66;border:1px solid transparent}
   .seat .plate{display:inline-block;background:#0c130fee;border:1px solid var(--line);border-radius:999px;
-    padding:2px 10px;box-shadow:0 3px 8px #00000088;max-width:96px}
-  .seat .nick{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:84px}
-  .seat .bal{font-size:12px;color:var(--gold);font-weight:600;text-shadow:0 1px 3px #000;line-height:1.25;white-space:nowrap}
-  .seat .cards{display:flex;justify-content:center;gap:3px;min-height:48px;margin:3px 0 1px}
+    padding:1px 10px;box-shadow:0 3px 8px #00000088;max-width:100%}
+  .seat .nick{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:128px}
+  .seat .bal{font-size:12px;color:var(--gold);font-weight:600;line-height:1.3;white-space:nowrap}
+  .seat .cards{display:flex;justify-content:center;min-height:46px;margin:3px 0 1px}
+  .seat .cards .card + .card{margin-left:-13px}
+  .seat .nocards{align-self:center;font-size:11.5px;color:#e8dfc9;opacity:.75}
+  .seat.active{border-color:var(--gold);background:#241a0b99}
   .seat.active .nick{color:#ffe1a1}
-  .seat.active .cards{filter:drop-shadow(0 0 10px #d4af5fcc)}
-  .seat.active .plate{border-color:var(--gold);background:#241a0bee;animation:pulse 1.2s ease-in-out infinite}
-  @keyframes pulse{50%{box-shadow:0 0 0 4px #d4af5f33,0 3px 8px #00000088}}
+  .seat.active .cards{filter:drop-shadow(0 0 9px #d4af5fcc)}
   .seat .off{opacity:.45}
-  /* Банкир виден сразу: золотая бирка и рамка места */
-  .seat.banker{width:122px;z-index:3}
+  /* Банкир — горизонтальная золотая плашка сверху, виден сразу */
+  .seat.banker{width:auto;max-width:100%;display:flex;align-items:center;gap:10px;
+    padding:4px 14px 4px 6px;border-radius:999px;background:#07130d88;border:1px solid var(--gold)}
   .seat.banker .plate{background:linear-gradient(180deg,#e3c078,#b98f3e);border:2px solid #f0d69a;
-    padding:3px 12px;box-shadow:0 0 18px #d4af5f88,0 4px 10px #00000099;max-width:122px}
-  .seat.banker .nick{color:#241a08;font-size:14px;font-weight:800;max-width:104px}
-  .bankerTag{display:block;font-size:11px;font-weight:800;letter-spacing:2px;color:#241a08;line-height:1.25;white-space:nowrap}
-  .seat.banker .cards{filter:drop-shadow(0 0 8px #d4af5f66)}
-  .seat .order{font-size:11px;color:#e8dfc9;opacity:.85;text-shadow:0 1px 3px #000;line-height:1.3;white-space:nowrap}
+    padding:2px 12px;box-shadow:0 0 14px #d4af5f66}
+  .seat.banker .nick{color:#241a08;font-size:14px;font-weight:800;max-width:150px}
+  .bankerTag{display:block;font-size:10.5px;font-weight:800;letter-spacing:2px;color:#241a08;line-height:1.2;white-space:nowrap}
+  .seat.banker .cards{min-height:44px;margin:0}
+  .seat.banker .bal{font-size:13px}
+  .seat .order{font-size:11px;color:#e8dfc9;opacity:.85;line-height:1.3;white-space:nowrap}
   /* крупный статус над столом */
   #statusLine{text-align:center;font-size:15.5px;font-weight:700;color:#ffe1a1;height:23px;line-height:23px;
     padding:0 4px;margin-bottom:4px;text-shadow:0 2px 6px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   /* крупный результат дуэли в центре */
-  #centerInfo.result{min-width:220px;max-width:84%;padding:12px 16px;border:2px solid var(--gold);
-    background:#07130de6;box-shadow:0 0 26px #d4af5f55,0 10px 26px #000000aa}
-  #centerInfo.result .big{font-size:21px;line-height:1.3}
-  #centerInfo.result .small{font-size:14px}
+  #centerInfo.result{max-width:96%;padding:7px 18px;border:2px solid var(--gold);border-radius:18px;
+    background:#07130de6;box-shadow:0 0 22px #d4af5f55}
+  #centerInfo.result .big{display:block;font-size:18px;line-height:1.25;white-space:normal}
+  #centerInfo.result .small{display:block;margin:2px 0 0;font-size:13.5px;white-space:normal}
   /* карты: белые, чёткая гравировка; рубашка — «Роза Ветров» */
   .card{width:34px;height:48px;border-radius:6px;color:var(--ink);position:relative;
     background:linear-gradient(165deg,#ffffff,#f1e9d6);
@@ -88,7 +97,7 @@
   @keyframes deal{from{transform:translateY(-16px) rotate(-4deg);opacity:0}}
   /* церемония туза буби */
   #aceOverlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
-    justify-content:center;gap:12px;background:#07130dbb;border-radius:20px;z-index:5;padding:14px}
+    justify-content:center;gap:12px;background:#0a1f16;border-radius:20px;z-index:5;padding:14px}
   #aceOverlay h2{margin:0;color:var(--gold);letter-spacing:2px;font-size:20px;text-align:center;font-family:Georgia,serif}
   #aceDeal{display:flex;flex-wrap:wrap;gap:9px;justify-content:center;max-width:100%}
   .aceItem{text-align:center;font-size:12.5px}
@@ -166,9 +175,12 @@
     #eventLine{grid-column:1;min-height:24px;font-size:13px}
     #panel{grid-column:2;grid-row:2/5;display:flex;flex-direction:column;justify-content:center;gap:4px}
     #myHand{min-height:84px}
-    .card{width:36px;height:50px}
-    .seat .cards{min-height:50px}
-    #centerInfo{top:50%}
+    .card{width:32px;height:45px}
+    .seat .cards{min-height:45px}
+    #seats.cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+    #seats.cols-5{grid-template-columns:repeat(5,minmax(0,1fr))}
+    .seat{max-width:118px}
+    #tableWrap{gap:4px;padding:6px 8px}
     button.act{min-width:118px;padding:12px 18px}
     #drawer{left:auto;width:min(430px,92vw)}
   }
@@ -239,6 +251,7 @@
     <div id="statusLine"></div>
     <div id="tableWrap">
       <div id="table"></div>
+      <div id="bankerSeat"></div>
       <div id="centerInfo"><div class="big" id="centerBig">21</div><div class="small" id="centerSmall"></div></div>
       <div id="seats"></div>
       <div id="rotateHint">↻ удобнее перевернуть телефон</div>
@@ -329,135 +342,30 @@ document.querySelectorAll('.soundBtn').forEach(b => b.onclick = () => {
 syncSoundBtn();
 document.addEventListener('pointerdown', () => { if (soundOn) try { ac(); } catch (e) {} }, { once: true });
 
-/* ---------- шансон в меню: собственная тема, WebAudio, без файлов ----------
-   Оригинальная минорная тема в духе русского шансона: ведущая «гармошка»
-   с фразами и паузами, гитарный перебор и бой, бас, тихая щётка.
-   Петля 8 тактов (~19 c): вступление, тема, ответная фраза.
-   Играет только в меню и лобби, за столом выключается. */
-let musicTimer = null, musicBar = 0, musicGain = null;
-const mf = m => 440 * Math.pow(2, (m - 69) / 12); // MIDI -> Гц
-/* bass — корень, chord — аккорд (MIDI), mel — [нота, шаг из 8, длина в шагах],
-   strum — гитарный бой на долях вместо перебора */
-const BARS = [
-  { bass: 45, chord: [57, 60, 64], mel: [] },                                            // Am, вступление
-  { bass: 45, chord: [57, 60, 64], mel: [[76,0,2],[72,2,1],[71,3,1],[69,4,3]] },       // Am, тема
-  { bass: 50, chord: [57, 62, 65], mel: [[74,0,2],[77,2,1],[76,3,1],[74,4,3]] },       // Dm
-  { bass: 40, chord: [56, 59, 64], mel: [[71,0,2],[68,2,1],[71,3,1],[76,4,3]] },       // E
-  { bass: 45, chord: [57, 60, 64], mel: [[69,0,4],[72,5,1],[71,6,2]] },                // Am, пауза-ответ
-  { bass: 45, chord: [57, 60, 64], mel: [[72,0,1],[76,1,1],[81,2,2],[79,4,1],[76,5,3]], strum: true }, // Am, подъём
-  { bass: 50, chord: [57, 62, 65], mel: [[77,0,2],[76,2,1],[74,3,1],[72,4,3]], strum: true },           // Dm
-  { bass: 40, chord: [56, 59, 62], mel: [[71,0,2],[68,2,1],[71,3,1],[74,4,1],[71,5,1],[68,6,2]] },      // E7, ход к тонике
-  { bass: 45, chord: [57, 60, 64], mel: [[69,0,6],[64,6,1],[69,7,1]] },                // Am, финал петли
-];
-function pluck(midi, at, gain, dur) { // щипковая струна: треугольник + пила через фильтр, быстрый спад
-  const ctx = ac(), f = mf(midi);
-  const flt = ctx.createBiquadFilter(); flt.type = 'lowpass';
-  flt.frequency.setValueAtTime(3200, at);
-  flt.frequency.exponentialRampToValueAtTime(700, at + (dur || 0.55));
-  const g = ctx.createGain();
-  g.gain.setValueAtTime(gain, at);
-  g.gain.exponentialRampToValueAtTime(0.0001, at + (dur || 0.55));
-  flt.connect(g).connect(musicGain);
-  [['triangle', 1, 1], ['sawtooth', 1, 0.18], ['sine', 2, 0.22]].forEach(([type, mult, amp]) => {
-    const o = ctx.createOscillator(), og = ctx.createGain();
-    o.type = type; o.frequency.value = f * mult; og.gain.value = amp;
-    o.connect(og).connect(flt); o.start(at); o.stop(at + (dur || 0.55) + 0.05);
-  });
-}
-function reed(midi, at, dur) { // ведущая гармошка: две расстроенные пилы, фильтр, лёгкое вибрато
-  const ctx = ac(), f = mf(midi);
-  const flt = ctx.createBiquadFilter(); flt.type = 'lowpass'; flt.frequency.value = 1500; flt.Q.value = 0.7;
-  const g = ctx.createGain();
-  g.gain.setValueAtTime(0.0001, at);
-  g.gain.exponentialRampToValueAtTime(0.026, at + 0.07);
-  g.gain.setValueAtTime(0.026, Math.max(at + 0.07, at + dur - 0.12));
-  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-  flt.connect(g).connect(musicGain);
-  const lfo = ctx.createOscillator(), lfoG = ctx.createGain();
-  lfo.frequency.value = 5.2; lfoG.gain.value = f * 0.004;
-  lfo.connect(lfoG); lfo.start(at + 0.15); lfo.stop(at + dur);
-  [-5, 5].forEach(det => {
-    const o = ctx.createOscillator();
-    o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = det;
-    lfoG.connect(o.frequency);
-    o.connect(flt); o.start(at); o.stop(at + dur + 0.05);
-  });
-}
-function pad(midi, at, dur) { // тихая подкладка аккорда
-  const ctx = ac(), flt = ctx.createBiquadFilter(), g = ctx.createGain();
-  flt.type = 'lowpass'; flt.frequency.value = 850;
-  g.gain.setValueAtTime(0.0001, at);
-  g.gain.exponentialRampToValueAtTime(0.008, at + 0.4);
-  g.gain.setValueAtTime(0.008, at + dur - 0.4);
-  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-  flt.connect(g).connect(musicGain);
-  [-4, 4].forEach(det => {
-    const o = ctx.createOscillator();
-    o.type = 'sawtooth'; o.frequency.value = mf(midi); o.detune.value = det;
-    o.connect(flt); o.start(at); o.stop(at + dur);
-  });
-}
-function bassNote(midi, at, gain) {
-  const ctx = ac(), o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain();
-  o.type = 'sine'; o.frequency.value = mf(midi);
-  o2.type = 'triangle'; o2.frequency.value = mf(midi);
-  const g2 = ctx.createGain(); g2.gain.value = 0.35;
-  g.gain.setValueAtTime(gain, at);
-  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.7);
-  o.connect(g); o2.connect(g2).connect(g); g.connect(musicGain);
-  o.start(at); o2.start(at); o.stop(at + 0.75); o2.stop(at + 0.75);
-}
-function brush(at, gain, dur) { // щётка/шейкер шумом
-  const ctx = ac(), len = Math.floor(ctx.sampleRate * dur);
-  const buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
-  const src = ctx.createBufferSource(); src.buffer = buf;
-  const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 6500;
-  const g = ctx.createGain(); g.gain.value = gain;
-  src.connect(f).connect(g).connect(musicGain); src.start(at);
-}
-function scheduleBar() {
-  if (!musicTimer) return;
-  const ctx = ac(), t0 = ctx.currentTime + 0.06, barDur = 2.4, step = barDur / 8;
-  const bar = BARS[musicBar % BARS.length];
-  const barNo = musicBar % BARS.length;
-  musicBar += 1;
-  // бас: корень на 1-й доле, квинта на 3-й
-  bassNote(bar.bass, t0, 0.075);
-  bassNote(bar.bass + 7, t0 + step * 4, 0.05);
-  // гитара: перебор, в подъёмных тактах — бой с акцентом
-  if (bar.strum) {
-    [0, 2, 4, 6].forEach((s, i) => {
-      bar.chord.forEach((n, j) => pluck(n + 12, t0 + step * s + j * 0.018, i % 2 ? 0.02 : 0.03, 0.4));
-      if (s === 6) bar.chord.forEach((n, j) => pluck(n + 12, t0 + step * 7 + j * 0.018, 0.016, 0.3));
-    });
-  } else {
-    const pattern = [0, 1, 2, 1, 0, 1, 2, 1];
-    pattern.forEach((n, i) => pluck(bar.chord[n] + 12, t0 + step * i, i % 2 ? 0.024 : 0.034));
+/* ---------- фоновая музыка в меню: Бетховен, «Лунная соната», 1 часть ----------
+   Запись Paul Pitman для Musopen, общественное достояние (public domain),
+   источник: Wikimedia Commons. Файл music.mp3 рядом с игрой. */
+const bgMusic = new Audio('music.mp3');
+bgMusic.addEventListener('error', () => { // если mp3 нет рядом — тот же файл с Wikimedia Commons
+  if (!bgMusic.dataset.fallback) {
+    bgMusic.dataset.fallback = '1';
+    bgMusic.src = 'https://upload.wikimedia.org/wikipedia/commons/transcoded/4/48/' +
+      'Ludwig_van_Beethoven_-_sonata_no._14_in_c_sharp_minor_%27moonlight%27%2C_op._27_no._2_-_i._adagio_sostenuto.ogg/' +
+      'Ludwig_van_Beethoven_-_sonata_no._14_in_c_sharp_minor_%27moonlight%27%2C_op._27_no._2_-_i._adagio_sostenuto.ogg.mp3';
+    maybeStartMusic();
   }
-  bar.chord.forEach(n => pad(n, t0, barDur));
-  // щётка на слабых долях, шейкер восьмыми в середине петли
-  brush(t0 + step * 2, 0.012, 0.09);
-  brush(t0 + step * 6, 0.012, 0.09);
-  if (barNo >= 4 && barNo <= 6) for (let i = 0; i < 8; i += 2) brush(t0 + step * i + step / 2, 0.005, 0.05);
-  // ведущая мелодия
-  bar.mel.forEach(([n, s, len]) => reed(n, t0 + step * s, step * len * 0.96));
-  musicTimer = setTimeout(scheduleBar, barDur * 1000);
-}
+}, true);
+bgMusic.loop = true;
+bgMusic.preload = 'auto';
+bgMusic.volume = 0.55;
 function inMenu() {
   return !$('login').classList.contains('hidden') || !$('lobby').classList.contains('hidden');
 }
 function maybeStartMusic() {
-  if (!soundOn || musicTimer || !audioCtx || !inMenu()) return;
-  try {
-    const ctx = ac();
-    if (!musicGain) { musicGain = ctx.createGain(); musicGain.gain.value = 0.9; musicGain.connect(ctx.destination); }
-    musicTimer = setTimeout(scheduleBar, 30);
-  } catch (e) {}
+  if (!soundOn || !inMenu()) return;
+  bgMusic.play().catch(() => {}); // до первого касания браузер не даст — запустится по жесту
 }
-function stopMusic() {
-  if (musicTimer) { clearTimeout(musicTimer); musicTimer = null; }
-}
+function stopMusic() { bgMusic.pause(); }
 document.addEventListener('pointerdown', () => setTimeout(maybeStartMusic, 60));
 
 /* ---------- выбор режима и ботов ---------- */
@@ -666,10 +574,9 @@ function render(prev) {
     $('centerBig').textContent = s.phase === 'ace' ? 'Т♦'
       : s.stuk ? 'СТУК' : s.bank.toLocaleString('ru-RU') + ' ₽';
     $('centerSmall').innerHTML = s.phase === 'ace' ? 'сдача на Банкира'
-      : (s.stuk ? 'банк ' + s.bank.toLocaleString('ru-RU') + ' ₽ · ' : 'банк · ') +
+      : (s.stuk ? 'банк ' + s.bank.toLocaleString('ru-RU') + ' ₽ · ' : '') +
         'круг ' + s.round +
-        (s.currentBet ? '<br>ставка ' + s.currentBet.toLocaleString('ru-RU') + ' ₽' : '') +
-        (duel ? '<br>' + duel : '');
+        (s.currentBet ? ' · ставка ' + s.currentBet.toLocaleString('ru-RU') + ' ₽' : '');
   }
   $('statusLine').textContent =
     s.phase === 'ace' ? 'Определяем Банкира по тузу буби…'
@@ -702,41 +609,43 @@ function render(prev) {
     }
   }
 
-  // места: Банкир сверху, соперники по часовой стрелке
+  // места сеткой: Банкир сверху отдельной плашкой, соперники ровной сеткой ниже
+  const bankerBox = $('bankerSeat'); bankerBox.innerHTML = '';
   const seats = $('seats'); seats.innerHTML = '';
   const banker = s.players.find(p => p.role === 'banker');
   const bi = s.players.findIndex(p => p.role === 'banker');
-  const ordered = banker
-    ? [banker,
-       ...s.players.slice(bi + 1).filter(p => p.role === 'opponent'),
+  const opponents = banker
+    ? [...s.players.slice(bi + 1).filter(p => p.role === 'opponent'),
        ...s.players.slice(0, bi).filter(p => p.role === 'opponent')]
-    : s.players;
-  ordered.forEach((p, i) => {
-    const POS = isLandscape() ? SEAT_POS_LAND : SEAT_POS;
-    const pos = (POS[ordered.length] || POS[6])[i] || POS[6][5];
+    : s.players.filter(p => p.role === 'opponent');
+  const cols = isLandscape() ? Math.max(1, opponents.length)
+    : opponents.length <= 2 ? Math.max(1, opponents.length) : 3;
+  seats.className = 'cols-' + cols;
+  const seatEl = p => {
     const seat = document.createElement('div');
     seat.className = 'seat' + (p.role === 'banker' ? ' banker' : '') + ((p.isTurn || p.isBankerTurn) ? ' active' : '');
-    seat.style.left = pos.x + '%'; seat.style.top = pos.y + '%';
     const showdownHand = s.phase === 'result' && s.lastShowdown && (
       (p.role === 'banker' && s.lastShowdown.bankerNick === p.nick) ||
       (p.role === 'opponent' && s.lastShowdown.oppNick === p.nick));
     const cards = document.createElement('div'); cards.className = 'cards';
-    if (p.hand) p.hand.forEach(c => cards.appendChild(cardEl(c)));
-    else if (showdownHand) {
+    if (showdownHand) {
       const hand = p.role === 'banker' ? s.lastShowdown.bankerHand : s.lastShowdown.oppHand;
       hand.forEach(c => cards.appendChild(cardEl(c)));
-    } else for (let k = 0; k < p.cardCount; k++) cards.appendChild(cardEl(null));
+    } else if (p.hand && p.hand.length) p.hand.forEach(c => cards.appendChild(cardEl(c)));
+    else if (p.cardCount) for (let k = 0; k < p.cardCount; k++) cards.appendChild(cardEl(null));
+    else cards.innerHTML = '<span class="nocards">' + (p.waiting ? 'наблюдатель' : 'отыграл') + '</span>';
     seat.innerHTML = '<span class="plate">' +
       (p.role === 'banker' ? '<span class="bankerTag">👑 БАНКИР</span>' : '') +
       '<span class="nick' + (p.connected ? '' : ' off') + '">' +
-      esc(p.nick) + (p.id === myId ? ' (ты)' : '') +
-      (p.waiting ? ' · наблюдатель' : '') + '</span></span>' +
+      esc(p.nick) + (p.id === myId ? ' (ты)' : '') + '</span></span>' +
       (p.role === 'opponent' && p.handOrder
         ? '<div class="order">' + (p.isLastHand ? 'последняя рука' : p.handOrder + '-я рука') + '</div>' : '');
     seat.appendChild(cards);
     seat.innerHTML += '<div class="bal">' + p.balance.toLocaleString('ru-RU') + ' ₽</div>';
-    seats.appendChild(seat);
-  });
+    return seat;
+  };
+  if (banker) bankerBox.appendChild(seatEl(banker));
+  opponents.forEach(p => seats.appendChild(seatEl(p)));
 
   const mh = $('myHand'); mh.innerHTML = '';
   const myShow = s.phase === 'result' && s.lastShowdown

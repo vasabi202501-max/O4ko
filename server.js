@@ -746,8 +746,9 @@ const server = http.createServer((req, res) => {
   if (!fp.startsWith(root)) { res.writeHead(403); return res.end(); }
   fs.readFile(fp, (err, data) => {
     if (err) { res.writeHead(404); return res.end('Not found'); }
-    const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
-    res.writeHead(200, { 'Content-Type': types[path.extname(fp)] || 'application/octet-stream' });
+    const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.mp3': 'audio/mpeg' };
+    res.writeHead(200, { 'Content-Type': types[path.extname(fp)] || 'application/octet-stream',
+      'Cache-Control': path.extname(fp) === '.mp3' ? 'public, max-age=86400' : 'no-cache' });
     res.end(data);
   });
 });
