@@ -2139,6 +2139,28 @@ let shoutIdSeen = 0, shoutUntil = 0, shoutTimer = null;
 let botReactIdSeen = 0, botReactUntil = 0, botReactTimer = null;
 let lastRoundSeen = 0, lastStukSeen = false;
 let leaving = false, leaveTimer = null;
+/* защита от двойных нажатий: после «Ставка»/«Ещё»/«Хватит» кнопки хода
+   блокируются до ответа сервера (состояния с изменившейся подписью хода),
+   чтобы при лаге сети не добрать две карты и не поставить дважды.
+   Страховка 2 с — если ответ потерялся, кнопки оживают сами. */
+let actionLock = false, actionLockSig = '', actionLockTimer = null;
+const actionSig = s => s ? [s.phase, s.round, s.turnSeat, s.currentBet,
+  s.you && s.you.hand ? s.you.hand.length : 0, s.you ? s.you.balance : 0,
+  s.you && s.you.isTurn ? 1 : 0, s.you && s.you.isBankerTurn ? 1 : 0].join(':') : '';
+function lockActions() {
+  actionLock = true;
+  actionLockSig = actionSig(state);
+  ['betBtn', 'hitBtn', 'standBtn'].forEach(id => { $(id).disabled = true; });
+  clearTimeout(actionLockTimer);
+  actionLockTimer = setTimeout(() => {
+    actionLock = false;
+    if (state) render(state);
+  }, 2000);
+}
+function unlockActions() {
+  actionLock = false;
+  clearTimeout(actionLockTimer);
+}
 /* Telegram Mini App готовность: ник и тема из Telegram, обычная версия не ломается */
 const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
 if (tg) { try { tg.ready(); tg.expand();
@@ -2375,6 +2397,9 @@ const sndClank = () => { // лязг решётки на «Стуке» — в �
   setTimeout(() => tone(540, 0.3, 0.018, 'square', 515), 90);
 };
 const sndAce = () => { sndThud(); setTimeout(sndWin, 160); };
+const sndYourTurn = () => { // сигнал твоего хода: две мягкие ноты вверх
+  tone(660, 0.09, 0.035); setTimeout(() => tone(880, 0.12, 0.035), 90);
+};
 /* тактильные звуки хаты: короткие эффекты, не музыка */
 const sndKnock = () => { // стук костяшками по дереву на «Хватит»
   const knock = () => { tone(138, 0.09, 0.13, 'sine', 88); noise(0.045, 0.05, 420); };
@@ -2606,8 +2631,11 @@ function connect(onOpen) {
       renderProfile();
     } else if (msg.type === 'state') {
       if (leaving) return; // уже выходим: стол без нас не перерисовывает меню и статистику
+      // ответ сервера на наше действие: подпись хода изменилась — разблокируем
+      if (actionLock && actionSig(msg) !== actionLockSig) unlockActions();
       const prev = state; state = msg; render(prev);
     } else if (msg.type === 'error') {
+      unlockActions(); // сервер отклонил действие — кнопки снова живые
       if (['tg_login_expired', 'tg_login_invalid',
            'session_expired', 'session_invalid'].includes(msg.code) &&
           hasTelegramAuth()) {
@@ -2689,12 +2717,24 @@ $('leaveBtn').onclick = leaveToMenu;
 $('lobbyLeaveBtn').onclick = leaveToMenu;
 $('startBtn').onclick = () => { sndChip(); send({ type: 'start' }); };
 $('betBtn').onclick = () => {
+  if (actionLock) return;
+  lockActions();
   sndBet(bet, state ? state.bank : 0);
   buzz(state && bet >= state.bank ? [45, 35, 80] : 22, state && bet >= state.bank);
-  send({ type: 'bet', amount: bet });
+  if (!send({ type: 'bet', amount: bet })) unlockActions();
 };
-$('hitBtn').onclick = () => { sndCard(); send({ type: 'hit' }); };
-$('standBtn').onclick = () => { sndKnock(); buzz([28, 50, 28]); send({ type: 'stand' }); };
+$('hitBtn').onclick = () => {
+  if (actionLock) return;
+  lockActions();
+  sndCard();
+  if (!send({ type: 'hit' })) unlockActions();
+};
+$('standBtn').onclick = () => {
+  if (actionLock) return;
+  lockActions();
+  sndKnock(); buzz([28, 50, 28]);
+  if (!send({ type: 'stand' })) unlockActions();
+};
 function maxBetNow() {
   if (!state) return bet;
   // потолка нет: максимум — сколько в банке и сколько позволяет свой баланс,
@@ -3787,6 +3827,12 @@ function render(prev) {
   const myBet = s.phase === 'bet' && s.you.isTurn;
   const myDraw = s.phase === 'playerDraw' && s.you.isTurn;
   const myBanker = s.phase === 'banker' && s.you.isBankerTurn;
+  // сигнал твоего хода: ход только что перешёл к тебе (не на каждом рендере)
+  if (prev && prev !== s && prev.you && (myBet || myBanker)) {
+    const prevMine = (prev.phase === 'bet' && prev.you.isTurn) ||
+      (prev.phase === 'banker' && prev.you.isBankerTurn);
+    if (!prevMine) sndYourTurn();
+  }
   $('betRow').classList.toggle('hidden', !myBet);
   $('betFrac').classList.toggle('hidden', !myBet);
   if (s.round && s.round !== lastRoundSeen && s.phase !== 'lobby') {
@@ -3835,6 +3881,14 @@ function render(prev) {
   } else {
     const active = s.players.find(p => p.isTurn || p.isBankerTurn);
     $('waitLine').textContent = active ? 'Ходит ' + active.nick + '…' : '';
+  }
+  // ждём ответ сервера на наше действие — кнопки хода остаются заблокированы
+  if (actionLock) {
+    $('betBtn').disabled = true;
+    $('hitBtn').disabled = true;
+    $('standBtn').disabled = true;
+  } else if (myBet) {
+    $('betBtn').disabled = false;
   }
 
   // фишки: ставка летит в банк, выплата — победителю, ставка проигравшего — в банк
