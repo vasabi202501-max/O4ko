@@ -1809,6 +1809,21 @@
   }
   body.lite #aceText,body.lite .aceSkipHint{box-shadow:none}
 
+  /* хотфикс v2.1: плашка центра — вертикальная сетка без наложений,
+     статус активного в нижней панели при ходе ботов */
+  #centerInfo{display:flex;flex-direction:column;align-items:center;gap:3px;line-height:1.25}
+  #centerMain{display:flex;flex-direction:column;align-items:center;gap:2px}
+  #centerInfo .big{display:block;line-height:1.1}
+  #centerInfo .small{display:block;line-height:1.25;margin-top:0}
+  #centerInfo #bankBarWrap{width:100%}
+  #centerInfo.stuk{gap:5px;padding-top:10px;padding-bottom:10px}
+  #centerInfo.stuk #centerMain{gap:4px}
+  #centerInfo.stuk .big{line-height:1.1}
+  #panel:has(.botTurnStatus) #myHand{grid-column:1/3;justify-content:center}
+  .botTurnStatus{align-self:center;margin:0 auto;padding:8px 14px;border-radius:999px;
+    border:1px solid rgba(212,175,55,.4);background:rgba(20,23,22,.85);
+    color:#e6dfd1;font-size:13.5px;font-weight:600;white-space:nowrap}
+  @media (orientation:portrait){#topInfo{font-size:11.5px;letter-spacing:0}}
 </style>
 </head>
 <body>
@@ -1926,7 +1941,7 @@
       <div id="centerInfo">
         <div id="centerDeck" aria-hidden="true"><i></i><i></i></div>
         <div id="bankChips" aria-hidden="true"><i class="bc red"></i><i class="bc gold"></i><i class="bc green"></i><i class="bc black"></i></div>
-        <div><div class="big" id="centerBig">21</div><div class="small" id="centerSmall"></div></div>
+        <div id="centerMain"><div class="big" id="centerBig">21</div><div class="small" id="centerSmall"></div></div>
         <div id="bankHint"></div>
         <div id="bankBarWrap">
           <div id="bankBar"><div id="bankFill"></div><div class="mark" id="bankExitMark"></div></div>
@@ -3536,9 +3551,12 @@ function render(prev) {
       botReactTimer = setTimeout(() => { if (state) render(state); }, 2850);
     }
   }
+  // банк — единый источник истины: шапка, центр и результат читают
+  // одну переменную из state.bank, локального кэша суммы нет
+  const bank = Math.max(0, Number(s.bank) || 0);
   // «Весь банк»: свет над столом контрастнее, пока ставка на сукне
   document.body.classList.toggle('allin',
-    s.currentBet > 0 && s.bank > 0 && s.currentBet >= s.bank);
+    s.currentBet > 0 && bank > 0 && s.currentBet >= bank);
   // клубная сцена: обычная игра / Банкир / дуэль / «Стук» / результат
   const sceneDuel = ['bet','playerDraw','banker'].includes(s.phase);
   document.body.classList.toggle('scene-ace', s.phase === 'ace');
@@ -3552,7 +3570,8 @@ function render(prev) {
     ? Math.max(0, s.tournament.endsAt - Date.now()) : null;
   const tournText = tournLeft === null ? '' : ' · ⏱ ' +
     Math.floor(tournLeft / 60000) + ':' + String(Math.floor(tournLeft / 1000) % 60).padStart(2, '0');
-  $('topInfo').innerHTML = '<b>Банк ' + fmt(s.bank) + (s.stuk ? ' · СТУК' : '/' + fmt(stukSum)) + '</b>' +
+  $('topInfo').innerHTML = '<b>Банк ' + fmt(bank) + ' ₽' +
+    (s.stuk || bank >= stukSum ? ' • СТУК!' : ' / ' + fmt(stukSum) + ' ₽') + '</b>' +
     ' · Ты ' + fmt(s.you.balance) + tournText;
   $('betMinus').textContent = '−' + fmt(s.minBet || 100);
   $('betPlus').textContent = '+' + fmt(s.minBet || 100);
@@ -3599,12 +3618,12 @@ function render(prev) {
   const isResult = s.phase === 'result' && s.lastShowdown;
   $('centerInfo').classList.toggle('result', !!isResult);
   // банк и «Стук»: выход, цель, полоса прогресса, пульс вблизи, плашка на «Стуке»
-  const toStuk = Math.max(0, stukSum - s.bank);
+  const toStuk = Math.max(0, stukSum - bank);
   const nearStuk = !s.stuk && s.phase !== 'ace' && (s.stukPending || toStuk <= 300);
   $('centerInfo').classList.toggle('near', !!nearStuk && !isResult);
   $('centerInfo').classList.toggle('stuk', !!s.stuk && !isResult);
   $('bankBarWrap').classList.toggle('hidden', s.phase === 'ace');
-  $('bankFill').style.width = Math.min(100, s.bank / stukSum * 100) + '%';
+  $('bankFill').style.width = Math.min(100, bank / stukSum * 100) + '%';
   $('bankExitMark').style.left = (exitSum / stukSum * 100) + '%';
   // компактный медальон: выход и расстояние до «Стука» одной строкой,
   // цель «Стука» не дублируем — она в верхней строке «Банк X/цель»
@@ -3618,12 +3637,13 @@ function render(prev) {
     $('centerBig').textContent = s.lastShowdown.headline || 'Дуэль окончена';
     $('centerSmall').innerHTML = esc(s.lastShowdown.oppNick) + ' ' + s.lastShowdown.oppTotal +
       ' : ' + s.lastShowdown.bankerTotal + ' Банкир ' + esc(s.lastShowdown.bankerNick) +
-      '<br>банк ' + fmt(s.bank) + ' ₽ · Стук на ' + fmt(stukSum) + ' ₽';
+      '<br>' + (bank <= 0 ? 'Банк забран! Смена банкира'
+        : 'банк ' + fmt(bank) + ' ₽ · Стук на ' + fmt(stukSum) + ' ₽');
   } else {
     $('centerBig').textContent = s.phase === 'ace' ? 'Т♦'
-      : s.stuk ? 'СТУК!' : 'Банк ' + fmt(s.bank) + ' ₽';
+      : s.stuk ? 'СТУК!' : 'Банк ' + fmt(bank) + ' ₽';
     $('centerSmall').innerHTML = s.phase === 'ace' ? 'сдача на Банкира'
-      : (s.stuk ? 'банк ' + fmt(s.bank) + ' ₽ · ' : '') +
+      : (s.stuk ? 'банк ' + fmt(bank) + ' ₽ · ' : '') +
         'круг ' + s.round +
         (s.currentBet ? ' · ставка ' + fmt(s.currentBet) + ' ₽' : '');
   }
@@ -3807,6 +3827,12 @@ function render(prev) {
   });
 
   const mh = $('myHand'); mh.innerHTML = '';
+  // ход другого (бота): актуальный статус активного с числом карт;
+  // свои карты панель показывает только из текущего state.you.hand —
+  // после дуэли сервер руку чистит, старая карта не зависает
+  const activeStatus = activeP && activeP.id !== myId &&
+    ['bet','playerDraw','banker'].includes(s.phase)
+    ? 'Ходит ' + activeP.nick + ' • карт на руках: ' + (activeP.cardCount || 0) : '';
   const myShow = s.phase === 'result' && s.lastShowdown
     ? (s.you.role === 'banker' ? s.lastShowdown.bankerHand : s.lastShowdown.oppHand) : null;
   const myCards = myShow && s.lastShowdown &&
@@ -3816,6 +3842,12 @@ function render(prev) {
   const myVisibleTotal = myCards === s.you.hand ? s.you.handTotal
     : (s.you.role === 'banker' ? s.lastShowdown.bankerTotal : s.lastShowdown.oppTotal);
   mh.classList.toggle('flex', !!(s.flexId && s.flexId === myId));
+  let botTurnShown = false;
+  if (!myCards.length && activeStatus) {
+    const st = document.createElement('div');
+    st.className = 'botTurnStatus'; st.textContent = activeStatus;
+    mh.appendChild(st); botTurnShown = true;
+  }
   myCards.forEach((c, i) => mh.appendChild(cardEl(c, true, false, i >= prevMyCount,
     myVisibleTotal > 21 && i === myCards.length - 1 ? 'bustGrey' : '')));
   if (myCards.length) {
@@ -3879,8 +3911,7 @@ function render(prev) {
     $('hitBtn').disabled = false; $('standBtn').disabled = false;
     $('waitLine').textContent = 'Ещё или хватит?';
   } else {
-    const active = s.players.find(p => p.isTurn || p.isBankerTurn);
-    $('waitLine').textContent = active ? 'Ходит ' + active.nick + '…' : '';
+    $('waitLine').textContent = botTurnShown ? '' : activeStatus;
   }
   // ждём ответ сервера на наше действие — кнопки хода остаются заблокированы
   if (actionLock) {
