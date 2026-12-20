@@ -12,7 +12,7 @@ const ALLOW_TEST_DECK = process.env.ALLOW_TEST_DECK === '1'; // только д�
 
 const SUITS = ['♠', '♥', '♦', '♣'];
 const RANKS = [['7', 7], ['8', 8], ['9', 9], ['10', 10], ['В', 2], ['Д', 3], ['К', 4], ['Т', 11]];
-const BANKER_EXIT = 500, START_BALANCE = 2000, MIN_BET = 50, STUK_BANK = 1500, MAX_OPPONENTS = 5;
+const BANKER_EXIT = 500, START_BALANCE = 2000, MIN_BET = 50, STUK_BANK = 1500, MAX_OPPONENTS = 5, MAX_PLAYERS = 6;
 const BOT_NICKS = ['Шрам', 'Крот', 'Фраер', 'Молчун', 'Сивый', 'Гвоздь', 'Дед', 'Батон'];
 const BOT_DELAY = process.env.BOT_DELAY_MS ? Number(process.env.BOT_DELAY_MS) : null; // тесты ускоряют ботов
 
@@ -77,11 +77,13 @@ function newRoom(creatorNick, aiBanker, testDeck, bots, bankerMode) {
   return { room, player: creator };
 }
 
-function addPlayer(room, nick, role) {
+function addPlayer(room, nick, role, waiting) {
   const p = {
     id: uid(), token: uid() + uid(),
     nick: String(nick || 'Игрок').slice(0, 20),
     role: role || 'opponent',
+    // waiting: сел посреди круга — наблюдатель до следующего круга
+    waiting: !!waiting,
     balance: START_BALANCE, connected: true, ws: null, hand: [],
   };
   room.players.push(p);
@@ -107,11 +109,13 @@ function addBots(room, count) {
 }
 const bankerOf = room => room.players.find(p => p.role === 'banker');
 const opponentsOf = room => {
-  const opps = room.players.filter(p => p.role === 'opponent');
+  // только играющие в текущем круге: наблюдатели (waiting) вступают со следующего
+  const isOpp = p => p.role === 'opponent' && !p.waiting;
+  const opps = room.players.filter(isOpp);
   const bi = room.players.findIndex(p => p.role === 'banker');
   if (bi < 0) return opps;
-  const after = room.players.slice(bi + 1).filter(p => p.role === 'opponent');
-  const before = room.players.slice(0, bi).filter(p => p.role === 'opponent');
+  const after = room.players.slice(bi + 1).filter(isOpp);
+  const before = room.players.slice(0, bi).filter(isOpp);
   return [...after, ...before];
 };
 const currentOpponent = room => opponentsOf(room)[room.turnSeat] || null;
@@ -141,14 +145,14 @@ function stateFor(room, me) {
     lastShowdown: room.lastShowdown,
     log: room.log.slice(-60),
     you: me ? {
-      id: me.id, nick: me.nick, role: me.role, balance: me.balance,
+      id: me.id, nick: me.nick, role: me.role, balance: me.balance, waiting: !!me.waiting,
       hand: me.hand, handTotal: total(me.hand),
       isCreator: me.id === room.creatorId,
       isTurn: !!(cur && me.id === cur.id && (room.phase === 'bet' || room.phase === 'playerDraw')),
       isBankerTurn: !!(banker && me.id === banker.id && room.phase === 'banker'),
     } : null,
     players: room.players.map(p => ({
-      id: p.id, nick: p.nick, role: p.role, balance: p.balance,
+      id: p.id, nick: p.nick, role: p.role, balance: p.balance, waiting: !!p.waiting,
       connected: p.connected, ai: !!p.ai, bot: !!p.bot,
       cardCount: p.hand.length,
       // свои карты — только себе; чужие не отправляются никогда
@@ -196,15 +200,16 @@ function aceCeremony(room) {
   for (const p of room.players) p.hand = [];
   log(room, 'Сдача на Банкира: карты в открытую по кругу — кому выпадет туз буби, тот и Банкир.', 'ace');
   broadcast(room);
+  const participants = room.players.slice(); // севшие во время церемонии — наблюдатели, в сдаче не участвуют
   let seat = 0;
   const step = () => {
-    const p = room.players[seat % room.players.length];
+    const p = participants[seat % participants.length];
     const c = room.deck.shift();
     room.aceDeal.push({ nick: p.nick, card: c, isAce: c.r === 'Т' && c.s === '♦' });
     if (c.r === 'Т' && c.s === '♦') {
       room.aceWinner = p.nick;
       p.role = 'banker';
-      for (const x of room.players) if (x.id !== p.id) x.role = 'opponent';
+      for (const x of participants) if (x.id !== p.id) x.role = 'opponent';
       log(room, `Туз буби у ${p.nick} — он Банкир и делает выход ${money(BANKER_EXIT)}.`, 'ace');
       broadcast(room);
       setTimeout(() => { room.aceDeal = []; newCycle(room, true); broadcast(room); },
@@ -228,6 +233,14 @@ function newCycle(room, first) {
 }
 
 function newRound(room) {
+  // наблюдатели, севшие посреди прошлого круга, вступают в игру с этого круга
+  for (const p of room.players) {
+    if (p.waiting) {
+      p.waiting = false;
+      if (p.role !== 'banker') p.role = 'opponent';
+      log(room, `${p.nick} вступает в игру с этого круга.`);
+    }
+  }
   room.round += 1;
   room.deck = room.testDeck && room.round === 1
     ? room.testDeck.map(r => { const f = RANKS.find(x => x[0] === r); return { r, s: '♠', v: f[1] }; })
@@ -561,11 +574,27 @@ wss.on('connection', ws => {
         case 'join': {
           const r = rooms.get(String(msg.code || '').toUpperCase().trim());
           if (!r) return sendError(ws, 'Комната с таким кодом не найдена.');
-          if (r.phase !== 'lobby') return sendError(ws, 'Игра уже идёт, войти нельзя.');
-          if (opponentsOf(r).length >= MAX_OPPONENTS) return sendError(ws, 'Стол полный (Банкир + 5 соперников).');
-          const p = addPlayer(r, msg.nick, 'opponent');
-          log(r, `${p.nick} сел за стол (${opponentsOf(r).length}-я рука).`);
-          bind(r, p);
+          // повторный вход того же игрока (токен или тот же ник после обрыва) — без дублей
+          const nick = String(msg.nick || 'Игрок').slice(0, 20);
+          const existing = r.players.find(x => !x.bot && !x.ai &&
+            ((msg.token && x.token === msg.token) ||
+             (!x.connected && x.nick.toLowerCase() === nick.toLowerCase())));
+          if (existing) {
+            log(r, `${existing.nick} вернулся за стол.`);
+            bind(r, existing);
+            break;
+          }
+          if (r.players.length >= MAX_PLAYERS) return sendError(ws, 'Стол полон (6 участников).');
+          if (r.phase === 'lobby') {
+            const p = addPlayer(r, nick, 'opponent');
+            log(r, `${p.nick} сел за стол.`);
+            bind(r, p);
+          } else {
+            // круг уже идёт: садится наблюдателем, играет со следующего круга
+            const p = addPlayer(r, nick, 'opponent', true);
+            log(r, `${p.nick} сел за стол, ждёт следующего круга.`);
+            bind(r, p);
+          }
           break;
         }
         case 'reconnect': {
@@ -632,9 +661,9 @@ wss.on('connection', ws => {
   });
 
   ws.on('close', () => {
-    if (room && me) {
+    if (room && me && me.ws === ws) {
       me.connected = false;
-      if (me.ws === ws) me.ws = null;
+      me.ws = null;
       broadcast(room);
     }
   });

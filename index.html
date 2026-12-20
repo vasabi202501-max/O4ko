@@ -4,113 +4,119 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>21 — Очко · хата</title>
-<!-- версия: хата, боты, туз буби -->
+<!-- версия: хата, боты, туз буби, наблюдатель, новый дизайн -->
 <style>
-  :root{--cream:#efe6d5;--dark:#140e0a;--wood:#231710;--wine:#6b1d24;--gold:#c9a259;--cold:#9db4c0}
+  :root{--cream:#f3ead8;--ink:#17201b;--gold:#d4af5f;--gold2:#b98f3e;--wine:#8c2b34;--panel:#141c17;--line:#d4af5f55}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;height:100dvh;overflow:hidden;color:var(--cream);
-    font-family:Georgia,'Times New Roman',serif;background:var(--dark)}
-  /* хата: кирпич, холодный свет из зарешеченного окна, виньетка */
+    font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+  /* графитовый фон, едва заметный кирпич и решётка окна — лёгкий штрих хаты */
   body{background:
-    radial-gradient(ellipse at 50% 30%,transparent 40%,#000d 100%),
-    linear-gradient(105deg,transparent 55%,#9db4c014 68%,transparent 80%),
-    linear-gradient(100deg,transparent 62%,#9db4c01f 74%,transparent 86%),
-    repeating-linear-gradient(0deg,#00000055 0 2px,transparent 2px 34px),
-    repeating-linear-gradient(90deg,#00000044 0 2px,transparent 2px 72px),
-    linear-gradient(180deg,#2a1c12,#1a110a 60%,#120b07)}
-  body::before{content:'';position:fixed;top:0;right:6%;width:110px;height:150px;pointer-events:none;
+    radial-gradient(ellipse 90% 55% at 50% 0%,#2a3a30 0%,transparent 60%),
+    repeating-linear-gradient(0deg,#ffffff06 0 1px,transparent 1px 36px),
+    repeating-linear-gradient(90deg,#ffffff05 0 1px,transparent 1px 76px),
+    linear-gradient(180deg,#161e19,#0d120f 70%,#0a0e0b)}
+  body::before{content:'';position:fixed;top:0;right:5%;width:92px;height:128px;pointer-events:none;opacity:.5;
     background:
-      repeating-linear-gradient(90deg,#0a0a0a 0 7px,transparent 7px 26px),
-      linear-gradient(180deg,#c7d6de33,#9db4c00d);
-    border:3px solid #00000088;border-top:none;box-shadow:0 0 44px #9db4c02e}
-  #app{display:flex;flex-direction:column;height:100dvh;max-width:520px;margin:0 auto;padding:8px;position:relative;z-index:1}
+      repeating-linear-gradient(90deg,#05070a 0 6px,transparent 6px 24px),
+      linear-gradient(180deg,#b9cdd61f,#b9cdd608);
+    border:2px solid #00000066;border-top:none;border-radius:0 0 4px 4px}
+  #app{display:flex;flex-direction:column;height:100dvh;max-width:520px;margin:0 auto;padding:10px;position:relative;z-index:1}
   .hidden{display:none!important}
-  #topbar{display:flex;align-items:center;gap:8px;font-size:15px;padding:2px 2px 6px}
-  #topbar .bank{color:var(--gold);font-weight:bold}
+  #topbar{display:flex;align-items:center;gap:8px;font-size:15px;padding:2px 2px 8px}
+  #topbar .bank{color:var(--gold);font-weight:700}
   #topbar .spacer{flex:1}
-  .iconbtn{background:#00000066;color:var(--cream);border:1px solid #c9a25966;border-radius:8px;
-    padding:5px 10px;font-size:14px;font-family:inherit;cursor:pointer}
-  /* потёртый стол */
+  .iconbtn{background:#ffffff10;color:var(--cream);border:1px solid var(--line);border-radius:999px;
+    padding:6px 13px;font-size:14px;font-family:inherit;cursor:pointer}
+  .iconbtn:active{background:#ffffff1f}
+  /* стол: тёмно-зелёное сукно, чёткая кромка, мягкая тень, тёплый свет сверху */
   #tableWrap{flex:1;position:relative;min-height:0}
-  #table{position:absolute;inset:2% 1%;border-radius:50%/42%;
+  #table{position:absolute;inset:3% 1.5%;border-radius:50%/43%;
     background:
-      repeating-linear-gradient(93deg,transparent 0 46px,#00000030 46px 48px),
-      radial-gradient(ellipse at 50% 42%,#54341e,#2b1a10 72%,#1d110a);
-    border:3px solid #c9a25977;box-shadow:inset 0 0 70px #000d,0 8px 28px #000c}
-  #centerInfo{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);text-align:center;pointer-events:none}
-  #centerInfo .big{font-size:27px;color:var(--gold);letter-spacing:3px;text-shadow:0 2px 8px #000}
-  #centerInfo .small{font-size:13px;opacity:.9}
-  .seat{position:absolute;transform:translate(-50%,-50%);text-align:center;width:100px}
-  .seat .plate{display:inline-block;background:linear-gradient(180deg,#3a2a1a,#241709);
-    border:1px solid #c9a25966;border-radius:4px;padding:1px 8px;box-shadow:0 2px 5px #000a}
-  .seat .nick{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:96px}
-  .seat .bal{font-size:12px;color:var(--gold)}
-  .seat .cards{display:flex;justify-content:center;gap:2px;min-height:44px;margin:3px 0}
-  .seat.active .nick{color:#ffd98a;font-weight:bold}
-  .seat.active .cards{filter:drop-shadow(0 0 8px var(--gold))}
-  .seat.active .plate{border-color:var(--gold);animation:pulse 1.2s ease-in-out infinite}
-  @keyframes pulse{50%{box-shadow:0 0 12px #c9a259aa}}
+      radial-gradient(ellipse 75% 55% at 50% 32%,#1d6a4a 0%,#14503a 45%,#0c3829 78%,#082a1f 100%);
+    border:10px solid #2e2118;
+    outline:2px solid #d4af5f88;outline-offset:-16px;
+    box-shadow:inset 0 18px 34px #ffffff14,inset 0 -26px 44px #00000055,0 18px 38px #000000aa}
+  #centerInfo{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;
+    background:#07130d99;border:1px solid var(--line);border-radius:16px;padding:10px 20px;min-width:168px;
+    box-shadow:0 8px 22px #00000066;backdrop-filter:blur(2px)}
+  #centerInfo .big{font-family:Georgia,serif;font-size:30px;font-weight:700;color:var(--gold);letter-spacing:1px;line-height:1.1}
+  #centerInfo .small{font-size:13.5px;color:#e8dfc9;margin-top:3px;line-height:1.35}
+  .seat{position:absolute;transform:translate(-50%,-50%);text-align:center;width:108px}
+  .seat .plate{display:inline-block;background:#0c130fee;border:1px solid var(--line);border-radius:999px;
+    padding:3px 11px;box-shadow:0 3px 8px #00000088}
+  .seat .nick{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100px}
+  .seat .bal{font-size:12.5px;color:var(--gold);font-weight:600;text-shadow:0 1px 3px #000}
+  .seat .cards{display:flex;justify-content:center;gap:3px;min-height:52px;margin:4px 0 2px}
+  .seat.active .nick{color:#ffe1a1}
+  .seat.active .cards{filter:drop-shadow(0 0 10px #d4af5fcc)}
+  .seat.active .plate{border-color:var(--gold);background:#241a0bee;animation:pulse 1.2s ease-in-out infinite}
+  @keyframes pulse{50%{box-shadow:0 0 0 4px #d4af5f33,0 3px 8px #00000088}}
   .seat .off{opacity:.45}
-  /* карты старой гравировки, рубашка — «Роза Ветров» */
-  .card{width:31px;height:44px;border-radius:4px;color:#1c120b;position:relative;
-    background:linear-gradient(160deg,#f4ecd9,#e3d5b8);
+  /* карты: белые, чёткая гравировка; рубашка — «Роза Ветров» */
+  .card{width:37px;height:52px;border-radius:6px;color:var(--ink);position:relative;
+    background:linear-gradient(165deg,#ffffff,#f1e9d6);
     display:flex;flex-direction:column;align-items:center;justify-content:center;
-    font-size:16px;font-weight:bold;line-height:1.05;box-shadow:0 2px 5px #000a;
+    font-family:Georgia,serif;font-size:19px;font-weight:700;line-height:1.05;
+    box-shadow:0 3px 7px #00000077,inset 0 0 0 1px #00000014;
     animation:deal .35s ease-out}
-  .card.red{color:var(--wine)}
-  .card.back{border:2px solid #e3d5b8;color:var(--gold);font-size:17px;
+  .card.red{color:#a01e28}
+  .card.back{border:2px solid #f1e9d6;color:var(--gold);font-size:19px;
     background:
-      radial-gradient(circle at 50% 50%,#c9a25955 0 3px,transparent 4px),
-      repeating-conic-gradient(from 0deg at 50% 50%,#6b1d24 0deg 22deg,#4d1219 22deg 45deg)}
-  .card.big{width:54px;height:76px;font-size:25px;border-radius:6px}
-  .card.acewin{outline:3px solid var(--gold);box-shadow:0 0 22px var(--gold);transform:scale(1.15)}
+      radial-gradient(circle at 50% 50%,#d4af5f88 0 3px,transparent 4px),
+      repeating-conic-gradient(from 0deg at 50% 50%,#7d2430 0deg 22deg,#571620 22deg 45deg)}
+  .card.big{width:64px;height:90px;font-size:30px;border-radius:8px}
+  .card.acewin{outline:3px solid var(--gold);box-shadow:0 0 24px var(--gold);transform:scale(1.15)}
   @keyframes deal{from{transform:translateY(-16px) rotate(-4deg);opacity:0}}
   /* церемония туза буби */
   #aceOverlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
-    justify-content:center;gap:10px;background:#00000055;border-radius:16px;z-index:5;padding:12px}
-  #aceOverlay h2{margin:0;color:var(--gold);letter-spacing:2px;font-size:20px;text-align:center}
-  #aceDeal{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:100%}
-  .aceItem{text-align:center;font-size:12px}
-  .aceItem .card{margin:0 auto 2px}
+    justify-content:center;gap:12px;background:#07130dbb;border-radius:20px;z-index:5;padding:14px}
+  #aceOverlay h2{margin:0;color:var(--gold);letter-spacing:2px;font-size:20px;text-align:center;font-family:Georgia,serif}
+  #aceDeal{display:flex;flex-wrap:wrap;gap:9px;justify-content:center;max-width:100%}
+  .aceItem{text-align:center;font-size:12.5px}
+  .aceItem .card{margin:0 auto 3px}
   /* нижняя панель */
-  #eventLine{font-size:13.5px;text-align:center;min-height:34px;display:flex;align-items:center;justify-content:center;padding:0 6px}
-  #panel{background:#120b07cc;border:1px solid #c9a25955;border-radius:14px;padding:10px;box-shadow:0 -4px 18px #000a}
-  #myHand{display:flex;align-items:center;justify-content:center;gap:6px;min-height:78px}
-  #myTotal{font-size:21px;color:var(--gold);margin-left:8px}
-  .row{display:flex;gap:8px;justify-content:center;align-items:center;margin-top:8px;flex-wrap:wrap}
-  button.act{background:linear-gradient(180deg,#7d232d,var(--wine));color:var(--cream);
-    border:1px solid var(--gold);border-radius:10px;padding:13px 22px;font-size:17px;
-    font-family:inherit;cursor:pointer;min-width:118px;box-shadow:0 3px 8px #0009}
-  button.act:active{transform:translateY(1px)}
-  button.act:disabled{opacity:.35}
-  button.act.gold{background:linear-gradient(180deg,#8a682c,#6d511f)}
-  button.chip{background:#00000088;color:var(--cream);border:1px solid #c9a25988;border-radius:999px;
-    padding:8px 13px;font-size:15px;font-family:inherit;cursor:pointer}
-  #betAmount{font-size:22px;color:var(--gold);min-width:96px;text-align:center}
+  #eventLine{font-size:14px;text-align:center;min-height:36px;display:flex;align-items:center;justify-content:center;padding:2px 8px;color:#efe6d0}
+  #panel{background:#101713f2;border:1px solid var(--line);border-radius:18px;padding:12px;box-shadow:0 -6px 24px #00000088}
+  #myHand{display:flex;align-items:center;justify-content:center;gap:7px;min-height:92px}
+  #myTotal{font-size:23px;color:var(--gold);font-weight:700;margin-left:8px}
+  .row{display:flex;gap:9px;justify-content:center;align-items:center;margin-top:9px;flex-wrap:wrap}
+  button.act{background:linear-gradient(180deg,#a03440,#7d2430);color:#fff7e8;
+    border:1px solid #d4af5f99;border-radius:14px;padding:15px 24px;font-size:18px;font-weight:700;
+    font-family:inherit;cursor:pointer;min-width:132px;box-shadow:0 5px 14px #00000088}
+  button.act:active{transform:translateY(1px);filter:brightness(1.08)}
+  button.act:disabled{opacity:.35;box-shadow:none}
+  button.act.gold{background:linear-gradient(180deg,#e3c078,#b98f3e);color:#241a08;border-color:#f0d69a}
+  #standBtn{background:linear-gradient(180deg,#2c3a32,#1c2821);border-color:#ffffff33}
+  button.chip{background:#ffffff10;color:var(--cream);border:1px solid var(--line);border-radius:999px;
+    padding:9px 15px;font-size:15px;font-family:inherit;cursor:pointer}
+  button.chip:active{background:#ffffff22}
+  #betAmount{font-size:23px;color:var(--gold);font-weight:700;min-width:100px;text-align:center}
   /* вход и лобби */
-  .screen{flex:1;display:flex;flex-direction:column;justify-content:center;gap:11px;padding:0 14px;overflow-y:auto}
-  .screen h1{text-align:center;color:var(--gold);letter-spacing:3px;margin:0;font-size:34px;text-shadow:0 3px 10px #000}
-  .screen .sub{text-align:center;opacity:.85;margin:0;font-size:14px}
-  input[type=text]{background:#00000077;border:1px solid #c9a25988;border-radius:10px;color:var(--cream);
-    padding:13px;font-size:17px;font-family:inherit;text-align:center;width:100%}
-  input.code{text-transform:uppercase;letter-spacing:4px;font-size:20px}
-  .modes{display:flex;flex-direction:column;gap:7px}
-  .mode{background:#00000066;border:1px solid #c9a25944;border-radius:10px;padding:10px 12px;
-    font-size:15px;cursor:pointer;text-align:left;color:var(--cream);font-family:inherit}
-  .mode.sel{border-color:var(--gold);background:#c9a25922}
-  .mode small{display:block;opacity:.75;font-size:12.5px;margin-top:2px}
-  .botsRow{display:flex;align-items:center;justify-content:center;gap:14px;font-size:16px}
-  .botsRow button{width:40px;height:40px;border-radius:50%;font-size:20px}
-  #botsCount{font-size:20px;color:var(--gold);min-width:24px;text-align:center}
-  #roomCode{font-size:34px;letter-spacing:6px;color:var(--gold);text-align:center}
-  #playerList{list-style:none;padding:0;margin:0;text-align:center;font-size:16px;line-height:1.7}
-  #err{color:#ff9d9d;text-align:center;min-height:20px;font-size:14px}
-  #drawer{position:fixed;inset:auto 0 0 0;max-height:62dvh;background:#1d120bee;border-top:2px solid var(--gold);
-    border-radius:16px 16px 0 0;padding:14px;overflow-y:auto;z-index:10}
-  #drawer h3{margin:0 0 8px;color:var(--gold)}
-  #history{font-size:14px;line-height:1.55}
-  #history .win{color:#a8e6a1}#history .lose{color:#ff9d9d}
-  #history .stuk,#history .beton,#history .ace{color:#ffd98a;font-weight:bold}
+  .screen{flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:0 16px;overflow-y:auto}
+  .screen h1{text-align:center;color:var(--gold);letter-spacing:4px;margin:0;font-size:36px;font-family:Georgia,serif;text-shadow:0 3px 12px #000}
+  .screen .sub{text-align:center;opacity:.88;margin:0;font-size:14.5px}
+  input[type=text]{background:#ffffff0d;border:1px solid var(--line);border-radius:14px;color:var(--cream);
+    padding:14px;font-size:17px;font-family:inherit;text-align:center;width:100%;outline:none}
+  input[type=text]:focus{border-color:var(--gold)}
+  input.code{text-transform:uppercase;letter-spacing:5px;font-size:21px}
+  .modes{display:flex;flex-direction:column;gap:8px}
+  .mode{background:#ffffff08;border:1px solid #d4af5f33;border-radius:14px;padding:12px 14px;
+    font-size:15.5px;cursor:pointer;text-align:left;color:var(--cream);font-family:inherit}
+  .mode.sel{border-color:var(--gold);background:#d4af5f1a}
+  .mode small{display:block;opacity:.78;font-size:12.5px;margin-top:3px}
+  .botsRow{display:flex;align-items:center;justify-content:center;gap:15px;font-size:16px}
+  .botsRow button{width:42px;height:42px;border-radius:50%;font-size:21px}
+  #botsCount{font-size:21px;color:var(--gold);font-weight:700;min-width:26px;text-align:center}
+  #roomCode{font-size:36px;letter-spacing:7px;color:var(--gold);text-align:center;font-weight:700}
+  #playerList{list-style:none;padding:0;margin:0;text-align:center;font-size:16.5px;line-height:1.75}
+  #err{color:#ffabab;text-align:center;min-height:20px;font-size:14px}
+  #drawer{position:fixed;inset:auto 0 0 0;max-height:62dvh;background:#111813f5;border-top:2px solid var(--gold);
+    border-radius:18px 18px 0 0;padding:16px;overflow-y:auto;z-index:10}
+  #drawer h3{margin:0 0 9px;color:var(--gold)}
+  #history{font-size:14.5px;line-height:1.6}
+  #history .win{color:#a8e6a1}#history .lose{color:#ffabab}
+  #history .stuk,#history .beton,#history .ace{color:#ffe1a1;font-weight:700}
 </style>
 </head>
 <body>
@@ -288,7 +294,11 @@ const myNick = () => {
   return nick;
 };
 $('createBtn').onclick = () => { sndChip(); connect(() => send({ type: 'create', nick: myNick(), bankerMode: mode, bots })); };
-$('joinBtn').onclick = () => connect(() => send({ type: 'join', nick: myNick(), code: $('joinCode').value.trim() }));
+$('joinBtn').onclick = () => connect(() => {
+  const code = $('joinCode').value.trim().toUpperCase();
+  const saved = JSON.parse(localStorage.getItem('ochko-room') || 'null');
+  send({ type: 'join', nick: myNick(), code, token: saved && saved.code === code ? saved.token : undefined });
+});
 $('startBtn').onclick = () => { sndChip(); send({ type: 'start' }); };
 $('betBtn').onclick = () => { sndChip(); send({ type: 'bet', amount: bet }); };
 $('hitBtn').onclick = () => { sndCard(); send({ type: 'hit' }); };
@@ -308,7 +318,7 @@ $('nick').value = localStorage.getItem('ochko-nick') || '';
 
 /* ---------- рендер ---------- */
 const SEAT_POS = [
-  { x: 50, y: 13 }, { x: 86, y: 30 }, { x: 82, y: 72 }, { x: 50, y: 86 }, { x: 18, y: 72 }, { x: 14, y: 30 },
+  { x: 50, y: 11 }, { x: 86, y: 31 }, { x: 81, y: 73 }, { x: 50, y: 89 }, { x: 19, y: 73 }, { x: 14, y: 31 },
 ];
 function cardEl(c, big, aceWin) {
   const d = document.createElement('div');
@@ -341,9 +351,18 @@ function render(prev) {
 
   $('bankInfo').textContent = 'Банк: ' + s.bank.toLocaleString('ru-RU') + ' ₽' + (s.stuk ? ' · СТУК' : '');
   $('balInfo').textContent = esc(s.you.nick) + ': ' + s.you.balance.toLocaleString('ru-RU') + ' ₽';
-  $('centerBig').textContent = s.phase === 'ace' ? 'Т♦' : s.stuk ? 'СТУК' : '21';
-  $('centerSmall').textContent = s.phase === 'ace' ? 'сдача на Банкира'
-    : 'круг ' + s.round + (s.currentBet ? ' · ставка ' + s.currentBet + ' ₽' : '');
+  const activeP = s.players.find(p => p.isTurn || p.isBankerTurn);
+  const bankerP = s.players.find(p => p.role === 'banker');
+  $('centerBig').textContent = s.phase === 'ace' ? 'Т♦'
+    : s.stuk ? 'СТУК' : s.bank.toLocaleString('ru-RU') + ' ₽';
+  $('centerSmall').innerHTML = s.phase === 'ace' ? 'сдача на Банкира'
+    : (s.stuk ? 'банк ' + s.bank.toLocaleString('ru-RU') + ' ₽ · ' : 'банк · ') +
+      'круг ' + s.round +
+      (s.currentBet ? '<br>ставка ' + s.currentBet.toLocaleString('ru-RU') + ' ₽' : '') +
+      (s.you.waiting ? '<br>ты наблюдатель'
+        : activeP && bankerP && activeP.id !== bankerP.id
+          ? '<br>' + esc(activeP.nick) + ' против Банкира'
+          : activeP ? '<br>ходит Банкир' : '');
   $('eventLine').textContent = s.lastEvent || '';
   $('history').innerHTML = s.log.map(l => '<div class="' + l.kind + '">' + esc(l.text) + '</div>').join('');
 
@@ -369,8 +388,11 @@ function render(prev) {
   // места: Банкир сверху, соперники по часовой стрелке
   const seats = $('seats'); seats.innerHTML = '';
   const banker = s.players.find(p => p.role === 'banker');
+  const bi = s.players.findIndex(p => p.role === 'banker');
   const ordered = banker
-    ? [banker, ...s.players.filter(p => p.role === 'opponent')]
+    ? [banker,
+       ...s.players.slice(bi + 1).filter(p => p.role === 'opponent'),
+       ...s.players.slice(0, bi).filter(p => p.role === 'opponent')]
     : s.players;
   ordered.forEach((p, i) => {
     const pos = SEAT_POS[Math.min(i, 5)];
@@ -387,7 +409,8 @@ function render(prev) {
       hand.forEach(c => cards.appendChild(cardEl(c)));
     } else for (let k = 0; k < p.cardCount; k++) cards.appendChild(cardEl(null));
     seat.innerHTML = '<span class="plate"><span class="nick' + (p.connected ? '' : ' off') + '">' +
-      (p.role === 'banker' ? '♛ ' : '') + esc(p.nick) + (p.id === myId ? ' (ты)' : '') + '</span></span>';
+      (p.role === 'banker' ? '♛ ' : '') + esc(p.nick) + (p.id === myId ? ' (ты)' : '') +
+      (p.waiting ? ' · наблюдатель' : '') + '</span></span>';
     seat.appendChild(cards);
     seat.innerHTML += '<div class="bal">' + p.balance.toLocaleString('ru-RU') + ' ₽</div>';
     seats.appendChild(seat);
@@ -407,7 +430,9 @@ function render(prev) {
   $('betBtn').classList.toggle('hidden', !myBet);
   $('hitBtn').classList.toggle('hidden', !(myDraw || myBanker));
   $('standBtn').classList.toggle('hidden', !(myDraw || myBanker));
-  if (s.phase === 'ace') {
+  if (s.you.waiting) {
+    $('waitLine').textContent = 'Ты наблюдатель — в игре со следующего круга.';
+  } else if (s.phase === 'ace') {
     $('waitLine').textContent = 'Определяем Банкира по тузу буби…';
   } else if (myBet) {
     bet = Math.max(50, Math.min(bet, s.bank, s.you.balance));
