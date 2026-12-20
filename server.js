@@ -20,6 +20,9 @@ const TOURNAMENT_OPTIONS = [0, 15, 30, 60];
 const exitOf = room => room.settings.exit;
 const minBetOf = room => room.settings.exit / 10;
 const stukOf = room => room.settings.exit * 3;
+// потолок ставки в обычном круге = выход Банкира (10 минимумов): так банк
+// чаще дорастает до «Стука». На «Стуке» потолка нет — ставки до всего банка.
+const betCapOf = room => room.stuk ? null : room.settings.exit;
 const startBalanceOf = room => room.settings.exit * 4;
 // боты владельца, у каждого свой характер: порог добора и жадность ставки
 const BOT_PROFILES = [
@@ -307,7 +310,7 @@ function stateFor(room, me) {
     aiBanker: room.aiBanker, bankerMode: room.bankerMode, open: room.open,
     aceDeal: room.aceDeal, aceWinner: room.aceWinner,
     bank: room.bank,
-    bankerExit: exitOf(room), minBet: minBetOf(room), stukBank: stukOf(room),
+    bankerExit: exitOf(room), minBet: minBetOf(room), stukBank: stukOf(room), betCap: betCapOf(room),
     startBalance: startBalanceOf(room), stukPending: room.stukPending,
     settings: room.settings,
     tournament: { minutes: room.tournament.minutes, endsAt: room.tournament.endsAt,
@@ -443,7 +446,7 @@ function newCycle(room, first) {
   room.stats.biggestBank = Math.max(room.stats.biggestBank, room.bank);
   room.stuk = false; room.stukPending = false;
   log(room, (first ? 'Игра началась. ' : 'Новый цикл. ') +
-    `Банкир ${banker.nick} вышел на ${money(exitOf(room))}. Банк: ${money(room.bank)}. «Стук» — на ${money(stukOf(room))}.`);
+    `Банкир ${banker.nick} вышел на ${money(exitOf(room))}. Банк: ${money(room.bank)}. «Стук» — на ${money(stukOf(room))}. Потолок ставки — ${money(exitOf(room))}.`);
   newRound(room);
 }
 
@@ -605,6 +608,9 @@ function placeBet(room, opp, amount) {
   if (amount < minBet || amount % minBet !== 0) return `Ставка — от ${minBet} ₽ и кратна ${minBet} ₽.`;
   if (amount > room.bank) return 'Ставка не может превышать банк.';
   if (amount > opp.balance) return 'Ставка не может превышать твой баланс.';
+  const cap = betCapOf(room);
+  if (cap !== null && amount > cap)
+    return `Потолок ставки в обычном круге — ${money(cap)}. На «Стуке» можно весь банк.`;
   if (amount >= room.bank) statEntry(room, opp).allIns += 1;
   opp.balance -= amount;
   room.currentBet = amount;
@@ -802,7 +808,10 @@ function botBet(room, bot) {
   if (v === 11) allInP = room.stuk ? 0.38 * greed : bankUnits <= 10 ? 0.24 * greed : 0.07 * greed;
   else if (v === 10) allInP = room.stuk ? 0.20 * greed : bankUnits <= 6 ? 0.06 * greed : 0;
   else if (v === 9 && room.stuk) allInP = 0.09 * greed;
-  if (bankUnits > 2 && Math.random() < Math.min(0.65, allInP)) return bankUnits * minBet;
+  // ва-банк в обычном круге — только если банк не выше потолка ставки
+  const capUnits = room.stuk ? bankUnits : Math.min(10, bankUnits);
+  if (bankUnits > 2 && (room.stuk || room.bank <= exitOf(room)) &&
+      Math.random() < Math.min(0.65, allInP)) return bankUnits * minBet;
   // целевая ставка в минимумах по первой карте: туз 4–8, десятка 2–4, 9/8 — 1–2,
   // слабые — около минимума, но жадные и с настроением иногда ставят 2
   const target = { 11: 5.5, 10: 3.2, 9: 2.0, 8: 1.8, 7: 1.6, 4: 1.4, 3: 1.3, 2: 1.2 }[v] || 1.2;
@@ -810,8 +819,8 @@ function botBet(room, bot) {
   if (room.stuk) units *= 2.2; // на «Стуке» лезут за банком смелее
   units = Math.round(units);
   // обычная ставка не съедает весь банк: ва-банк — только по решению выше;
-  // потолок обычной ставки — 8 минимумов (на «Стуке» выше)
-  units = Math.max(1, Math.min(units, room.stuk ? 24 : 8, bankUnits > 1 ? bankUnits - 1 : 1));
+  // потолок обычной ставки — выход Банкира, 10 минимумов (на «Стуке» потолка нет)
+  units = Math.max(1, Math.min(units, capUnits, bankUnits > 1 ? bankUnits - 1 : 1));
   return units * minBet;
 }
 function botWantsHit(room, bot) {
@@ -1042,7 +1051,7 @@ function publicRoom(room) {
     seatsFree: Math.max(0, MAX_PLAYERS - room.players.length),
     isFull: room.players.length >= MAX_PLAYERS,
     bank: room.bank, round: room.round,
-    bankerExit: exitOf(room), minBet: minBetOf(room), stukBank: stukOf(room),
+    bankerExit: exitOf(room), minBet: minBetOf(room), stukBank: stukOf(room), betCap: betCapOf(room),
     tournamentMinutes: room.tournament.minutes,
     phase: room.phase, phaseLabel: phaseLabel(room), stuk: !!room.stuk,
   };

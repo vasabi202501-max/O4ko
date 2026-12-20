@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>21 — Очко · хата</title>
-<!-- версия: идеи из исследования — ставки долями банка, задания, лига стола, provably fair, профиль, Telegram-готовность -->
+<!-- версия: потолок ставки = выход Банкира (на «Стуке» без потолка), «Мурка» на скрипке -->
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   :root{--cream:#f3ead8;--ink:#17201b;--gold:#d4af5f;--gold2:#b98f3e;--wine:#8c2b34;--panel:#141c17;--line:#d4af5f55}
@@ -708,6 +708,7 @@
         <div id="betAmount">50 ₽</div>
         <button class="chip" id="betPlus" data-d="1">+50</button>
               </div>
+      <div id="betCapLine" class="hidden" style="font-size:12.5px;opacity:.85;text-align:center"></div>
       <div id="betFrac" class="hidden">
         <button data-frac="0.3333">⅓ банка</button>
         <button data-frac="0.5">½ банка</button>
@@ -898,8 +899,9 @@ document.addEventListener('pointerdown', () => { if (soundOn) try { ac(); } catc
 /* ---------- фоновая музыка в меню: «Мурка» ----------
    Народная городская песня, композитор достоверно неизвестен.
    Собственная инструментальная аранжировка без слов и чужих записей:
-   гармошка ведёт мелодию куплета и припева, гитара — перебор щипковой
-   струной (Karplus-Strong), бас и тихая щётка, комнатный реверб. */
+   скрипка ведёт мелодию куплета и припева (смычок: пила + формантные
+   фильтры + вибрато + глиссандо), гитара — перебор щипковой струной
+   (Karplus-Strong), бас и тихая щётка, комнатный реверб. */
 function inMenu() {
   return !$('login').classList.contains('hidden') || !$('lobby').classList.contains('hidden');
 }
@@ -992,33 +994,55 @@ const MURKA = (() => {
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
   }
-  // гармошка: два расстроенных язычка через фильтр, вибрато с задержкой
-  function reed(midi, t, dur, gain) {
+  // скрипка: смычковый звук — пила через формантные фильтры, мягкая атака,
+  // вибрато с задержкой, глиссандо от предыдущей ноты, тихий шум смычка
+  let prevMidi = null;
+  function violin(midi, t, dur, gain) {
     const f0 = mf(midi);
     const g = ctx.createGain();
-    const atk = Math.min(0.06, dur * 0.25), rel = Math.min(0.12, dur * 0.35);
+    const atk = Math.min(0.09, dur * 0.35), rel = Math.min(0.14, dur * 0.4);
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(gain, t + atk);
-    g.gain.setValueAtTime(gain * 0.92, Math.max(t + atk, t + dur - rel));
+    // смычок «дышит»: лёгкая дуга громкости внутри длинной ноты
+    g.gain.linearRampToValueAtTime(gain * 1.08, t + dur * 0.55);
+    g.gain.setValueAtTime(gain * 0.95, Math.max(t + atk, t + dur - rel));
     g.gain.linearRampToValueAtTime(0, t + dur);
-    const flt = ctx.createBiquadFilter();
-    flt.type = 'lowpass'; flt.Q.value = 0.7;
-    flt.frequency.setValueAtTime(f0 * 3.2, t);
-    flt.frequency.exponentialRampToValueAtTime(f0 * 2.1, t + dur);
-    flt.connect(g); g.connect(master);
-    [-4, 3].forEach(cents => {
-      const o = ctx.createOscillator();
-      o.type = 'sawtooth'; o.frequency.value = f0; o.detune.value = cents;
+    // корпус скрипки: форманты около 450 и 1200 Гц + общий ФНЧ
+    const body = ctx.createBiquadFilter();
+    body.type = 'lowpass'; body.Q.value = 0.5;
+    body.frequency.setValueAtTime(Math.min(5200, f0 * 5), t);
+    body.frequency.exponentialRampToValueAtTime(Math.min(3600, f0 * 3.4), t + dur);
+    const form1 = ctx.createBiquadFilter();
+    form1.type = 'peaking'; form1.frequency.value = 450; form1.Q.value = 1.1; form1.gain.value = 4;
+    const form2 = ctx.createBiquadFilter();
+    form2.type = 'peaking'; form2.frequency.value = 1250; form2.Q.value = 1.4; form2.gain.value = 3;
+    body.connect(form1); form1.connect(form2); form2.connect(g); g.connect(master);
+    // глиссандо: подходим к ноте от предыдущей, если интервал заметный
+    const glide = prevMidi !== null && Math.abs(midi - prevMidi) >= 2 && Math.abs(midi - prevMidi) <= 12;
+    const fStart = glide ? mf(prevMidi) : f0 * 0.995;
+    [[0, 1], [5, 0.35]].forEach(([cents, amp]) => {
+      const o = ctx.createOscillator(), og = ctx.createGain();
+      o.type = 'sawtooth'; o.detune.value = cents; og.gain.value = amp;
+      o.frequency.setValueAtTime(fStart, t);
+      o.frequency.exponentialRampToValueAtTime(f0, t + (glide ? 0.085 : 0.03));
       const vib = ctx.createOscillator(), vg = ctx.createGain();
-      vib.frequency.value = 5.2; vg.gain.setValueAtTime(0, t);
-      vg.gain.linearRampToValueAtTime(f0 * 0.006, t + Math.min(0.35, dur));
+      vib.frequency.value = 5.6; vg.gain.setValueAtTime(0, t);
+      vg.gain.linearRampToValueAtTime(f0 * 0.008, t + Math.min(0.4, dur * 0.8));
       vib.connect(vg); vg.connect(o.frequency);
-      o.connect(flt); o.start(t); o.stop(t + dur + 0.05);
+      o.connect(og); og.connect(body);
+      o.start(t); o.stop(t + dur + 0.05);
       vib.start(t); vib.stop(t + dur + 0.05);
     });
-    const sub = ctx.createOscillator(), sg = ctx.createGain();
-    sub.type = 'triangle'; sub.frequency.value = f0 / 2; sg.gain.value = 0.35;
-    sub.connect(sg); sg.connect(flt); sub.start(t); sub.stop(t + dur + 0.05);
+    // шум смычка на атаке — канифоль, а не полифония
+    const nlen = Math.floor(ctx.sampleRate * Math.min(0.16, dur));
+    const nbuf = ctx.createBuffer(1, nlen, ctx.sampleRate), nd = nbuf.getChannelData(0);
+    for (let i = 0; i < nlen; i++) nd[i] = (Math.random() * 2 - 1) * (1 - i / nlen);
+    const noise = ctx.createBufferSource(); noise.buffer = nbuf;
+    const nf = ctx.createBiquadFilter(); nf.type = 'bandpass';
+    nf.frequency.value = Math.min(4200, f0 * 4); nf.Q.value = 0.8;
+    const ng = ctx.createGain(); ng.gain.value = gain * 0.10;
+    noise.connect(nf); nf.connect(ng); ng.connect(master); noise.start(t);
+    prevMidi = midi;
   }
   function brush(t, gain) {
     const len = Math.floor(ctx.sampleRate * 0.07);
@@ -1039,7 +1063,7 @@ const MURKA = (() => {
       let mt = t;
       melody.forEach(([m, d], i) => {
         const accent = i === 0 ? 1 : 0.88;
-        reed(m, mt + 0.012, d * BEAT * 0.96, 0.085 * accent);
+        violin(m, mt + 0.012, d * BEAT * 0.98, 0.075 * accent);
         mt += d * BEAT;
       });
     }
@@ -1164,10 +1188,16 @@ $('startBtn').onclick = () => { sndChip(); send({ type: 'start' }); };
 $('betBtn').onclick = () => { sndChip(); send({ type: 'bet', amount: bet }); };
 $('hitBtn').onclick = () => { sndCard(); send({ type: 'hit' }); };
 $('standBtn').onclick = () => send({ type: 'stand' });
+function maxBetNow() {
+  if (!state) return bet;
+  // потолок ставки в обычном круге = выход Банкира; на «Стуке» потолка нет
+  const cap = state.betCap == null ? Infinity : state.betCap;
+  return Math.min(state.bank, state.you.balance, cap);
+}
 document.querySelectorAll('#betRow .chip[data-d]').forEach(b => b.onclick = () => {
   const step = state && state.minBet ? state.minBet : 50;
   bet = Math.max(step, Math.min(bet + Number(b.dataset.d) * step,
-    state ? Math.min(state.bank, state.you.balance) : bet));
+    state ? maxBetNow() : bet));
   bet = Math.floor(bet / step) * step;
   $('betAmount').textContent = bet.toLocaleString('ru-RU') + ' ₽';
 });
@@ -1188,7 +1218,7 @@ $('fairBtn').onclick = e => { e.stopPropagation(); verifyFair(); };
 document.querySelectorAll('#betFrac button').forEach(b => b.onclick = () => {
   if (!state) return;
   const step = state.minBet || 50;
-  const cap = Math.min(state.bank, state.you.balance);
+  const cap = maxBetNow();
   bet = Math.max(step, Math.min(cap, Math.floor(state.bank * Number(b.dataset.frac) / step) * step));
   $('betAmount').textContent = bet.toLocaleString('ru-RU') + ' ₽';
   sndChip();
@@ -1498,7 +1528,8 @@ function render(prev) {
     $('startBtn').classList.toggle('hidden', !s.you.isCreator);
     $('startBtn').disabled = !canStart;
     $('lobbyHint').textContent = 'Выход Банкира ' + fmt(s.bankerExit || 500) + ' ₽ · минимум ' +
-      fmt(s.minBet || 50) + ' ₽ · «Стук» на ' + fmt(s.stukBank || 1500) + ' ₽' +
+      fmt(s.minBet || 50) + ' ₽ · потолок ставки ' + fmt(s.bankerExit || 500) +
+      ' ₽ · «Стук» на ' + fmt(s.stukBank || 1500) + ' ₽' +
       (s.tournament && s.tournament.minutes ? ' · турнир ' + s.tournament.minutes + ' мин' : '') + '. ' +
       (!s.you.isCreator ? 'Ждём, пока создатель начнёт игру.'
       : canStart ? (s.bankerMode === 'ace' ? 'Все на месте. Банкира определит туз буби.' : 'Все на месте — начинай.')
@@ -1709,6 +1740,16 @@ function render(prev) {
   const myBanker = s.phase === 'banker' && s.you.isBankerTurn;
   $('betRow').classList.toggle('hidden', !myBet);
   $('betFrac').classList.toggle('hidden', !myBet);
+  $('betCapLine').classList.toggle('hidden', !myBet);
+  if (myBet) {
+    const cap = s.betCap == null ? null : s.betCap;
+    $('betCapLine').textContent = cap === null
+      ? '«Стук»: потолка нет — ставки вплоть до всего банка'
+      : 'потолок ставки ' + fmt(cap) + ' ₽ · на «Стуке» — весь банк';
+    const wholeBtn = document.querySelector('#betFrac button[data-frac="1"]');
+    if (wholeBtn) wholeBtn.textContent =
+      (cap !== null && s.bank > cap) ? 'Потолок ' + fmt(cap) + ' ₽' : 'Весь банк';
+  }
   if (s.round && s.round !== lastRoundSeen && s.phase !== 'lobby') {
     lastRoundSeen = s.round;
     const cut = $('cutOverlay');
@@ -1730,7 +1771,7 @@ function render(prev) {
     $('waitLine').textContent = 'Определяем Банкира по тузу буби…';
   } else if (myBet) {
     const step = s.minBet || 50;
-    bet = Math.max(step, Math.min(bet, s.bank, s.you.balance));
+    bet = Math.max(step, Math.min(bet, maxBetNow()));
     bet = Math.floor(bet / step) * step;
     $('betAmount').textContent = bet.toLocaleString('ru-RU') + ' ₽';
     $('waitLine').textContent = 'Твоя первая карта — от неё отталкивайся при ставке.';
