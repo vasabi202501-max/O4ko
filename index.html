@@ -558,6 +558,12 @@
     box-shadow:0 14px 30px #000c,0 0 26px #e3c07855,inset 0 1px 0 #fff8}
   #profileBox{text-align:center;font-size:13px;opacity:.9}
   #profileBox:empty{display:none}
+  /* вход через Telegram Login Widget (обычный браузер, не Mini App) */
+  #tgLoginBox{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+  #tgLoginBox .tgLoginHint{font-size:13px;opacity:.85}
+  #tgWidget{width:100%;min-height:40px;display:flex;align-items:center;justify-content:center}
+  #tgLogoutBtn{background:none;border:none;color:var(--gold);font-family:inherit;
+    font-size:13.5px;text-decoration:underline;cursor:pointer;padding:4px 8px}
   .tablesHead h2{font-size:17px}
   #tablesEmpty{text-align:center;opacity:.8;font-size:14px;padding:4px 0}
   details.settings{background:#ffffff08;border:1px solid var(--glassLine);border-radius:18px;padding:4px 14px 12px}
@@ -844,6 +850,59 @@
     #centerInfo.result .small{font-size:12px}
   }
 
+  /* ===== дымка и свет лампы, потёртое сукно (без картинок вещей) ===== */
+  body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:3;
+    background:radial-gradient(ellipse 92% 82% at 50% 44%,transparent 56%,rgba(0,0,0,.40) 100%);
+    opacity:.85;transition:opacity .6s ease}
+  body.allin::after{opacity:1;
+    background:radial-gradient(ellipse 88% 78% at 50% 44%,transparent 48%,rgba(0,0,0,.58) 100%)}
+  #feltLayer{position:absolute;inset:0;border-radius:inherit;z-index:0;pointer-events:none;overflow:hidden;
+    background:
+      radial-gradient(circle at 16% 74%,transparent 0 24px,rgba(46,28,14,.30) 25px,rgba(46,28,14,.10) 28px,transparent 31px),
+      radial-gradient(circle at 85% 28%,transparent 0 18px,rgba(46,28,14,.26) 19px,transparent 23px),
+      radial-gradient(circle at 79% 84%,transparent 0 14px,rgba(240,230,200,.10) 15px,rgba(46,28,14,.22) 17px,transparent 20px),
+      radial-gradient(circle at 6% 94%,rgba(18,18,20,.50) 0 17px,rgba(130,130,135,.16) 18px 25px,rgba(0,0,0,.34) 26px 33px,transparent 42px),
+      radial-gradient(ellipse 34% 22% at 30% 34%,rgba(214,230,190,.10),transparent 70%),
+      radial-gradient(ellipse 40% 26% at 72% 62%,rgba(0,0,0,.22),transparent 70%),
+      radial-gradient(ellipse 30% 20% at 62% 20%,rgba(140,43,52,.17),transparent 70%),
+      radial-gradient(ellipse 26% 18% at 24% 88%,rgba(140,43,52,.13),transparent 70%),
+      repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px),
+      repeating-linear-gradient(90deg,rgba(0,0,0,.05) 0 1px,transparent 1px 3px),
+      linear-gradient(165deg,rgba(16,84,54,.50),rgba(6,40,28,.60));
+    transition:filter .6s ease}
+  body.allin #feltLayer{filter:contrast(1.20) saturate(1.16) brightness(.93)}
+  #lampLayer{position:absolute;inset:0;border-radius:inherit;z-index:1;pointer-events:none;overflow:hidden;
+    background:
+      radial-gradient(ellipse 62% 46% at 50% 40%,rgba(255,236,190,.17),rgba(255,236,190,.05) 46%,transparent 69%),
+      radial-gradient(ellipse 105% 90% at 50% 46%,transparent 52%,rgba(0,0,0,.44) 100%);
+    transition:filter .6s ease}
+  #lampLayer::before{content:'';position:absolute;left:50%;top:-6%;width:74%;height:80%;
+    transform:translateX(-50%);clip-path:polygon(42% 0,58% 0,100% 100%,0 100%);
+    background:linear-gradient(180deg,rgba(255,240,200,.15),rgba(255,240,200,.03) 70%,transparent);
+    filter:blur(6px);transition:opacity .6s ease;opacity:.85}
+  body.allin #lampLayer{filter:contrast(1.28) brightness(1.14)}
+  body.allin #lampLayer::before{opacity:1;
+    background:linear-gradient(180deg,rgba(255,240,200,.24),rgba(255,240,200,.05) 70%,transparent)}
+  #dustCanvas{position:absolute;inset:0;width:100%;height:100%}
+  /* реакция бота: облачко у иконки, мельче выкрика и другого цвета */
+  .reactBubble{position:absolute;left:50%;bottom:calc(100% + 2px);transform:translateX(-50%);z-index:8;
+    width:max-content;max-width:min(165px,62vw);pointer-events:none;
+    background:linear-gradient(180deg,#0d2438f2,#071426f5);color:#dff3ff;
+    border:1px solid #22d3ee99;border-radius:12px;padding:5px 9px;
+    font-size:11.5px;font-weight:600;line-height:1.3;text-align:center;
+    box-shadow:0 6px 16px #000000aa,0 0 14px #22d3ee44;
+    animation:shoutPop .3s cubic-bezier(.2,1.6,.4,1)}
+  .reactBubble::before{content:'';position:absolute;left:50%;bottom:-6px;transform:translateX(-50%) rotate(45deg);
+    width:10px;height:10px;background:#071426;border-right:1px solid #22d3ee99;border-bottom:1px solid #22d3ee99}
+  .seat:has(.reactBubble),.seat:has(.shoutBubble){z-index:9}
+  .seat.posTop .reactBubble{bottom:auto;top:calc(100% + 4px)}
+  .seat.posTop .reactBubble::before{bottom:auto;top:-6px;border:none;
+    border-left:1px solid #22d3ee99;border-top:1px solid #22d3ee99;background:#0d2438}
+  @media (prefers-reduced-motion:reduce){
+    body::after,#feltLayer,#lampLayer,#lampLayer::before{transition:none}
+    .reactBubble{animation:none}
+  }
+
   /* ===== режимы графики: lite в Telegram Mini App, power в браузере ===== */
   body.lite .seat{backdrop-filter:none;-webkit-backdrop-filter:none}
   body.lite #tableWrap{animation:none;
@@ -857,6 +916,8 @@
   body.lite .card{box-shadow:0 2px 4px #00000066}
   body.lite .card.deal{animation-duration:.18s}
   body.lite .spark{display:none}
+  body.lite #lampLayer{background:radial-gradient(ellipse 105% 90% at 50% 46%,transparent 54%,rgba(0,0,0,.40) 100%)}
+  body.lite #lampLayer::before,body.lite #dustCanvas{display:none}
   body.lite #statusLine,body.lite #centerInfo .big,body.lite #myTotal,
   body.lite #betAmount,body.lite .seat .bal{text-shadow:none}
   body.power #tableWrap{border-width:4px;animation:powerGlow 3.2s ease-in-out infinite}
@@ -903,6 +964,14 @@
     <input id="nick" type="text" maxlength="20" placeholder="Твой ник">
     <button class="act gold" id="createBtn">Сесть за катран</button>
     <div id="profileBox"></div>
+    <!-- обычный браузер: вход через Telegram (тот же профиль, что в боте);
+         в Mini App блок скрыт — там профиль приходит из initData.
+         Без входа игра гостевая, как раньше. -->
+    <div id="tgLoginBox" class="hidden">
+      <div class="tgLoginHint" id="tgLoginHint">Тот же профиль и баланс, что в боте:</div>
+      <div id="tgWidget"></div>
+      <button id="tgLogoutBtn" class="hidden">Выйти из Telegram-профиля</button>
+    </div>
     <div class="tablesHead">
       <h2>Катраны сейчас</h2>
       <button class="iconbtn" id="refreshTables">Обновить</button>
@@ -966,6 +1035,8 @@
     </div>
     <div id="statusLine"></div>
     <div id="tableWrap">
+      <div id="feltLayer" aria-hidden="true"></div>
+      <div id="lampLayer" aria-hidden="true"><canvas id="dustCanvas"></canvas></div>
       <div id="table"></div>
       <div id="seats"></div>
       <div id="sparkLayer" aria-hidden="true"></div>
@@ -1055,6 +1126,7 @@ let exitSumSel = 500, tournamentSel = 0, emoteCooldownUntil = 0;
 let soundOn = localStorage.getItem('ochko-sound') !== '0', audioCtx = null;
 let tgProfile = null; // профиль Telegram с сервера: ник, баланс, статистика
 let shoutIdSeen = 0, shoutUntil = 0, shoutTimer = null;
+let botReactIdSeen = 0, botReactUntil = 0, botReactTimer = null;
 let lastRoundSeen = 0, lastStukSeen = false;
 /* Telegram Mini App готовность: ник и тема из Telegram, обычная версия не ломается */
 const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
@@ -1068,6 +1140,77 @@ const tgInitData = () => (tg && tg.initData) ? tg.initData : undefined;
    чтобы не глючило), в обычном браузере — мощный неон */
 const isMiniApp = !!(tg && (tg.initData || (tg.platform && tg.platform !== 'unknown')));
 document.body.classList.add(isMiniApp ? 'lite' : 'power');
+/* вход через Telegram Login Widget в обычном браузере (не Mini App): данные
+   виджета хранятся в localStorage и шлются серверу полем tgLogin вместе с
+   auth/create/join — профиль тот же, что в боте. В Mini App виджет не нужен:
+   там работает initData. Гостевой вход без Telegram сохраняется. */
+const TG_LOGIN_KEY = 'ochko-tg-login';
+function tgLoginData() {
+  if (tgInitData()) return undefined; // Mini App: initData главнее
+  try {
+    const d = JSON.parse(localStorage.getItem(TG_LOGIN_KEY) || 'null');
+    return d && d.id && d.hash ? d : undefined;
+  } catch (e) { return undefined; }
+}
+/* поля входа для auth/create/join: initData в приоритете, иначе tgLogin */
+const authFields = () => tgInitData() ? { initData: tgInitData() }
+  : tgLoginData() ? { tgLogin: tgLoginData() } : {};
+function syncTgLoginBox() {
+  const box = $('tgLoginBox');
+  if (!box) return;
+  if (tgInitData()) { box.classList.add('hidden'); return; } // Mini App — без виджета
+  box.classList.remove('hidden');
+  const logged = !!tgLoginData();
+  $('tgWidget').classList.toggle('hidden', logged);
+  $('tgLogoutBtn').classList.toggle('hidden', !logged);
+  $('tgLoginHint').textContent = logged
+    ? '✈️ Вход через Telegram выполнен — профиль и баланс как в боте.'
+    : 'Тот же профиль и баланс, что в боте. Или играй гостем — кнопка выше.';
+}
+function clearTgLogin() {
+  localStorage.removeItem(TG_LOGIN_KEY);
+  tgProfile = null;
+  syncTgLoginBox();
+  renderProfile();
+}
+/* колбэк виджета: data-onauth="onTelegramAuth(user)" */
+window.onTelegramAuth = user => {
+  if (!user || !user.id || !user.hash) return;
+  const data = {};
+  for (const k of ['id', 'first_name', 'last_name', 'username', 'photo_url', 'auth_date', 'hash'])
+    if (user[k] !== undefined && user[k] !== null && user[k] !== '') data[k] = user[k];
+  localStorage.setItem(TG_LOGIN_KEY, JSON.stringify(data));
+  if (!$('nick').value) {
+    const name = [user.first_name, user.last_name].filter(Boolean).join(' ').trim() ||
+      user.username || '';
+    if (name) { $('nick').value = name.slice(0, 20);
+      localStorage.setItem('ochko-nick', $('nick').value); }
+  }
+  $('err').textContent = '';
+  syncTgLoginBox();
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'auth', ...authFields() }));
+  else connect(); // onopen сам запросит профиль
+};
+if (!tgInitData()) {
+  // виджет грузится только в обычном браузере; заработает на домене из
+  // BotFather /setdomain (o4ko.onrender.com), локально Telegram может
+  // показать ошибку домена вместо кнопки — это ожидаемо
+  const s = document.createElement('script');
+  s.async = true;
+  s.src = 'https://telegram.org/js/telegram-widget.js';
+  s.setAttribute('data-telegram-login', 'o4ko21_game_bot');
+  s.setAttribute('data-size', 'large');
+  s.setAttribute('data-onauth', 'onTelegramAuth(user)');
+  s.onerror = () => { // скрипт Telegram недоступен — честная заглушка вместо пустоты
+    const d = document.createElement('div');
+    d.className = 'tgLoginHint';
+    d.textContent = 'Кнопка Telegram не загрузилась — проверь сеть или играй гостем.';
+    $('tgWidget').appendChild(d);
+  };
+  $('tgWidget').appendChild(s);
+}
+$('tgLogoutBtn').onclick = () => { clearTgLogin(); $('err').textContent = ''; };
+syncTgLoginBox();
 /* ежедневные задания: 3 в день, прогресс по серверным счётчикам, награда — звание */
 const QUESTS = [
   { id: 'wins', text: 'Выиграй 3 дуэли', goal: 3, key: 'wins' },
@@ -1099,7 +1242,8 @@ function questState(counters) {
 function renderProfile() {
   const counters = state && state.you ? state.you.quests : null;
   const q = questState(counters);
-  const nick = (state && state.you && state.you.nick) || localStorage.getItem('ochko-nick') || 'Игрок';
+  const nick = (state && state.you && state.you.nick) || localStorage.getItem('ochko-nick') ||
+    (tgProfile && tgProfile.nick) || 'Игрок';
   const rank = counters ? counters.leagueRank + ' · ' + counters.leaguePoints + ' очк. лиги' : 'Бандероль';
   const prof = (state && state.you && state.you.profile) || tgProfile;
   const html = '<b>' + esc(nick) + '</b>' + (q.title ? ' · 🏅 ' + esc(q.title) : '') +
@@ -1227,6 +1371,34 @@ const sndBust = () => { // глухой стук упавшей карты пр�
 };
 const EMOTE_TEXTS = ['😏', '🔥', '💀', 'Банкуй!', 'Красиво!', 'Ещё круг!',
   'В банке…', 'Иду на…', 'На сколько бьёшь?', '✨ Гляньте!'];
+/* звук ставки зависит от размера: мелкая — монеты, средняя — купюры,
+   весь банк — тяжёлый стук пачки о стол */
+const sndCoins = () => { // пара монет на сукно
+  tone(2637, 0.09, 0.030, 'triangle');
+  setTimeout(() => tone(3520, 0.08, 0.024, 'triangle'), 55);
+  setTimeout(() => tone(2093, 0.10, 0.020, 'triangle'), 115);
+};
+const sndPack = () => { // пачка денег: глухой удар, шелест, звон фишек следом
+  tone(56, 0.34, 0.17, 'sine', 38);
+  noise(0.17, 0.075, 460);
+  setTimeout(() => noise(0.20, 0.05, 3600, 2200), 60);
+  [1318, 1568, 1175, 1760].forEach((f, i) =>
+    setTimeout(() => tone(f, 0.06, 0.022, 'square'), 130 + i * 55));
+};
+function sndBet(amount, bank) {
+  const min = (state && state.minBet) || 50;
+  if (bank > 0 && amount >= bank) sndPack();               // весь банк
+  else if (bank > 0 && amount >= bank * 0.3) { sndBills(); setTimeout(sndChip, 150); } // ⅓–½ банка
+  else if (amount <= min * 2) sndCoins();                  // мелкая ставка
+  else sndBills();
+}
+/* виброотклик: привязан к кнопке звука ♪ (отключил звук — нет и вибрации);
+   мощные импульсы не бьют при prefers-reduced-motion */
+function buzz(pattern, strong) {
+  if (!soundOn || !navigator.vibrate) return;
+  if (strong && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  try { navigator.vibrate(pattern); } catch (e) {}
+}
 function syncSoundBtn() { document.querySelectorAll('.soundBtn').forEach(b => b.textContent = soundOn ? '♪' : '✕'); }
 document.querySelectorAll('.soundBtn').forEach(b => b.onclick = () => {
   soundOn = !soundOn;
@@ -1329,8 +1501,10 @@ function connect(onOpen) {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   ws = new WebSocket(proto + '://' + location.host);
   ws.onopen = () => {
-    // регистрация через Telegram: сервер проверит подпись initData
-    if (tgInitData()) ws.send(JSON.stringify({ type: 'auth', initData: tgInitData() }));
+    // регистрация через Telegram: сервер проверит подпись initData (Mini App)
+    // или tgLogin (Login Widget в браузере) и отдаст профиль на экран входа
+    if (tgInitData() || tgLoginData())
+      ws.send(JSON.stringify({ type: 'auth', ...authFields() }));
     if (onOpen) onOpen();
   };
   ws.onmessage = ev => {
@@ -1340,12 +1514,23 @@ function connect(onOpen) {
       localStorage.setItem('ochko-room', JSON.stringify({ code: msg.code, token: msg.token }));
     } else if (msg.type === 'profile') {
       tgProfile = msg.profile;
-      if (tgProfile && tgProfile.nick && !$('nick').value) $('nick').value = tgProfile.nick;
+      if (tgProfile && tgProfile.nick && !$('nick').value) {
+        $('nick').value = tgProfile.nick;
+        localStorage.setItem('ochko-nick', tgProfile.nick);
+      }
       renderProfile();
     } else if (msg.type === 'state') {
       const prev = state; state = msg; render(prev);
     } else if (msg.type === 'error') {
-      $('err').textContent = msg.text;
+      if ((msg.code === 'tg_login_expired' || msg.code === 'tg_login_invalid') &&
+          !tgInitData() && tgLoginData()) {
+        // сохранённый вход через виджет устарел/невалиден: сбрасываем его,
+        // показываем кнопку входа заново, гостевая игра остаётся доступна
+        clearTgLogin();
+        $('err').textContent = msg.text + ' Кнопка входа выше — или играй гостем.';
+      } else {
+        $('err').textContent = msg.text;
+      }
       $('eventLine').textContent = msg.text;
     }
   };
@@ -1364,10 +1549,11 @@ const myNick = () => {
   return nick;
 };
 $('createBtn').onclick = () => { sndChip(); ensureSend({ type: 'create', nick: myNick(), bankerMode: mode, bots, open: openTable,
-  initData: tgInitData(),
+  ...authFields(),
   settings: { exit: exitSumSel, tournamentMinutes: tournamentSel } }); };
 function leaveToMenu() {
   if (!confirm('Выйти из-за катрана?')) return;
+  document.body.classList.remove('allin');
   stopMusic();
   localStorage.removeItem('ochko-room'); // токен сброшен — обратно не затянет
   send({ type: 'leave' });
@@ -1378,15 +1564,20 @@ function leaveToMenu() {
   $('drawer').classList.add('hidden');
   $('login').classList.remove('hidden');
   $('err').textContent = '';
+  syncTgLoginBox();
   loadTables();
   maybeStartMusic();
 }
 $('leaveBtn').onclick = leaveToMenu;
 $('lobbyLeaveBtn').onclick = leaveToMenu;
 $('startBtn').onclick = () => { sndChip(); send({ type: 'start' }); };
-$('betBtn').onclick = () => { sndBills(); sndChip(); send({ type: 'bet', amount: bet }); };
+$('betBtn').onclick = () => {
+  sndBet(bet, state ? state.bank : 0);
+  buzz(state && bet >= state.bank ? [45, 35, 80] : 22, state && bet >= state.bank);
+  send({ type: 'bet', amount: bet });
+};
 $('hitBtn').onclick = () => { sndCard(); send({ type: 'hit' }); };
-$('standBtn').onclick = () => { sndKnock(); send({ type: 'stand' }); };
+$('standBtn').onclick = () => { sndKnock(); buzz([28, 50, 28]); send({ type: 'stand' }); };
 function maxBetNow() {
   if (!state) return bet;
   // потолка нет: максимум — сколько в банке и сколько позволяет свой баланс
@@ -1462,7 +1653,7 @@ function renderTables(list) {
     btn.onclick = () => {
       sndChip();
       const saved = JSON.parse(localStorage.getItem('ochko-room') || 'null');
-      ensureSend({ type: 'join', nick: myNick(), code: r.code, initData: tgInitData(),
+      ensureSend({ type: 'join', nick: myNick(), code: r.code, ...authFields(),
         token: saved && saved.code === r.code ? saved.token : undefined });
     };
     card.appendChild(btn);
@@ -1472,7 +1663,7 @@ function renderTables(list) {
 $('refreshTables').onclick = () => { sndCard(); loadTables(); };
 loadTables();
 setInterval(loadTables, 3000);
-if (tgInitData()) connect(); // профиль Telegram на экране входа
+if (tgInitData() || tgLoginData()) connect(); // профиль Telegram на экране входа
 
 /* ---------- рендер ---------- */
 /* места по овалу: Банкир сверху, соперники по часовой стрелке;
@@ -1738,9 +1929,55 @@ function spawnSparks(fromEl) {
 
 let aceBadgeSeen = '';
 
+/* плавающая пыль в луче лампы над центром сукна: только режим power,
+   в lite (Telegram) и при reduced-motion пыли нет вовсе */
+(function initDust() {
+  if (isMiniApp || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cv = $('dustCanvas');
+  if (!cv) return;
+  const ctx = cv.getContext('2d');
+  const N = 32, parts = [];
+  for (let i = 0; i < N; i++) parts.push({
+    x: 0.5 + (Math.random() + Math.random() - 1) * 0.30,
+    y: Math.random() * 0.85 + 0.05,
+    r: 0.7 + Math.random() * 1.5,
+    vx: (Math.random() - 0.5) * 0.008,
+    vy: -(0.004 + Math.random() * 0.010),
+    ph: Math.random() * Math.PI * 2,
+  });
+  let last = 0;
+  function frame(ts) {
+    requestAnimationFrame(frame);
+    if (ts - last < 33 || document.hidden) return; // ~30 fps, в фоне спим
+    const dt = Math.min(0.1, (ts - last) / 1000 || 0.033);
+    last = ts;
+    const w = cv.clientWidth, h = cv.clientHeight;
+    if (!w || !h || $('game').classList.contains('hidden')) return;
+    const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    for (const q of parts) {
+      q.x += q.vx * dt + Math.sin(ts / 2400 + q.ph) * 0.00012;
+      q.y += q.vy * dt;
+      if (q.y < 0.03) { q.y = 0.88; q.x = 0.5 + (Math.random() + Math.random() - 1) * 0.30; }
+      if (q.x < 0.12) q.x = 0.12; else if (q.x > 0.88) q.x = 0.88;
+      const tw = 0.55 + 0.45 * Math.sin(ts / 900 + q.ph * 3);
+      ctx.beginPath();
+      ctx.arc(q.x * w, q.y * h, q.r, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,240,200,' + (0.30 * tw).toFixed(3) + ')';
+      ctx.fill();
+    }
+  }
+  requestAnimationFrame(frame);
+})();
+
 function render(prev) {
   const s = state;
   if (s.phase === 'lobby') {
+    document.body.classList.remove('allin');
     maybeStartMusic();
     $('login').classList.add('hidden'); $('game').classList.add('hidden'); $('lobby').classList.remove('hidden');
     $('roomCode').textContent = s.code;
@@ -1777,6 +2014,20 @@ function render(prev) {
     clearTimeout(shoutTimer);
     shoutTimer = setTimeout(() => { if (state) render(state); }, 3050);
   }
+  // реакция бота облачком у его иконки (~2.8 секунды)
+  if (s.botReact && s.botReact.id !== botReactIdSeen) {
+    const firstState = !prev;
+    botReactIdSeen = s.botReact.id;
+    if (!firstState) {
+      botReactUntil = Date.now() + 2800;
+      tone(740, 0.07, 0.016, 'triangle');
+      clearTimeout(botReactTimer);
+      botReactTimer = setTimeout(() => { if (state) render(state); }, 2850);
+    }
+  }
+  // «Весь банк»: свет над столом контрастнее, пока ставка на сукне
+  document.body.classList.toggle('allin',
+    s.currentBet > 0 && s.bank > 0 && s.currentBet >= s.bank);
 
   const exitSum = s.bankerExit || 500, stukSum = s.stukBank || 1500;
   const tournLeft = s.tournament && s.tournament.endsAt && !s.tournament.finished
@@ -1977,6 +2228,12 @@ function render(prev) {
       bubble.textContent = s.shout.text;
       seat.appendChild(bubble);
     }
+    if (s.botReact && s.botReact.playerId === p.id && Date.now() < botReactUntil) {
+      const bubble = document.createElement('div');
+      bubble.className = 'reactBubble';
+      bubble.textContent = s.botReact.text;
+      seat.appendChild(bubble);
+    }
     return seat;
   };
   // места по овалу круглого стола: я снизу по центру, остальные по часовой
@@ -2022,7 +2279,7 @@ function render(prev) {
     setTimeout(() => cut.classList.add('hidden'), 950);
     sndCard();
   }
-  if (s.stuk && !lastStukSeen && navigator.vibrate) navigator.vibrate([90, 60, 140]);
+  if (s.stuk && !lastStukSeen) buzz([90, 60, 140], true);
   lastStukSeen = !!s.stuk;
   renderProfile();
   const flexMine = !!(s.flexId && s.flexId === myId);
@@ -2063,7 +2320,13 @@ function render(prev) {
 
   // фишки: ставка летит в банк, выплата — победителю, ставка проигравшего — в банк
   if (prev && prev !== s) {
+    const cardsNow = (s.players || []).reduce((a, p) => a + (p.cardCount || 0), 0) +
+      (s.aceDeal ? s.aceDeal.length : 0);
+    const cardsPrev = (prev.players || []).reduce((a, p) => a + (p.cardCount || 0), 0) +
+      (prev.aceDeal ? prev.aceDeal.length : 0);
+    if (cardsNow > cardsPrev) buzz(18); // карта легла на сукно
     if (!prev.currentBet && s.currentBet > 0 && s.phase !== 'result') {
+      if (s.currentId !== myId) sndBet(s.currentBet, s.bank);
       spawnChips(seatByPid(s.currentId), $('centerInfo'));
     } else if (prev.phase !== 'result' && s.phase === 'result' && s.lastShowdown) {
       const oppP = s.players.find(x => x.role === 'opponent' && x.nick === s.lastShowdown.oppNick);
@@ -2078,7 +2341,7 @@ function render(prev) {
     spawnSparks((oppP2 && seatByPid(oppP2.id)) || $('centerInfo'));
     spawnSparks($('centerInfo'));
     sndGolden();
-    if (navigator.vibrate) navigator.vibrate([60, 40, 90]);
+    buzz([70, 40, 130], true);
     if (!reducedMotion()) {
       const tw2 = $('tableWrap');
       tw2.classList.remove('shake'); void tw2.offsetWidth; tw2.classList.add('shake');
@@ -2090,6 +2353,9 @@ function render(prev) {
       (s.lastShowdown.oppTotal > 21 || s.lastShowdown.bankerTotal > 21) &&
       !/^Золотое очко/.test(s.lastShowdown.headline || '')) {
     sndBust();
+    const myBust = (s.lastShowdown.oppNick === s.you.nick && s.lastShowdown.oppTotal > 21) ||
+      (s.lastShowdown.bankerNick === s.you.nick && s.lastShowdown.bankerTotal > 21);
+    buzz(myBust ? [90, 50, 150] : 35, myBust);
   }
   if (prev && s.lastEvent !== prev.lastEvent) {
     if (/«Стук»|«Бетон»/.test(s.lastEvent)) {
@@ -2103,7 +2369,6 @@ function render(prev) {
     else if (/проигрывает/.test(s.lastEvent)) sndLose();
     else if (/говорит «Хватит»|Банкир встаёт/.test(s.lastEvent)) sndKnock();
     else if (/«Казна»|«Петля»/.test(s.lastEvent)) tone(440, 0.12, 0.03);
-    else if (/ставит/.test(s.lastEvent)) { sndBills(); }
     else if (/берёт вторую|Ход переходит/.test(s.lastEvent)) sndCard();
   }
 }

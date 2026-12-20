@@ -11,8 +11,10 @@ const PORT = process.env.PORT || 3000;
 const ALLOW_TEST_DECK = process.env.ALLOW_TEST_DECK === '1'; // только для локальных тестов
 
 /* ---------- регистрация через Telegram и профили ----------
-   Внутри Telegram Mini App клиент присылает initData; сервер проверяет подпись
-   HMAC по токену бота из TELEGRAM_BOT_TOKEN. Без переменной — честный тестовый
+   Внутри Telegram Mini App клиент присылает initData, в обычном браузере —
+   данные Telegram Login Widget (tgLogin); сервер проверяет подпись по токену
+   бота из TELEGRAM_BOT_TOKEN (алгоритмы разные, см. verify-функции ниже).
+   Профиль один на оба входа. Без переменной — честный тестовый
    режим без проверки подписи (игра не падает, в логе пометка).
    Профили: если задан DATABASE_URL — внешняя база Postgres (Neon/Supabase,
    бесплатного тарифа хватает), профили и балансы переживают пересборку Render.
@@ -143,25 +145,90 @@ function verifyTelegramInitData(initData) {
     return { ok: false, error: 'данные Telegram устарели, перезапусти игру из бота' };
   return { ok: true, verified: true, user };
 }
-function profileFromInitData(initData) {
-  if (!initData) return null; // гость с сайта — играет как раньше
-  const v = verifyTelegramInitData(initData);
-  if (!v.ok) return { error: 'Проверка Telegram не прошла: ' + v.error + '.' };
-  const tgId = String(v.user.id);
+/* проверка подписи Telegram Login Widget (обычный браузер, НЕ Mini App).
+   Алгоритм ДРУГОЙ, чем у initData выше (документация Telegram Login Widget):
+   secret = SHA256(bot_token) — бинарный хэш, без HMAC "WebAppData";
+   data-check-string — все поля кроме hash, отсортированные по ключу, key=value
+   через \n; hash = HMAC_SHA256(key=secret, msg=data-check-string) в hex.
+   Данные виджета клиент хранит в localStorage, поэтому auth_date здесь —
+   момент входа, а не запуска: срок 30 дней (у initData 7 дней, он свежий при
+   каждом запуске из бота). Дольше нельзя: подписанный объект в localStorage —
+   фактически пропуск к профилю, 30 дней — разумный баланс удобства и риска.
+   По истечении клиент сбрасывает сохранённый вход и предлагает войти заново. */
+const TG_LOGIN_MAX_AGE_SEC = 30 * 24 * 3600;
+const TG_LOGIN_FIELDS = ['id', 'first_name', 'last_name', 'username', 'photo_url', 'auth_date'];
+function verifyTelegramLogin(data, botToken) {
+  const token = botToken === undefined ? TG_BOT_TOKEN : botToken;
+  if (!data || typeof data !== 'object' || Array.isArray(data))
+    return { ok: false, code: 'tg_login_invalid', error: 'нет данных входа через Telegram' };
+  const clean = {};
+  for (const k of TG_LOGIN_FIELDS) {
+    const v = data[k];
+    if (v === undefined || v === null || v === '') continue;
+    if (typeof v !== 'string' && typeof v !== 'number')
+      return { ok: false, code: 'tg_login_invalid', error: 'данные входа через Telegram не разобрались' };
+    clean[k] = v;
+  }
+  if (!clean.id)
+    return { ok: false, code: 'tg_login_invalid', error: 'в данных входа нет пользователя' };
+  const user = { id: clean.id, first_name: clean.first_name || '',
+    last_name: clean.last_name || '', username: clean.username || '',
+    photo_url: clean.photo_url || '' };
+  if (!token) return { ok: true, verified: false, user }; // тестовый режим, как у initData
+  const hash = String(data.hash || '').toLowerCase();
+  const dcs = Object.keys(clean).sort().map(k => k + '=' + clean[k]).join('\n');
+  const secret = crypto.createHash('sha256').update(token).digest();
+  const calc = crypto.createHmac('sha256', secret).update(dcs).digest('hex');
+  const a = Buffer.from(calc), b = Buffer.from(hash);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b))
+    return { ok: false, code: 'tg_login_invalid', error: 'подпись Telegram не сошлась' };
+  const authDate = Number(clean.auth_date || 0);
+  const nowSec = Date.now() / 1000;
+  if (!authDate || authDate > nowSec + 300)
+    return { ok: false, code: 'tg_login_invalid', error: 'данные входа через Telegram не разобрались' };
+  if (nowSec - authDate > TG_LOGIN_MAX_AGE_SEC)
+    return { ok: false, code: 'tg_login_expired',
+      error: 'вход через Telegram устарел — войди через Telegram ещё раз' };
+  return { ok: true, verified: true, user };
+}
+/* один профиль на оба входа: Mini App (initData) и веб-виджет дают один и тот
+   же объект profiles[tgId] — баланс, ник и статистика общие везде */
+function profileFromTelegramUser(user, verified) {
+  const tgId = String(user.id);
   let prof = profiles[tgId];
   if (!prof) {
+    const fullName = [user.first_name, user.last_name].filter(Boolean).join(' ').trim();
     prof = profiles[tgId] = {
-      tgId, nick: String(v.user.first_name || v.user.username || 'Игрок').slice(0, 20),
-      username: v.user.username || '', balance: 2000,
+      tgId, nick: String(fullName || user.username || 'Игрок').slice(0, 20),
+      username: user.username || '', balance: 2000,
       stats: emptyStats(),
       createdAt: Date.now(), updatedAt: Date.now(),
     };
     saveProfiles();
   }
-  prof.username = v.user.username || prof.username || '';
+  prof.username = user.username || prof.username || '';
   prof.updatedAt = Date.now(); // последняя активность — для админки владельца
   saveProfiles();
-  return { profile: prof, verified: v.verified };
+  return { profile: prof, verified };
+}
+function profileFromInitData(initData) {
+  if (!initData) return null; // гость с сайта — играет как раньше
+  const v = verifyTelegramInitData(initData);
+  if (!v.ok) return { error: 'Проверка Telegram не прошла: ' + v.error + '.' };
+  return profileFromTelegramUser(v.user, v.verified);
+}
+function profileFromTelegramLogin(data) {
+  if (!data) return null; // гость с сайта — играет как раньше
+  const v = verifyTelegramLogin(data);
+  if (!v.ok) return { error: 'Проверка Telegram не прошла: ' + v.error + '.', code: v.code };
+  return profileFromTelegramUser(v.user, v.verified);
+}
+/* общий резолвер для auth/create/join: initData (Mini App) в приоритете,
+   иначе tgLogin (Login Widget в обычном браузере), иначе гость */
+function resolveProfile(msg) {
+  if (msg && msg.initData) return profileFromInitData(msg.initData);
+  if (msg && msg.tgLogin) return profileFromTelegramLogin(msg.tgLogin);
+  return null;
 }
 const publicProfile = (prof, verified) => prof ? {
   tgId: prof.tgId, nick: prof.nick, balance: prof.balance, stats: prof.stats,
@@ -223,6 +290,60 @@ const BOT_PROFILES = [
     stuk: ['Стук! Волчок уже крутится!'] } },
 ];
 const pickPhrase = arr => arr && arr.length ? arr[Math.floor(Math.random() * arr.length)] : null;
+/* реакции ботов на действия живого игрока: ухмылка, прищур, ответная фраза
+   облачком у иконки бота (отдельный канал botReact, выкрик игрока не затирает) */
+const BOT_REACTIONS = {
+  'Орёл': { flex: ['😏 Высоко сидишь…', 'Прищур орла: посмотрим.'],
+    emote: ['😏', 'Сверху всё видно.'],
+    allin: ['Весь банк? Смело. 🦅', 'Орёл насторожился.'],
+    golden: ['Два туза! Красиво.', '😏 Вот это полёт.'] },
+  'Рашпиль': { flex: ['Светится… подпилим.', '😏 Девятнадцать, говоришь?'],
+    emote: ['😏', 'Точим дальше.'],
+    allin: ['Весь банк — с зазубринами!', 'Рашпиль присвистнул.'],
+    golden: ['Два туза. Чисто подпилил.', '😏 Золото, ничего не скажешь.'] },
+  'Филат': { flex: ['Эх, красуется…', 'Филат прищурился.'],
+    emote: ['😏', 'По-свойски, по-свойски.'],
+    allin: ['Весь банк?! Филат, держись.', 'Редко так ходят. Уважаю.'],
+    golden: ['Золотое очко… Филат снял шляпу.', 'Два туза. Бывает же.'] },
+  'Анри': { flex: ['✨ Шарм! Анри оценил.', '😏 Très bien…'],
+    emote: ['😏', 'Анри улыбается.'],
+    allin: ['Ва-банк по-французски!', 'Анри поднял бровь.'],
+    golden: ['Magnifique! Два туза!', 'Золото. Анри аплодирует.'] },
+  'Мамонт': { flex: ['Светится, как бивень.', 'Мамонт фыркнул. 😏'],
+    emote: ['😏', 'Земля дрогнула.'],
+    allin: ['ВЕСЬ БАНК! Вот это поступь!', 'Мамонт уважает тяжёлый ход.'],
+    golden: ['Два туза! Мамонт аж сел.', 'Золотое очко. Сильно.'] },
+  'Волчок': { flex: ['Крутится-вертится, красуется!', '😏 Волчок прищурился.'],
+    emote: ['😏', 'Волчок уже крутится.'],
+    allin: ['Весь банк! Волчок закружился!', 'Укус на весь банк!'],
+    golden: ['Два туза! Волчок укусил золото!', '😏 Красиво утащил.'] },
+};
+let botReactSeq = 0;
+/* kind: flex|emote|allin|golden; actor — живой игрок. Не чаще раза в дуэль
+   на бота; на обычные эмоции ещё и пауза между реакциями, чтобы не спамить. */
+function botReact(room, kind, actor) {
+  if (!actor || actor.bot || actor.ai) return false;
+  const now = Date.now();
+  if (kind === 'emote' && now - (room.botReactAt || 0) < 6000) return false;
+  const duelKey = room.round + ':' + room.turnSeat;
+  const bots = room.players.filter(p => p.bot && p.phrases &&
+    room.botReacted[p.id] !== duelKey);
+  if (!bots.length) return false;
+  const bot = bots[Math.floor(Math.random() * bots.length)];
+  const pool = (BOT_REACTIONS[bot.nick] || {})[kind];
+  const text = pickPhrase(pool);
+  if (!text) return false;
+  room.botReacted[bot.id] = duelKey;
+  room.botReactAt = now;
+  clearTimeout(room.reactTimer);
+  room.reactTimer = setTimeout(() => {
+    room.reactTimer = null;
+    if (!room.players.includes(bot)) return;
+    room.botReact = { id: ++botReactSeq, playerId: bot.id, nick: bot.nick, kind, text };
+    broadcast(room);
+  }, pace(650));
+  return true;
+}
 function botPhrase(room, player, kind, prob) {
   if (!player || !player.bot || !player.phrases) return false;
   if (Math.random() > (prob == null ? 0.5 : prob)) return false;
@@ -316,6 +437,9 @@ function newRoom(creatorNick, aiBanker, testDeck, bots, bankerMode, open, settin
     lastShowdown: null,   // публичное вскрытие последней дуэли
     shout: null,          // выкрик по комбинации: {id, playerId, nick, text}
     flexId: null,         // добровольная янтарная подсветка руки на 19–20 (право повыпендриваться)
+    botReact: null,       // реакция бота облачком: {id, playerId, nick, kind, text}
+    botReacted: {},       // botId -> ключ дуэли, в которой бот уже реагировал
+    botReactAt: 0, reactTimer: null,
     testDeck: testDeck || null, fair: null, fairRevealed: null,
     aiTimer: null, botTimer: null, resultTimer: null, bots: 0, aceDeal: [], aceWinner: null,
   };
@@ -509,6 +633,7 @@ function stateFor(room, me) {
     lastShowdown: room.lastShowdown,
     shout: room.shout,
     flexId: room.flexId || null,
+    botReact: room.botReact || null,
     log: room.log.slice(-60),
     you: me ? {
       id: me.id, nick: me.nick, role: me.role, balance: me.balance, waiting: !!me.waiting,
@@ -548,8 +673,9 @@ function broadcast(room) {
   }
   maybeBotAct(room);
 }
-function sendError(ws, text) {
-  if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'error', text }));
+function sendError(ws, text, code) {
+  if (ws && ws.readyState === 1)
+    ws.send(JSON.stringify(code ? { type: 'error', text, code } : { type: 'error', text }));
 }
 
 /* ---------- игровой поток ---------- */
@@ -735,6 +861,7 @@ function settleDuel(room, opp, result, reason, tag) {
   const loseShout = result === 'opp' ? shoutFor(banker.hand, 'banker', tag) : shoutFor(opp.hand, 'opp', tag);
   if (winShout) shout(room, result === 'opp' ? opp : banker, winShout);
   else if (loseShout) shout(room, result === 'opp' ? banker : opp, loseShout);
+  if (tag === 'golden') botReact(room, 'golden', opp);
   room.lastShowdown = {
     oppNick: opp.nick, oppHand: opp.hand, oppTotal,
     bankerNick: banker.nick, bankerHand: banker.hand, bankerTotal,
@@ -847,6 +974,7 @@ function placeBet(room, opp, amount) {
     return null;
   }
   room.phase = 'playerDraw';
+  if (!opp.bot && amount >= room.bank) botReact(room, 'allin', opp);
   return null;
 }
 
@@ -1539,18 +1667,18 @@ wss.on('connection', ws => {
     try {
       switch (msg.type) {
         case 'auth': {
-          // вход через Telegram: клиент присылает initData, сервер проверяет
-          // подпись и отдаёт профиль (ник, баланс, статистика) на экран входа
-          const auth = profileFromInitData(msg.initData);
+          // вход через Telegram: initData (Mini App) или tgLogin (Login Widget
+          // в браузере); сервер проверяет подпись и отдаёт профиль на экран входа
+          const auth = resolveProfile(msg);
           if (!auth) { ws.send(JSON.stringify({ type: 'profile', profile: null })); break; }
-          if (auth.error) return sendError(ws, auth.error);
+          if (auth.error) return sendError(ws, auth.error, auth.code);
           ws.send(JSON.stringify({ type: 'profile',
             profile: publicProfile(auth.profile, auth.verified) }));
           break;
         }
         case 'create': {
-          const auth = profileFromInitData(msg.initData);
-          if (auth && auth.error) return sendError(ws, auth.error);
+          const auth = resolveProfile(msg);
+          if (auth && auth.error) return sendError(ws, auth.error, auth.code);
           const testDeck = ALLOW_TEST_DECK && Array.isArray(msg.testDeck) ? msg.testDeck : null;
           const { room: r, player } = newRoom(msg.nick, msg.aiBanker, testDeck, msg.bots, msg.bankerMode, msg.open, msg.settings, auth && auth.profile);
           log(r, `Стол: выход Банкира ${money(exitOf(r))}, минимум ${money(minBetOf(r))}, «Стук» на ${money(stukOf(r))}` +
@@ -1561,8 +1689,8 @@ wss.on('connection', ws => {
           break;
         }
         case 'join': {
-          const auth = profileFromInitData(msg.initData);
-          if (auth && auth.error) return sendError(ws, auth.error);
+          const auth = resolveProfile(msg);
+          if (auth && auth.error) return sendError(ws, auth.error, auth.code);
           const r = rooms.get(String(msg.code || '').toUpperCase().trim());
           if (!r) return sendError(ws, 'Комната с таким кодом не найдена.');
           // повторный вход того же игрока (токен или тот же ник после обрыва) — без дублей
@@ -1678,6 +1806,7 @@ wss.on('connection', ws => {
                 return sendError(ws, 'Повыпендриваться можно только на своих 19–20.');
               room.flexId = me.id;
               shout(room, me, text);
+              botReact(room, 'flex', me);
             }
             room.emoteAt[me.id] = now;
             broadcast(room);
@@ -1685,6 +1814,7 @@ wss.on('connection', ws => {
           }
           room.emoteAt[me.id] = now;
           shout(room, me, text);
+          botReact(room, 'emote', me);
           broadcast(room);
           break;
         }
@@ -1721,6 +1851,7 @@ wss.on('connection', ws => {
 if (require.main === module) {
   server.listen(PORT, () => console.log(`«21 — Очко» сервер слушает порт ${PORT}`));
 }
-module.exports = { verifyTelegramInitData, profileFromInitData,
+module.exports = { verifyTelegramInitData, verifyTelegramLogin,
+  profileFromInitData, profileFromTelegramLogin, resolveProfile,
   _profileDb: { ensureProfileTable, loadProfilesFromDb, upsertProfilesToDb,
     profileFromRow, emptyStats, PROFILE_TABLE_SQL, PROFILE_UPSERT_SQL } };
