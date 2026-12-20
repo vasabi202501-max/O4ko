@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>21 — Очко · хата</title>
 <!-- версия: неоновый круглый стол (на одобрении), без потолка ставки, классика по очереди (Бах, Моцарт, Бетховен, Шопен), ротация Банкира по часовой -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Oswald:wght@500;700&display=swap" rel="stylesheet">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   :root{--cream:#f3ead8;--ink:#17201b;--gold:#d4af5f;--gold2:#b98f3e;--wine:#8c2b34;--panel:#141c17;--line:#d4af5f55}
@@ -941,6 +944,116 @@
     #seats .seat.me .cards{min-height:42px}
     #seats .seat.me .cards .card{width:30px;height:42px}
   }
+
+  /* ===== ТЕМА ВЛАДЕЛЬЦА «Резной катран» (20.12.2026): тёмный фон,
+     зелёное сукно, деревянная кромка, золото #d4af37,
+     Oswald — заголовки, Manrope — интерфейс, резная колода.
+     Telegram = lite (тот же дизайн, легче), браузер = power.
+     Прежний голубой неон сохранён: decks/design-neon-index.html ===== */
+  :root{--gold:#d4af37;--gold-dim:rgba(212,175,55,.35);--cream:#f3efe6;--line:rgba(212,175,55,.35)}
+  html,body{font-family:'Manrope',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#f3efe6}
+  body{background:radial-gradient(circle at 50% 30%,#151a17 0%,#090b0a 85%)}
+  body::before{opacity:.10}
+  h1,h2,h3,#statusLine,#centerInfo .big,.hero h1,.hero .heroWord,.screen h1,
+  #roomCode,#aceOverlay h2,#finishOverlay h2,#drawer h3,.tablesHead h2,
+  #betAmount,#myTotal{font-family:'Oswald','Manrope',sans-serif}
+  .hero h1,.screen h1{background:linear-gradient(180deg,#f3d882,#d4af37 65%,#8a6d2f);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 3px 10px #000000aa);letter-spacing:.05em;text-transform:uppercase}
+  .hero .heroWord{color:#d4af37;letter-spacing:.35em}
+  .heroGlow{background:radial-gradient(ellipse,#d4af3733,transparent 70%)}
+  .heroTag{color:#cbbd93}
+  .heroCard{font-family:'Oswald',sans-serif;background:linear-gradient(165deg,#f6f0e2,#e9dfc8);
+    box-shadow:0 10px 22px #000000aa,inset 0 0 0 1px #b88c2855,inset 0 -4px 0 #b88c2833}
+  #statusLine{color:#f3d882;text-shadow:0 2px 10px #000;letter-spacing:.05em;text-transform:uppercase}
+  #topInfo{color:#e6dfd1}#topInfo b{color:#d4af37;text-shadow:none}
+  .iconbtn{border-color:var(--gold-dim);background:#171b19;color:#e6dfd1;box-shadow:none}
+  /* стол: зелёное сукно, деревянная кромка, золотая линия */
+  #tableWrap{border:9px solid #3c2b18;outline:1px solid var(--gold-dim);outline-offset:-14px;
+    border-radius:26px;animation:none;
+    background:radial-gradient(circle at 50% 42%,#183629 0%,#0a1711 90%);
+    box-shadow:inset 0 0 35px rgba(0,0,0,.85),0 0 0 1px var(--gold-dim),0 16px 36px rgba(0,0,0,.75)}
+  #tableWrap::after{border:1px solid var(--gold-dim);box-shadow:none}
+  #tableWrap::before{box-shadow:inset 0 3px 0 #ffffff1f,inset 0 -5px 9px #00000088,
+    inset 3px 0 7px #00000055,inset -3px 0 7px #00000055}
+  .seat{background:linear-gradient(180deg,#171b19e6,#0d100ee8);border:1px solid var(--gold-dim);
+    box-shadow:0 8px 18px rgba(0,0,0,.65),inset 0 1px 0 #ffffff14}
+  .seat .plate{background:#0a0d0bf2;border:1px solid var(--gold-dim);box-shadow:none}
+  .seat .avatar{border-color:var(--gold-dim);box-shadow:none}
+  .seat .nick{color:#f3efe6;font-weight:700}
+  .seat .bal{color:#d4af37;text-shadow:none;font-weight:700}
+  .seat .order{color:#9aa69f}
+  .seat.active{border-color:#d4af37;background:linear-gradient(180deg,#241d0de6,#141008e8);
+    box-shadow:0 0 0 1px var(--gold-dim),0 10px 24px rgba(0,0,0,.7);animation:goldPulse 1.6s ease-in-out infinite}
+  @keyframes goldPulse{0%,100%{box-shadow:0 0 10px rgba(212,175,55,.35),0 10px 24px rgba(0,0,0,.7)}
+    50%{box-shadow:0 0 24px rgba(212,175,55,.65),0 10px 24px rgba(0,0,0,.7)}}
+  .seat.active .nick{color:#f3d882}
+  .seat.banker{border-color:#d4af37;background:linear-gradient(180deg,#2e2408e6,#171106e8);
+    box-shadow:0 0 18px rgba(212,175,55,.45),0 10px 24px rgba(0,0,0,.7)}
+  .seat.banker .plate{background:linear-gradient(180deg,#e5be5c,#b68a2e);border-color:#f3d57b;box-shadow:none}
+  .seat.me{border-color:var(--gold-dim);box-shadow:0 10px 24px rgba(0,0,0,.65)}
+  .seat.winner{border-color:#d4af37;box-shadow:0 0 26px rgba(212,175,55,.7),0 10px 24px rgba(0,0,0,.7)}
+  #centerInfo{background:linear-gradient(180deg,#10140fee,#090b0af2);border:1px solid var(--gold-dim);
+    box-shadow:inset 0 0 24px rgba(0,0,0,.6),0 14px 30px rgba(0,0,0,.7)}
+  #centerInfo::after{background:linear-gradient(100deg,transparent,rgba(212,175,55,.16),transparent)}
+  #centerInfo .big{color:#d4af37;text-shadow:0 2px 10px #000;letter-spacing:.04em}
+  #centerInfo .small{color:#cbbd93}
+  #bankHint{color:#e6dfd1}#bankHint b{color:#d4af37}
+  #bankBar{background:#090b0a;border-color:var(--gold-dim)}
+  #bankFill{background:linear-gradient(90deg,#8a6d2f,#d4af37 60%,#f3d882);box-shadow:0 0 10px rgba(212,175,55,.6)}
+  #centerInfo.near{border-color:#d4af37;box-shadow:0 0 24px rgba(212,175,55,.55),inset 0 0 24px rgba(212,175,55,.18)}
+  #centerInfo.result{background:linear-gradient(180deg,#10140ff8,#090b0afa);border-color:#d4af37}
+  #panel{background:linear-gradient(180deg,#171b19f5,#0d100ef8);border:1px solid var(--gold-dim);
+    box-shadow:0 -8px 26px rgba(0,0,0,.7),inset 0 1px 0 #ffffff14}
+  #myTotal,#betAmount{color:#d4af37;text-shadow:none}
+  button.act{background:linear-gradient(180deg,#8f161b,#5e1116);color:#f3efe6;
+    border:1px solid var(--gold-dim);box-shadow:0 8px 18px rgba(0,0,0,.65),inset 0 1px 0 #ffffff2e;
+    font-family:'Manrope',sans-serif;font-weight:800}
+  button.act.gold{background:linear-gradient(180deg,#e5be5c,#b68a2e);color:#141008;border-color:#f3d57b;
+    box-shadow:0 8px 18px rgba(0,0,0,.65)}
+  #standBtn{background:#171b19;border-color:var(--gold-dim);box-shadow:none}
+  button.chip,#emoteRow button{border-color:var(--gold-dim);background:#171b19;color:#e6dfd1}
+  .mode,.tableCard{background:#171b19;border:1px solid var(--gold-dim)}
+  .mode.sel{border-color:#d4af37;background:rgba(212,175,55,.12);box-shadow:0 0 0 1px var(--gold-dim)}
+  input[type=text]{background:#101312;border:1px solid var(--gold-dim);color:#f3efe6;
+    font-family:'Manrope',sans-serif}
+  input[type=text]:focus{border-color:#d4af37}
+  #eventLine{color:#e6dfd1}
+  .shoutBubble,.reactBubble{border-color:var(--gold-dim);background:linear-gradient(180deg,#1c201df2,#101312f5);
+    color:#f3efe6;box-shadow:0 8px 20px rgba(0,0,0,.7)}
+  .reactBubble::before{background:#101312;border-color:var(--gold-dim)}
+  .seat.posTop .reactBubble::before{background:#1c201d;border-color:var(--gold-dim)}
+  #aceOverlay{background:radial-gradient(ellipse 90% 70% at 50% 40%,#183629,#0a1711 78%);
+    border:2px solid #3c2b18;box-shadow:inset 0 0 40px rgba(0,0,0,.8),0 0 0 1px var(--gold-dim)}
+  #aceOverlay h2{color:#d4af37}
+  #drawer{background:#101312f5;border-top:2px solid #d4af37}
+  .card{background:#f6f0e2;box-shadow:0 8px 18px rgba(0,0,0,.7),0 1px 0 rgba(255,255,255,.35)}
+  .card.back{background:#5e1116}
+  .card.acewin{outline:3px solid #d4af37;box-shadow:0 0 24px rgba(212,175,55,.8)}
+  /* lite (Telegram): тот же дизайн, легче — без blur/пыли/луча, тени слабее */
+  body.lite #tableWrap{animation:none;
+    box-shadow:inset 0 0 24px rgba(0,0,0,.8),0 8px 20px rgba(0,0,0,.7)}
+  body.lite .seat,body.lite #centerInfo,body.lite #panel{backdrop-filter:none;-webkit-backdrop-filter:none;
+    box-shadow:0 4px 10px rgba(0,0,0,.6)}
+  body.lite .seat.active{animation:none;box-shadow:0 0 12px rgba(212,175,55,.5),0 4px 10px rgba(0,0,0,.6)}
+  body.lite .seat.banker{box-shadow:0 0 12px rgba(212,175,55,.5),0 4px 10px rgba(0,0,0,.6)}
+  body.lite #centerInfo::after{display:none}
+  body.lite .card{box-shadow:0 2px 5px rgba(0,0,0,.6)}
+  /* power (браузер): полная версия — глубже тени, мягкое золотое свечение */
+  body.power #tableWrap{border-width:9px;animation:goldGlow 3.6s ease-in-out infinite}
+  @keyframes goldGlow{0%,100%{box-shadow:inset 0 0 35px rgba(0,0,0,.85),0 0 22px rgba(212,175,55,.22),0 16px 36px rgba(0,0,0,.75)}
+    50%{box-shadow:inset 0 0 35px rgba(0,0,0,.85),0 0 42px rgba(212,175,55,.42),0 16px 36px rgba(0,0,0,.75)}}
+  body.power .seat{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  body.power #centerInfo{box-shadow:inset 0 0 24px rgba(0,0,0,.6),0 0 26px rgba(212,175,55,.28),0 14px 30px rgba(0,0,0,.7)}
+  body.power button.act.gold{box-shadow:0 0 24px rgba(212,175,55,.5),0 8px 18px rgba(0,0,0,.65)}
+  @media (prefers-reduced-motion:reduce){
+    #tableWrap,.seat.active,body.power #tableWrap{animation:none!important}
+  }
+  body.power .seat{box-shadow:0 10px 24px rgba(0,0,0,.7),inset 0 1px 0 #ffffff14}
+  body.power .seat.active{animation:goldPulse 1.6s ease-in-out infinite}
+  body.power .seat.banker{box-shadow:0 0 26px rgba(212,175,55,.55),0 10px 24px rgba(0,0,0,.7)}
+  body.power #centerInfo .big{text-shadow:0 2px 10px #000}
+  body.power #statusLine{text-shadow:0 2px 10px #000}
 </style>
 </head>
 <body>
@@ -1687,163 +1800,101 @@ const SEAT_POS_LAND = {
 };
 const isLandscape = () => window.matchMedia('(orientation:landscape) and (max-height:540px)').matches;
 window.addEventListener('resize', () => { if (state && state.phase !== 'lobby') render(state); });
-/* ---------- колода v3 (одобрена владельцем): орнаментальные масти,
-   готические тузы без крестов, рубашка «Роза Ветров», SVG инлайн ---------- */
-const INK='#1a1a1e', RED='#a81c22', PAPER='#f6f2e7';
-const col=s=>(s==='♥'||s==='♦')?RED:INK;
-const acc=s=>(s==='♥'||s==='♦')?INK:RED;
-
-/* ---- орнаментальные пипсы (локальные координаты 0..100) ---- */
-const PIPS={
- '♠':s=>{const c=col(s),a=acc(s);return `
-  <path d="M50 2 C60 24 90 40 90 64 C90 80 78 90 66 86 C60 84 56 79 55 72 L64 98 L36 98 L45 72 C44 79 40 84 34 86 C22 90 10 80 10 64 C10 40 40 24 50 2 Z" fill="${c}"/>
-  <path d="M50 16 C57 32 78 45 78 62 C78 72 70 78 62 75" fill="none" stroke="${PAPER}" stroke-width="3" stroke-linecap="round"/>
-  <path d="M50 16 C43 32 22 45 22 62 C22 72 30 78 38 75" fill="none" stroke="${PAPER}" stroke-width="3" stroke-linecap="round" opacity=".65"/>
-  <path d="M50 34 C55 44 62 50 62 58 C62 65 56 68 51 65 C46 62 47 55 52 54" fill="none" stroke="${a}" stroke-width="3.4" stroke-linecap="round"/>
-  <circle cx="50" cy="86" r="3.2" fill="${a}"/>`},
- '♥':s=>{const c=col(s),a=acc(s);return `
-  <path d="M50 97 C18 68 6 48 6 30 C6 13 19 4 32 4 C42 4 48 10 50 19 C52 10 58 4 68 4 C81 4 94 13 94 30 C94 48 82 68 50 97 Z" fill="${c}" stroke="${a}" stroke-width="2.4"/>
-  <path d="M50 82 C30 62 20 48 20 34 C20 24 27 18 34 19 C42 20 47 26 50 33 C53 26 58 20 66 19 C73 18 80 24 80 34 C80 48 70 62 50 82 Z" fill="none" stroke="${PAPER}" stroke-width="3"/>
-  <path d="M50 66 C40 54 34 46 34 38 C34 32 39 29 44 31 C47 32 49 35 50 38 C51 35 53 32 56 31 C61 29 66 32 66 38 C66 46 60 54 50 66 Z" fill="${a}"/>
-  <circle cx="50" cy="47" r="3" fill="${PAPER}"/>`},
- '♦':s=>{const c=col(s),a=acc(s);return `
-  <path d="M50 0 L80 50 L50 100 L20 50 Z" fill="${c}" stroke="${a}" stroke-width="2.6"/>
-  <path d="M50 14 L69 50 L50 86 L31 50 Z" fill="${PAPER}"/>
-  <path d="M50 25 L61 50 L50 75 L39 50 Z" fill="${c}"/>
-  <path d="M50 38 L55 50 L50 62 L45 50 Z" fill="${PAPER}"/>
-  <circle cx="50" cy="50" r="2.8" fill="${a}"/>
-  <circle cx="13" cy="50" r="3" fill="${a}"/><circle cx="87" cy="50" r="3" fill="${a}"/>`},
- '♣':s=>{const c=col(s),a=acc(s);return `
-  <circle cx="50" cy="26" r="25" fill="${c}"/><circle cx="26" cy="58" r="25" fill="${c}"/><circle cx="74" cy="58" r="25" fill="${c}"/>
-  <path d="M43 62 L57 62 L65 98 L35 98 Z" fill="${c}"/>
-  <circle cx="50" cy="26" r="14" fill="none" stroke="${PAPER}" stroke-width="3"/>
-  <circle cx="26" cy="58" r="14" fill="none" stroke="${PAPER}" stroke-width="3"/>
-  <circle cx="74" cy="58" r="14" fill="none" stroke="${PAPER}" stroke-width="3"/>
-  <circle cx="50" cy="26" r="4.5" fill="${a}"/><circle cx="26" cy="58" r="4.5" fill="${a}"/><circle cx="74" cy="58" r="4.5" fill="${a}"/>
-  <circle cx="50" cy="52" r="4" fill="${PAPER}"/>`},
-};
-const pip=(suit,x,y,size,rot=0)=>
-  `<g transform="translate(${x-size/2} ${y-size/2}) rotate(${rot} ${size/2} ${size/2}) scale(${size/100})">${PIPS[suit](suit)}</g>`;
-const curl=(x,y,s,flip,c)=>`<path d="M0 0 C ${13*s} ${-17*s}, ${31*s} ${-10*s}, ${30*s} ${5*s} C ${29*s} ${18*s}, ${13*s} ${18*s}, ${14*s} ${6*s} C ${15*s} ${-2*s}, ${23*s} ${-1*s}, ${22*s} ${6*s}" transform="translate(${x} ${y}) scale(${flip} 1)" fill="none" stroke="${c}" stroke-width="3.4" stroke-linecap="round"/>`;
-const dots=(x,y,c,n=3,gap=13)=>Array.from({length:n},(_,i)=>`<circle cx="${x}" cy="${y+i*gap}" r="3.1" fill="${c}"/>`).join('');
-const tinyDia=(x,y,c)=>`<path d="M${x} ${y-7} L${x+5} ${y} L${x} ${y+7} L${x-5} ${y} Z" fill="${c}"/>`;
-
-/* ---- числовые: густая сетка, как на фото ---- */
-const LAYOUTS={
- '7':[[63,54],[137,54],[100,98],[63,140],[137,140],[63,226],[137,226]],
- '8':[[63,54],[137,54],[100,96],[63,140],[137,140],[100,184],[63,226],[137,226]],
- '9':[[63,50],[137,50],[63,112],[137,112],[100,140],[63,168],[137,168],[63,230],[137,230]],
- '10':[[63,48],[137,48],[100,79],[63,110],[137,110],[63,170],[137,170],[100,201],[63,232],[137,232]],
-};
-function numericArt(rank,suit){
-  let art=LAYOUTS[rank].map(([x,y])=>pip(suit,x,y,46,y>150?180:0)).join('');
-  art+=tinyDia(100,140,acc(suit))+dots(100,58,acc(suit),1)+dots(100,222,acc(suit),1);
-  return art;
-}
-
-/* ---- фигурные: симметричный орнамент без лиц ---- */
-function faceArt(rank,suit){
-  const c=col(suit),a=acc(suit);
-  if(rank==='В'){ /* диагональ из трёх, как на фото */
-    return pip(suit,66,66,54,-16)+pip(suit,100,140,64,0)+pip(suit,134,214,54,164)
-      +pip(suit,154,54,28,0)+pip(suit,46,226,28,180)
-      +curl(26,116,1,1,a)+curl(174,164,1,-1,a)+curl(140,116,.8,-1,c)+curl(60,164,.8,1,c)
-      +dots(168,120,a)+dots(32,132,a);
-  }
-  if(rank==='Д'){ /* две колонки-кластера сверху и снизу */
-    return pip(suit,64,62,54)+pip(suit,136,62,54)+pip(suit,100,108,44)
-      +pip(suit,64,218,54,180)+pip(suit,136,218,54,180)+pip(suit,100,172,44,180)
-      +tinyDia(100,140,a)+curl(20,140,.95,1,a)+curl(180,140,.95,-1,a)
-      +dots(100,30,a,1)+dots(100,250,a,1);
-  }
-  /* К: плотная центральная колонна */
-  return pip(suit,100,50,58)+pip(suit,100,140,68)+pip(suit,100,230,58,180)
-    +pip(suit,40,95,34)+pip(suit,160,95,34)+pip(suit,40,185,34,180)+pip(suit,160,185,34,180)
-    +curl(24,140,1,1,a)+curl(176,140,1,-1,a)
-    +tinyDia(100,95,a)+tinyDia(100,185,a)+dots(100,16,a,1)+dots(100,264,a,1);
-}
-
-/* ---- тузы готические, детализированные ---- */
-function aceArt(suit){
-  const c=col(suit),a=acc(suit);
-  if(suit==='♠'){
-    return pip(suit,100,142,158)
-      +curl(14,86,1.25,1,c)+curl(186,86,1.25,-1,c)+curl(14,206,1.25,1,c)+curl(186,206,1.25,-1,c)
-      +dots(100,26,c)+tinyDia(100,238,a);
-  }
-  if(suit==='♥'){
-    const wing=f=>`<g transform="translate(100 116) scale(${f} 1)">
-      <path d="M-12 -8 C-40 -38 -70 -44 -88 -36 C-72 -28 -68 -20 -86 -16 C-68 -9 -64 -2 -80 3 C-62 10 -58 14 -70 20 C-48 22 -26 16 -14 8 Z" fill="${c}" stroke="${a}" stroke-width="2.2"/>
-      <path d="M-18 -4 C-40 -22 -60 -28 -78 -28 M-18 3 C-38 -8 -56 -11 -72 -10 M-18 9 C-34 4 -48 4 -60 8" fill="none" stroke="${PAPER}" stroke-width="2.6" stroke-linecap="round"/></g>`;
-    return wing(1)+wing(-1)+pip(suit,100,124,92)
-      +`<path d="M100 178 C88 196 84 206 84 214 C84 226 92 232 100 232 C108 232 116 226 116 214 C116 206 112 196 100 178 Z" fill="${c}" stroke="${a}" stroke-width="2.2"/>
-        <path d="M93 214 C93 220 96 224 100 224" fill="none" stroke="${PAPER}" stroke-width="2.6" stroke-linecap="round"/>
-        <circle cx="100" cy="214" r="3.4" fill="${a}"/>`
-      +curl(48,196,1,1,a)+curl(152,196,1,-1,a)
-      +dots(100,34,c)+tinyDia(100,252,a);
-  }
-  if(suit==='♦'){
-    const sword=r=>`<g transform="rotate(${r} 100 140)">
-      <path d="M100 26 L108 54 L104 192 L96 192 L92 54 Z" fill="#2b2f36"/>
-      <path d="M100 40 L100 188" stroke="${PAPER}" stroke-width="2.4" opacity=".8"/>
-      <rect x="76" y="192" width="48" height="9" rx="4.5" fill="${INK}"/>
-      <circle cx="76" cy="196" r="6" fill="${INK}"/><circle cx="124" cy="196" r="6" fill="${INK}"/>
-      <rect x="95" y="201" width="10" height="28" rx="5" fill="${RED}"/>
-      <circle cx="100" cy="237" r="8" fill="${INK}"/><circle cx="100" cy="237" r="3.4" fill="${PAPER}"/></g>`;
-    return sword(40)+sword(-40)+pip(suit,100,140,112)+dots(100,26,c);
-  }
-  /* ♣ большая орнаментальная трефа с завитками, как туз пик */
-  return pip(suit,100,142,158)
-    +curl(14,86,1.25,1,c)+curl(186,86,1.25,-1,c)+curl(14,206,1.25,1,c)+curl(186,206,1.25,-1,c)
-    +dots(100,26,c)+tinyDia(100,238,a);
-}
-
-function cardSVG(rank,suit,big){
-  const c=col(suit);
-  let art='';
-  if(rank==='Т') art=aceArt(suit);
-  else if(LAYOUTS[rank]) art=numericArt(rank,suit);
-  else art=faceArt(rank,suit);
-  const idx=(x,y,rot)=>`<g transform="translate(${x} ${y}) rotate(${rot})">
-    <text x="0" y="2" font-family="Palatino,Georgia,serif" font-size="31" font-weight="bold" fill="${c}" text-anchor="middle">${rank}</text>
-    ${pip(suit,0,20,25)}</g>`;
-  /* маленькая карта за столом: крупный индекс слева сверху на бумажной
-     подложке — номинал и масть читаются мгновенно, веер его не закрывает */
-  const idxSmall=`<g transform="translate(30 46)">
-    <rect x="-27" y="-42" width="54" height="86" rx="12" fill="${PAPER}" opacity=".92"/>
-    <text x="0" y="4" font-family="Palatino,Georgia,serif" font-size="47" font-weight="bold" fill="${c}" text-anchor="middle">${rank}</text>
-    ${pip(suit,0,30,36)}</g>`;
-  return `<svg viewBox="0 0 200 280">
-    <rect x="5" y="5" width="190" height="270" rx="8" fill="none" stroke="${c}" stroke-width="1.4" opacity=".28"/>
-    ${art}${big?idx(22,34,0):idxSmall}${idx(178,246,180)}</svg>`;
-}
-
-/* ---- рубашка: «Роза Ветров» + плотная сетка, как на первом фото ---- */
+/* ---------- резная колода с орнаментом (макет владельца 20.12.2026):
+   бумага слоновой кости, угловая филигрань, орнамент под каждую масть,
+   туз — геральдический круг с короной, К/Д/В — рамка с короной,
+   цифры — картуш, рубашка бордовая с гильошем. Без крестов.
+   Прежняя тюремная колода v3 сохранена: decks/deck-prison-v3.js ---------- */
 let backSeq=0;
-function backSVG(){
-  const latId='lat'+(++backSeq);
-  const cx=100,cy=140;let star='';
-  for(let i=0;i<8;i++){
-    const a=Math.PI*i/4-Math.PI/2, a1=a-0.30, a2=a+0.30, R=i%2?68:94, r=24;
-    const px=(ang,rad)=>(cx+rad*Math.cos(ang)).toFixed(1)+' '+(cy+rad*Math.sin(ang)).toFixed(1);
-    star+=`<path d="M${px(a,R)} L${px(a1,r)} L${cx} ${cy} Z" fill="#f4efe0"/>
-           <path d="M${px(a,R)} L${cx} ${cy} L${px(a2,r)} Z" fill="#b9c4dd"/>`;
-  }
+function carvedBackSVG(){
+  const uid='guilloche'+(++backSeq);
   return `<svg viewBox="0 0 200 280">
-    <defs><pattern id="${latId}" width="17" height="17" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-      <path d="M0 0 H17 M0 0 V17" stroke="#e8ecf6" stroke-width="1.7" fill="none"/>
-      <circle cx="0" cy="0" r="2.1" fill="#e8ecf6"/>
+    <defs><pattern id="${uid}" width="20" height="20" patternUnits="userSpaceOnUse">
+      <path d="M0 10 Q5 0 10 10 T20 10" fill="none" stroke="#d4af37" stroke-width="0.7" opacity="0.45"/>
+      <path d="M0 10 Q5 20 10 10 T20 10" fill="none" stroke="#d4af37" stroke-width="0.7" opacity="0.45"/>
+      <circle cx="10" cy="10" r="2" fill="none" stroke="#f5dfa0" stroke-width="0.6" opacity="0.5"/>
     </pattern></defs>
-    <rect width="200" height="280" fill="#16294f"/>
-    <rect width="200" height="280" fill="url(#${latId})" opacity=".85"/>
-    <circle cx="100" cy="140" r="96" fill="#16294f" opacity=".55"/>
-    ${star}
-    <circle cx="100" cy="140" r="15" fill="#16294f" stroke="#f4efe0" stroke-width="3"/>
-    <circle cx="100" cy="140" r="5.5" fill="#f4efe0"/>
-    <rect x="7" y="7" width="186" height="266" rx="8" fill="none" stroke="#f4efe0" stroke-width="3"/>
-    <rect x="14" y="14" width="172" height="252" rx="6" fill="none" stroke="#f4efe0" stroke-width="1.4" opacity=".8"/>
-  </svg>`;
+    <rect width="200" height="280" rx="14" fill="#f5efe0"/>
+    <rect x="8" y="8" width="184" height="264" rx="10" fill="#5e1116"/>
+    <rect x="14" y="14" width="172" height="252" rx="7" fill="url(#${uid})" stroke="#d4af37" stroke-width="1.5"/>
+    <rect x="20" y="20" width="160" height="240" rx="4" fill="none" stroke="#d4af37" stroke-width="0.8" stroke-dasharray="4 3"/>
+    <g transform="translate(100,140)">
+      <polygon points="0,-46 32,0 0,46 -32,0" fill="#3d090c" stroke="#d4af37" stroke-width="2"/>
+      <polygon points="0,-34 22,0 0,34 -22,0" fill="none" stroke="#f3d882" stroke-width="1"/>
+      <circle r="12" fill="#5e1116" stroke="#d4af37" stroke-width="1.5"/>
+      <circle r="4" fill="#d4af37"/>
+    </g></svg>`;
 }
+function cardSVG(rank,suit,big){
+  const isRed=(suit==='♥'||suit==='♦');
+  const c=isRed?'#8f161b':'#16181a', gold='#b88c28';
+  const suitPatterns={
+    '♠':`<path d="M36 45 L100 26 L164 45 M36 235 L100 254 L164 235" fill="none" stroke="${gold}" stroke-width="1.3"/>
+      <path d="M100 22 L105 32 L100 42 L95 32 Z" fill="${c}"/>
+      <path d="M100 238 L105 248 L100 258 L95 248 Z" fill="${c}"/>
+      <path d="M26 70 L26 210 M174 70 L174 210" stroke="${gold}" stroke-width="0.9" stroke-dasharray="8 4 2 4"/>`,
+    '♥':`<path d="M40 42 C70 22, 130 22, 160 42 M40 238 C70 258, 130 258, 160 238" fill="none" stroke="${gold}" stroke-width="1.4"/>
+      <circle cx="100" cy="30" r="4" fill="none" stroke="${c}" stroke-width="1.2"/>
+      <circle cx="100" cy="250" r="4" fill="none" stroke="${c}" stroke-width="1.2"/>
+      <path d="M27 75 Q20 140 27 205 M173 75 Q180 140 173 205" fill="none" stroke="${gold}" stroke-width="1"/>`,
+    '♣':`<rect x="34" y="34" width="132" height="212" rx="8" fill="none" stroke="${gold}" stroke-width="1.1"/>
+      <circle cx="34" cy="65" r="2.5" fill="${gold}"/><circle cx="166" cy="65" r="2.5" fill="${gold}"/>
+      <circle cx="34" cy="215" r="2.5" fill="${gold}"/><circle cx="166" cy="215" r="2.5" fill="${gold}"/>
+      <path d="M85 34 Q100 20 115 34 M85 246 Q100 260 115 246" fill="none" stroke="${c}" stroke-width="1.2"/>`,
+    '♦':`<polygon points="100,24 168,140 100,256 32,140" fill="none" stroke="${gold}" stroke-width="0.9" opacity="0.55"/>
+      <line x1="45" y1="32" x2="155" y2="32" stroke="${gold}" stroke-width="1.2"/>
+      <line x1="45" y1="248" x2="155" y2="248" stroke="${gold}" stroke-width="1.2"/>
+      <polygon points="100,26 106,32 100,38 94,32" fill="${c}"/>
+      <polygon points="100,242 106,248 100,254 94,248" fill="${c}"/>`
+  };
+  let centerArt='';
+  if(rank==='Т'){
+    centerArt=`<g transform="translate(100,140)">
+      <circle r="48" fill="none" stroke="${gold}" stroke-width="1.5" stroke-dasharray="3 2"/>
+      <circle r="40" fill="none" stroke="${c}" stroke-width="1.2"/>
+      <path d="M-24 -36 L-12 -48 L0 -38 L12 -48 L24 -36 Z" fill="${gold}"/>
+      <text y="18" text-anchor="middle" font-size="56" fill="${c}" font-family="serif">${suit}</text></g>`;
+  }else if(['К','Д','В'].includes(rank)){
+    const crown=rank==='К'
+      ?`<path d="M-22 -42 L-14 -56 L0 -45 L14 -56 L22 -42 Z" fill="${gold}" stroke="${c}" stroke-width="1"/>`
+      :rank==='Д'
+      ?`<path d="M-18 -42 L-9 -53 L0 -44 L9 -53 L18 -42 Z" fill="none" stroke="${gold}" stroke-width="1.5"/>`
+      :`<polygon points="0,-54 8,-44 0,-38 -8,-44" fill="${gold}"/>`;
+    centerArt=`<rect x="44" y="54" width="112" height="172" rx="6" fill="rgba(184,140,40,0.06)" stroke="${gold}" stroke-width="1.2"/>
+      <line x1="44" y1="140" x2="156" y2="140" stroke="${gold}" stroke-width="0.9" stroke-dasharray="4 3"/>
+      <g transform="translate(100,140)">${crown}
+        <text y="-8" text-anchor="middle" font-family="'Oswald',sans-serif" font-weight="700" font-size="36" fill="${c}">${rank}</text>
+        <text y="34" text-anchor="middle" font-size="34" fill="${c}">${suit}</text></g>`;
+  }else{
+    centerArt=`<g transform="translate(100,140)">
+      <rect x="-34" y="-52" width="68" height="104" rx="34" fill="none" stroke="${gold}" stroke-width="1"/>
+      <text y="-14" text-anchor="middle" font-size="28" fill="${c}">${suit}</text>
+      <text y="32" text-anchor="middle" font-size="28" fill="${c}">${suit}</text>
+      <circle r="3.5" fill="${gold}"/></g>`;
+  }
+  const rankSize=rank==='10'?27:34;
+  const cornerIndex=`<g>
+      <text x="24" y="42" text-anchor="middle" font-family="'Oswald',sans-serif" font-weight="700" font-size="${rankSize}" fill="${c}">${rank}</text>
+      <circle cx="24" cy="51" r="1.8" fill="${gold}"/>
+      <text x="24" y="78" text-anchor="middle" font-size="26" fill="${c}">${suit}</text></g>`;
+  /* маленькая карта за столом: крупный индекс на бумажной подложке слева
+     сверху — номинал и масть читаются мгновенно, веер его не закрывает */
+  const idxSmall=`<g transform="translate(31 48)">
+    <rect x="-28" y="-44" width="56" height="90" rx="12" fill="#f6f0e2" opacity=".94"/>
+    <text x="0" y="4" font-family="'Oswald',sans-serif" font-size="${rank==='10'?38:47}" font-weight="700" fill="${c}" text-anchor="middle">${rank}</text>
+    <text x="0" y="40" text-anchor="middle" font-size="34" fill="${c}">${suit}</text></g>`;
+  return `<svg viewBox="0 0 200 280">
+    <rect width="200" height="280" rx="14" fill="#f6f0e2"/>
+    <rect x="6" y="6" width="188" height="268" rx="11" fill="none" stroke="#d8ccb4" stroke-width="1"/>
+    <path d="M12 36 L12 16 Q12 12 16 12 L36 12" fill="none" stroke="${gold}" stroke-width="1.4"/>
+    <path d="M188 36 L188 16 Q188 12 184 12 L164 12" fill="none" stroke="${gold}" stroke-width="1.4"/>
+    <path d="M12 244 L12 264 Q12 268 16 268 L36 268" fill="none" stroke="${gold}" stroke-width="1.4"/>
+    <path d="M188 244 L188 264 Q188 268 184 268 L164 268" fill="none" stroke="${gold}" stroke-width="1.4"/>
+    ${suitPatterns[suit]}${centerArt}
+    ${big?cornerIndex:idxSmall}
+    <g transform="translate(200,280) rotate(180)">${cornerIndex}</g></svg>`;
+}
+function backSVG(){ return carvedBackSVG(); }
 function cardEl(c, big, aceWin, animate, extraCls) {
   const d = document.createElement('div');
   const dealCls = animate === false ? '' : ' deal';
