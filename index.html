@@ -1322,6 +1322,10 @@
     font-family:inherit;font-size:13px;font-weight:800;color:#f3d882;
     background:#171b19;border:1px solid rgba(212,175,55,.45)}
   .drawerNav button:active{transform:scale(.96)}
+  .drawerNav button.sel{background:rgba(212,175,55,.22);border-color:#d4af37;color:#ffe9a8}
+  .drawerNav #drawerClose{flex:none;width:44px;font-size:15px}
+  #drawerBackdrop{position:fixed;inset:0;z-index:9;background:rgba(0,0,0,.45)}
+  #drawer h3{scroll-margin-top:66px}
   details.settings .setLabel{font-family:'Oswald',sans-serif;letter-spacing:.08em;
     text-transform:uppercase;color:#d4af37;font-size:13px;text-align:center}
 
@@ -2277,11 +2281,13 @@
   </div>
 </div>
 
+<div id="drawerBackdrop" class="hidden"></div>
 <div id="drawer" class="hidden">
   <div class="drawerNav">
     <button data-goto="drawerProfile">Профиль</button>
     <button data-goto="drawerStats">Статистика</button>
     <button data-goto="drawerHistory">Роспись ходов</button>
+    <button id="drawerClose" title="Закрыть" aria-label="Закрыть панель">✕</button>
   </div>
   <h3 id="drawerProfile">Профиль и задания дня</h3>
   <div id="profileDrawer"></div>
@@ -2878,7 +2884,7 @@ function finishLeaveToMenu() {
   if (ws) { const w = ws; ws = null; w.onclose = null; w.close(); }
   $('game').classList.add('hidden');
   $('lobby').classList.add('hidden');
-  $('drawer').classList.add('hidden');
+  closeDrawer();
   $('socialScreen').classList.add('hidden');
   $('mainNav').classList.remove('hidden'); setNavSel('katran');
   $('login').classList.remove('hidden');
@@ -2974,9 +2980,50 @@ document.querySelectorAll('#emotePopup button').forEach(b => b.onclick = () => {
 });
 $('rematchBtn').onclick = () => { sndChip(); send({ type: 'rematch' }); };
 $('finishLeaveBtn').onclick = leaveToMenu;
-$('statsBtn').onclick = () => { renderProfile(); $('drawer').classList.toggle('hidden'); };
+/* выдвижная панель: открывается только кнопками 📊/☰ в шапке, вкладки
+   прокручивают панель к разделу, закрытие — ✕, фон за панелью или Esc.
+   Раньше $('drawer').onclick прятал панель при ЛЮБОМ клике внутри, поэтому
+   нажатие на вкладку тут же закрывало панель — «кнопки не работают». */
+let drawerSection = 'drawerStats';
+function drawerOpen() { return !$('drawer').classList.contains('hidden'); }
+function setDrawerTab(id) {
+  drawerSection = id;
+  document.querySelectorAll('.drawerNav button[data-goto]').forEach(b =>
+    b.classList.toggle('sel', b.dataset.goto === id));
+}
+function scrollDrawerTo(id, smooth) {
+  const d = $('drawer'), t = $(id);
+  if (!t) return;
+  setDrawerTab(id);
+  // прокручиваем саму панель (не страницу), заголовок — под липкой навигацией
+  const top = t.getBoundingClientRect().top - d.getBoundingClientRect().top +
+    d.scrollTop - 82;
+  d.scrollTo({ top: Math.max(0, top), behavior: smooth ? 'smooth' : 'auto' });
+}
+function openDrawer(id) {
+  renderProfile();
+  $('drawerBackdrop').classList.remove('hidden');
+  $('drawer').classList.remove('hidden');
+  $('statsBtn').setAttribute('aria-expanded', 'true');
+  $('histBtn').setAttribute('aria-expanded', 'true');
+  requestAnimationFrame(() => scrollDrawerTo(id, false));
+}
+function closeDrawer() {
+  $('drawer').classList.add('hidden');
+  $('drawerBackdrop').classList.add('hidden');
+  $('statsBtn').setAttribute('aria-expanded', 'false');
+  $('histBtn').setAttribute('aria-expanded', 'false');
+}
+$('statsBtn').onclick = () =>
+  (drawerOpen() && drawerSection === 'drawerStats') ? closeDrawer() : openDrawer('drawerStats');
+$('histBtn').onclick = () =>
+  (drawerOpen() && drawerSection === 'drawerHistory') ? closeDrawer() : openDrawer('drawerHistory');
+$('drawerClose').onclick = closeDrawer;
+$('drawerBackdrop').onclick = closeDrawer;
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
+document.querySelectorAll('.drawerNav button[data-goto]').forEach(b =>
+  b.onclick = () => scrollDrawerTo(b.dataset.goto, true));
 $('shareBtn').onclick = e => { e.stopPropagation(); shareKatka(); };
-document.querySelectorAll('.drawerNav button').forEach(b=>b.onclick=()=>{const t=$(b.dataset.goto);if(t)t.scrollIntoView({behavior:'smooth',block:'start'});});
 $('fairBtn').onclick = e => { e.stopPropagation(); verifyFair(); };
 document.querySelectorAll('#betFrac button').forEach(b => b.onclick = () => {
   if (!state) return;
@@ -2986,8 +3033,7 @@ document.querySelectorAll('#betFrac button').forEach(b => b.onclick = () => {
   syncBetControls(state);
   sndChip();
 });
-$('histBtn').onclick = () => { renderProfile(); $('drawer').classList.toggle('hidden'); };
-$('drawer').onclick = () => $('drawer').classList.add('hidden');
+
 $('nick').value = localStorage.getItem('ochko-nick') || '';
 
 /* ---------- публичные столы на входе ---------- */
@@ -3142,7 +3188,7 @@ function setNavSel(tab) {
 function showSocial(tab) {
   socialTab = tab;
   $('login').classList.add('hidden'); $('lobby').classList.add('hidden');
-  $('game').classList.add('hidden'); $('drawer').classList.add('hidden');
+  $('game').classList.add('hidden'); closeDrawer();
   $('socialScreen').classList.remove('hidden');
   $('mainNav').classList.remove('hidden');
   setNavSel(tab);
@@ -3686,6 +3732,7 @@ function render(prev) {
     maybeStartMusic();
     $('login').classList.add('hidden'); $('game').classList.add('hidden'); $('lobby').classList.remove('hidden');
     $('socialScreen').classList.add('hidden'); $('mainNav').classList.remove('hidden');
+    closeDrawer();
     setNavSel('katran');
     $('roomCode').textContent = s.code;
     $('lobbyCodeHint').textContent = s.open
@@ -4079,6 +4126,14 @@ function render(prev) {
       (prev.phase === 'banker' && prev.you.isBankerTurn);
     if (!prevMine) sndYourTurn();
   }
+  // панель статистики не должна перекрывать стол в твой ход: если она была
+  // открыта в ожидании, при переходе хода к тебе закрывается сама. Открыть
+  // её вручную уже в свой ход можно — до следующего перехода хода не закроется.
+  if (prev && prev !== s && prev.you && (myBet || myDraw || myBanker)) {
+    const prevMine = ((prev.phase === 'bet' || prev.phase === 'playerDraw') && prev.you.isTurn) ||
+      (prev.phase === 'banker' && prev.you.isBankerTurn);
+    if (!prevMine && drawerOpen()) closeDrawer();
+  }
   $('betRow').classList.toggle('hidden', !myBet);
   $('betFrac').classList.toggle('hidden', !myBet);
   if (s.round && s.round !== lastRoundSeen && s.phase !== 'lobby') {
@@ -4307,9 +4362,9 @@ $('tutBackBtn').onclick = () => { if (tutStep > 0) { tutStep--; tutRender(); } }
 $('tutSkipBtn').onclick = () => tutClose(false);
 const openRules = () => $('rulesModal').classList.remove('hidden');
 $('rulesBtn').onclick = openRules;
-$('rulesBtn2').onclick = openRules;
+$('rulesBtn2').onclick = () => { closeDrawer(); openRules(); };
 $('tutorialBtn').onclick = openTutorial;
-$('tutorialBtn2').onclick = openTutorial;
+$('tutorialBtn2').onclick = () => { closeDrawer(); openTutorial(); };
 $('rulesCloseBtn').onclick = () => $('rulesModal').classList.add('hidden');
 $('rulesModal').onclick = e => { if (e.target === $('rulesModal')) $('rulesModal').classList.add('hidden'); };
 /* вопрос про опыт — только совсем новым: ни ника, ни профиля, ни комнаты */
