@@ -79,6 +79,24 @@ function shuffled(deck) {
   }
   return d;
 }
+function seededShuffle(deck, seed) {
+  const d = deck.slice(); let counter = 0;
+  const rnd = () => {
+    const h = crypto.createHash('sha256').update(seed + ':' + (counter++)).digest();
+    return h.readUInt32BE(0) / 4294967296;
+  };
+  for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; }
+  return d;
+}
+const deckCode = deck => deck.map(c => c.r + c.s).join(' ');
+const fairHash = (seed, deck) => crypto.createHash('sha256').update(seed + ':' + deckCode(deck)).digest('hex');
+function revealFair(room) {
+  if (!room.fair || !room.fair.seed) return;
+  room.fairRevealed = { round: room.fair.round, hash: room.fair.hash, seed: room.fair.seed, deck: room.fair.deck };
+  room.fair = null;
+}
+const LEAGUE_RANKS = [[0,'Бандероль'],[30,'Шиши'],[80,'Казна'],[150,'Васьки'],[250,'Девки'],[400,'Очко']];
+const leagueRank = pts => LEAGUE_RANKS.filter(([min]) => pts >= min).pop()[1];
 const total = hand => hand.reduce((a, c) => a + c.v, 0);
 const cardStr = c => c.r + c.s;
 const handStr = hand => hand.map(cardStr).join(' ');
@@ -128,7 +146,7 @@ function newRoom(creatorNick, aiBanker, testDeck, bots, bankerMode, open, settin
     lastEvent: '',
     lastShowdown: null,   // публичное вскрытие последней дуэли
     shout: null,          // выкрик по комбинации: {id, playerId, nick, text}
-    testDeck: testDeck || null,
+    testDeck: testDeck || null, fair: null, fairRevealed: null,
     aiTimer: null, botTimer: null, resultTimer: null, bots: 0, aceDeal: [], aceWinner: null,
   };
   rooms.set(room.code, room);
@@ -197,7 +215,10 @@ function log(room, text, kind) {
 function statEntry(room, p) {
   if (!room.stats.players[p.id]) {
     room.stats.players[p.id] = { id: p.id, nick: p.nick, bot: !!p.bot, ai: !!p.ai,
-      won: 0, lost: 0, duels: 0, wins: 0, losses: 0, streak: 0, bestStreak: 0 };
+      won: 0, lost: 0, duels: 0, wins: 0, losses: 0, streak: 0, bestStreak: 0,
+      leaguePoints: 0, leagueDay: '', leagueDayPoints: 0,
+      bankerDuels: 0, bankerWins: 0, playerDuels: 0, playerWins: 0,
+      stukWins: 0, allIns: 0, bestCombo: '' };
   }
   room.stats.players[p.id].nick = p.nick;
   return room.stats.players[p.id];
@@ -209,11 +230,22 @@ function statDuel(room, winner, loser, bet) {
   w.bestStreak = Math.max(w.bestStreak, w.streak);
   l.lost += bet; l.duels += 1; l.losses += 1;
   l.streak = l.streak < 0 ? l.streak - 1 : -1;
+  const banker = bankerOf(room);
+  for (const [p, e, isWin] of [[winner, w, true], [loser, l, false]]) {
+    if (banker && p.id === banker.id) { e.bankerDuels += 1; if (isWin) e.bankerWins += 1; }
+    else { e.playerDuels += 1; if (isWin) e.playerWins += 1; }
+  }
+  if (room.stuk && banker && winner.id !== banker.id) w.stukWins += 1;
+  // лига стола: очки за результат, дневной кап 100
+  const today = new Date().toISOString().slice(0, 10);
+  if (w.leagueDay !== today) { w.leagueDay = today; w.leagueDayPoints = 0; }
+  const pts = Math.min(100 - w.leagueDayPoints, 10 + Math.floor(bet / minBetOf(room)));
+  if (pts > 0) { w.leaguePoints += pts; w.leagueDayPoints += pts; }
   room.stats.biggestBank = Math.max(room.stats.biggestBank, room.bank);
 }
 function statsState(room) {
   const rows = Object.values(room.stats.players)
-    .map(r => ({ ...r, net: r.won - r.lost }))
+    .map(r => ({ ...r, net: r.won - r.lost, leagueRank: leagueRank(r.leaguePoints || 0) }))
     .sort((a, b) => b.net - a.net);
   return { biggestBank: room.stats.biggestBank, stukCount: room.stats.stukCount,
     cycles: room.stats.cycles, rows };
@@ -243,7 +275,9 @@ function shoutFor(hand, role, tag) {
   // даже если выиграл дуэль у Банкира с «Казной»
   if (role === 'banker' && tag === 'beton') return 'Бетон! Двадцать — банкирское очко!';
   if (role === 'banker' && tag === 'kazna') return 'У меня казна, я больше не могу';
-  if (t > 21 && hand[hand.length - 1].r === 'Т') return 'Туз подвёл… перебор!';
+  if (t > 21 && hand[hand.length - 1].r === 'Т') {
+    return t - 11 === 11 ? 'К одиннадцати — туз… перебор!' : 'Туз подвёл… перебор!';
+  }
   if (t !== 21) return null;
   const combo = {
     '8,9,К': 'Девять, восемь, король — получите бандероль!',
@@ -279,6 +313,8 @@ function stateFor(room, me) {
       finished: room.tournament.finished, winnerNick: room.tournament.winnerNick,
       standings: room.tournament.standings },
     stats: statsState(room), lastSummary: room.lastSummary,
+    fair: room.fair ? { round: room.fair.round, hash: room.fair.hash } : null,
+    fairRevealed: room.fairRevealed,
     round: room.round,
     stuk: room.stuk,
     currentBet: room.currentBet,
@@ -293,6 +329,11 @@ function stateFor(room, me) {
       isCreator: me.id === room.creatorId,
       isTurn: !!(cur && me.id === cur.id && (room.phase === 'bet' || room.phase === 'playerDraw')),
       isBankerTurn: !!(banker && me.id === banker.id && room.phase === 'banker'),
+      quests: (() => { const e = statEntry(room, me); return {
+        wins: e.wins, bankerDuels: e.bankerDuels, stukWins: e.stukWins, allIns: e.allIns,
+        leaguePoints: e.leaguePoints, leagueRank: leagueRank(e.leaguePoints),
+        bankerWins: e.bankerWins, playerWins: e.playerWins, playerDuels: e.playerDuels,
+        bestCombo: e.bestCombo }; })(),
     } : null,
     bankerId: banker ? banker.id : null,
     currentId: cur ? cur.id : null,
@@ -389,6 +430,10 @@ function aceCeremony(room) {
 
 function newCycle(room, first) {
   const banker = bankerOf(room);
+  if (banker.balance < exitOf(room)) {
+    banker.balance = startBalanceOf(room);
+    log(room, `${banker.nick} остался без гроша — хата подкинула подъёмный набор ${money(startBalanceOf(room))} (бесплатные фишки).`);
+  }
   banker.balance -= exitOf(room);
   room.bank = exitOf(room);
   room.stats.biggestBank = Math.max(room.stats.biggestBank, room.bank);
@@ -407,10 +452,18 @@ function newRound(room) {
       log(room, `${p.nick} вступает в игру с этого круга.`);
     }
   }
+  revealFair(room); // прошлый круг раскрываем: seed и порядок колоды — в проверку
   room.round += 1;
-  room.deck = room.testDeck && room.round === 1
-    ? room.testDeck.map(r => { const f = RANKS.find(x => x[0] === r); return { r, s: '♠', v: f[1] }; })
-    : shuffled(freshDeck());
+  if (room.testDeck && room.round === 1) {
+    room.deck = room.testDeck.map(r => { const f = RANKS.find(x => x[0] === r); return { r, s: '♠', v: f[1] }; });
+    const seed = 'test-seed-' + room.round;
+    room.fair = { round: room.round, seed, deck: deckCode(room.deck), hash: fairHash(seed, room.deck) };
+  } else {
+    const seed = crypto.randomBytes(16).toString('hex');
+    room.deck = seededShuffle(freshDeck(), seed);
+    room.fair = { round: room.round, seed, deck: deckCode(room.deck), hash: fairHash(seed, room.deck) };
+  }
+  log(room, `Колода круга ${room.round} запечатана: хэш ${room.fair.hash.slice(0, 12)}… (проверка после круга).`, 'fair');
   room.discard = [];
   room.lastShowdown = null;
   room.shout = null;
@@ -419,9 +472,9 @@ function newRound(room) {
   bankerOf(room).hand.push(drawCard(room));
   for (const p of opponentsOf(room)) p.hand.push(drawCard(room));
   for (const p of opponentsOf(room)) {
-    if (p.bot && p.balance < minBetOf(room)) {
+    if (p.balance < minBetOf(room)) {
       p.balance = startBalanceOf(room);
-      log(room, `${p.nick} остался без гроша — хата подкинула ему из общака ${money(startBalanceOf(room))}.`);
+      log(room, `${p.nick} остался без гроша — хата подкинула подъёмный набор ${money(startBalanceOf(room))} (бесплатные фишки).`);
     }
   }
   room.turnSeat = 0;
@@ -466,6 +519,10 @@ function settleDuel(room, opp, result, reason, tag) {
     result, reason, bet, headline,
   };
   statDuel(room, result === 'opp' ? opp : banker, result === 'opp' ? banker : opp, bet);
+  const winEntry = statEntry(room, result === 'opp' ? opp : banker);
+  const winHand = result === 'opp' ? opp.hand : banker.hand;
+  if (isGolden(winHand)) winEntry.bestCombo = 'Золотое очко (два туза)';
+  else if (total(winHand) === 21 && !winEntry.bestCombo) winEntry.bestCombo = '21: ' + handStr(winHand);
   if (result === 'opp') {
     room.bank -= bet;
     opp.balance += bet * 2; // ставка назад + выплата 1 к 1 из банка
@@ -544,6 +601,7 @@ function placeBet(room, opp, amount) {
   if (amount < minBet || amount % minBet !== 0) return `Ставка — от ${minBet} ₽ и кратна ${minBet} ₽.`;
   if (amount > room.bank) return 'Ставка не может превышать банк.';
   if (amount > opp.balance) return 'Ставка не может превышать твой баланс.';
+  if (amount >= room.bank) statEntry(room, opp).allIns += 1;
   opp.balance -= amount;
   room.currentBet = amount;
   log(room, `${opp.nick} ставит ${money(amount)} и берёт вторую карту.`);
@@ -805,6 +863,7 @@ function closeRoom(room) {
   rooms.delete(room.code);
 }
 function toLobby(room) {
+  revealFair(room);
   clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer);
   room.phase = 'lobby'; room.bank = 0; room.round = 0;
   room.stuk = false; room.stukPending = false; room.currentBet = 0;
@@ -919,6 +978,7 @@ function finishTournament(room) {
   }
   if (banker && room.bank > 0) { banker.balance += room.bank; room.bank = 0; }
   for (const p of room.players) p.hand = [];
+  revealFair(room);
   room.phase = 'finished';
   room.tournament.finished = true;
   const st = statsState(room);
@@ -1144,7 +1204,7 @@ wss.on('connection', ws => {
         }
         case 'emote': {
           if (!room || !me) return;
-          const allowed = ['😏', '🔥', '💀', 'Банкуй!', 'Красиво!', 'Ещё катку!'];
+          const allowed = ['😏', '🔥', '💀', 'Банкуй!', 'Красиво!', 'Ещё катку!', 'В банке…', 'Иду на…', 'На сколько бьёшь?'];
           const text = String(msg.text || '');
           if (!allowed.includes(text)) return sendError(ws, 'Такая эмоция недоступна.');
           const now = Date.now();
