@@ -963,6 +963,16 @@ const BOT_PROFILES = [
     rebuy: ['Крепкий докупился — рано списывать!', 'Подъёмные взял. Поступь продолжается.', 'Хата подкинула — сижу дальше, не ухожу.'],
     stuk: ['СТУК! Крепкий идёт за всем банком!'] } },
 ];
+
+// короткая карточка бота по нажатию на его место за столом
+const BOT_DESCS = {
+  'Батя': 'Старший за столом. Ставит по-взрослому, говорит по делу, своих не бросает.',
+  'Дед': 'Осторожный и мудрый. Не спешит, считает очки и чифир ценит.',
+  'Старший': 'Порядок за столом — его работа. Играет честно и ровно.',
+  'Тихий': 'Молчит, покубаторит — и тихо забирает своё.',
+  'Молчун': 'Слов мало, дела хватает. Одно слово — как ставка.',
+  'Крепкий': 'Тяжёлая поступь, крупные ставки. Сдвинуть такого трудно.',
+};
 // фраза без повтора подряд: последняя сказанная этим ботом исключается из пула
 const pickPhrase = (arr, avoid) => {
   if (!arr || !arr.length) return null;
@@ -1491,6 +1501,79 @@ function turnLimitOf(room) {
   const base = room.turnMs || 15000;
   return room.stuk ? Math.round(base * 20 / 15) : base;
 }
+/* ---------- AFK: три круга подряд без ручного хода — подъём из-за стола ----------
+   Круг засчитывается пропущенным, если срабатывало авто-действие по
+   таймеру и игрок за круг ни разу не ходил сам (ставка/«Ещё»/«Хватит»).
+   Ручной ход сбрасывает счётчик. Ботов и ИИ не касается. Поднимаем на
+   границе круга, чтобы не ломать дуэль и банк посреди руки. */
+const AFK_LIMIT = 3;
+const AFK_TEXT = 'Тебя подняли из-за стола: три круга подряд ход делался сам по таймеру. ' +
+  'Место освободили для живых игроков. Заходи снова, когда будешь за столом.';
+function markAfkAuto(room, a) {
+  if (!a || a.bot || a.ai) return;
+  a.afkAutoRound = room.round;
+}
+function markAfkManual(room, a) {
+  if (!a || a.bot || a.ai) return;
+  a.afkManualRound = room.round;
+  a.afkStreak = 0;
+}
+// конец круга: обновить счётчики, поднять пропустивших три круга подряд.
+// true — стол больше не играбелен (лобби/закрыт/турнир финишировал),
+// вызывающий advance() дальше круг не заводит.
+function settleAfkRound(room) {
+  const lifted = [];
+  for (const p of room.players) {
+    if (p.bot || p.ai || p.waiting) continue;
+    if (p.afkAutoRound === room.round && p.afkManualRound !== room.round) {
+      p.afkStreak = (p.afkStreak || 0) + 1;
+      if (p.afkStreak >= AFK_LIMIT) lifted.push(p);
+      else log(room, `${p.nick}: круг без ручного хода (${p.afkStreak}/${AFK_LIMIT}) — ` +
+        `ещё ${AFK_LIMIT - p.afkStreak} подряд, и поднимем из-за стола, место для живых.`, 'stuk');
+    } else if (p.afkManualRound === room.round) p.afkStreak = 0;
+  }
+  if (!lifted.length) return false;
+  for (const p of lifted) {
+    const wasBanker = p.role === 'banker';
+    const bankerIdx = room.players.findIndex(x => x.id === p.id);
+    log(room, `${p.nick} поднят из-за стола: три круга подряд без ручного хода, ` +
+      'место освобождено.', 'stuk');
+    if (p.ws && p.ws.readyState === 1)
+      p.ws.send(JSON.stringify({ type: 'left', afk: true, text: AFK_TEXT,
+        profile: publicProfile(p.profile, true) }));
+    p.connected = false; p.ws = null; p.hand = [];
+    room.players = room.players.filter(x => x.id !== p.id);
+    if (p.id === room.creatorId) {
+      const h = humanPlayers(room)[0];
+      if (h) room.creatorId = h.id;
+    }
+    if (wasBanker && room.players.length) {
+      // банк целиком переходит следующему по часовой; ротацию в newCycle
+      // пропускаем один раз — преемник уже назначен здесь
+      let next = null;
+      for (let i = 0; i < room.players.length; i++) {
+        const cand = room.players[(bankerIdx + i) % room.players.length];
+        if (cand && !cand.ai) { next = cand; break; }
+      }
+      if (next) {
+        next.role = 'banker'; next.waiting = false;
+        room.skipRotateOnce = true;
+        room.bankRescueOther = (room.bankRescueOther || 0) + (room.bankRescueOwn || 0);
+        room.bankRescueOwn = 0;
+        if (room.bank > 0)
+          log(room, `Банк ${money(room.bank)} переходит следующему Банкиру — ${next.nick}.`, 'stuk');
+      }
+    }
+  }
+  if (!humanPlayers(room).length) { closeRoom(room); return true; }
+  if (room.players.length < 2 || !opponentsOf(room).length || !bankerOf(room)) {
+    if ((room.tournament.minutes || room.tournament.testSec) && !room.tournament.finished)
+      finishTournament(room);
+    else toLobby(room);
+    return true;
+  }
+  return false;
+}
 function armTurnTimer(room) {
   const actor = turnActor(room);
   room.turnLimitMs = turnLimitOf(room);
@@ -1507,6 +1590,7 @@ function armTurnTimer(room) {
     const a = turnActor(room);
     if (!a || a.id !== actor.id) return;
     room.turnKey = ''; room.turnDeadline = null; room.turnActorId = null;
+    markAfkAuto(room, a);
     if (room.phase === 'bet') {
       const minBet = minBetOf(room);
       log(room, `Время вышло: ${a.nick} не успел поставить — автоматическая минимальная ставка ${money(minBet)}.`, 'stuk');
@@ -1566,6 +1650,7 @@ function drawCard(room) {
 function startGame(room) {
   const tournament = !!(room.tournament.minutes || room.tournament.testSec);
   for (const p of room.players) {
+    p.afkStreak = 0; p.afkAutoRound = -1; p.afkManualRound = -1;
     p.tournament = tournament;
     // турнир — равные стартовые балансы; обычный стол — профиль Telegram
     // сохраняет свой постоянный баланс, гостям выдаётся стартовый
@@ -1655,6 +1740,7 @@ function aceCeremony(room) {
    циклу). Порядок мест — порядок room.players, он же порядок хода.
    В явных режимах «Я — Банкир» / «ИИ-Банкир» Банкир задан режимом — без ротации. */
 function rotateBanker(room) {
+  if (room.skipRotateOnce) { room.skipRotateOnce = false; return; }
   if (room.bankerMode !== 'ace' || room.players.length < 2) return;
   const bi = room.players.findIndex(p => p.role === 'banker');
   if (bi < 0) return;
@@ -1805,10 +1891,20 @@ function settleDuel(room, opp, result, reason, tag) {
   if (winShout) shout(room, result === 'opp' ? opp : banker, winShout);
   else if (loseShout) shout(room, result === 'opp' ? banker : opp, loseShout);
   if (tag === 'golden') botReact(room, 'golden', result === 'opp' ? opp : banker);
+  // Правило владельца: карта Банкира не меняется, пока он её не отыграл.
+  // Соперник перебрал / получил 21 / золотое очко без игры Банкира —
+  // Банкир продолжает против следующей руки с той же первой картой,
+  // и она не вскрывается в результате (иначе следующий соперник её знает).
+  // «Бетон»/21/золотое/«Казна»/перебор Банкира и вскрытие — рука отыгрывалась.
+  const bankerCardKept = banker.hand.length === 1 &&
+    (tag === 'bustOpp' || tag === '21' || (tag === 'golden' && result === 'opp'));
   room.lastShowdown = {
     oppId: opp.id, bankerId: banker.id,
     oppNick: opp.nick, oppHand: opp.hand, oppTotal,
-    bankerNick: banker.nick, bankerHand: banker.hand, bankerTotal,
+    bankerNick: banker.nick,
+    bankerHand: bankerCardKept ? [null] : banker.hand,
+    bankerTotal: bankerCardKept ? null : bankerTotal,
+    bankerCardKept,
     result, reason, bet, headline, tag: tag || null,
   };
   const bankBefore = room.bank;
@@ -1867,8 +1963,14 @@ function settleDuel(room, opp, result, reason, tag) {
         !botPhrase(room, winner, 'win', 0.5)) botPhrase(room, loser, 'lose', 0.4);
   }
   room.stats.biggestBank = Math.max(room.stats.biggestBank, room.bank);
-  room.discard.push(...opp.hand, ...banker.hand);
-  opp.hand = []; banker.hand = [];
+  room.discard.push(...opp.hand);
+  opp.hand = [];
+  if (bankerCardKept) {
+    log(room, 'Карта Банкира не отыгрывалась — он продолжает с ней против следующей руки.');
+  } else {
+    room.discard.push(...banker.hand);
+    banker.hand = [];
+  }
   room.currentBet = 0;
   // пауза с крупным результатом: карты вскрыты, ход следующему — только после неё
   room.phase = 'result';
@@ -1894,13 +1996,17 @@ function advance(room) {
       : 'Банк опустел — цикл закрыт.');
     cycleSummary(room, 'Цикл закрыт.');
     if (room.tournament.timeUp) return finishTournament(room);
+    if (settleAfkRound(room)) return;
     return newCycle(room, false);
   }
   if (!room.stuk && room.bank >= stukOf(room)) room.stukPending = true;
   room.turnSeat += 1;
   if (room.turnSeat < opponentsOf(room).length) {
-    // следующая рука по часовой стрелке; Банкир берёт новую первую карту
-    { const c = drawCard(room); if (c) bankerOf(room).hand.push(c); }
+    // следующая рука по часовой стрелке; новая первая карта Банкиру —
+    // только после отыгранной руки, неотработанная карта сохраняется
+    if (!bankerOf(room).hand.length) {
+      const c = drawCard(room); if (c) bankerOf(room).hand.push(c);
+    }
     room.phase = 'bet';
     const cur = currentOpponent(room);
     log(room, `Ход переходит по часовой стрелке: ${cur.nick} (${room.turnSeat + 1}-я рука).`);
@@ -1919,6 +2025,7 @@ function advance(room) {
     room.stats.cycles += 1;
     cycleSummary(room, '«Стук» отбит, цикл закрыт.');
     if (room.tournament.timeUp) return finishTournament(room);
+    if (settleAfkRound(room)) return;
     return newCycle(room, false);
   }
   if (room.stukPending && room.bank >= stukOf(room)) {
@@ -1933,6 +2040,7 @@ function advance(room) {
   }
   // банк мог упасть ниже порога после взведения флага — «Стука» нет, флаг сброшен
   room.stukPending = false;
+  if (settleAfkRound(room)) return;
   newRound(room);
 }
 
@@ -2322,8 +2430,13 @@ function leavePlayer(room, me) {
       log(room, `Ставка ${me.nick} ${money(room.currentBet)} остаётся в банке. Банк: ${money(room.bank)}.`);
       room.currentBet = 0;
     }
-    room.discard.push(...me.hand, ...(banker ? banker.hand : []));
-    me.hand = []; if (banker) banker.hand = [];
+    room.discard.push(...me.hand);
+    me.hand = [];
+    // Банкир ещё не играл свою карту (одна на руках) — она сохраняется
+    // против следующей руки; отыгранная рука уходит в отбой
+    if (banker && banker.hand.length !== 1) {
+      room.discard.push(...banker.hand); banker.hand = [];
+    }
     room.players = room.players.filter(p => p.id !== me.id);
     if (!humanPlayers(room).length) return closeRoom(room);
     if (wasCreator) { const h = humanPlayers(room)[0]; if (h) room.creatorId = h.id; }
@@ -2333,7 +2446,9 @@ function leavePlayer(room, me) {
       advance(room); // круг завершён / Стук / новый круг
     } else {
       room.turnSeat = oppIdx;
-      { const c = drawCard(room); if (c) bankerOf(room).hand.push(c); }
+      if (!bankerOf(room).hand.length) {
+        const c = drawCard(room); if (c) bankerOf(room).hand.push(c);
+      }
       room.phase = 'bet';
       log(room, `Ход переходит по часовой стрелке: ${currentOpponent(room).nick}.`);
     }
@@ -2356,8 +2471,11 @@ function leavePlayer(room, me) {
   if (room.phase === 'ace') return; // церемония сама пропустит ушедшего
   if (!opponentsOf(room).length) return toLobby(room);
   if (wasCurrentBet) {
+    // соперник ушёл на ставке: карта Банкира не отыгрывалась — сохраняется
     const banker = bankerOf(room);
-    if (banker) { room.discard.push(...banker.hand); const c = drawCard(room); banker.hand = c ? [c] : []; }
+    if (banker && !banker.hand.length) {
+      const c = drawCard(room); banker.hand = c ? [c] : [];
+    }
     if (oppIdx >= opponentsOf(room).length) { room.turnSeat = oppIdx - 1; advance(room); }
     else {
       room.turnSeat = oppIdx;
@@ -3030,6 +3148,7 @@ wss.on('connection', ws => {
           if (!room || room.phase !== 'bet') return;
           const cur = currentOpponent(room);
           if (!cur || cur.id !== me.id) return sendError(ws, 'Сейчас не твой ход.');
+          markAfkManual(room, me);
           const err = placeBet(room, me, msg.amount);
           if (err) sendError(ws, err);
           broadcast(room);
@@ -3037,6 +3156,9 @@ wss.on('connection', ws => {
         }
         case 'hit': {
           if (!room) return;
+          if ((room.phase === 'playerDraw' && currentOpponent(room)?.id === me.id) ||
+              (room.phase === 'banker' && bankerOf(room)?.id === me.id))
+            markAfkManual(room, me);
           if (room.phase === 'playerDraw' && currentOpponent(room)?.id === me.id) {
             playerHit(room, me);
           } else if (room.phase === 'banker' && bankerOf(room).id === me.id && !me.ai) {
@@ -3048,6 +3170,9 @@ wss.on('connection', ws => {
         }
         case 'stand': {
           if (!room) return;
+          if ((room.phase === 'playerDraw' && currentOpponent(room)?.id === me.id) ||
+              (room.phase === 'banker' && bankerOf(room)?.id === me.id))
+            markAfkManual(room, me);
           if (room.phase === 'playerDraw' && currentOpponent(room)?.id === me.id) {
             playerStand(room, me);
           } else if (room.phase === 'banker' && bankerOf(room).id === me.id && !me.ai) {
@@ -3113,6 +3238,40 @@ wss.on('connection', ws => {
           }
           registerSocket(ws, auth.profile);
           ws.send(JSON.stringify(socialData(auth.profile)));
+          break;
+        }
+        case 'playerCard': {
+          // карточка игрока по нажатию на его место: профиль живого,
+          // короткая карточка бота. Чужие карты сюда не попадают.
+          if (!room || !me) return;
+          const target = room.players.find(x => x.id === String(msg.playerId || ''));
+          if (!target) return sendError(ws, 'Игрок уже вышел из-за стола.');
+          let card;
+          if (target.bot || target.ai) {
+            card = { bot: true, nick: target.nick, role: target.role,
+              balance: target.balance,
+              desc: BOT_DESCS[target.nick] || 'Свой человек за катраном. Играет честно.' };
+          } else if (target.profile) {
+            const prof = normalizeProfile(target.profile), st = prof.stats;
+            const owner = isOwnerProfile(prof);
+            const myFriends = me.profile ? (normalizeProfile(me.profile).stats.friends || []) : [];
+            card = { bot: false, guest: false, nick: target.nick,
+              username: prof.username || '', tgId: String(prof.tgId),
+              role: target.role, balance: target.balance, isOwner: owner,
+              honoraryRank: (honoraryTitleOf(prof) || {}).rank || null,
+              leagueRank: rankOfProfile(prof),
+              leaguePoints: effectiveLeaguePoints(prof),
+              duels: st.duels || 0, wins: st.wins || 0,
+              net: owner ? Math.max(0, st.net || 0) : (st.net || 0),
+              isFriend: myFriends.includes(String(prof.tgId)),
+              canAddFriend: !!(me.profile && String(me.profile.tgId) !== String(prof.tgId) &&
+                !myFriends.includes(String(prof.tgId))) };
+          } else {
+            card = { bot: false, guest: true, nick: target.nick, role: target.role,
+              balance: target.balance,
+              honoraryRank: (honoraryTitleOfNick(target.nick) || {}).rank || null };
+          }
+          ws.send(JSON.stringify({ type: 'playerCard', card }));
           break;
         }
         case 'friendAdd': {

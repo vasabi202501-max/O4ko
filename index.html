@@ -2442,6 +2442,49 @@
     #centerInfo.stuk .small{font-size:10px;line-height:1.2}
     #centerInfo.stuk #bankChips,#centerInfo.stuk #bankBarWrap{display:none}
   }
+
+  /* отыгравшее место выглядит нормально, без серой тусклости: только
+     пометка «Отыграл». Плашки ника компактнее, сукно и карты не закрывают. */
+  .seat.played,body.scene-duel .seat.played,body.scene-stuk .seat.played,
+  body.scene-result .seat.played,.seat.loser{opacity:1;filter:none}
+  .seat .nocards{opacity:1;color:#f3d882;font-weight:700}
+  .statusTag.played{color:#e6dfd1;background:linear-gradient(180deg,#2a2118,#171008);
+    border:1px solid rgba(212,175,55,.55)}
+  #seats .seat .plate{gap:4px;padding:2px 8px 2px 2px}
+  #seats .seat .avatar{width:20px;height:20px;font-size:11px}
+  #seats .seat .nick{font-size:12px}
+  #seats .seat.me{gap:8px;padding:5px 12px 5px 6px}
+  #seats .seat.me .plate{padding:2px 10px 2px 2px}
+  #seats .seat.me .avatar{width:26px;height:26px;font-size:14px}
+  #seats .seat.me .nick{font-size:13.5px;max-width:150px}
+  #seats .seat .diamondTag{font-size:8px;padding:0 5px}
+  #seats .seat{cursor:pointer}
+  #seats .seat.me{cursor:default}
+  /* карточка игрока по нажатию на место */
+  #playerCardModal{position:fixed;inset:0;z-index:42;display:flex;align-items:center;
+    justify-content:center;padding:20px;background:rgba(3,5,4,.72)}
+  #playerCardModal.hidden{display:none!important}
+  .playerCard{width:min(92vw,360px);text-align:center;padding:22px 18px 16px;
+    border-radius:22px;background:linear-gradient(180deg,#1d150d,#0d0906);
+    border:1px solid #d4af37;box-shadow:0 24px 54px #000d}
+  .playerCard .pcAvatar{width:72px;height:72px;border-radius:50%;overflow:hidden;
+    margin:0 auto 8px;border:2px solid #d4af37;display:flex;align-items:center;
+    justify-content:center;font-family:Georgia,serif;font-size:32px;font-weight:700;
+    color:#f3ead8;background:radial-gradient(circle at 35% 30%,#4a3826,#1c140c)}
+  .playerCard .pcAvatar svg{width:72px;height:72px}
+  .playerCard h3{margin:0 0 2px;font-size:21px;color:#f3d882;overflow-wrap:anywhere}
+  .playerCard .pcSub{color:#cbbd93;font-size:13.5px;margin-bottom:10px;overflow-wrap:anywhere}
+  .playerCard .pcStats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+  .playerCard .pcStats div{border:1px solid rgba(212,175,55,.35);border-radius:12px;padding:8px 4px}
+  .playerCard .pcStats b{display:block;font-size:17px;color:#f3d882}
+  .playerCard .pcStats span{font-size:11px;color:#cbbd93}
+  .playerCard .pcDesc{color:#e6dfd1;font-size:14px;line-height:1.45;margin:6px 0 12px}
+  .playerCard .pcBtns{display:flex;gap:9px}
+  .playerCard .pcBtns button{flex:1;min-height:48px;border-radius:999px;cursor:pointer;
+    font-family:inherit;font-size:15px;font-weight:800;
+    border:1px solid rgba(212,175,55,.5);background:transparent;color:#e6dfd1}
+  .playerCard .pcBtns button.gold{background:linear-gradient(180deg,#e8c97a,#c9a259);color:#231710}
+  .playerCard .pcBtns button:disabled{opacity:.55;cursor:default}
 </style>
 </head>
 <body>
@@ -2681,6 +2724,19 @@
 </div>
 
 
+<div id="playerCardModal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="pcNick">
+  <div class="playerCard">
+    <div class="pcAvatar" id="pcAvatar"></div>
+    <h3 id="pcNick"></h3>
+    <div class="pcSub" id="pcSub"></div>
+    <div id="pcBody"></div>
+    <div class="pcBtns">
+      <button id="pcFriendBtn" class="gold" style="display:none">Добавить в друзья</button>
+      <button id="pcCloseBtn">Закрыть</button>
+    </div>
+  </div>
+</div>
+
 <div id="onboardModal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="onboardTitle">
   <div class="onbCard">
     <h3 id="onboardTitle">Первый раз за катраном?</h3>
@@ -2728,10 +2784,11 @@
     <ul>
       <li>Банкир раздаёт всем по одной карте. Поединки идут <b>один на один против Банкира</b> по часовой стрелке.</li>
       <li>Свою первую карту ты видишь <b>до ставки</b>. Чужие карты закрыты и вскрываются только в конце твоего поединка.</li>
+      <li><b>Карта Банкира не меняется, пока он её не отыграл.</b> Соперник перебрал или получил 21 / золотое очко без игры Банкира — Банкир продолжает против следующей руки с той же картой, и она не вскрывается. Новая первая карта Банкиру — только после отыгранной руки, со следующим кругом или новым Банкиром.</li>
       <li>Поставил — добирай кнопкой <b>«Ещё»</b> или вставай кнопкой <b>«Хватит»</b>. Цель — ближе к 21, но не больше.</li>
       <li>Перебор — ставка уходит в банк. Перебор Банкира — выплата 1 к 1 из банка.</li>
       <li><b>Равенство очков — победа Банкира</b>, включая 21 против 21.</li>
-      <li>На ход даётся <b>15 секунд</b>, на «Стуке» — <b>20 секунд</b>: последний круг, надо покубаторить. Не успел поставить — минимальная ставка, не успел добрать — «Хватит».</li>
+      <li>На ход даётся <b>15 секунд</b>, на «Стуке» — <b>20 секунд</b>: последний круг, надо покубаторить. Не успел поставить — минимальная ставка, не успел добрать — «Хватит». Три круга подряд без ручного хода — игрока поднимают из-за стола, место для живых.</li>
     </ul>
     <h4>Особые правила</h4>
     <ul>
@@ -2957,6 +3014,51 @@ function questState(counters) {
   localStorage.setItem('ochko-quests', JSON.stringify(saved));
   return { rows, title: saved.title || '' };
 }
+let pcCard = null;
+function showPlayerCard(card) {
+  if (!card) return;
+  pcCard = card;
+  closeOverlays('playerCard');
+  $('pcAvatar').innerHTML = avatarHTML({ bot: card.bot, nick: card.nick });
+  $('pcNick').textContent = card.nick;
+  const roleText = card.role === 'banker' ? 'Банкир за этим столом' : 'За катраном';
+  if (card.bot) {
+    $('pcSub').textContent = 'Бот · ' + roleText;
+    $('pcBody').innerHTML = '<div class="pcDesc">' + esc(card.desc || '') + '</div>' +
+      '<div class="pcSub">Баланс за столом: <b>' + fmt(card.balance) + ' ₽</b></div>';
+  } else if (card.guest) {
+    $('pcSub').textContent = roleText + (card.honoraryRank ? ' · 👑 ' + card.honoraryRank : '');
+    $('pcBody').innerHTML = '<div class="pcDesc">Гость без Telegram-профиля: ' +
+      'статистики и друзей у него пока нет.</div>' +
+      '<div class="pcSub">Баланс за столом: <b>' + fmt(card.balance) + ' ₽</b></div>';
+  } else {
+    $('pcSub').innerHTML = (card.username ? '@' + esc(card.username) + ' · ' : '') +
+      (card.isOwner ? '💎 Бриллиант · создатель игры'
+        : esc(card.leagueRank || 'Залётный') + ' · ' + (card.leaguePoints || 0) + ' очк. за «Стуки»');
+    $('pcBody').innerHTML = '<div class="pcStats">' +
+      '<div><b>' + (card.duels || 0) + '</b><span>дуэлей</span></div>' +
+      '<div><b>' + (card.wins || 0) + '</b><span>побед</span></div>' +
+      '<div><b>' + (card.net > 0 ? '+' : '') + fmt(card.net || 0) + ' ₽</b><span>итог</span></div></div>' +
+      '<div class="pcSub">Баланс за столом: <b>' + fmt(card.balance) + ' ₽</b></div>';
+  }
+  const fb = $('pcFriendBtn');
+  if (card.canAddFriend) {
+    fb.style.display = ''; fb.disabled = false; fb.textContent = 'Добавить в друзья';
+  } else if (card.isFriend) {
+    fb.style.display = ''; fb.disabled = true; fb.textContent = 'Уже в друзьях';
+  } else fb.style.display = 'none';
+  $('playerCardModal').classList.remove('hidden');
+}
+function closePlayerCard() { $('playerCardModal').classList.add('hidden'); pcCard = null; }
+$('pcCloseBtn').onclick = closePlayerCard;
+$('playerCardModal').onclick = e => { if (e.target === $('playerCardModal')) closePlayerCard(); };
+$('pcFriendBtn').onclick = () => {
+  if (!pcCard || !pcCard.tgId) return;
+  ensureSend({ type: 'friendAdd', tgId: pcCard.tgId, ...authFields() });
+  $('pcFriendBtn').disabled = true;
+  $('pcFriendBtn').textContent = 'Уже в друзьях';
+  showToast('👥 ' + pcCard.nick + ' теперь в друзьях.');
+};
 function renderProfile() {
   const counters = state && state.you ? state.you.quests : null;
   const q = questState(counters);
@@ -2974,7 +3076,9 @@ function renderProfile() {
       '<br>Дуэлей: ' + prof.stats.duels + ' · побед: ' + prof.stats.wins +
       ' · итог: ' + ((prof.isOwner ? Math.max(0, prof.stats.net) : prof.stats.net) >= 0 ? '+' : '') +
       (prof.isOwner ? Math.max(0, prof.stats.net) : prof.stats.net).toLocaleString('ru-RU') + ' ₽' : '') +
-    '<br>Ранг за «Стуки»: <b>' + esc(rank) + '</b>' +
+    (prof && prof.isOwner
+      ? '<br><b>💎 Бриллиант · создатель игры</b>'
+      : '<br>Ранг за «Стуки»: <b>' + esc(rank) + '</b>') +
     (counters ? '<br>Игроком: ' + counters.playerWins + '/' + counters.playerDuels +
       ' · Банкиром: ' + counters.bankerWins + '/' + counters.bankerDuels +
       (counters.bestCombo ? '<br>Лучшая комбинация: ' + esc(counters.bestCombo) : '') : '');
@@ -3307,12 +3411,15 @@ function connect(onOpen) {
         : 'Друг сейчас не в игре — отправь ему ссылку-приглашение.');
     } else if (msg.type === 'left') {
       if (msg.profile) tgProfile = msg.profile;
-      if (msg.blocked) { // владелец закрыл доступ за стол
+      if (msg.blocked || msg.afk) { // владелец закрыл доступ / три круга без хода
         leaving = true;
         localStorage.removeItem('ochko-room');
-        $('err').textContent = msg.text || 'Доступ за стол закрыт владельцем хаты.';
+        $('err').textContent = msg.text ||
+          'Доступ за стол закрыт владельцем хаты.';
       }
       finishLeaveToMenu();
+    } else if (msg.type === 'playerCard') {
+      showPlayerCard(msg.card);
     } else if (msg.type === 'profile') {
       tgProfile = msg.profile;
       if (msg.sessionToken) {
@@ -3528,6 +3635,7 @@ function anyOverlayOpen() {
     !$('rulesModal').classList.contains('hidden') ||
     !$('tutorialModal').classList.contains('hidden') ||
     !$('onboardModal').classList.contains('hidden') ||
+    !$('playerCardModal').classList.contains('hidden') ||
     !$('leaveModal').classList.contains('hidden');
 }
 function closeOverlays(except) {
@@ -3540,6 +3648,7 @@ function closeOverlays(except) {
     if (except !== 'tutorial') hideTutorial();
     if (except !== 'onboard') $('onboardModal').classList.add('hidden');
     if (except !== 'leave') $('leaveModal').classList.add('hidden');
+    if (except !== 'playerCard') $('playerCardModal').classList.add('hidden');
     if (except !== 'social' && socialOpen()) hideSocial();
     if (except !== 'toast') hideToast(true);
   } finally { overlaySwitching = false; }
@@ -4929,7 +5038,7 @@ function render(prev) {
         (bust && i === hand.length - 1 ? 'bustGrey' : ''))));
     } else if (p.hand && p.hand.length) p.hand.forEach((c, i) => cards.appendChild(cardEl(c, false, false, i >= prevCount)));
     else if (p.cardCount) for (let k = 0; k < p.cardCount; k++) cards.appendChild(cardEl(null, false, false, k >= prevCount));
-    else cards.innerHTML = '<span class="nocards">' + (p.waiting ? 'наблюдатель' : 'отыграл') + '</span>';
+    else cards.innerHTML = '<span class="nocards">' + (p.waiting ? 'наблюдатель' : '&nbsp;') + '</span>';
     cards.dataset.n = cards.children.length;
     const orderText = p.waiting ? 'наблюдатель'
       : p.role === 'opponent' && p.handOrder
@@ -4943,10 +5052,15 @@ function render(prev) {
       '<span class="nick' + (p.connected ? '' : ' off') + '">' +
       esc(p.nick) + (p.id === myId ? ' (ты)' : '') + '</span>' +
       (orderText ? '<span class="order">' + orderText + '</span>' : '') + '</span></span>';
-    // плашка статуса по состоянию: победа, ход, хозяин банка, ожидание
+    // отыгравший в этом круге: место обычное, только пометка «Отыграл»
+    const played = p.role === 'opponent' && !p.waiting && !p.cardCount &&
+      !showdownHand && ['bet', 'playerDraw', 'banker'].includes(s.phase);
+    if (played) seat.classList.add('played');
+    // плашка статуса по состоянию: победа, ход, банкир, отыгравший, ожидание
     const status = isWinner ? ['win', '🏆 Победа']
       : (p.isTurn || p.isBankerTurn) ? ['turn', 'Ход']
-      : p.role === 'banker' ? ['banker', 'Хозяин банка']
+      : p.role === 'banker' ? ['banker', 'Банкир']
+      : played ? ['played', 'Отыграл']
       : p.waiting ? ['wait', 'Ожидание'] : null;
     if (status) {
       const tag = document.createElement('span');
@@ -4992,6 +5106,8 @@ function render(prev) {
       bubble.textContent = s.botReact.text;
       seat.appendChild(bubble);
     }
+    if (!isMe) seat.onclick = () =>
+      ensureSend({ type: 'playerCard', playerId: p.id });
     return seat;
   };
   // места по овалу круглого стола: я снизу по центру, остальные по часовой
@@ -5040,6 +5156,11 @@ function render(prev) {
   }
   const myVisibleTotal = myCards === s.you.hand ? s.you.handTotal
     : (s.lastShowdown.bankerId === myId ? s.lastShowdown.bankerTotal : s.lastShowdown.oppTotal);
+  // карта Банкира сохранена на следующий поединок: итог в результате скрыт,
+  // своя рука в панели — настоящая карта из you.hand, а не рубашка вскрытия
+  const myCardsShown = (s.phase === 'result' && s.lastShowdown &&
+    s.lastShowdown.bankerCardKept && s.lastShowdown.bankerId === myId)
+    ? s.you.hand : myCards;
   mh.classList.toggle('flex', !!(s.flexId && s.flexId === myId));
   const myBet = s.phase === 'bet' && s.you.isTurn;
   const myDraw = s.phase === 'playerDraw' && s.you.isTurn;
@@ -5053,12 +5174,12 @@ function render(prev) {
     st.className = 'botTurnStatus'; st.textContent = activeStatus;
     mh.appendChild(st); botTurnShown = true;
   }
-  myCards.forEach((c, i) => mh.appendChild(cardEl(c, true, false, i >= prevMyCount,
+  myCardsShown.forEach((c, i) => mh.appendChild(cardEl(c, true, false, i >= prevMyCount,
     myVisibleTotal > 21 && i === myCards.length - 1 ? 'bustGrey' : '')));
-  if (myCards.length) {
+  if (myCardsShown.length) {
     const t = document.createElement('div'); t.id = 'myTotal';
-    t.textContent = '= ' + (myCards === s.you.hand ? s.you.handTotal
-      : (s.lastShowdown.bankerId === myId ? s.lastShowdown.bankerTotal : s.lastShowdown.oppTotal));
+    const shownTotal = myCardsShown === s.you.hand ? s.you.handTotal : myVisibleTotal;
+    t.textContent = shownTotal === null || shownTotal === undefined ? '' : '= ' + shownTotal;
     mh.appendChild(t);
   }
   // сигнал твоего хода: ход только что перешёл к тебе (не на каждом рендере)
