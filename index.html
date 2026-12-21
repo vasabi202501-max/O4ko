@@ -2550,11 +2550,13 @@
   /* своё место внизу без ника: игрок и так знает, что это он.
      Плашка ниже и компактнее, баланс не уходит под строку новостей. */
   #seats .seat.me{width:132px;max-width:132px;padding-top:24px;
-    transform:translate(-50%,-58%)}
+    transform:translate(-50%,-50%)}
   #seats .seat.me .plate{justify-content:center;padding:2px 8px}
   #seats .seat.me .plateText{max-width:calc(100% - 30px)}
-  #seats .seat.me:has(.diamondTag){transform:translate(-50%,calc(-58% - 6px))}
-  #seats .seat.me:has(.betTag){transform:translate(-50%,calc(-58% - 18px))}
+  #seats .seat.me:has(.diamondTag){transform:translate(-50%,calc(-50% - 4px))}
+  /* со ставкой место ниже ещё на 8px, чем в патче: на живом скриншоте
+     бейдж «Ход» всё ещё касался медальона банка при двух строках события */
+  #seats .seat.me:has(.betTag){transform:translate(-50%,calc(-50% - 2px))}
   @media (orientation:landscape) and (max-height:540px){
     #seats .seat.me{width:122px;max-width:122px;padding-top:20px;
       transform:translate(-50%,-64%)}
@@ -2693,6 +2695,28 @@
   .friendBtn.invited{background:rgba(53,208,127,.18)!important;
     border-color:rgba(53,208,127,.65)!important;color:#b8e6c8!important}
   .friendBtn:disabled{opacity:.85}
+
+  /* показ победы внизу, где свои карты: на время результата (2–3 с)
+     видно, кто выиграл и на каких картах, потом панель возвращается
+     к своим картам. Карты — только тем, кому сервер открыл вскрытие. */
+  #myHand.winShow{grid-column:1/3;justify-content:center;flex-wrap:wrap;
+    row-gap:2px;column-gap:10px;padding:2px 6px;border-radius:16px;
+    background:linear-gradient(180deg,rgba(90,64,14,.42),rgba(30,20,6,.42));
+    border:1px solid rgba(227,192,120,.75);
+    box-shadow:0 0 0 1px rgba(0,0,0,.35),0 6px 18px rgba(0,0,0,.45);
+    animation:winShowIn .32s ease both}
+  @keyframes winShowIn{from{opacity:0;transform:translateY(8px) scale(.97)}
+    to{opacity:1;transform:none}}
+  .winShowTitle{flex:1 1 100%;text-align:center;font-family:'Oswald',sans-serif;
+    font-size:17px;font-weight:800;letter-spacing:.02em;color:#ffd97a;
+    text-shadow:0 2px 10px rgba(0,0,0,.75);white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  .winShowCards{display:flex;align-items:center;justify-content:center;gap:5px}
+  .winShowCards .card.big{margin:0 -6px 0 0}
+  .winShowTotal{font-family:'Oswald',sans-serif;font-size:22px;font-weight:800;
+    color:#ffd97a;text-shadow:0 2px 10px rgba(0,0,0,.75);white-space:nowrap}
+  .winShowNote{flex:1 1 100%;text-align:center;font-size:12px;color:#e6dfd1;opacity:.9}
+  @media (prefers-reduced-motion:reduce){#myHand.winShow{animation:none}}
 </style>
 </head>
 <body>
@@ -5284,7 +5308,9 @@ function render(prev) {
       ? esc(s.lastShowdown.oppNick) + ' vs Банкир ' + esc(s.lastShowdown.bankerNick) +
         (bank <= 0 ? '<br>смена банкира' : '')
       : esc(s.lastShowdown.oppNick) + ' ' + s.lastShowdown.oppTotal +
-        ' : ' + s.lastShowdown.bankerTotal + ' Банкир ' + esc(s.lastShowdown.bankerNick) +
+        (s.lastShowdown.bankerTotal === null || s.lastShowdown.bankerTotal === undefined
+          ? ' · карта Банкира не отыгрывалась'
+          : ' : ' + s.lastShowdown.bankerTotal + ' Банкир ' + esc(s.lastShowdown.bankerNick)) +
         (bank <= 0 ? '<br>смена банкира' : '');
   } else {
     $('centerBig').textContent = s.phase === 'ace' ? 'Т♦'
@@ -5538,10 +5564,10 @@ function render(prev) {
     // (активная с таймером выше прочих) наезжали друг на друга;
     // портрет на шестерых шире (rx 37) — нижние места не касаются моего
     const rx = isLandscape() ? 38 : (total >= 6 ? 37 : 36),
-      ry = isLandscape() ? 31 : 33.5; // овал уже по вертикали:
-    // верхнее место не задевает заголовок хода, нижнее — строку события
+      ry = isLandscape() ? 31 : 35; // верхнее и нижнее места не касаются центра:
+    // верхнее держит padTop от заголовка, нижнее остаётся ниже медальона банка
     el.style.left = (50 + rx * Math.cos(ang)) + '%';
-    el.style.top = (49.5 + ry * Math.sin(ang)) + '%';
+    el.style.top = (49 + ry * Math.sin(ang)) + '%';
     if (Math.sin(ang) < -0.4) el.classList.add('posTop');
     // пузырь фразы у края стола сдвигаем внутрь, чтобы не обрезался
     const bubbleCls = Math.cos(ang) < -0.35 ? 'bubbleRight'
@@ -5556,7 +5582,10 @@ function render(prev) {
     const wrap = $('tableWrap').getBoundingClientRect();
     const r = el.getBoundingClientRect();
     const padTop = isLandscape() ? 8 : 14;
-    const padBottom = isLandscape() ? 10 : 14;
+    // портрет: -4, а не 6 из патча — при 6 своё место со ставкой
+    // упиралось в зазор и бейдж «Ход» всё ещё касался медальона банка;
+    // до строки события при этом остаётся ~9px
+    const padBottom = isLandscape() ? 10 : -4;
     let dx = 0, dy = 0;
     if (r.top < wrap.top + padTop) dy = wrap.top + padTop - r.top;
     else if (r.bottom > wrap.bottom - padBottom) dy = wrap.bottom - padBottom - r.bottom;
@@ -5614,18 +5643,67 @@ function render(prev) {
   mh.classList.toggle('waitingTurn',
     !(myBet || myDraw || myBanker) && !isResult && myCards.length > 0);
   let botTurnShown = false;
-  if (!myCards.length && activeStatus) {
-    const st = document.createElement('div');
-    st.className = 'botTurnStatus'; st.textContent = activeStatus;
-    mh.appendChild(st); botTurnShown = true;
-  }
-  myCardsShown.forEach((c, i) => mh.appendChild(cardEl(c, true, false, i >= prevMyCount,
-    myVisibleTotal > 21 && i === myCards.length - 1 ? 'bustGrey' : '')));
-  if (myCardsShown.length) {
-    const t = document.createElement('div'); t.id = 'myTotal';
-    const shownTotal = myCardsShown === s.you.hand ? s.you.handTotal : myVisibleTotal;
-    t.textContent = shownTotal === null || shownTotal === undefined ? '' : '= ' + shownTotal;
-    mh.appendChild(t);
+  // показ победы внизу, где свои карты: на время результата (пауза
+  // сервера 3 с) — кто выиграл и на каких картах, потом панель сама
+  // возвращается к своим картам следующего хода. Победные карты —
+  // только участникам вскрытия: третьим сервер карт не присылает
+  // (hidden), им внизу только итог без карт.
+  const sdWin = isResult ? s.lastShowdown : null;
+  mh.classList.toggle('winShow', !!sdWin);
+  if (sdWin) {
+    const winnerOpp = sdWin.result === 'opp';
+    const winnerNick = winnerOpp ? sdWin.oppNick : sdWin.bankerNick;
+    const rawWinHand = (winnerOpp ? sdWin.oppHand : sdWin.bankerHand) || [];
+    let winTotal = winnerOpp ? sdWin.oppTotal : sdWin.bankerTotal;
+    const entitled = !sdWin.hidden && (sdWin.oppId === myId || sdWin.bankerId === myId);
+    let winCards = entitled ? rawWinHand.filter(Boolean) : [];
+    // карта Банкира не отыгрывалась: сопернику её не показываем,
+    // сам Банкир свою карту знает — ему показываем из своей руки
+    if (sdWin.bankerCardKept && !winnerOpp) {
+      if (sdWin.bankerId === myId) { winCards = s.you.hand; winTotal = s.you.handTotal; }
+      else winCards = [];
+    }
+    if (winCards.length !== rawWinHand.length &&
+        !(sdWin.bankerCardKept && sdWin.bankerId === myId)) winCards = [];
+    const title = document.createElement('div');
+    title.className = 'winShowTitle';
+    title.textContent = '🏆 Победа — ' + winnerNick + ' +' + fmt(sdWin.bet) + ' ₽';
+    mh.appendChild(title);
+    if (winCards.length) {
+      const row = document.createElement('div');
+      row.className = 'winShowCards';
+      winCards.forEach(c => row.appendChild(cardEl(c, true, false, false)));
+      mh.appendChild(row);
+      if (winTotal !== null && winTotal !== undefined) {
+        const tt = document.createElement('div');
+        tt.className = 'winShowTotal'; tt.textContent = '= ' + winTotal;
+        mh.appendChild(tt);
+      }
+    }
+    const notes = [];
+    // про неотработанную карту Банкира уже говорит строка события —
+    // внизу не дублируем, там только победа и победные карты
+    if (winnerOpp && sdWin.primaz && sdWin.primaz.length)
+      notes.push('Примаз: ' + sdWin.primaz.map(c => c.nick + ' ' + fmt(c.amount) + ' ₽').join(' · '));
+    if (notes.length) {
+      const note = document.createElement('div');
+      note.className = 'winShowNote'; note.textContent = notes.join(' · ');
+      mh.appendChild(note);
+    }
+  } else {
+    if (!myCards.length && activeStatus) {
+      const st = document.createElement('div');
+      st.className = 'botTurnStatus'; st.textContent = activeStatus;
+      mh.appendChild(st); botTurnShown = true;
+    }
+    myCardsShown.forEach((c, i) => mh.appendChild(cardEl(c, true, false, i >= prevMyCount,
+      myVisibleTotal > 21 && i === myCards.length - 1 ? 'bustGrey' : '')));
+    if (myCardsShown.length) {
+      const t = document.createElement('div'); t.id = 'myTotal';
+      const shownTotal = myCardsShown === s.you.hand ? s.you.handTotal : myVisibleTotal;
+      t.textContent = shownTotal === null || shownTotal === undefined ? '' : '= ' + shownTotal;
+      mh.appendChild(t);
+    }
   }
   // сигнал твоего хода: ход только что перешёл к тебе (не на каждом рендере)
   if (prev && prev !== s && prev.you && (myBet || myBanker)) {
@@ -5760,7 +5838,10 @@ function render(prev) {
   } else rp.classList.add('hidden');
   if (s.phase === 'result' && s.lastShowdown) {
     // итог дуэли — заголовком в нижней панели: карты рук на столе не перекрыты
-    $('waitLine').textContent = s.lastShowdown.headline || 'Дуэль окончена';
+    // заголовок победы уже внизу в показе победы — здесь оставляем
+    // только особую метку исхода («Бетон», «21», перебор), без дубля суммы
+    const hl = s.lastShowdown.headline || '';
+    $('waitLine').textContent = /^(Золотое|21|Бетон|Перебор|Казна)/.test(hl) ? hl : '';
   } else if (s.phase === 'primaz' && s.primaz) {
     $('waitLine').textContent = s.primaz.canAnswerPrimaz
       ? 'Разрешить примаз к твоей руке? Или бьёшь за весь банк сам.'
