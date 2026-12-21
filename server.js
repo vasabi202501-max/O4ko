@@ -65,6 +65,10 @@ const emptyStats = () => ({ duels: 0, wins: 0, losses: 0, net: 0, bankerDuels: 0
   notifyGather: 0, lastNotifyAt: 0,
   // кругов отбанковано (для «Банкира недели»: кто дольше держал банк)
   bankerRounds: 0,
+  // управление владельца из админки: блокировка, особый титул
+  // (titleOverride null = титул по списку хаты, {rank:null} = снят,
+  // {rank,points} = выдан владельцем), журнал действий админки
+  blocked: 0, titleOverride: null, adminLog: [],
   weekly: { key: '', net: 0, duels: 0, wins: 0, bankerRounds: 0 } });
 /* старые профили (файл/Neon) дополняем новыми полями без миграции схемы:
    всё социальное живёт внутри stats JSONB */
@@ -133,6 +137,12 @@ function normalizeProfile(prof) {
   if (!st.achievements || typeof st.achievements !== 'object') st.achievements = {};
   st.collection = Object.assign({ back: 'carved', felt: 'green' }, st.collection || {});
   st.notifyGather = st.notifyGather ? 1 : 0;
+  st.blocked = st.blocked ? 1 : 0;
+  if (st.titleOverride && typeof st.titleOverride === 'object')
+    st.titleOverride = { rank: st.titleOverride.rank ? String(st.titleOverride.rank) : null,
+      points: Math.max(0, Number(st.titleOverride.points) || 0) };
+  else st.titleOverride = null;
+  if (!Array.isArray(st.adminLog)) st.adminLog = [];
   st.lastNotifyAt = Math.max(0, Number(st.lastNotifyAt) || 0);
   st.bankerRounds = Math.max(0, Number(st.bankerRounds) || 0);
   st.weekly = Object.assign({ key: '', net: 0, duels: 0, wins: 0, bankerRounds: 0 }, st.weekly || {});
@@ -457,9 +467,43 @@ function isOwnerProfile(prof) {
   return OWNER_NICKS.includes(String(prof.nick || '').trim().toLowerCase());
 }
 const isOwnerPlayer = p => !!(p && p.profile && isOwnerProfile(p.profile));
+/* ---------- почётные титулы по решению владельца ----------
+   RI_Osman — тестер хаты, бывалый: владелец 21.12.2026 выдал ему ранг
+   «Легенда хаты» навсегда. Титул не пишет очки в базу, а работает как
+   «Бриллиант» создателя: по нику или @username (ведущие #/@ не важны,
+   за столом он «#RI_Osman»), поэтому срабатывает и если профиля в базе
+   ещё нет — при первом входе. Шкала для остальных прежняя; честно
+   заработанные очки выше титула не срезаются. */
+const HONORARY_RANKS = [
+  { keys: ['ri_osman'], rank: 'Легенда хаты', points: 1400 },
+];
+const honoraryKey = v => String(v || '').trim().toLowerCase().replace(/^[#@\s]+/, '');
+function honoraryTitleOf(prof) {
+  if (!prof) return null;
+  // титул из админки владельца важнее списка хаты: выданный — действует,
+  // снятый ({rank:null}) — отменяет и встроенный (RI_Osman)
+  const ov = prof.stats && prof.stats.titleOverride;
+  if (ov && typeof ov === 'object')
+    return ov.rank ? { rank: String(ov.rank),
+      points: Math.max(0, Number(ov.points) || 0) } : null;
+  const keys = [honoraryKey(prof.nick), honoraryKey(prof.username)];
+  return HONORARY_RANKS.find(t => t.keys.some(k => keys.includes(k))) || null;
+}
+const isBlockedProfile = prof =>
+  !!(prof && normalizeProfile(prof).stats.blocked);
+const BLOCKED_TEXT = 'Доступ за стол закрыт владельцем хаты. Если это ошибка — напиши владельцу.';
+const honoraryTitleOfNick = nick =>
+  HONORARY_RANKS.find(t => t.keys.includes(honoraryKey(nick))) || null;
+const honoraryTitleOfPlayer = p => p
+  ? (honoraryTitleOf(p.profile) || honoraryTitleOfNick(p.nick)) : null;
+function effectiveLeaguePoints(prof) {
+  const actual = normalizeProfile(prof).stats.leaguePoints || 0;
+  const t = honoraryTitleOf(prof);
+  return t ? Math.max(actual, t.points) : actual;
+}
 function rankOfProfile(prof) {
   return isOwnerProfile(prof) ? OWNER_RANK
-    : leagueRank(normalizeProfile(prof).stats.leaguePoints || 0);
+    : leagueRank(effectiveLeaguePoints(prof));
 }
 /* деньги создателя всегда есть: тихий подъём до порога и списание долга
    подъёмных, без записей в роспись и без rescueDebt */
@@ -478,7 +522,8 @@ const publicProfile = (prof, verified) => prof ? {
   stats: prof.stats,
   collection: normalizeProfile(prof).stats.collection,
   isOwner: isOwnerProfile(prof),
-  leaguePoints: prof.stats.leaguePoints || 0,
+  honoraryRank: (honoraryTitleOf(prof) || {}).rank || null,
+  leaguePoints: effectiveLeaguePoints(prof),
   leagueRank: rankOfProfile(prof),
   verified: !!verified,
 } : null;
@@ -531,7 +576,7 @@ const COLLECTION = {
     { id: 'rose', title: 'Роза Ветров', hint: 'тюремная классика · 10 дуэлей', unlocked: st => (st.ratedDuels || 0) >= 10 },
     { id: 'ivory', title: 'Слоновая кость', hint: 'ранг «Бывалый» за «Стуки» · 100 очк.',
       // кто успел открыть рубашку по прежнему порогу — не отбираем
-      unlocked: st => (st.leaguePoints || 0) >= 100 || !!st.ivoryGrandfather },
+      unlocked: (st, prof) => (prof ? effectiveLeaguePoints(prof) : (st.leaguePoints || 0)) >= 100 || !!st.ivoryGrandfather },
     { id: 'stuk', title: '«Стук»', hint: 'выиграть дуэль на «Стуке»',
       unlocked: st => (st.ratedStukWins || 0) >= 1 },
     { id: 'golden', title: 'Золотое очко', hint: 'выиграть двумя тузами',
@@ -584,7 +629,8 @@ function leaderboard(period, meId) {
       // итог создателя убытком не показываем
       net: owner ? Math.max(0, src.net || 0) : (src.net || 0),
       duels: src.duels || 0, wins: src.wins || 0,
-      balance: prof.balance, leaguePoints: st.leaguePoints || 0, isOwner: owner,
+      balance: prof.balance, leaguePoints: effectiveLeaguePoints(prof), isOwner: owner,
+      honoraryRank: (honoraryTitleOf(prof) || {}).rank || null,
       leagueRank: rankOfProfile(prof), me: String(prof.tgId) === String(meId) };
   }).filter(r => r.duels > 0)
     .sort((a, b) => b.net - a.net || b.wins - a.wins || b.duels - a.duels);
@@ -627,6 +673,7 @@ function bankerOfWeek(meId) {
     const rounds = w && w.key === wk ? (w.bankerRounds || 0) : 0;
     if (rounds > 0 && (!best || rounds > best.rounds))
       best = { nick: prof.nick, rounds, isOwner: isOwnerProfile(prof),
+        honoraryRank: (honoraryTitleOf(prof) || {}).rank || null,
         leagueRank: rankOfProfile(prof),
         me: String(prof.tgId) === String(meId) };
   }
@@ -672,6 +719,8 @@ function socialData(prof) {
     .map(fp => { normalizeProfile(fp); const on = onlineInfo(fp.tgId);
       return { tgId: String(fp.tgId), nick: fp.nick, username: fp.username || '',
         isOwner: isOwnerProfile(fp), leagueRank: rankOfProfile(fp),
+        honoraryRank: (honoraryTitleOf(fp) || {}).rank || null,
+        leaguePoints: effectiveLeaguePoints(fp),
         balance: fp.balance,
         net: isOwnerProfile(fp) ? Math.max(0, fp.stats.net || 0) : (fp.stats.net || 0),
         duels: fp.stats.duels || 0,
@@ -679,7 +728,7 @@ function socialData(prof) {
     .sort((a, b) => (b.online - a.online) || (b.updatedAt - a.updatedAt));
   const owner = isOwnerProfile(prof);
   if (owner) ensureOwnerMoney(prof);
-  const rankPts = st.leaguePoints || 0;
+  const rankPts = effectiveLeaguePoints(prof);
   const nextRank = owner ? null : LEAGUE_RANKS.find(([min]) => min > rankPts);
   // история создателя: итог дуэлей убытком не показываем
   const history = (st.history || []).slice(0, 60).map(x => owner
@@ -687,7 +736,7 @@ function socialData(prof) {
   return {
     type: 'social',
     me: { tgId: String(prof.tgId), nick: prof.nick, username: prof.username || '',
-      isOwner: owner,
+      isOwner: owner, honoraryRank: (honoraryTitleOf(prof) || {}).rank || null,
       balance: prof.balance, createdAt: prof.createdAt,
       stats: { duels: st.duels, wins: st.wins, losses: st.losses,
         net: owner ? Math.max(0, st.net || 0) : st.net,
@@ -1244,12 +1293,17 @@ function statEntry(room, p) {
   if (!room.stats.players[p.id]) {
     room.stats.players[p.id] = { id: p.id, nick: p.nick, bot: !!p.bot, ai: !!p.ai,
       isOwner: isOwnerPlayer(p),
+      honoraryRank: (honoraryTitleOfPlayer(p) || {}).rank || null,
+      honoraryPoints: (honoraryTitleOfPlayer(p) || {}).points || 0,
       won: 0, lost: 0, duels: 0, wins: 0, losses: 0, streak: 0, bestStreak: 0,
       leaguePoints: 0, stukHolds: 0,
       bankerDuels: 0, bankerWins: 0, playerDuels: 0, playerWins: 0,
       stukWins: 0, allIns: 0, bestCombo: '' };
   }
   room.stats.players[p.id].nick = p.nick;
+  room.stats.players[p.id].isOwner = isOwnerPlayer(p);
+  room.stats.players[p.id].honoraryRank = (honoraryTitleOfPlayer(p) || {}).rank || null;
+  room.stats.players[p.id].honoraryPoints = (honoraryTitleOfPlayer(p) || {}).points || 0;
   return room.stats.players[p.id];
 }
 function statDuel(room, winner, loser, bet, ratedBet) {
@@ -1293,7 +1347,9 @@ function statsState(room, meId) {
   const rows = Object.values(room.stats.players)
     .map(r => ({ ...r, bestCombo: r.id === meId ? r.bestCombo
         : String(r.bestCombo || '').replace(/^21: .*/, '21'), net: r.isOwner ? Math.max(0, r.won - r.lost) : r.won - r.lost,
-      leagueRank: r.isOwner ? OWNER_RANK : leagueRank(r.leaguePoints || 0) }))
+      leaguePoints: Math.max(r.leaguePoints || 0, r.honoraryPoints || 0),
+      leagueRank: r.isOwner ? OWNER_RANK
+        : leagueRank(Math.max(r.leaguePoints || 0, r.honoraryPoints || 0)) }))
     .sort((a, b) => b.net - a.net);
   return { biggestBank: room.stats.biggestBank, stukCount: room.stats.stukCount,
     cycles: room.stats.cycles, rows };
@@ -1384,10 +1440,12 @@ function stateFor(room, me) {
       isCreator: me.id === room.creatorId,
       isTurn: !!(cur && me.id === cur.id && (room.phase === 'bet' || room.phase === 'playerDraw')),
       isBankerTurn: !!(banker && me.id === banker.id && room.phase === 'banker'),
-      quests: (() => { const e = statEntry(room, me); return {
+      quests: (() => { const e = statEntry(room, me);
+        const pts = Math.max(e.leaguePoints || 0, e.honoraryPoints || 0,
+          me.profile ? effectiveLeaguePoints(me.profile) : 0); return {
         wins: e.wins, bankerDuels: e.bankerDuels, stukWins: e.stukWins, allIns: e.allIns,
-        leaguePoints: e.leaguePoints,
-        leagueRank: isOwnerPlayer(me) ? OWNER_RANK : leagueRank(e.leaguePoints),
+        leaguePoints: pts,
+        leagueRank: isOwnerPlayer(me) ? OWNER_RANK : leagueRank(pts),
         bankerWins: e.bankerWins, playerWins: e.playerWins, playerDuels: e.playerDuels,
         bestCombo: e.bestCombo }; })(),
     } : null,
@@ -1396,7 +1454,9 @@ function stateFor(room, me) {
     players: room.players.map(p => ({
       id: p.id, nick: p.nick, role: p.role, balance: p.balance, waiting: !!p.waiting,
       isOwner: isOwnerPlayer(p),
-      leagueRank: p.profile ? rankOfProfile(p.profile) : null,
+      honoraryRank: (honoraryTitleOfPlayer(p) || {}).rank || null,
+      leagueRank: p.profile ? rankOfProfile(p.profile)
+        : ((honoraryTitleOfNick(p.nick) || {}).rank || null),
       isBanker: p.role === 'banker',
       handOrder: (() => { const i = opponentsOf(room).findIndex(x => x.id === p.id);
         return i < 0 ? null : i + 1; })(),
@@ -1707,8 +1767,8 @@ function awardStukRankPoints(room, player, ratedAmount, kind) {
     saveProfiles(player.profile);
   }
   log(room, kind === 'banker'
-    ? `🏆 Банкир ${player.nick} довёз банк «Стука» ${money(ratedAmount)} — +${pts} очк. ранга (ранг: ${(isOwnerPlayer(player) ? OWNER_RANK : leagueRank(player.profile ? player.profile.stats.leaguePoints : e.leaguePoints))}).`
-    : `🏆 ${player.nick} раздербанил на «Стуке» ${money(ratedAmount)} из банка — +${pts} очк. ранга (ранг: ${(isOwnerPlayer(player) ? OWNER_RANK : leagueRank(player.profile ? player.profile.stats.leaguePoints : e.leaguePoints))}).`,
+    ? `🏆 Банкир ${player.nick} довёз банк «Стука» ${money(ratedAmount)} — +${pts} очк. ранга (ранг: ${(isOwnerPlayer(player) ? OWNER_RANK : player.profile ? rankOfProfile(player.profile) : leagueRank(Math.max(e.leaguePoints || 0, e.honoraryPoints || 0)))}).`
+    : `🏆 ${player.nick} раздербанил на «Стуке» ${money(ratedAmount)} из банка — +${pts} очк. ранга (ранг: ${(isOwnerPlayer(player) ? OWNER_RANK : player.profile ? rankOfProfile(player.profile) : leagueRank(Math.max(e.leaguePoints || 0, e.honoraryPoints || 0)))}).`,
     'stuk');
   return pts;
 }
@@ -2459,6 +2519,12 @@ function adminPlayersData(query, sort) {
     wins: (p.stats && p.stats.wins) || 0,
     net: (p.stats && p.stats.net) || 0,
     stukWins: (p.stats && p.stats.stukWins) || 0,
+    leaguePoints: effectiveLeaguePoints(p), leagueRank: rankOfProfile(p),
+    honoraryRank: (honoraryTitleOf(p) || {}).rank || null,
+    actualPoints: (p.stats && p.stats.leaguePoints) || 0,
+    blocked: !!((p.stats || {}).blocked), isOwner: isOwnerProfile(p),
+    titleOverride: !p.stats || !p.stats.titleOverride ? ''
+      : (p.stats.titleOverride.rank || 'none'),
     createdAt: p.createdAt || 0, updatedAt: p.updatedAt || 0,
   }));
   if (q) list = list.filter(p => p.nick.toLowerCase().includes(q) ||
@@ -2484,13 +2550,72 @@ function adminPlayersData(query, sort) {
     players: list,
   };
 }
+/* действия владельца из админки: баланс, очки ранга, особый титул,
+   блокировка. Всё пишется в профиль (stats JSONB в Neon) и сразу
+   применяется к живым столам: баланс обновляется, заблокированный
+   высаживается из-за стола и больше не садится. */
+function adminPlayerAction(body) {
+  const prof = profiles[String((body || {}).tgId || '')];
+  if (!prof) return { code: 404, error: 'Игрок не найден.' };
+  normalizeProfile(prof);
+  const st = prof.stats;
+  const action = String(body.action || '');
+  let note = '';
+  if (action === 'setBalance') {
+    const v = Math.round((Number(body.value) || 0) / 100) * 100;
+    if (!(v >= 0 && v <= 10000000)) return { code: 400, error: 'Баланс: от 0 до 10 000 000 ₽, круглыми сотнями.' };
+    prof.balance = v; note = 'баланс ' + v + ' ₽';
+  } else if (action === 'setPoints') {
+    const v = Math.floor(Number(body.value));
+    if (!(v >= 0 && v <= 100000)) return { code: 400, error: 'Очки ранга: от 0 до 100 000.' };
+    st.leaguePoints = v; note = 'очки ранга ' + v;
+  } else if (action === 'setTitle') {
+    const v = String(body.value || '');
+    if (v === '') { st.titleOverride = null; note = 'титул по списку хаты'; }
+    else if (v === 'none') { st.titleOverride = { rank: null, points: 0 }; note = 'особый титул снят'; }
+    else {
+      const rung = LEAGUE_RANKS.find(([, name]) => name === v);
+      if (!rung) return { code: 400, error: 'Такого ранга в лестнице нет.' };
+      st.titleOverride = { rank: rung[1], points: rung[0] };
+      note = 'титул «' + rung[1] + '»';
+    }
+  } else if (action === 'setBlocked') {
+    if (isOwnerProfile(prof)) return { code: 400, error: 'Создателя игры заблокировать нельзя.' };
+    st.blocked = body.value ? 1 : 0;
+    note = st.blocked ? 'заблокирован' : 'разблокирован';
+  } else return { code: 400, error: 'Неизвестное действие.' };
+  st.adminLog = [...(st.adminLog || []),
+    { at: Date.now(), action, note }].slice(-20);
+  prof.updatedAt = Date.now();
+  saveProfiles(prof); // запись в базу профилей (Neon / файл)
+  // применить к живым столам
+  for (const room of [...rooms.values()]) {
+    const seated = room.players.filter(x => x.tgId &&
+      String(x.tgId) === String(prof.tgId));
+    if (!seated.length) continue;
+    for (const pl of seated) {
+      if (action === 'setBalance' && !room.tournament.minutes)
+        pl.balance = prof.balance;
+      if (action === 'setBlocked' && st.blocked) {
+        if (pl.ws && pl.ws.readyState === 1)
+          pl.ws.send(JSON.stringify({ type: 'left', blocked: true,
+            text: BLOCKED_TEXT, profile: publicProfile(prof, true) }));
+        leavePlayer(room, pl);
+      }
+    }
+    if (rooms.has(room.code)) broadcast(room);
+  }
+  return { code: 200, ok: true, note,
+    player: adminPlayersData('', 'date').players
+      .find(x => String(x.tgId) === String(prof.tgId)) || null };
+}
 const ADMIN_PAGE = `<!doctype html><html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Админка · 21 — Очко</title><style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,sans-serif;
 background:radial-gradient(120% 90% at 50% 0%,#123528 0%,#0a1a14 55%,#060d0a 100%);
 color:#efe6d5;min-height:100vh;padding:18px 14px 40px}
-.wrap{max-width:980px;margin:0 auto}h1{font-size:26px;margin:6px 0 2px;color:#e8c97a}
+.wrap{max-width:1240px;margin:0 auto}h1{font-size:26px;margin:6px 0 2px;color:#e8c97a}
 .sub{color:#b9ac8f;font-size:14px;margin-bottom:18px}
 .card{background:rgba(20,14,10,.72);border:1px solid rgba(201,162,89,.35);
 border-radius:16px;padding:18px;box-shadow:0 12px 32px rgba(0,0,0,.45)}
@@ -2506,11 +2631,21 @@ button.ghost{background:transparent;color:#e8c97a;border:1px solid rgba(201,162,
 .tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .tools input{flex:2;min-width:180px}.tools select{flex:1;min-width:150px;width:auto}
 .tablewrap{overflow-x:auto;border-radius:14px;border:1px solid rgba(201,162,89,.3)}
-table{border-collapse:collapse;width:100%;min-width:760px;background:rgba(20,14,10,.72);font-size:14px}
+table{border-collapse:collapse;width:100%;min-width:1180px;background:rgba(20,14,10,.72);font-size:14px}
 th,td{padding:10px 12px;text-align:left;border-bottom:1px solid rgba(239,230,213,.08);white-space:nowrap}
 th{color:#e8c97a;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
 .pos{color:#8fe3a8}.neg{color:#ff9d8a}.muted{color:#b9ac8f}
 .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.ctl{display:flex;gap:6px;align-items:center;margin:3px 0}
+.ctl input{width:96px;padding:7px 9px;font-size:14px;border-radius:9px}
+.ctl select{width:auto;padding:7px 9px;font-size:14px;border-radius:9px}
+.ctl button{padding:7px 12px;font-size:13px;border-radius:9px}
+.ctl .lbl{width:74px;color:#b9ac8f;font-size:12px;flex:none}
+button.danger{background:linear-gradient(180deg,#e88a7a,#c95f4a);color:#2a0f08}
+button:disabled{opacity:.45;cursor:not-allowed}
+.badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:800}
+.badge.block{background:#5a1f16;color:#ffb59d}.badge.legend{background:#d4af37;color:#2a1d05}
+#msg{min-height:22px;color:#8fe3a8;font-size:14px;margin:4px 0 10px}
 code{background:#140e0a;padding:2px 7px;border-radius:6px;color:#e8c97a}
 </style></head><body><div class="wrap">
 <div class="top"><div><h1>♠ Админка «21 — Очко»</h1>
@@ -2546,10 +2681,28 @@ async function load(){const r=await api('/admin/api/players?sort='+sort+'&q='+en
  if(r.status!==200)return showLogin();
  document.getElementById('logout').style.display='';
  const d=r.data;
- const rows=d.players.map(p=>'<tr><td><b>'+esc(p.nick)+'</b>'+(p.username?'<br><span class="muted">@'+esc(p.username)+'</span>':'')+
-  '</td><td>'+money(p.balance)+'</td><td>'+p.duels+'</td><td>'+p.wins+'</td>'+
+ const RANKS=['Залётный','Гость','Свой человек','Завсегдатай','Бывалый','Уважаемый','Хозяин катрана','Держатель банка','Легенда хаты'];
+ const rows=d.players.map(p=>{
+  const id=esc(p.tgId);
+  const titleOpts='<option value=""'+(p.titleOverride===''?' selected':'')+'>Титул: по списку хаты</option>'+
+   '<option value="none"'+(p.titleOverride==='none'?' selected':'')+'>Титул: нет</option>'+
+   RANKS.map(r=>'<option value="'+esc(r)+'"'+(p.titleOverride===r?' selected':'')+'>Титул: '+esc(r)+'</option>').join('');
+  return '<tr><td><b>'+esc(p.nick)+'</b>'+(p.username?'<br><span class="muted">@'+esc(p.username)+'</span>':'')+
+  (p.blocked?'<br><span class="badge block">⛔ заблокирован</span>':'')+
+  (p.honoraryRank?'<br><span class="badge legend">👑 '+esc(p.honoraryRank)+'</span>':'')+
+  '</td><td>'+esc(p.leagueRank||'Залётный')+'<br><span class="muted">'+(p.leaguePoints||0)+' очк.</span></td><td>'+money(p.balance)+'</td><td>'+p.duels+'</td><td>'+p.wins+'</td>'+
   '<td class="'+(p.net>=0?'pos':'neg')+'">'+(p.net>0?'+':'')+money(p.net)+'</td>'+
-  '<td>'+date(p.createdAt)+'</td><td>'+date(p.updatedAt)+'</td></tr>').join('');
+  '<td>'+date(p.createdAt)+'</td><td>'+date(p.updatedAt)+'</td>'+
+  '<td><div class="ctl"><span class="lbl">Баланс ₽</span><input id="bal-'+id+'" type="number" min="0" step="100" value="'+p.balance+'">'+
+  '<button data-act="setBalance" data-id="'+id+'" data-nick="'+esc(p.nick)+'">Задать</button></div>'+
+  '<div class="ctl"><span class="lbl">Очки ранга</span><input id="pts-'+id+'" type="number" min="0" step="1" value="'+(p.actualPoints||0)+'">'+
+  '<button data-act="setPoints" data-id="'+id+'" data-nick="'+esc(p.nick)+'">Задать</button></div>'+
+  '<div class="ctl"><span class="lbl">Особый титул</span><select id="ttl-'+id+'" data-id="'+id+'" data-nick="'+esc(p.nick)+'"'+(p.isOwner?' disabled':'')+'>'+titleOpts+'</select></div>'+
+  '<div class="ctl"><span class="lbl">Доступ</span>'+
+  (p.blocked
+    ? '<button data-act="setBlocked" data-val="0" data-id="'+id+'" data-nick="'+esc(p.nick)+'">Разблокировать</button>'
+    : '<button class="danger" data-act="setBlocked" data-val="1" data-id="'+id+'" data-nick="'+esc(p.nick)+'"'+(p.isOwner?' disabled':'')+'>Заблокировать</button>')+
+  '</div></td></tr>';}).join('');
  view.innerHTML='<div class="stats">'+
   '<div class="stat"><b>'+d.total+'</b><span>игроков всего</span></div>'+
   '<div class="stat"><b>'+d.registeredToday+'</b><span>новых сегодня</span></div>'+
@@ -2561,11 +2714,38 @@ async function load(){const r=await api('/admin/api/players?sort='+sort+'&q='+en
   '<option value="activity">По активности</option><option value="duels">По дуэлям</option>'+
   '<option value="net">По итогу ±₽</option></select></div>'+
   '<div class="sub">Показано: '+d.shown+' из '+d.total+' · источник: '+(d.source==='postgres'?'база Neon':'файл на сервере')+'</div>'+
-  '<div class="tablewrap"><table><thead><tr><th>Игрок</th><th>Баланс</th><th>Дуэли</th><th>Победы</th>'+
-  '<th>Итог</th><th>Регистрация</th><th>Активность</th></tr></thead><tbody>'+
-  (rows||'<tr><td colspan="7" class="muted">Никого не нашлось.</td></tr>')+'</tbody></table></div>';
+  '<div id="msg"></div>'+
+  '<div class="tablewrap"><table><thead><tr><th>Игрок</th><th>Ранг</th><th>Баланс</th><th>Дуэли</th><th>Победы</th>'+
+  '<th>Итог</th><th>Регистрация</th><th>Активность</th><th>Управление владельца</th></tr></thead><tbody>'+
+  (rows||'<tr><td colspan="9" class="muted">Никого не нашлось.</td></tr>')+'</tbody></table></div>'+
+  '<div class="sub" style="margin-top:10px">Баланс задаётся круглыми сотнями. Очки ранга — честный счёт за «Стуки». '+
+  'Особый титул держит ранг независимо от очков (как «Легенда хаты» у RI_Osman). '+
+  'Заблокированный высаживается из-за стола и больше не садится, пока не разблокируешь.</div>';
  const sel=document.getElementById('sort');sel.value=sort;
  sel.onchange=()=>{sort=sel.value;load();};
+ const act=async(id,action,value,confirmText)=>{
+  if(!confirm(confirmText))return load();
+  const r=await api('/admin/api/player',{method:'POST',
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({tgId:id,action:action,value:value})});
+  await load();
+  const m=document.getElementById('msg');
+  if(m)m.textContent=r.status===200?('Готово: '+((r.data&&r.data.note)||'сохранено')+'.')
+   :('Не вышло: '+((r.data&&r.data.error)||r.status));
+  if(m&&r.status!==200)m.style.color='#ff9d8a';};
+ view.querySelectorAll('button[data-act]').forEach(b=>{b.onclick=()=>{
+  const id=b.dataset.id,nick=b.dataset.nick;
+  if(b.dataset.act==='setBalance'){const v=document.getElementById('bal-'+id).value;
+   act(id,'setBalance',Number(v),'Задать баланс '+nick+': '+Number(v).toLocaleString('ru-RU')+' ₽?');}
+  else if(b.dataset.act==='setPoints'){const v=document.getElementById('pts-'+id).value;
+   act(id,'setPoints',Number(v),'Задать очки ранга '+nick+': '+v+'?');}
+  else if(b.dataset.act==='setBlocked'){const v=b.dataset.val==='1';
+   act(id,'setBlocked',v,v?('Заблокировать '+nick+'? Он будет высажен из-за стола и не сможет сесть.')
+    :('Разблокировать '+nick+'?'));}};});
+ view.querySelectorAll('select[id^="ttl-"]').forEach(sel=>{sel.onchange=()=>{
+  const label=sel.value===''?'по списку хаты':sel.value==='none'?'нет (снять)':sel.value;
+  act(sel.dataset.id,'setTitle',sel.value,
+   'Особый титул '+sel.dataset.nick+': '+label+'?');};});
  let t;const inp=document.getElementById('q');
  inp.oninput=()=>{clearTimeout(t);t=setTimeout(()=>{query=inp.value;load().then(()=>{
    const n=document.getElementById('q');n.focus();n.setSelectionRange(n.value.length,n.value.length);});},350);};}
@@ -2590,6 +2770,20 @@ function handleAdmin(req, res, urlObj) {
     if (!adminAuthed(req)) return adminJson(res, 401, { error: 'Нужен пароль владельца.' }), true;
     return adminJson(res, 200,
       adminPlayersData(urlObj.searchParams.get('q'), urlObj.searchParams.get('sort'))), true;
+  }
+  if (url === '/admin/api/player' && req.method === 'POST') {
+    if (!adminPassword()) return adminJson(res, 503,
+      { error: 'Админка закрыта: задайте ADMIN_PASSWORD в Render Environment.' }), true;
+    if (!adminAuthed(req)) return adminJson(res, 401, { error: 'Нужен пароль владельца.' }), true;
+    let body = '';
+    req.on('data', c => { body += c; if (body.length > 4096) req.destroy(); });
+    req.on('end', () => {
+      let parsed = {};
+      try { parsed = JSON.parse(body); } catch (e) {}
+      const out = adminPlayerAction(parsed);
+      adminJson(res, out.code, out.error ? { error: out.error } : out);
+    });
+    return true;
   }
   if (url === '/admin/login' && req.method === 'POST') {
     if (!adminPassword()) return adminJson(res, 503,
@@ -2692,6 +2886,8 @@ wss.on('connection', ws => {
         case 'create': {
           const auth = resolveProfile(msg, ws);
           if (auth && auth.error) return sendError(ws, auth.error, auth.code);
+          if (auth && isBlockedProfile(auth.profile))
+            return sendError(ws, BLOCKED_TEXT, 'blocked');
           const testDeck = ALLOW_TEST_DECK && Array.isArray(msg.testDeck) ? msg.testDeck : null;
           const { room: r, player } = newRoom(msg.nick, msg.aiBanker, testDeck, msg.bots, msg.bankerMode, msg.open, msg.settings, auth && auth.profile);
           log(r, `Стол: выход Банкира ${money(exitOf(r))}, минимум ${money(minBetOf(r))}, «Стук» на ${money(stukOf(r))}` +
@@ -2706,6 +2902,8 @@ wss.on('connection', ws => {
         case 'join': {
           const auth = resolveProfile(msg, ws);
           if (auth && auth.error) return sendError(ws, auth.error, auth.code);
+          if (auth && isBlockedProfile(auth.profile))
+            return sendError(ws, BLOCKED_TEXT, 'blocked');
           const r = rooms.get(String(msg.code || '').toUpperCase().trim());
           if (!r) return sendError(ws, 'Комната с таким кодом не найдена.');
           // повторный вход того же игрока — без дублей: по токену или по тому же
@@ -2755,6 +2953,11 @@ wss.on('connection', ws => {
         }
         case 'leave': {
           if (!room || !me) return;
+          if (!room.players.includes(me)) { // уже высажен владельцем
+            room = null; me = null;
+            if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'left', profile: null }));
+            break;
+          }
           const r = room, p = me;
           room = null; me = null;
           leavePlayer(r, p);
@@ -2769,6 +2972,8 @@ wss.on('connection', ws => {
           if (!r) return sendError(ws, 'Комната не найдена.');
           const p = r.players.find(x => x.token && x.token === msg.token);
           if (!p) return sendError(ws, 'Не удалось вернуться в комнату.');
+          if (isBlockedProfile(p.profile))
+            return sendError(ws, BLOCKED_TEXT, 'blocked');
           bind(r, p);
           break;
         }

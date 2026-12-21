@@ -2150,6 +2150,9 @@
     letter-spacing:0;white-space:nowrap}
   .ownerAva{box-shadow:0 0 0 2px #9be7f5,0 0 22px rgba(155,231,245,.65)!important}
   .diamondRank{color:#bdf1fc!important;text-shadow:0 0 14px rgba(155,231,245,.8)}
+  /* почётный титул владельца: «Легенда хаты» — золотая плашка */
+  .legendTag{color:#2a1d05;background:linear-gradient(180deg,#ffe9a8,#d4af37 55%,#a97e1f);
+    box-shadow:0 0 12px rgba(212,175,55,.55),inset 0 1px 0 #fff6d8}
   /* шапка входа НЕ липкая и высоту при прокрутке не меняет: прежняя
      sticky-шапка при прокрутке уменьшала
      высоту контента, scrollTop сбрасывался ниже порога, класс
@@ -3304,6 +3307,11 @@ function connect(onOpen) {
         : 'Друг сейчас не в игре — отправь ему ссылку-приглашение.');
     } else if (msg.type === 'left') {
       if (msg.profile) tgProfile = msg.profile;
+      if (msg.blocked) { // владелец закрыл доступ за стол
+        leaving = true;
+        localStorage.removeItem('ochko-room');
+        $('err').textContent = msg.text || 'Доступ за стол закрыт владельцем хаты.';
+      }
       finishLeaveToMenu();
     } else if (msg.type === 'profile') {
       tgProfile = msg.profile;
@@ -3901,7 +3909,8 @@ function renderFriends(d) {
     '<span class="dot' + (f.online ? ' on' : '') + '"></span></div>' +
     '<div class="friendMain"><b>' + (f.isOwner ? '💎 ' : '') + esc(f.nick) +
     (f.username ? ' <span style="color:#8b7d5c">@' + esc(f.username) + '</span>' : '') + '</b>' +
-    '<span>' + (f.roomCode ? 'За катраном · банк ' + fmt(f.bank) + ' ₽'
+    '<span>' + (f.leagueRank ? (f.honoraryRank ? '👑 ' : '') + esc(f.leagueRank) + ' · ' : '') +
+    (f.roomCode ? 'За катраном · банк ' + fmt(f.bank) + ' ₽'
       : f.online ? 'В игре · свободен'
       : agoFmt(f.updatedAt) + ' · итог ' + moneyFmt(f.net)) + '</span></div>' +
     (f.roomCode
@@ -3921,7 +3930,9 @@ function renderProfileTab(d) {
     esc((me.nick || '?').charAt(0).toUpperCase()) + '</div>' +
     '<h3 style="font-size:21px;margin-top:8px">' + esc(me.nick) + '</h3>' +
     (me.isOwner ? '<p style="margin-top:4px"><span class="diamondTag">' +
-      '💎 БРИЛЛИАНТ · СОЗДАТЕЛЬ ИГРЫ</span></p>' : '') +
+      '💎 БРИЛЛИАНТ · СОЗДАТЕЛЬ ИГРЫ</span></p>'
+      : me.honoraryRank ? '<p style="margin-top:4px"><span class="diamondTag legendTag">' +
+      '👑 ' + esc(me.honoraryRank.toUpperCase()) + '</span></p>' : '') +
     '<p>' + (me.username ? '@' + esc(me.username) + ' · ' : '') +
     'баланс <b style="color:#f3d882">' + fmt(me.balance) + ' ₽</b></p>' +
     (me.isOwner
@@ -4926,7 +4937,9 @@ function render(prev) {
     seat.innerHTML = '<span class="plate"><span class="avatar">' +
       avatarHTML(p) + '</span><span class="plateText">' +
       (p.role === 'banker' ? '<span class="bankerTag">👑</span>' : '') +
-      (p.isOwner ? '<span class="diamondTag">💎 БРИЛЛИАНТ</span>' : '') +
+      (p.isOwner ? '<span class="diamondTag">💎 БРИЛЛИАНТ</span>'
+        : p.honoraryRank ? '<span class="diamondTag legendTag">👑 ' +
+          esc(p.honoraryRank.toUpperCase()) + '</span>' : '') +
       '<span class="nick' + (p.connected ? '' : ' off') + '">' +
       esc(p.nick) + (p.id === myId ? ' (ты)' : '') + '</span>' +
       (orderText ? '<span class="order">' + orderText + '</span>' : '') + '</span></span>';
