@@ -5234,7 +5234,7 @@ function tutSpeak() {
     if (tutVoiceLoading) return;
     tutVoiceLoading = true;
     const sc = document.createElement('script');
-    sc.src = 'voice.js?v=serious1'; // версия: файл кэшируется на сутки, новый голос должен дойти сразу
+    sc.src = 'voice.js?v=natural1'; // версия: файл кэшируется на сутки, новый голос должен дойти сразу
     sc.onload = () => { tutVoiceLoading = false;
       if (tutVoiceOn && !$('tutorialModal').classList.contains('hidden')) play(); };
     sc.onerror = () => { tutVoiceLoading = false; tutSpeakSynth(); };
