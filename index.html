@@ -2103,6 +2103,57 @@
   @media (prefers-reduced-motion:reduce){
     #login .heroCard{animation:none!important}
   }
+
+  /* история по дням: заголовок дня с итогом, старые дни свёрнуты */
+  .dayGroup{margin-bottom:8px}
+  .daySummary{display:flex;justify-content:space-between;align-items:center;gap:10px;
+    cursor:pointer;list-style:none;padding:10px 12px;border-radius:12px;
+    background:rgba(212,175,55,.08);border:1px solid rgba(212,175,55,.30);
+    font-size:14px;color:#f3efe6}
+  .daySummary::-webkit-details-marker{display:none}
+  .daySummary::after{content:'▾';color:#d4af37;font-size:13px;flex:none}
+  .dayGroup:not([open]) .daySummary::after{content:'▸'}
+  .daySummary span{opacity:.92;font-size:13.5px;text-align:right}
+  .dayGroup .histRow{margin-top:7px}
+  /* церемония туза буби разгружена: места шире, ник и счётчик карт
+     крупнее, карта в стопке больше — подписи не теснятся */
+  .aceItem{width:86px;padding:7px 4px 6px;border-radius:16px}
+  .aceItem .card{width:42px;height:59px}
+  .aceNick{font-size:13.5px;line-height:1.3;margin-top:2px}
+  .aceCount{top:-9px;right:-9px;min-width:30px;padding:1px 7px;
+    border-radius:999px;font-size:13.5px;line-height:20px;
+    box-shadow:0 4px 10px rgba(0,0,0,.6)}
+  #aceText{font-size:14.5px}
+  @media (orientation:portrait){
+    .aceItem{width:84px}.aceItem .card{width:40px;height:56px}
+    .aceNick{font-size:13.5px}
+  }
+  @media (orientation:portrait) and (max-height:760px){
+    .aceItem{width:74px;padding:5px 3px 5px}.aceItem .card{width:34px;height:48px}
+    .aceNick{font-size:12.5px}
+    .aceCount{font-size:12.5px;min-width:27px;line-height:18px}
+  }
+  @media (orientation:landscape) and (max-height:540px){
+    .aceItem{width:74px;padding:5px 3px 4px}.aceItem .card{width:31px;height:44px}
+    .aceNick{font-size:12px}
+    .aceCount{top:-8px;right:-8px;font-size:12.5px;min-width:27px;line-height:18px}
+  }
+
+  /* победитель церемонии: подпись не режется, ник с короной влезает */
+  #aceOverlay.hasWinner #aceText{max-width:min(176px,50vw)}
+  #aceOverlay.hasWinner .aceTextMain{max-width:none}
+  .aceItem.winAce .aceNick{max-width:none;overflow:visible}
+  @media (orientation:landscape) and (max-height:540px){
+    .aceItem.winAce{width:84px}
+    .aceItem.winAce .aceNick{font-size:11.5px}
+  }
+
+  @media (orientation:landscape) and (max-height:540px){
+    #aceCenter{width:308px;top:54%}
+    #aceStage .card{width:30px;height:42px}
+    #aceText{max-width:196px}
+    .aceTextMain{max-width:none}
+  }
 </style>
 </head>
 <body>
@@ -2387,7 +2438,7 @@
       <li>Поставил — добирай кнопкой <b>«Ещё»</b> или вставай кнопкой <b>«Хватит»</b>. Цель — ближе к 21, но не больше.</li>
       <li>Перебор — ставка уходит в банк. Перебор Банкира — выплата 1 к 1 из банка.</li>
       <li><b>Равенство очков — победа Банкира</b>, включая 21 против 21.</li>
-      <li>На ход даётся <b>15 секунд</b>: не успел поставить — минимальная ставка, не успел добрать — «Хватит».</li>
+      <li>На ход даётся <b>15 секунд</b>, на «Стуке» — <b>20 секунд</b>: последний круг, надо покубаторить. Не успел поставить — минимальная ставка, не успел добрать — «Хватит».</li>
     </ul>
     <h4>Особые правила</h4>
     <ul>
@@ -2441,6 +2492,10 @@
   <div id="statsBox"></div>
   <h3 id="drawerHistory">Роспись ходов</h3>
   <div id="drawerCode" style="margin:-4px 0 9px;opacity:.85;font-size:14px"></div>
+  <button id="logDetailsBtn" class="drawerBtns" style="display:block;margin:0 0 10px;
+    padding:8px 14px;border-radius:999px;cursor:pointer;font-family:inherit;
+    font-size:13.5px;font-weight:700;color:#f3d882;background:#171b19;
+    border:1px solid rgba(212,175,55,.45)">Подробно: расчёт Банкира и хэш колоды</button>
   <div id="history"></div>
 </div>
 
@@ -3617,44 +3672,67 @@ function renderHistoryTab(d) {
   if (!d.history.length)
     return '<div class="socCard"><h3>Пока пусто</h3><p>Сыграй первую дуэль — ' +
       'результат сам запишется сюда: соперник, счёт и итог в рублях.</p></div>';
+  const dayKey = at => new Date(at).toDateString();
+  const dayName = at => {
+    const t = new Date(); t.setHours(0, 0, 0, 0);
+    const y = new Date(t - 86400e3);
+    if (dayKey(at) === t.toDateString()) return 'Сегодня';
+    if (dayKey(at) === y.toDateString()) return 'Вчера';
+    return new Date(at).toLocaleDateString('ru-RU',
+      { day: 'numeric', month: 'long' });
+  };
+  const groupByDay = rows => {
+    const groups = [];
+    for (const r of rows) {
+      const k = dayKey(r.at);
+      let g = groups[groups.length - 1];
+      if (!g || g.key !== k) { g = { key: k, at: r.at, rows: [], net: 0 }; groups.push(g); }
+      g.rows.push(r); g.net += r.net || 0;
+    }
+    return groups;
+  };
+  const dayHead = (g, what) =>
+    '<summary class="daySummary"><b>' + esc(dayName(g.at)) + '</b><span>' +
+    what + ': ' + g.rows.length + ' · итог <b class="' +
+    (g.net >= 0 ? 'pos' : 'neg') + '">' + moneyFmt(g.net) + '</b></span></summary>';
+  // столы по дням: свежий день открыт, старые свёрнуты с итогом дня
   let tablesHtml = '';
   if (d.tables && d.tables.length) {
-    tablesHtml = '<div class="socSection">Мои столы</div>' + d.tables.map(t => {
-      const day = new Date(t.at).toLocaleDateString('ru-RU',
-        { day: 'numeric', month: 'long' });
-      const who = t.players.length ? 'с ' + t.players.map(esc).join(', ') : 'свои за столом';
-      return '<div class="histRow"><div class="histMain"><b>' + esc(day) +
-        ' · катран ' + esc(t.code) + '</b><span>' + who + ' · дуэлей ' + t.duels +
-        (t.stuk ? ' · «Стук»' + (t.stukBy
-          ? (t.stukBy === 'ты' ? ' — банк раздербанил ты 👑'
-            : ' — банк раздербанил ' + esc(t.stukBy)) : '') : '') +
-        '</span></div><div class="histNet ' + (t.net >= 0 ? 'pos' : 'neg') + '">' +
-        moneyFmt(t.net) + '</div></div>';
-    }).join('');
+    tablesHtml = '<div class="socSection">Мои столы</div>' +
+      groupByDay(d.tables).map((g, gi) =>
+        '<details class="dayGroup"' + (gi === 0 ? ' open' : '') + '>' +
+        dayHead(g, 'столов') + g.rows.map(t => {
+          const who = t.players.length ? 'с ' + t.players.map(esc).join(', ') : 'свои за столом';
+          return '<div class="histRow"><div class="histMain"><b>Катран ' +
+            esc(t.code) + '</b><span>' + who + ' · дуэлей ' + t.duels +
+            (t.stuk ? ' · «Стук»' + (t.stukBy
+              ? (t.stukBy === 'ты' ? ' — банк раздербанил ты 👑'
+                : ' — банк раздербанил ' + esc(t.stukBy)) : '') : '') +
+            '</span></div><div class="histNet ' + (t.net >= 0 ? 'pos' : 'neg') + '">' +
+            moneyFmt(t.net) + '</div></div>';
+        }).join('') + '</details>').join('');
   }
   const weekAgo = Date.now() - 7 * 86400e3;
   const week = d.history.filter(x => x.at >= weekAgo);
   const weekNet = week.reduce((a, x) => a + x.net, 0);
-  let h = '<div class="socCard"><h3>За неделю</h3><p>Дуэлей: ' + week.length +
+  // дуэли по дням с итогом дня; старые дни свёрнуты — список короткий
+  const tagText = x => ({ golden: ' · золотое очко', '21': ' · 21', beton: ' · бетон',
+    kazna: ' · казна', bustOpp: ' · перебор', bustBanker: ' · перебор Банкира',
+    banker21: ' · 21 у Банкира' }[x.tag] || '');
+  const duelsHtml = '<div class="socSection">Дуэли</div>' +
+    groupByDay(d.history).map((g, gi) =>
+      '<details class="dayGroup"' + (gi === 0 ? ' open' : '') + '>' +
+      dayHead(g, 'дуэлей') + g.rows.map(x =>
+        '<div class="histRow"><div class="histMain"><b>' +
+        (x.result === 'win' ? '🏆 ' : '') +
+        (x.role === 'banker' ? 'Банкиром против ' : 'Против Банкира ') + esc(x.foeNick) + '</b>' +
+        '<span>счёт ' + x.myTotal + ' : ' + x.foeTotal + ' · ставка ' + fmt(x.bet) + ' ₽' +
+        tagText(x) + (x.stuk ? ' · «Стук»' : '') + '</span></div>' +
+        '<div class="histNet ' + (x.net >= 0 ? 'pos' : 'neg') + '">' + moneyFmt(x.net) + '</div></div>'
+      ).join('') + '</details>').join('');
+  return '<div class="socCard"><h3>За неделю</h3><p>Дуэлей: ' + week.length +
     ' · итог <b class="' + (weekNet >= 0 ? 'pos' : 'neg') + '">' + moneyFmt(weekNet) +
-    '</b></p></div>' + tablesHtml + '<div class="socSection">Дуэли</div>';
-  let lastDay = '';
-  for (const x of d.history) {
-    const day = new Date(x.at).toLocaleDateString('ru-RU',
-      { day: 'numeric', month: 'long' });
-    if (day !== lastDay) { lastDay = day;
-      h += '<div class="socSub" style="text-align:left;margin:8px 2px 4px">' + esc(day) + '</div>'; }
-    const tagText = { golden: ' · золотое очко', '21': ' · 21', beton: ' · бетон',
-      kazna: ' · казна', bustOpp: ' · перебор', bustBanker: ' · перебор Банкира',
-      banker21: ' · 21 у Банкира' }[x.tag] || '';
-    h += '<div class="histRow"><div class="histMain"><b>' +
-      (x.result === 'win' ? '🏆 ' : '') +
-      (x.role === 'banker' ? 'Банкиром против ' : 'Против Банкира ') + esc(x.foeNick) + '</b>' +
-      '<span>счёт ' + x.myTotal + ' : ' + x.foeTotal + ' · ставка ' + fmt(x.bet) + ' ₽' +
-      tagText + (x.stuk ? ' · «Стук»' : '') + '</span></div>' +
-      '<div class="histNet ' + (x.net >= 0 ? 'pos' : 'neg') + '">' + moneyFmt(x.net) + '</div></div>';
-  }
-  return h;
+    '</b></p></div>' + tablesHtml + duelsHtml;
 }
 function renderRatingTab(d) {
   const lb = ratingPeriod === 'week' ? d.leaderboardWeek : d.leaderboardAll;
@@ -4350,7 +4428,11 @@ function render(prev) {
     : (s.phase === 'bet' || s.phase === 'playerDraw') && curP ? 'Сейчас: ' + curP.nick + ' против Банкира ' + (bankerP ? bankerP.nick : '')
     : '';
   $('eventLine').textContent = s.lastEvent || '';
-  $('history').innerHTML = s.log.map(l => '<div class="' + l.kind + '">' + esc(l.text) + '</div>').join('');
+  // чистая роспись для игрока: технические цифры расчёта Банкира (kind ai)
+  // и хэш колоды (kind fair) — только под кнопкой «Подробно»
+  $('history').innerHTML = s.log
+    .filter(l => logDetailsOn || (l.kind !== 'ai' && l.kind !== 'fair'))
+    .map(l => '<div class="' + l.kind + '">' + esc(l.text) + '</div>').join('');
 
   // церемония туза буби
   const aceOn = s.phase === 'ace' || (s.aceDeal && s.aceDeal.length && s.aceWinner);
@@ -4917,6 +4999,24 @@ if (!localStorage.getItem(ONBOARD_KEY)) {
     $('onboardModal').classList.remove('hidden');
   }
 }
+
+/* роспись: «Подробно» показывает расчёт Банкира и хэш колоды */
+let logDetailsOn = localStorage.getItem('ochko-log-details') === '1';
+function syncLogDetailsBtn() {
+  const b = $('logDetailsBtn');
+  if (!b) return;
+  b.textContent = logDetailsOn
+    ? 'Подробно: включено — расчёт Банкира и хэш видны'
+    : 'Подробно: расчёт Банкира и хэш колоды';
+  b.style.background = logDetailsOn ? 'rgba(212,175,55,.22)' : '#171b19';
+}
+$('logDetailsBtn').onclick = () => {
+  logDetailsOn = !logDetailsOn;
+  localStorage.setItem('ochko-log-details', logDetailsOn ? '1' : '0');
+  syncLogDetailsBtn();
+  if (state) render(state);
+};
+syncLogDetailsBtn();
 
 /* веер на входе — настоящие резные карты: бордовые рубашки по краям,
    К♠ и Д♥ по бокам, туз буби по центру с золотым свечением */

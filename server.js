@@ -1016,7 +1016,9 @@ function newRoom(creatorNick, aiBanker, testDeck, bots, bankerMode, open, settin
     ? Number(settings.tournamentMinutes) : 0;
   const testTournamentSec = ALLOW_TEST_DECK && settings && Number(settings.tournamentSec) > 0
     ? Math.min(3600, Number(settings.tournamentSec)) : 0;
-  // лимит хода: 15 секунд любому игроку (правило владельца); в тестах ужимается
+  // лимит хода: 15 секунд любому игроку, на «Стуке» — 20 секунд
+  // (правило владельца: последний круг, человеку надо покубаторить);
+  // в тестах базовый лимит ужимается, «Стук» масштабируется 20/15
   const turnMs = ALLOW_TEST_DECK && settings && Number(settings.turnMs) > 0
     ? Math.max(50, Math.min(60000, Number(settings.turnMs))) : 15000;
   // формат «один на один»: дуэль с другом без полного стола, правила те же,
@@ -1024,7 +1026,7 @@ function newRoom(creatorNick, aiBanker, testDeck, bots, bankerMode, open, settin
   const duel = !!(settings && settings.duel);
   const room = {
     code: makeCode(),
-    settings: { exit, tournamentMinutes }, turnMs, turnTimer: null, turnKey: '', turnDeadline: null, turnActorId: null,
+    settings: { exit, tournamentMinutes }, turnMs, turnLimitMs: turnMs, turnTimer: null, turnKey: '', turnDeadline: null, turnActorId: null,
     tournament: { minutes: tournamentMinutes, testSec: testTournamentSec, endsAt: null,
       timeUp: false, finished: false, winnerNick: null, standings: null },
     stats: { biggestBank: 0, stukCount: 0, cycles: 0, players: {} },
@@ -1246,7 +1248,7 @@ function stateFor(room, me) {
     round: room.round,
     stuk: room.stuk,
     currentBet: room.currentBet,
-    turnMs: room.turnMs || 15000, turnDeadline: room.turnDeadline || null,
+    turnMs: room.turnLimitMs || room.turnMs || 15000, turnDeadline: room.turnDeadline || null,
     turnActorId: room.turnActorId || null,
     deckLeft: room.deck.length,
     lastEvent: room.lastEvent,
@@ -1301,15 +1303,21 @@ function clearTurnTimer(room) {
   clearTimeout(room.turnTimer); room.turnTimer = null;
   room.turnKey = ''; room.turnDeadline = null; room.turnActorId = null;
 }
+function turnLimitOf(room) {
+  // обычный круг — 15 секунд, «Стук» — 20: последний круг, покубаторить
+  const base = room.turnMs || 15000;
+  return room.stuk ? Math.round(base * 20 / 15) : base;
+}
 function armTurnTimer(room) {
   const actor = turnActor(room);
+  room.turnLimitMs = turnLimitOf(room);
   if (!actor || !rooms.has(room.code)) { clearTurnTimer(room); return; }
   const key = [room.phase, actor.id, room.round, room.turnSeat,
-    actor.hand.length, room.currentBet].join(':');
+    actor.hand.length, room.currentBet, room.stuk ? 'stuk' : ''].join(':');
   if (key === room.turnKey && room.turnTimer) return; // тот же ход — срок не сдвигаем
   clearTimeout(room.turnTimer);
   room.turnKey = key; room.turnActorId = actor.id;
-  room.turnDeadline = Date.now() + (room.turnMs || 15000);
+  room.turnDeadline = Date.now() + room.turnLimitMs;
   room.turnTimer = setTimeout(() => {
     room.turnTimer = null;
     if (!rooms.has(room.code) || room.turnKey !== key) return;
@@ -1340,7 +1348,7 @@ function armTurnTimer(room) {
       }
     }
     broadcast(room);
-  }, room.turnMs || 15000);
+  }, room.turnLimitMs);
   if (room.turnTimer.unref) room.turnTimer.unref();
 }
 function broadcast(room) {
@@ -1733,7 +1741,7 @@ function advance(room) {
     room.stuk = true;
     room.stats.stukCount += 1;
     room.stats.biggestBank = Math.max(room.stats.biggestBank, room.bank);
-    log(room, `Банк достиг ${money(room.bank)} («Стук» на ${money(stukOf(room))}) — «Стук»! Главный решающий круг за весь банк.`, 'stuk');
+    log(room, `Банк достиг ${money(room.bank)} («Стук» на ${money(stukOf(room))}) — «Стук»! Главный решающий круг за весь банк. На ход — 20 секунд, покубаторьте.`, 'stuk');
     cycleSummary(room, '«Стук» объявлен!');
     const botAtTable = room.players.find(p => p.bot);
     if (botAtTable) botPhrase(room, botAtTable, 'stuk', 0.85);
@@ -1948,7 +1956,7 @@ function scheduleAi(room) {
     if (d.hit) bankerHit(room);
     else if (bankerStand(room) && handTotal(banker.hand) === 17) showdown(room, 'kazna');
     broadcast(room);
-  }, pace(1200));
+  }, pace(room.stuk ? 2400 : 1200));
 }
 
 /* ---------- боты-соперники ---------- */
@@ -2024,7 +2032,8 @@ function maybeBotAct(room) {
   if (room.phase !== 'bet' && room.phase !== 'playerDraw') return;
   const cur = currentOpponent(room);
   if (!cur || !cur.bot) return;
-  const delay = BOT_DELAY !== null ? BOT_DELAY : 1600 + Math.random() * 800;
+  const delay = BOT_DELAY !== null ? BOT_DELAY
+    : (room.stuk ? 3200 + Math.random() * 1600 : 1600 + Math.random() * 800);
   room.botTimer = setTimeout(() => {
     room.botTimer = null;
     const c = currentOpponent(room);
