@@ -2550,11 +2550,11 @@
   /* своё место внизу без ника: игрок и так знает, что это он.
      Плашка ниже и компактнее, баланс не уходит под строку новостей. */
   #seats .seat.me{width:132px;max-width:132px;padding-top:24px;
-    transform:translate(-50%,-56%)}
+    transform:translate(-50%,-58%)}
   #seats .seat.me .plate{justify-content:center;padding:2px 8px}
   #seats .seat.me .plateText{max-width:calc(100% - 30px)}
-  #seats .seat.me:has(.diamondTag){transform:translate(-50%,calc(-56% - 4px))}
-  #seats .seat.me:has(.betTag){transform:translate(-50%,calc(-56% - 16px))}
+  #seats .seat.me:has(.diamondTag){transform:translate(-50%,calc(-58% - 6px))}
+  #seats .seat.me:has(.betTag){transform:translate(-50%,calc(-58% - 18px))}
   @media (orientation:landscape) and (max-height:540px){
     #seats .seat.me{width:122px;max-width:122px;padding-top:20px;
       transform:translate(-50%,-64%)}
@@ -2675,10 +2675,10 @@
     #eventLine{font-size:12px;min-height:23px;max-height:38px;margin:2px 6px 2px}
     #statusLine{margin:0 6px}
     /* низкий альбомный стол: места чуть меньше, друг на друга не залазят */
-    #seats .seat{transform:translate(-50%,-50%) scale(.86)}
-    #seats .seat.me{transform:translate(-50%,-58%) scale(.86)}
-    #seats .seat.me:has(.diamondTag){transform:translate(-50%,calc(-58% - 3px)) scale(.86)}
-    #seats .seat.me:has(.betTag){transform:translate(-50%,calc(-58% - 10px)) scale(.86)}
+    #seats .seat{transform:translate(-50%,-50%) scale(.8)}
+    #seats .seat.me{transform:translate(-50%,-58%) scale(.8)}
+    #seats .seat.me:has(.diamondTag){transform:translate(-50%,calc(-58% - 3px)) scale(.8)}
+    #seats .seat.me:has(.betTag){transform:translate(-50%,calc(-58% - 10px)) scale(.8)}
   }
   /* табло отбоя компактнее и свёрнуто по умолчанию: медальон банка
      и правое место не закрывает, открывается нажатием на заголовок */
@@ -5447,9 +5447,9 @@ function render(prev) {
         cards.appendChild(cardEl(null, false, false, k >= prevCount));
     }
     else if (p.cardCount) for (let k = 0; k < p.cardCount; k++) cards.appendChild(cardEl(null, false, false, k >= prevCount));
-    else cards.innerHTML = '<span class="nocards">' + (p.waiting ? 'наблюдатель' : '&nbsp;') + '</span>';
+    else cards.innerHTML = '<span class="nocards">&nbsp;</span>';
     cards.dataset.n = cards.children.length;
-    const orderText = p.waiting ? 'наблюдатель'
+    const orderText = p.waiting ? ''
       : p.role === 'opponent' && p.handOrder
         ? (p.isLastHand ? 'последняя рука' : p.handOrder + '-я рука') : '';
     seat.innerHTML = '<span class="plate"><span class="avatar">' +
@@ -5470,7 +5470,7 @@ function render(prev) {
       : (p.isTurn || p.isBankerTurn) ? ['turn', 'Ход']
       : p.role === 'banker' ? ['banker', 'Банкир']
       : played ? ['played', 'Отыграл']
-      : p.waiting ? ['wait', 'Ожидание'] : null;
+      : p.waiting ? ['wait', 'Наблюдатель'] : null;
     if (status) {
       const tag = document.createElement('span');
       tag.className = 'statusTag ' + status[0];
@@ -5538,10 +5538,10 @@ function render(prev) {
     // (активная с таймером выше прочих) наезжали друг на друга;
     // портрет на шестерых шире (rx 37) — нижние места не касаются моего
     const rx = isLandscape() ? 38 : (total >= 6 ? 37 : 36),
-      ry = isLandscape() ? 33 : 36; // места целиком внутри стола:
-    // верхнее не накрывает заголовок хода, нижнее — строку события
+      ry = isLandscape() ? 31 : 33.5; // овал уже по вертикали:
+    // верхнее место не задевает заголовок хода, нижнее — строку события
     el.style.left = (50 + rx * Math.cos(ang)) + '%';
-    el.style.top = (50 + ry * Math.sin(ang)) + '%';
+    el.style.top = (49.5 + ry * Math.sin(ang)) + '%';
     if (Math.sin(ang) < -0.4) el.classList.add('posTop');
     // пузырь фразы у края стола сдвигаем внутрь, чтобы не обрезался
     const bubbleCls = Math.cos(ang) < -0.35 ? 'bubbleRight'
@@ -5551,15 +5551,17 @@ function render(prev) {
     if (i > 0 && Math.sin(ang) > 0.2) el.querySelectorAll('.shoutBubble,.reactBubble')
       .forEach(b => b.classList.add('bubbleAbove'));
     seats.appendChild(el);
-    // страховка геометрией: карточка места не вылезает за стол ни сверху
-    // (заголовок хода), ни снизу (строка события), ни по бокам
+    // жёсткий зазор от кромок стола: верхний бейдж не задевает заголовок
+    // хода, нижний баланс — строку события
     const wrap = $('tableWrap').getBoundingClientRect();
     const r = el.getBoundingClientRect();
+    const padTop = isLandscape() ? 8 : 14;
+    const padBottom = isLandscape() ? 10 : 14;
     let dx = 0, dy = 0;
-    if (r.top < wrap.top + 2) dy = wrap.top + 2 - r.top;
-    else if (r.bottom > wrap.bottom - 2) dy = wrap.bottom - 2 - r.bottom;
-    if (r.left < wrap.left + 2) dx = wrap.left + 2 - r.left;
-    else if (r.right > wrap.right - 2) dx = wrap.right - 2 - r.right;
+    if (r.top < wrap.top + padTop) dy = wrap.top + padTop - r.top;
+    else if (r.bottom > wrap.bottom - padBottom) dy = wrap.bottom - padBottom - r.bottom;
+    if (r.left < wrap.left + 4) dx = wrap.left + 4 - r.left;
+    else if (r.right > wrap.right - 4) dx = wrap.right - 4 - r.right;
     if (dx || dy) {
       el.style.left = (el.offsetLeft + dx) + 'px';
       el.style.top = (el.offsetTop + dy) + 'px';
