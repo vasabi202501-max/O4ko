@@ -2324,6 +2324,61 @@
     #bankHint{display:block;font-size:11px;line-height:1.3;margin-top:0}
     #bankBarWrap{margin-top:2px}
   }
+
+  /* ===== доработки по видео и документу 21.12.2026 (вечер) ===== */
+  /* медальон банка уже и плотнее: боковые и верхние места его не касаются,
+     текст мест сквозь медальон не читается; роза и монеты на месте */
+  #centerInfo{width:min(34%,134px);padding:6px 8px 8px;gap:2px;
+    background:linear-gradient(180deg,rgba(24,17,10,.97),rgba(12,9,6,.97))}
+  #centerInfo .big{font-size:17.5px;white-space:nowrap}
+  #centerInfo .small{font-size:10.5px;line-height:1.25;white-space:nowrap}
+  #bankHint{font-size:11.5px;line-height:1.3}
+  #bankCoins{height:13px}
+  #bankCoins i{width:11.5px;height:11.5px}
+  #centerInfo.result{width:min(36%,140px)}
+  #centerInfo.result .big{font-size:17px}
+  @media (orientation:landscape) and (max-height:540px){
+    #centerInfo,#centerInfo.result{width:min(23%,112px);padding:4px 7px 5px;top:46.5%}
+    #centerInfo .big{font-size:14.5px;white-space:nowrap}
+    #centerInfo .small{font-size:10px}
+    #bankHint{font-size:10px;line-height:1.25}
+  }
+  /* плашки статусов и «Бриллиант»: явные зазоры до ника и таймера */
+  #seats .seat{padding-top:23px}
+  .statusTag{top:1px;padding:2px 10px}
+  #seats .seat .plateText{gap:3px}
+  #seats .seat .diamondTag{margin:0 auto 2px}
+  .turnTimer{margin-top:5px}
+  @media (orientation:landscape) and (max-height:540px){
+    #seats .seat,#seats .seat.me{padding-top:19px}
+    .statusTag{top:0}
+    .turnTimer{margin-top:4px}
+  }
+  /* нижняя панель: своя рука по центру своей колонки, счётчик с зазором
+     от карт, кнопки «Ещё/Хватит» разведены шире */
+  #myHand{gap:12px;justify-content:center}
+  #myTotal{margin-left:2px}
+  #panel>.row{gap:14px}
+  @media (orientation:portrait){
+    #myHand{justify-content:center}
+    #panel{row-gap:7px}
+  }
+  /* баннер пересдачи — в верхней зоне стола, таймер хода и медальон
+     не закрывает; клики сквозь него (pointer-events уже none) */
+  #cutOverlay{align-items:flex-start;padding-top:9%}
+  #cutOverlay .cutBox{padding:8px 14px;gap:5px;max-width:min(76vw,300px)}
+  #cutOverlay .cutDeck{width:40px;height:56px}
+  @media (orientation:landscape) and (max-height:540px){
+    #cutOverlay{padding-top:3%}
+    #cutOverlay .cutDeck{display:none}
+  }
+  /* прогресс до следующего хода после дуэли: тонкая золотая полоса
+     в нижней панели, результат в центре не растёт */
+  #resultProgress{height:4px;border-radius:99px;background:rgba(212,175,55,.18);
+    overflow:hidden;grid-column:1/3}
+  #resultProgress i{display:block;height:100%;width:0;border-radius:99px;
+    background:linear-gradient(90deg,#8c2b34,#d4af37)}
+  #resultProgress.hidden{display:none}
 </style>
 </head>
 <body>
@@ -2505,6 +2560,7 @@
         <button class="act hidden" id="standBtn">Хватит</button>
       </div>
       <div class="row" id="waitLine" style="font-size:14px;opacity:.85"></div>
+      <div id="resultProgress" class="hidden" aria-hidden="true"><i></i></div>
     </div>
     <div id="emotePopup" class="hidden" role="menu" aria-label="Реплики">
       <button data-emote="😏">😏</button>
@@ -4987,6 +5043,18 @@ function render(prev) {
   $('betBtn').classList.toggle('hidden', !myBet);
   $('hitBtn').classList.toggle('hidden', !(myDraw || myBanker));
   $('standBtn').classList.toggle('hidden', !(myDraw || myBanker));
+  // полоса до следующего хода: пауза результата на сервере 3 секунды
+  const rp = $('resultProgress');
+  if (s.phase === 'result' && s.lastShowdown) {
+    if (rp.classList.contains('hidden') || !prev || prev.phase !== 'result') {
+      rp.classList.remove('hidden');
+      const bar = rp.querySelector('i');
+      bar.style.transition = 'none'; bar.style.width = '0';
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        bar.style.transition = 'width 3s linear'; bar.style.width = '100%';
+      }));
+    }
+  } else rp.classList.add('hidden');
   if (s.phase === 'result' && s.lastShowdown) {
     // итог дуэли — заголовком в нижней панели: карты рук на столе не перекрыты
     $('waitLine').textContent = s.lastShowdown.headline || 'Дуэль окончена';
@@ -5202,8 +5270,13 @@ try {
   }
 } catch (e) {}
 let tutAudio = null, tutVoiceLoading = false;
+/* один поток голоса: поколение запуска + шаг. Повторный вызов того же
+   шага, пока фраза играет, игнорируется; прерванный play() не включает
+   запасной синтез поверх следующей фразы — от этого голос «троил». */
+let tutPlaySeq = 0, tutPlayingStep = -1;
 function tutStop() {
   // остановка сразу при клике на навигацию, до перерисовки шага
+  tutPlaySeq++; tutPlayingStep = -1;
   try { if (tutAudio) { tutAudio.pause(); tutAudio.currentTime = 0; } } catch (e) {}
   try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) {}
 }
@@ -5221,23 +5294,36 @@ function tutSpeakSynth() {
 function tutSpeak() {
   try {
     if (!tutVoiceOn) return;
+    // тот же шаг уже звучит — второй запуск даст эхо, пропускаем
+    if (tutAudio && !tutAudio.paused && tutPlayingStep === tutStep) return;
     tutStop();
+    const seq = tutPlaySeq, step = tutStep;
     const play = () => {
-      const src = window.TUT_VOICE_MP3 && window.TUT_VOICE_MP3[tutStep];
+      if (seq !== tutPlaySeq || step !== tutStep || !tutVoiceOn) return;
+      const src = window.TUT_VOICE_MP3 && window.TUT_VOICE_MP3[step];
       if (!src) { tutSpeakSynth(); return; }
       if (!tutAudio) tutAudio = new Audio();
+      tutAudio.pause();
       tutAudio.src = src;
+      tutPlayingStep = step;
+      tutAudio.onended = () => { if (tutPlayingStep === step) tutPlayingStep = -1; };
       const pr = tutAudio.play();
-      if (pr && pr.catch) pr.catch(() => tutSpeakSynth());
+      if (pr && pr.catch) pr.catch(err => {
+        // AbortError — мы сами остановили прошлую фразу навигацией:
+        // запасной синтез тут включил бы второй голос поверх нового
+        if (seq === tutPlaySeq && step === tutStep &&
+            (!err || err.name !== 'AbortError')) tutSpeakSynth();
+      });
     };
     if (window.TUT_VOICE_MP3) { play(); return; }
     if (tutVoiceLoading) return;
     tutVoiceLoading = true;
     const sc = document.createElement('script');
-    sc.src = 'voice.js?v=natural1'; // версия: файл кэшируется на сутки, новый голос должен дойти сразу
+    sc.src = 'voice.js?v=natural2'; // версия: файл кэшируется на сутки, новый голос должен дойти сразу
     sc.onload = () => { tutVoiceLoading = false;
       if (tutVoiceOn && !$('tutorialModal').classList.contains('hidden')) play(); };
-    sc.onerror = () => { tutVoiceLoading = false; tutSpeakSynth(); };
+    sc.onerror = () => { tutVoiceLoading = false;
+      if (seq === tutPlaySeq) tutSpeakSynth(); };
     document.head.appendChild(sc);
   } catch (e) { tutSpeakSynth(); }
 }
