@@ -778,39 +778,39 @@ function findProfileByQuery(query) {
 /* запись дуэли в профиль: история, неделя, достижения. Очки ранга здесь
    не начисляются: ранг растёт только от «Стуков» (awardStukRankPoints).
    Базовую статистику уже посчитал statDuel — здесь только оболочка. */
+function applyProfileDuel(room, p, isWin, role, foe, banker, bet, ratedBet, tag, myTotal, foeTotal, bankBefore) {
+  if (!p.profile) return;
+  const prof = normalizeProfile(p.profile), st = prof.stats;
+  const wk = weekKeyOf();
+  if (!st.weekly || st.weekly.key !== wk) st.weekly = { key: wk, net: 0, duels: 0, wins: 0, bankerRounds: 0 };
+  st.weekly.duels += 1; st.weekly.net += isWin ? ratedBet : -ratedBet;
+  if (isWin && ratedBet > 0) {
+    st.weekly.wins += 1;
+    st.bestWin = Math.max(st.bestWin || 0, ratedBet);
+    if (tag === 'golden') {
+      st.goldenWins = (st.goldenWins || 0) + 1;
+      st.ratedGoldenWins = (st.ratedGoldenWins || 0) + 1;
+    }
+    if (role === 'opponent' && bankBefore > 0 && bet >= bankBefore) {
+      st.allIns = (st.allIns || 0) + 1;
+      st.ratedAllIns = (st.ratedAllIns || 0) + 1;
+    }
+  }
+  st.history.unshift({ at: Date.now(), code: room.code, role,
+    foeNick: foe.nick, bankerNick: banker.nick, result: isWin ? 'win' : 'loss',
+    bet, net: isWin ? bet : -bet, ratedNet: isWin ? ratedBet : -ratedBet,
+    myTotal, foeTotal,
+    tag: tag || '', stuk: !!room.stuk, round: room.round });
+  if (st.history.length > 100) st.history.length = 100;
+  refreshAchievements(prof);
+  prof.updatedAt = Date.now();
+}
 function recordProfileDuel(room, opp, banker, result, bet, tag, oppTotal, bankerTotal, bankBefore, ratedBet) {
   if (ratedBet === undefined) ratedBet = bet; // рейтинговая часть ставки (без подъёмных)
-  const entries = [
-    { p: opp, isWin: result === 'opp', role: 'opponent', foe: banker, myTotal: oppTotal, foeTotal: bankerTotal },
-    { p: banker, isWin: result === 'banker', role: 'banker', foe: opp, myTotal: bankerTotal, foeTotal: oppTotal },
-  ];
-  for (const e of entries) {
-    if (!e.p.profile) continue;
-    const prof = normalizeProfile(e.p.profile), st = prof.stats;
-    const wk = weekKeyOf();
-    if (!st.weekly || st.weekly.key !== wk) st.weekly = { key: wk, net: 0, duels: 0, wins: 0, bankerRounds: 0 };
-    st.weekly.duels += 1; st.weekly.net += e.isWin ? ratedBet : -ratedBet;
-    if (e.isWin && ratedBet > 0) {
-      st.weekly.wins += 1;
-      st.bestWin = Math.max(st.bestWin || 0, ratedBet);
-      if (tag === 'golden') {
-        st.goldenWins = (st.goldenWins || 0) + 1;
-        st.ratedGoldenWins = (st.ratedGoldenWins || 0) + 1;
-      }
-      if (e.role === 'opponent' && bankBefore > 0 && bet >= bankBefore) {
-        st.allIns = (st.allIns || 0) + 1;
-        st.ratedAllIns = (st.ratedAllIns || 0) + 1;
-      }
-    }
-    st.history.unshift({ at: Date.now(), code: room.code, role: e.role,
-      foeNick: e.foe.nick, bankerNick: banker.nick, result: e.isWin ? 'win' : 'loss',
-      bet, net: e.isWin ? bet : -bet, ratedNet: e.isWin ? ratedBet : -ratedBet,
-      myTotal: e.myTotal, foeTotal: e.foeTotal,
-      tag: tag || '', stuk: !!room.stuk, round: room.round });
-    if (st.history.length > 100) st.history.length = 100;
-    refreshAchievements(prof);
-    prof.updatedAt = Date.now();
-  }
+  applyProfileDuel(room, opp, result === 'opp', 'opponent', banker, banker,
+    bet, ratedBet, tag, oppTotal, bankerTotal, bankBefore);
+  applyProfileDuel(room, banker, result === 'banker', 'banker', opp, banker,
+    bet, ratedBet, tag, bankerTotal, oppTotal, bankBefore);
   saveProfiles(opp.profile, banker.profile);
 }
 
@@ -1151,11 +1151,11 @@ function newRoom(creatorNick, aiBanker, testDeck, bots, bankerMode, open, settin
     ? Number(settings.tournamentMinutes) : 0;
   const testTournamentSec = ALLOW_TEST_DECK && settings && Number(settings.tournamentSec) > 0
     ? Math.min(3600, Number(settings.tournamentSec)) : 0;
-  // лимит хода: 15 секунд любому игроку, на «Стуке» — 20 секунд
+  // лимит хода: 20 секунд любому игроку, на «Стуке» — 25 секунд
   // (правило владельца: последний круг, человеку надо покубаторить);
-  // в тестах базовый лимит ужимается, «Стук» масштабируется 20/15
+  // в тестах базовый лимит ужимается, «Стук» масштабируется 25/20
   const turnMs = ALLOW_TEST_DECK && settings && Number(settings.turnMs) > 0
-    ? Math.max(50, Math.min(60000, Number(settings.turnMs))) : 15000;
+    ? Math.max(50, Math.min(60000, Number(settings.turnMs))) : 20000;
   // формат «один на один»: дуэль с другом без полного стола, правила те же,
   // мест ровно два, ботов нет
   const duel = !!(settings && settings.duel);
@@ -1179,6 +1179,8 @@ function newRoom(creatorNick, aiBanker, testDeck, bots, bankerMode, open, settin
     deck: [], discard: [],
     turnSeat: 0,          // индекс в opponents()
     currentBet: 0,
+    primaz: null,         // примаз на «Стуке» к последней руке: {oppId, contributions:[{id,nick,amount}], total, exitTaken, deadline}
+    primazTimer: null, primazBotTimers: [],
     log: [],
     lastEvent: '',
     lastShowdown: null,   // вскрытие последней дуэли: руки — только участникам (showdownFor)
@@ -1316,24 +1318,19 @@ function statEntry(room, p) {
   room.stats.players[p.id].honoraryPoints = (honoraryTitleOfPlayer(p) || {}).points || 0;
   return room.stats.players[p.id];
 }
-function statDuel(room, winner, loser, bet, ratedBet) {
-  if (ratedBet === undefined) ratedBet = bet;
-  const w = statEntry(room, winner), l = statEntry(room, loser);
-  w.won += bet; w.duels += 1; w.wins += 1;
-  w.streak = w.streak > 0 ? w.streak + 1 : 1;
-  w.bestStreak = Math.max(w.bestStreak, w.streak);
-  l.lost += bet; l.duels += 1; l.losses += 1;
-  l.streak = l.streak < 0 ? l.streak - 1 : -1;
-  const banker = bankerOf(room);
-  for (const [p, e, isWin] of [[winner, w, true], [loser, l, false]]) {
-    if (banker && p.id === banker.id) { e.bankerDuels += 1; if (isWin) e.bankerWins += 1; }
-    else { e.playerDuels += 1; if (isWin) e.playerWins += 1; }
-  }
-  if (room.stuk && banker && winner.id !== banker.id) w.stukWins += 1;
+function applyTableStat(room, p, isWin, bet, ratedBet, banker) {
+  const e = statEntry(room, p);
+  if (isWin) { e.won += bet; e.wins += 1; } else { e.lost += bet; e.losses += 1; }
+  e.duels += 1;
+  e.streak = isWin ? (e.streak > 0 ? e.streak + 1 : 1)
+                   : (e.streak < 0 ? e.streak - 1 : -1);
+  e.bestStreak = Math.max(e.bestStreak, e.streak);
+  if (banker && p.id === banker.id) { e.bankerDuels += 1; if (isWin) e.bankerWins += 1; }
+  else { e.playerDuels += 1; if (isWin) e.playerWins += 1; }
+  if (room.stuk && isWin && banker && p.id !== banker.id) e.stukWins += 1;
   // постоянная статистика профиля Telegram: net — чистый рейтинговый итог,
   // подъёмная часть ставки в него не попадает ни у победителя, ни у проигравшего
-  for (const [p, isWin] of [[winner, true], [loser, false]]) {
-    if (!p.profile) continue;
+  if (p.profile) {
     const ps = normalizeProfile(p.profile).stats;
     ps.duels += 1; ps.net += isWin ? ratedBet : -ratedBet;
     if (isWin) ps.wins += 1; else ps.losses += 1;
@@ -1349,6 +1346,13 @@ function statDuel(room, winner, loser, bet, ratedBet) {
     }
     p.profile.updatedAt = Date.now();
   }
+  return e;
+}
+function statDuel(room, winner, loser, bet, ratedBet) {
+  if (ratedBet === undefined) ratedBet = bet;
+  const banker = bankerOf(room);
+  applyTableStat(room, winner, true, bet, ratedBet, banker);
+  applyTableStat(room, loser, false, bet, ratedBet, banker);
   saveProfiles(winner.profile, loser.profile);
   // очков ранга за обычную победу нет: ранг — только за «Стуки»
   room.stats.biggestBank = Math.max(room.stats.biggestBank, room.bank);
@@ -1433,7 +1437,30 @@ function stateFor(room, me) {
     round: room.round,
     stuk: room.stuk,
     currentBet: room.currentBet,
-    turnMs: room.turnLimitMs || room.turnMs || 15000, turnDeadline: room.turnDeadline || null,
+    seatsFree: Math.max(0, (room.maxPlayers || MAX_PLAYERS) - room.players.length),
+    primaz: room.primaz ? {
+      oppId: room.primaz.oppId,
+      oppNick: (room.players.find(x => x.id === room.primaz.oppId) || {}).nick || '',
+      contributions: room.primaz.contributions.map(c => ({ id: c.id, nick: c.nick, amount: c.amount })),
+      total: room.primaz.total,
+      exitTaken: !!room.primaz.exitTaken,
+      exitAmount: exitOf(room),
+      capLeft: Math.max(0, room.bank - room.currentBet - room.primaz.total),
+      deadline: room.primaz.deadline,
+      stage: room.primaz.stage || 'offer',
+      offerId: room.primaz.offerId || null,
+      offerNick: (room.players.find(x => x.id === room.primaz.offerId) || {}).nick || '',
+      queue: (room.primaz.queue || []).map(id =>
+        (room.players.find(x => x.id === id) || {}).nick || ''),
+      passed: (room.primaz.passed || []).map(id =>
+        (room.players.find(x => x.id === id) || {}).nick || ''),
+      canPrimaz: !!(me && room.phase === 'primaz' && room.primaz.stage === 'offer' &&
+        room.primaz.offerId === me.id && primazEligible(room, me)),
+      myAmount: me ? (room.primaz.contributions.find(c => c.id === me.id) || {}).amount || 0 : 0,
+      canTakeExit: !!(me && room.phase === 'primaz' && banker && me.id === banker.id &&
+        !room.primaz.exitTaken && room.primaz.total > 0),
+    } : null,
+    turnMs: room.turnLimitMs || room.turnMs || 20000, turnDeadline: room.turnDeadline || null,
     turnActorId: room.turnActorId || null,
     deckLeft: room.deck.length,
     lastEvent: canSee(room.lastEventSee, me) ? room.lastEvent : redactCards(room.lastEvent),
@@ -1474,15 +1501,22 @@ function stateFor(room, me) {
         return o.length > 1 && o[o.length - 1].id === p.id; })(),
       connected: p.connected, ai: !!p.ai, bot: !!p.bot,
       cardCount: p.hand.length,
-      // свои карты — только себе; чужие не отправляются никогда
-      hand: me && p.id === me.id ? p.hand : null,
+      // свои карты — только себе. Исключение владельца: на «Стуке» Банкир
+      // показывает первую карту текущему сопернику по очерёдности — только
+      // ему, остальным сервер карту Банкира не отправляет.
+      // на «Стуке» текущий соперник видит только ПЕРВУЮ карту Банкира,
+      // вторую и следующие добранные Банкир не показывает
+      hand: me && p.id === me.id ? p.hand
+        : (me && room.stuk && p.role === 'banker' && cur && me.id === cur.id &&
+           ['bet', 'primaz', 'playerDraw', 'banker'].includes(room.phase) && p.hand.length)
+          ? p.hand.slice(0, 1) : null,
       isTurn: !!(cur && p.id === cur.id && (room.phase === 'bet' || room.phase === 'playerDraw')),
       isBankerTurn: !!(banker && p.id === banker.id && room.phase === 'banker'),
     })),
   };
 }
 
-/* ---------- лимит хода: 15 секунд любому игроку ----------
+/* ---------- лимит хода: 20 секунд любому игроку ----------
    Не успел на ставке: паса в текущих правилах нет — автоматическая
    минимальная ставка. Не успел на доборе: «Хватит». Банкир не успел:
    «Хватит», а на «Петле» 15 / с одной картой — обязан брать, берёт сам.
@@ -1497,9 +1531,9 @@ function clearTurnTimer(room) {
   room.turnKey = ''; room.turnDeadline = null; room.turnActorId = null;
 }
 function turnLimitOf(room) {
-  // обычный круг — 15 секунд, «Стук» — 20: последний круг, покубаторить
-  const base = room.turnMs || 15000;
-  return room.stuk ? Math.round(base * 20 / 15) : base;
+  // обычный круг — 20 секунд, «Стук» — 25: последний круг, покубаторить
+  const base = room.turnMs || 20000;
+  return room.stuk ? Math.round(base * 25 / 20) : base;
 }
 /* ---------- AFK: три круга подряд без ручного хода — подъём из-за стола ----------
    Круг засчитывается пропущенным, если срабатывало авто-действие по
@@ -1863,7 +1897,18 @@ function settleDuel(room, opp, result, reason, tag) {
   // result: 'opp' | 'banker'; tag — особый исход: '21'|'golden'|'beton'|'banker21'|'kazna'|'bustOpp'|'bustBanker'
   clearTurnTimer(room); // дуэль окончена: полоса хода на результате не тикает
   const banker = bankerOf(room);
-  const bet = room.currentBet;
+  // ставки дуэли: рука + примаз к ней на «Стуке» (если был). Выигрыш и
+  // проигрыш делятся пропорционально вкладам: каждый получает/теряет
+  // ровно свой вклад 1 к 1.
+  const primazStakes = (room.primaz && room.primaz.oppId === opp.id)
+    ? room.primaz.contributions
+        .map(c => ({ p: room.players.find(x => x.id === c.id), amount: c.amount }))
+        .filter(x => x.p && x.amount > 0)
+    : [];
+  const stakes = [{ p: opp, amount: room.currentBet, hand: true }, ...primazStakes];
+  const bet = stakes.reduce((a, x) => a + x.amount, 0);
+  const primazTotal = bet - room.currentBet;
+  clearPrimazTimers(room); room.primaz = null;
   const oppTotal = handTotal(opp.hand);
   const bankerTotal = handTotal(banker.hand);
   // короткий заголовок итога: не обрезается на узких экранах,
@@ -1906,49 +1951,74 @@ function settleDuel(room, opp, result, reason, tag) {
     bankerTotal: bankerCardKept ? null : bankerTotal,
     bankerCardKept,
     result, reason, bet, headline, tag: tag || null,
+    oppBet: room.currentBet,
+    primaz: primazStakes.map(x => ({ id: x.p.id, nick: x.p.nick, amount: x.amount })),
   };
   const bankBefore = room.bank;
-  // рейтинговая часть ставки: подъёмная часть ставки соперника и подъёмная
+  // рейтинговая часть каждой ставки: подъёмная часть вклада и подъёмная
   // часть выигрыша из банка рейтинг не создают ни одной из сторон
-  const rescueStake = Math.min(rescueDebtOf(opp), bet);
-  // доля подъёмных в банке: капитал Банкира в дуэли тоже может быть бесплатным,
-  // поэтому рейтинговая часть симметрична при любом исходе — нельзя выигрывать
-  // рейтинг на подъёмном выходе, а проигрывать «не в рейтинг»
   const bankTaint = (room.bankRescueOwn || 0) + (room.bankRescueOther || 0);
-  const taintShare = bankBefore > 0 && bankTaint > 0
+  const taintShareTotal = bankBefore > 0 && bankTaint > 0
     ? Math.min(bet, Math.round(bet * bankTaint / bankBefore / minBetOf(room)) * minBetOf(room)) : 0;
+  let taintLeft = taintShareTotal;
+  stakes.forEach((x, i) => {
+    x.rescue = Math.min(rescueDebtOf(x.p), x.amount);
+    x.taint = i === stakes.length - 1 ? taintLeft
+      : Math.min(taintLeft, Math.round(taintShareTotal * x.amount / Math.max(1, bet) / minBetOf(room)) * minBetOf(room));
+    taintLeft -= x.taint;
+    x.rated = Math.max(0, x.amount - Math.max(x.rescue, x.taint));
+  });
+  const ratedBet = stakes.reduce((a, x) => a + x.rated, 0);
   let taintPaid = 0;
   if (result === 'opp') {
-    taintPaid = taintShare;
+    taintPaid = taintShareTotal;
     const ownPaid = bankTaint > 0
       ? Math.min(room.bankRescueOwn || 0,
           Math.round(taintPaid * (room.bankRescueOwn || 0) / bankTaint / minBetOf(room)) * minBetOf(room)) : 0;
     room.bankRescueOwn = (room.bankRescueOwn || 0) - ownPaid;
     room.bankRescueOther = Math.max(0, (room.bankRescueOther || 0) - (taintPaid - ownPaid));
-    if (ownPaid > 0) repayRescueDebt(banker, ownPaid); // подъёмный выход Банкира ушёл сопернику
-  } else if (rescueStake > 0) {
-    room.bankRescueOther = (room.bankRescueOther || 0) + rescueStake; // подъёмные осели в банке
+    if (ownPaid > 0) repayRescueDebt(banker, ownPaid); // подъёмный выход Банкира ушёл соперникам
+    for (const x of stakes) if (x.taint > 0) addRescueDebt(x.p, x.taint);
+  } else {
+    const rescueSum = stakes.reduce((a, x) => a + x.rescue, 0);
+    if (rescueSum > 0) room.bankRescueOther = (room.bankRescueOther || 0) + rescueSum;
   }
-  if (rescueStake > 0) repayRescueDebt(opp, rescueStake);
-  if (taintPaid > 0) addRescueDebt(opp, taintPaid);
-  const ratedBet = Math.max(0, bet - Math.max(rescueStake, taintShare));
-  statDuel(room, result === 'opp' ? opp : banker, result === 'opp' ? banker : opp, bet, ratedBet);
-  recordProfileDuel(room, opp, banker, result, bet, tag, oppTotal, bankerTotal, bankBefore, ratedBet);
-  // ранг за «Стук»: соперник раздербанил честную часть банка — очки
-  // пропорционально размеру взятого; Банкир получит свои, только если
+  for (const x of stakes) if (x.rescue > 0) repayRescueDebt(x.p, x.rescue);
+  if (primazStakes.length) {
+    for (const x of stakes) {
+      applyTableStat(room, x.p, result === 'opp', x.amount, x.rated, banker);
+      applyProfileDuel(room, x.p, result === 'opp', 'opponent', banker, banker,
+        x.amount, x.rated, tag, oppTotal, bankerTotal, bankBefore);
+    }
+    applyTableStat(room, banker, result === 'banker', bet, ratedBet, banker);
+    applyProfileDuel(room, banker, result === 'banker', 'banker', opp, banker,
+      bet, ratedBet, tag, bankerTotal, oppTotal, bankBefore);
+    saveProfiles(banker.profile, ...stakes.map(x => x.p.profile));
+    room.stats.biggestBank = Math.max(room.stats.biggestBank, room.bank);
+  } else {
+    statDuel(room, result === 'opp' ? opp : banker, result === 'opp' ? banker : opp, bet, ratedBet);
+    recordProfileDuel(room, opp, banker, result, bet, tag, oppTotal, bankerTotal, bankBefore, ratedBet);
+  }
+  // ранг за «Стук»: каждый вкладчик раздербанил честную часть банка —
+  // очки пропорционально его вкладу; Банкир получит свои, только если
   // устоит до последней руки и заберёт оставшийся банк (см. advance).
-  if (room.stuk && result === 'opp') awardStukRankPoints(room, opp, ratedBet, 'opp');
+  if (room.stuk && result === 'opp')
+    for (const x of stakes) awardStukRankPoints(room, x.p, x.rated, 'opp');
   const winEntry = statEntry(room, result === 'opp' ? opp : banker);
   const winHand = result === 'opp' ? opp.hand : banker.hand;
   if (isGolden(winHand)) winEntry.bestCombo = 'Золотое очко (два туза)';
   else if (handTotal(winHand) === 21 && !winEntry.bestCombo) winEntry.bestCombo = '21: ' + handStr(winHand);
   if (result === 'opp') {
     room.bank -= bet;
-    opp.balance += bet * 2; // ставка назад + выплата 1 к 1 из банка
-    log(room, `${opp.nick} выигрывает ${money(bet)} из банка. ${reason} Банк: ${money(room.bank)}.`, 'win', [opp.id, banker.id]);
+    for (const x of stakes) x.p.balance += x.amount * 2; // вклад назад + выплата 1 к 1
+    log(room, `${opp.nick} выигрывает ${money(bet)} из банка` +
+      (primazTotal > 0 ? ` (рука ${money(room.currentBet)} + примаз ${money(primazTotal)} — каждый забрал свой вклад с выигрышем)` : '') +
+      `. ${reason} Банк: ${money(room.bank)}.`, 'win', [opp.id, banker.id, ...primazStakes.map(x => x.p.id)]);
   } else {
     room.bank += bet;
-    log(room, `${opp.nick} проигрывает ставку ${money(bet)} в банк. ${reason} Банк: ${money(room.bank)}.`, 'lose', [opp.id, banker.id]);
+    log(room, `${opp.nick} проигрывает ставку ${money(bet)} в банк` +
+      (primazTotal > 0 ? ` (рука ${money(room.currentBet)} + примаз ${money(primazTotal)} — вклады примазавшихся ушли в банк)` : '') +
+      `. ${reason} Банк: ${money(room.bank)}.`, 'lose', [opp.id, banker.id, ...primazStakes.map(x => x.p.id)]);
   }
   if (!winShout && !loseShout) {
     // фраза бота на выигрыш/проигрыш — не чаще раза в дуэль и с вероятностью
@@ -2033,7 +2103,7 @@ function advance(room) {
     room.stuk = true;
     room.stats.stukCount += 1;
     room.stats.biggestBank = Math.max(room.stats.biggestBank, room.bank);
-    log(room, `Банк достиг ${money(room.bank)} («Стук» на ${money(stukOf(room))}) — «Стук»! Главный решающий круг за весь банк. На ход — 20 секунд, покубаторьте.`, 'stuk');
+    log(room, `Банк достиг ${money(room.bank)} («Стук» на ${money(stukOf(room))}) — «Стук»! Главный решающий круг за весь банк. На ход — 25 секунд, покубаторьте.`, 'stuk');
     cycleSummary(room, '«Стук» объявлен!');
     const botAtTable = room.players.find(p => p.bot);
     if (botAtTable) botPhrase(room, botAtTable, 'stuk', 0.85);
@@ -2070,6 +2140,211 @@ function placeBet(room, opp, amount) {
   } else if (opp.bot) {
     botPhrase(room, opp, 'bet', 0.2);
   }
+  if (shouldOpenPrimaz(room, opp, amount)) { openPrimaz(room, opp); return null; }
+  return proceedAfterBet(room, opp);
+}
+
+/* ---------- примаз на «Стуке» к последней руке ----------
+   Правило владельца: у последней руки мало денег, а в банке много —
+   отыгравшие и наблюдатели могут примазаться к её ставке своими
+   деньгами. Выигрыш делится пропорционально вкладам, проигрыш уходит
+   в банк. В момент примаза Банкир может забрать свой выход (выход
+   500 ₽ — забирает 500 ₽), дальше примаз идёт за оставшийся банк.
+   Суммы круглые, кратные минимуму; примаз не выше банка минус ставка
+   руки. Окно примаза — 25 секунд, как ход на «Стуке». */
+function primazEligible(room, p) {
+  if (!p || !room.primaz) return false;
+  const banker = bankerOf(room);
+  return p.id !== room.primaz.oppId && (!banker || p.id !== banker.id) && !p.ai;
+}
+function shouldOpenPrimaz(room, opp, amount) {
+  if (!room.stuk || amount >= room.bank) return false;
+  const opps = opponentsOf(room);
+  if (opps.length < 2 || opps[opps.length - 1].id !== opp.id) return false;
+  const banker = bankerOf(room);
+  return room.players.some(p => p.id !== opp.id && (!banker || p.id !== banker.id) &&
+    !p.ai && p.balance >= minBetOf(room));
+}
+function clearPrimazTimers(room) {
+  clearTimeout(room.primazTimer); room.primazTimer = null;
+  for (const t of room.primazBotTimers || []) clearTimeout(t);
+  room.primazBotTimers = [];
+}
+function refundPrimaz(room, why) {
+  if (!room.primaz) return 0;
+  let refunded = 0;
+  for (const c of room.primaz.contributions) {
+    const p = room.players.find(x => x.id === c.id);
+    if (p) { p.balance += c.amount; refunded += c.amount; }
+  }
+  if (refunded > 0) log(room, `Примаз ${money(refunded)} возвращён вкладчикам${why ? ' — ' + why : ''}.`);
+  clearPrimazTimers(room); room.primaz = null;
+  return refunded;
+}
+function primazQueue(room, opp) {
+  // предложение примаза идёт всем по часовой стрелке от последней руки:
+  // кто отказывается — тот отказывается, предложение дальше по кругу
+  const banker = bankerOf(room);
+  const idx = room.players.findIndex(x => x.id === opp.id);
+  const queue = [];
+  for (let i = 1; i <= room.players.length; i++) {
+    const cand = room.players[(idx + i) % room.players.length];
+    if (cand.id === opp.id || (banker && cand.id === banker.id) || cand.ai) continue;
+    if (cand.balance >= minBetOf(room)) queue.push(cand.id);
+  }
+  return queue;
+}
+function openPrimaz(room, opp) {
+  room.phase = 'primaz';
+  room.primaz = { oppId: opp.id, contributions: [], total: 0,
+    exitTaken: false, stage: 'offer', queue: primazQueue(room, opp),
+    offerId: null, passed: [], deadline: Date.now() + turnLimitOf(room) };
+  log(room, `«Стук», последняя рука: ${opp.nick} поставил ${money(room.currentBet)}, в банке ${money(room.bank)}. ` +
+    `Примаз предлагают всем по часовой стрелке: кто хочет — примазывается своими деньгами, ` +
+    `кто отказывается — предложение дальше по кругу. Выигрыш по вкладам, проигрыш — в банк. ` +
+    `Банкир в этот момент может забрать свой выход ${money(exitOf(room))}.`, 'stuk');
+  nextPrimazOffer(room);
+}
+function armPrimazTimer(room) {
+  clearPrimazTimers(room);
+  room.primaz.deadline = Date.now() + turnLimitOf(room);
+  room.primazTimer = setTimeout(() => {
+    room.primazTimer = null;
+    if (!rooms.has(room.code) || room.phase !== 'primaz' || !room.primaz) return;
+    if (room.primaz.stage === 'offer' && room.primaz.offerId) {
+      const p = room.players.find(x => x.id === room.primaz.offerId);
+      if (p) { room.primaz.passed.push(p.id);
+        log(room, `${p.nick} не ответил на предложение примаза — отказ, дальше по кругу.`); }
+      nextPrimazOffer(room);
+    } else closePrimaz(room);
+    broadcast(room);
+  }, turnLimitOf(room));
+  if (room.primazTimer.unref) room.primazTimer.unref();
+}
+function nextPrimazOffer(room) {
+  if (!room.primaz) return;
+  while (room.primaz.queue.length) {
+    const id = room.primaz.queue.shift();
+    const p = room.players.find(x => x.id === id);
+    if (!p || p.balance < minBetOf(room)) continue;
+    room.primaz.stage = 'offer';
+    room.primaz.offerId = id;
+    log(room, `Примаз предлагают: ${p.nick}.`, 'stuk');
+    armPrimazTimer(room);
+    if (p.bot) {
+      const greed = p.greed || 1;
+      const t = setTimeout(() => {
+        if (!rooms.has(room.code) || room.phase !== 'primaz' || !room.primaz ||
+            room.primaz.offerId !== p.id) return;
+        const minBet = minBetOf(room);
+        const capLeft = room.bank - room.currentBet - room.primaz.total;
+        const cap = Math.floor(Math.min(capLeft, p.balance) / minBet) * minBet;
+        if (cap >= minBet && Math.random() < 0.30 + 0.35 * Math.min(1.6, greed) / 1.6) {
+          const want = Math.round((minBet * (2 + Math.random() * 6) * greed) / minBet) * minBet;
+          primazAdd(room, p, Math.max(minBet, Math.min(want, cap)));
+        } else primazPass(room, p);
+        broadcast(room);
+      }, pace(1200 + Math.random() * 3000));
+      if (t.unref) t.unref();
+      room.primazBotTimers.push(t);
+    }
+    return;
+  }
+  // круг предложений завершён: если примазались и Банкир ещё не забрал
+  // выход — его слово: забрать выход или играем за весь оставшийся банк
+  room.primaz.offerId = null;
+  const banker = bankerOf(room);
+  if (room.primaz.total > 0 && !room.primaz.exitTaken && banker && !banker.bot && !banker.ai) {
+    room.primaz.stage = 'banker';
+    log(room, `Круг примаза завершён: примаз ${money(room.primaz.total)}. ` +
+      `Банкир ${banker.nick} — забираешь свой выход ${money(exitOf(room))} или играем за весь банк?`, 'stuk');
+    armPrimazTimer(room);
+    return;
+  }
+  if (room.primaz.total > 0 && !room.primaz.exitTaken && banker && (banker.bot || banker.ai) &&
+      room.primaz.total >= exitOf(room)) bankerTakeExit(room, banker);
+  closePrimaz(room);
+}
+function primazPass(room, p) {
+  if (room.phase !== 'primaz' || !room.primaz || room.primaz.stage !== 'offer' ||
+      room.primaz.offerId !== p.id) return 'Сейчас предложение примаза не тебе.';
+  room.primaz.passed.push(p.id);
+  log(room, `${p.nick} отказался от примаза — предложение дальше по кругу.`);
+  nextPrimazOffer(room);
+  return null;
+}
+function primazAdd(room, p, amount) {
+  if (room.phase !== 'primaz' || !room.primaz) return 'Сейчас примаза нет.';
+  if (!primazEligible(room, p)) return 'Примазаться могут отыгравшие и наблюдатели, не Банкир и не сама рука.';
+  if (room.primaz.stage !== 'offer' || room.primaz.offerId !== p.id)
+    return 'Примаз предлагают по часовой стрелке — сейчас предложение не тебе.';
+  amount = Math.floor(Number(amount) || 0);
+  const minBet = minBetOf(room);
+  if (amount < minBet || amount % minBet !== 0)
+    return `Примаз — от ${minBet} ₽ и кратен ${minBet} ₽.`;
+  if (amount > p.balance) return 'Примаз не может превышать твой баланс.';
+  const capLeft = room.bank - room.currentBet - room.primaz.total;
+  if (amount > capLeft)
+    return capLeft >= minBet ? `В банке под примаз осталось ${money(capLeft)}.`
+                             : 'Банк уже накрыт ставкой и примазом целиком.';
+  p.balance -= amount;
+  const existing = room.primaz.contributions.find(c => c.id === p.id);
+  if (existing) existing.amount += amount;
+  else room.primaz.contributions.push({ id: p.id, nick: p.nick, amount });
+  room.primaz.total += amount;
+  log(room, `${p.nick} примазался к последней руке на ${money(amount)}` +
+    (existing ? ` (всего его вклад ${money(existing.amount)})` : '') +
+    `. Ставка руки ${money(room.currentBet)} + примаз ${money(room.primaz.total)} против банка ${money(room.bank)}.`, 'stuk');
+  if (room.bank - room.currentBet - room.primaz.total < minBet) {
+    // банк накрыт целиком: предложений больше нет, слово Банкиру/играем
+    room.primaz.queue = [];
+    nextPrimazOffer(room);
+  } else nextPrimazOffer(room);
+  return null;
+}
+function bankerTakeExit(room, banker) {
+  if (room.phase !== 'primaz' || !room.primaz) return 'Сейчас примаза нет.';
+  if (!banker || banker.id !== (bankerOf(room) || {}).id) return 'Выход забирает только Банкир.';
+  if (room.primaz.exitTaken) return 'Выход уже забран.';
+  if (room.primaz.total <= 0) return 'Пока никто не примазался — выход забирать рано.';
+  const exit = exitOf(room);
+  // банк после выхода обязан накрывать ставку руки и примаз: лишнее
+  // примазавшимся возвращаем с последних вкладов
+  let excess = room.currentBet + room.primaz.total + exit - room.bank;
+  while (excess > 0 && room.primaz.contributions.length) {
+    const c = room.primaz.contributions[room.primaz.contributions.length - 1];
+    const back = Math.min(c.amount, excess);
+    const p = room.players.find(x => x.id === c.id);
+    if (p) p.balance += back;
+    c.amount -= back; room.primaz.total -= back; excess -= back;
+    log(room, `Банкир забирает выход — ${c.nick} получает обратно ${money(back)} из примаза.`);
+    if (c.amount <= 0) room.primaz.contributions.pop();
+  }
+  if (excess > 0) return 'В банке не хватает на выход поверх ставки.';
+  room.bank -= exit;
+  banker.balance += exit;
+  room.primaz.exitTaken = true;
+  const ownTaint = Math.min(room.bankRescueOwn || 0, exit);
+  room.bankRescueOwn = (room.bankRescueOwn || 0) - ownTaint;
+  log(room, `Банкир ${banker.nick} забрал свой выход ${money(exit)}. В банке осталось ${money(room.bank)} — примаз дальше идёт за оставшийся банк.`, 'stuk');
+  if (room.primaz.stage === 'banker') closePrimaz(room);
+  return null;
+}
+function closePrimaz(room) {
+  if (room.phase !== 'primaz' || !room.primaz) return;
+  clearPrimazTimers(room);
+  const opp = room.players.find(x => x.id === room.primaz.oppId);
+  if (!opp) { refundPrimaz(room, 'последняя рука ушла из-за стола'); return; }
+  if (room.primaz.total > 0)
+    log(room, `Примаз закрыт: рука ${money(room.currentBet)} + примаз ${money(room.primaz.total)} ` +
+      `(${room.primaz.contributions.map(c => c.nick + ' ' + money(c.amount)).join(', ')}) против банка ${money(room.bank)}. Играем.`, 'stuk');
+  else {
+    log(room, 'Примаза не случилось — последняя рука играет своей ставкой.');
+    room.primaz = null;
+  }
+  proceedAfterBet(room, opp);
+}
+function proceedAfterBet(room, opp) {
   const second = drawCard(room);
   if (second) opp.hand.push(second);
   if (isGolden(opp.hand)) {
@@ -2083,7 +2358,7 @@ function placeBet(room, opp, amount) {
     return null;
   }
   room.phase = 'playerDraw';
-  if (!opp.bot && amount >= room.bank) botReact(room, 'allin', opp);
+  if (!opp.bot && room.currentBet >= room.bank) botReact(room, 'allin', opp);
   return null;
 }
 
@@ -2356,7 +2631,7 @@ const humanPlayers = room => room.players.filter(p => !p.bot && !p.ai);
 function closeRoom(room) {
   clearTimeout(room.aceTimer);
   clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer);
-  clearTimeout(room.reactTimer); clearTurnTimer(room);
+  clearTimeout(room.reactTimer); clearTurnTimer(room); clearPrimazTimers(room);
   rooms.delete(room.code);
 }
 function toLobby(room) {
@@ -2364,6 +2639,7 @@ function toLobby(room) {
   clearTimeout(room.aceTimer);
   clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer);
   clearTimeout(room.reactTimer); clearTurnTimer(room);
+  refundPrimaz(room, 'стол вернулся в лобби');
   room.phase = 'lobby'; room.bank = 0; room.round = 0;
   room.stuk = false; room.stukPending = false; room.currentBet = 0;
   room.tournament.endsAt = null; room.tournament.timeUp = false; room.tournament.finished = false;
@@ -2381,7 +2657,16 @@ function leavePlayer(room, me) {
   const wasCreator = me.id === room.creatorId;
   const oppIdx = opponentsOf(room).findIndex(x => x.id === me.id);
   const isCurrent = oppIdx >= 0 && oppIdx === room.turnSeat &&
-    ['bet', 'playerDraw', 'banker', 'result'].includes(room.phase);
+    ['bet', 'primaz', 'playerDraw', 'banker', 'result'].includes(room.phase);
+  // ушедший вкладчик примаза получает вклад обратно, остальные играют дальше
+  if (room.primaz && room.primaz.oppId !== me.id && me.role !== 'banker') {
+    const c = room.primaz.contributions.find(x => x.id === me.id);
+    if (c) {
+      me.balance += c.amount; room.primaz.total -= c.amount;
+      room.primaz.contributions = room.primaz.contributions.filter(x => x.id !== me.id);
+      log(room, `${me.nick} ушёл — его примаз ${money(c.amount)} возвращён.`);
+    }
+  }
   const bankerIdx = room.players.findIndex(p => p.role === 'banker');
   log(room, `${me.nick} вышел из-за стола.`);
   me.connected = false; me.ws = null;
@@ -2389,6 +2674,7 @@ function leavePlayer(room, me) {
   // Банкир уходит посреди незакрытого банка: банк целиком переходит следующему по часовой
   if (wasBanker && room.phase !== 'lobby') {
     clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer); clearTimeout(room.reactTimer); clearTurnTimer(room);
+    refundPrimaz(room, 'Банкир ушёл из-за стола');
     if (room.currentBet > 0) {
       const rescuePart = Math.min(rescueDebtOf(currentOpponent(room)), room.currentBet);
       if (rescuePart > 0) {
@@ -2418,6 +2704,18 @@ function leavePlayer(room, me) {
   }
 
   // текущий соперник уходит посреди своей дуэли: ставка остаётся в банке
+  if (isCurrent && room.phase === 'primaz') {
+    refundPrimaz(room, 'последняя рука ушла из-за стола');
+    if (room.currentBet > 0) { me.balance += room.currentBet; room.currentBet = 0; }
+    room.discard.push(...me.hand); me.hand = [];
+    room.players = room.players.filter(p => p.id !== me.id);
+    if (!humanPlayers(room).length) return closeRoom(room);
+    if (wasCreator) { const h = humanPlayers(room)[0]; if (h) room.creatorId = h.id; }
+    if (!opponentsOf(room).length) return toLobby(room);
+    room.turnSeat = Math.min(oppIdx, opponentsOf(room).length - 1);
+    advance(room);
+    return;
+  }
   if (isCurrent && (room.phase === 'playerDraw' || room.phase === 'banker')) {
     const banker = bankerOf(room);
     if (room.currentBet > 0) {
@@ -2497,6 +2795,7 @@ function finishTournament(room) {
     if (cur) cur.balance += room.currentBet;
     room.currentBet = 0;
   }
+  refundPrimaz(room, 'турнир окончен');
   if (banker && room.bank > 0) bankerTakesBank(room, banker);
   for (const p of room.players) p.hand = [];
   revealFair(room);
@@ -2540,6 +2839,7 @@ function phaseLabel(room) {
   if (room.phase === 'lobby') return 'лобби';
   if (room.phase === 'ace') return 'туз буби';
   if (room.phase === 'finished') return 'турнир окончен';
+  if (room.phase === 'primaz') return 'примаз на «Стуке»';
   if (room.stuk) return 'Стук';
   return 'игра идёт';
 }
@@ -3151,6 +3451,42 @@ wss.on('connection', ws => {
           markAfkManual(room, me);
           const err = placeBet(room, me, msg.amount);
           if (err) sendError(ws, err);
+          broadcast(room);
+          break;
+        }
+        case 'primazAdd': {
+          if (!room || !me) return;
+          markAfkManual(room, me);
+          const err = primazAdd(room, me, msg.amount);
+          if (err) sendError(ws, err);
+          broadcast(room);
+          break;
+        }
+        case 'bankerTakeExit': {
+          if (!room || !me) return;
+          markAfkManual(room, me);
+          const err = bankerTakeExit(room, me);
+          if (err) sendError(ws, err);
+          broadcast(room);
+          break;
+        }
+        case 'primazPass': {
+          if (!room || !me) return;
+          markAfkManual(room, me);
+          const err = primazPass(room, me);
+          if (err) sendError(ws, err);
+          broadcast(room);
+          break;
+        }
+        case 'primazDone': {
+          // последняя рука закрывает примаз раньше срока; Банкир на своём
+          // слове отказывается от выхода — играем за весь оставшийся банк
+          if (!room || !me || room.phase !== 'primaz' || !room.primaz ||
+              (room.primaz.oppId !== me.id &&
+               !(room.primaz.stage === 'banker' && bankerOf(room) &&
+                 bankerOf(room).id === me.id))) return;
+          markAfkManual(room, me);
+          closePrimaz(room);
           broadcast(room);
           break;
         }

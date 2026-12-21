@@ -898,7 +898,7 @@
   }
   body.lite .socCard,body.lite .friendRow{box-shadow:0 4px 10px rgba(0,0,0,.55)}
 
-  /* таймер хода: 15 секунд, полоса и цифры у активного игрока */
+  /* таймер хода: 20 секунд, полоса и цифры у активного игрока */
   .turnTimer{position:relative;border-radius:999px;overflow:hidden}
   .turnTimerFill{position:absolute;inset:0;width:100%;transform-origin:left;
     background:linear-gradient(90deg,#8a6d2f,#d4af37,#f3d882)}
@@ -2485,6 +2485,30 @@
     border:1px solid rgba(212,175,55,.5);background:transparent;color:#e6dfd1}
   .playerCard .pcBtns button.gold{background:linear-gradient(180deg,#e8c97a,#c9a259);color:#231710}
   .playerCard .pcBtns button:disabled{opacity:.55;cursor:default}
+
+  /* ===== примаз + компактные ники + приглашение друзей (21.12.2026) ===== */
+  /* ник компактно внутри плашки места: длинный ник не вылезает поверх
+     карточки и карт, а обрезается многоточием внутри плашки */
+  #seats .seat .plate{max-width:100%;box-sizing:border-box;overflow:hidden}
+  #seats .seat .plateText{min-width:0;max-width:calc(100% - 24px)}
+  #seats .seat .nick{max-width:100%;font-size:11.5px;line-height:1.15;
+    white-space:normal;overflow-wrap:break-word;display:-webkit-box;
+    -webkit-line-clamp:2;-webkit-box-orient:vertical}
+  #seats .seat.me .nick{font-size:12.5px;max-width:100%}
+  #seats .seat.me{padding-top:28px}
+  #panel.primazActive #myHand:empty{display:none}
+  #seats .seat .order{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  #seats .seat .diamondTag{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  .primazTag{background:linear-gradient(180deg,#b8e6c8,#4fae7d);border-color:#d8f5e2;color:#0f2416}
+  #primazRow{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+  #primazRow.hidden{display:none}
+  #primazAmount{font-family:'Oswald',sans-serif;font-size:20px;font-weight:700;color:#f3d882;min-width:92px;text-align:center}
+  #primazInfo{grid-column:1/3;text-align:center;font-size:13.5px;color:#e6dfd1;line-height:1.4}
+  #primazInfo.hidden{display:none}
+  #inviteBtn{position:relative}
+  #inviteBtn .freeN{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;
+    border-radius:999px;background:#4fae7d;color:#0f2416;font-size:10.5px;font-weight:800;
+    display:flex;align-items:center;justify-content:center;padding:0 4px}
 </style>
 </head>
 <body>
@@ -2584,6 +2608,7 @@
       <button class="socBtn gold" id="lobbyShareBtn">Пригласить друга по ссылке</button>
       <button class="socBtn" id="lobbyCopyBtn">Скопировать</button>
     </div>
+    <button class="socBtn gold" id="lobbyFriendsBtn">👥 Пригласить друзей за стол</button>
     <button class="act gold hidden" id="startBtn">Начать игру</button>
     <button class="act" id="lobbyLeaveBtn">← Выйти в меню</button>
     <p class="sub" id="lobbyHint"></p>
@@ -2593,6 +2618,7 @@
   <div id="game" class="hidden" style="display:flex;flex-direction:column;flex:1;min-height:0">
     <div id="topbar">
       <span id="topInfo"></span>
+      <button class="iconbtn" id="inviteBtn" title="Пригласить друзей" aria-label="Пригласить друзей">👥</button>
       <button class="iconbtn" id="emoteToggleBtn" title="Реплики" aria-label="Реплики" aria-haspopup="true" aria-expanded="false">💬</button>
       <button class="iconbtn" id="leaveBtn" title="Выйти в меню" aria-label="Выйти в меню">←</button>
       <button class="iconbtn soundBtn" id="soundBtn" title="Звук" aria-label="Звук">♪</button>
@@ -2655,6 +2681,16 @@
         <div id="betAmount">100 ₽</div>
         <button class="chip" id="betPlus" data-d="1">+100</button>
               </div>
+      <div id="primazInfo" class="hidden"></div>
+      <div id="primazRow" class="hidden">
+        <button class="chip" id="primazMinus">−</button>
+        <div id="primazAmount">100 ₽</div>
+        <button class="chip" id="primazPlus">+</button>
+        <button class="act gold hidden" id="primazBtn">Примазаться</button>
+        <button class="act hidden" id="primazPassBtn">Отказаться</button>
+        <button class="act hidden" id="takeExitBtn">Забрать выход</button>
+        <button class="act hidden" id="primazDoneBtn">Играем</button>
+      </div>
       <div id="betFrac" class="hidden">
         <button data-frac="0.3333">⅓ банка</button>
         <button data-frac="0.5">½ банка</button>
@@ -2788,7 +2824,7 @@
       <li>Поставил — добирай кнопкой <b>«Ещё»</b> или вставай кнопкой <b>«Хватит»</b>. Цель — ближе к 21, но не больше.</li>
       <li>Перебор — ставка уходит в банк. Перебор Банкира — выплата 1 к 1 из банка.</li>
       <li><b>Равенство очков — победа Банкира</b>, включая 21 против 21.</li>
-      <li>На ход даётся <b>15 секунд</b>, на «Стуке» — <b>20 секунд</b>: последний круг, надо покубаторить. Не успел поставить — минимальная ставка, не успел добрать — «Хватит». Три круга подряд без ручного хода — игрока поднимают из-за стола, место для живых.</li>
+      <li>На ход даётся <b>20 секунд</b>, на «Стуке» — <b>25 секунд</b>: последний круг, надо покубаторить. Не успел поставить — минимальная ставка, не успел добрать — «Хватит». Три круга подряд без ручного хода — игрока поднимают из-за стола, место для живых.</li>
     </ul>
     <h4>Особые правила</h4>
     <ul>
@@ -2805,6 +2841,8 @@
       <li>Порог достигнут посреди круга — отметка «Стук со следующего круга!»: круг доигрывается, и «Стук» объявляется в его конце на весь текущий банк. Упал банк до конца круга ниже порога — ложного «Стука» нет.</li>
       <li>Соперники по часовой ставят вплоть до всего банка, Банкир отбивается до последней руки.</li>
       <li>Устоял Банкир — забирает весь банк и закрывает цикл. Раздербанили банк — деньги у соперников.</li>
+      <li><b>Примаз к последней руке</b>: на «Стуке», когда последняя рука поставила, примаз <b>предлагают всем по часовой стрелке</b>: отыгравшие и наблюдатели могут примазаться к её ставке своими деньгами, кто отказывается — предложение дальше по кругу (на ответ 25 секунд, суммы кратные минимуму, примаз — не выше банка минус ставка руки). Выигрыш делится <b>пропорционально вкладам</b>, проигрыш уходит в банк. В момент примаза <b>Банкир может забрать свой выход</b> (выход 500 ₽ — забирает 500 ₽), дальше примаз идёт за оставшийся банк.</li>
+      <li>На «Стуке» <b>Банкир показывает свою первую карту текущему сопернику</b> по очерёдности — только ему и только первую, вторую и следующие добранные не показывает; остальные за столом карту Банкира не видят.</li>
       <li>Банк опустел — цикл закрыт, следующий Банкир выходит заново.</li>
     </ul>
     <h4>Ранг за «Стуки»</h4>
@@ -2852,7 +2890,7 @@
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
-let ws = null, state = null, myId = null, bet = 100, bots = 3, mode = 'ace', openTable = true, duelSel = false;
+let ws = null, state = null, myId = null, bet = 100, primazAmt = 100, bots = 3, mode = 'ace', openTable = true, duelSel = false;
 let exitSumSel = 500, tournamentSel = 0, emoteCooldownUntil = 0;
 let soundOn = localStorage.getItem('ochko-sound') !== '0', audioCtx = null;
 let tgProfile = null; // профиль Telegram с сервера: ник, баланс, статистика
@@ -3535,6 +3573,29 @@ $('betBtn').onclick = () => {
   buzz(state && bet >= state.bank ? [45, 35, 80] : 22, state && bet >= state.bank);
   if (!send({ type: 'bet', amount: bet })) unlockActions();
 };
+function primazCapNow() {
+  if (!state || !state.primaz) return 0;
+  const step = state.minBet || 100;
+  return Math.floor(Math.min(state.primaz.capLeft, state.you.balance) / step) * step;
+}
+function syncPrimazControls() {
+  if (!state || !state.primaz) return;
+  const step = state.minBet || 100, cap = primazCapNow();
+  primazAmt = Math.max(step, Math.min(primazAmt, Math.max(cap, step)));
+  primazAmt = Math.floor(primazAmt / step) * step;
+  $('primazAmount').textContent = primazAmt.toLocaleString('ru-RU') + ' ₽';
+  $('primazMinus').disabled = primazAmt <= step;
+  $('primazPlus').disabled = primazAmt >= cap;
+  $('primazBtn').disabled = cap < step;
+}
+$('primazMinus').onclick = () => { primazAmt -= (state && state.minBet) || 100; syncPrimazControls(); sndChip(); };
+$('primazPlus').onclick = () => { primazAmt += (state && state.minBet) || 100; syncPrimazControls(); sndChip(); };
+$('primazBtn').onclick = () => { sndChip(); send({ type: 'primazAdd', amount: primazAmt }); };
+$('primazPassBtn').onclick = () => { sndCard(); send({ type: 'primazPass' }); };
+$('takeExitBtn').onclick = () => { sndChip(); send({ type: 'bankerTakeExit' }); };
+$('primazDoneBtn').onclick = () => { sndCard(); send({ type: 'primazDone' }); };
+$('inviteBtn').onclick = () => { sndCard(); showSocial('friends'); };
+$('lobbyFriendsBtn').onclick = () => { sndCard(); showSocial('friends'); };
 $('hitBtn').onclick = () => {
   if (actionLock) return;
   lockActions();
@@ -3892,7 +3953,7 @@ function setNavSel(tab) {
     b.classList.toggle('sel', b.dataset.tab === tab));
 }
 function showSocial(tab) {
-  // в свой ход со стола не уводим: таймер 15 секунд, ставка важнее профиля
+  // в свой ход со стола не уводим: таймер 20 секунд, ставка важнее профиля
   if (myTurnNow()) {
     closeOverlays();
     showToast('Сейчас твой ход за катраном — сначала ставка и карты, потом разделы.');
@@ -4013,7 +4074,13 @@ function renderFriends(d) {
     h += '<div class="socCard"><p>Пока пусто. Добавь друга по @username — он должен ' +
       'хоть раз зайти в игру через Telegram. Или позови по ссылке выше: ' +
       'севший за твой стол сам станет своим.</p></div>';
-  h += d.friends.map(f =>
+  const freeSeats = state && state.seatsFree !== undefined ? state.seatsFree : null;
+  if (code && freeSeats !== null)
+    h += '<div class="socSection">Свободных мест за твоим столом: ' + freeSeats +
+      ' — друзья онлайн сверху, зови одним нажатием</div>';
+  const friendsSorted = [...d.friends].sort((a, b) =>
+    (b.online ? 1 : 0) - (a.online ? 1 : 0));
+  h += friendsSorted.map(f =>
     '<div class="friendRow"><div class="friendAva">' + esc((f.nick || '?').charAt(0).toUpperCase()) +
     '<span class="dot' + (f.online ? ' on' : '') + '"></span></div>' +
     '<div class="friendMain"><b>' + (f.isOwner ? '💎 ' : '') + esc(f.nick) +
@@ -4022,7 +4089,11 @@ function renderFriends(d) {
     (f.roomCode ? 'За катраном · банк ' + fmt(f.bank) + ' ₽'
       : f.online ? 'В игре · свободен'
       : agoFmt(f.updatedAt) + ' · итог ' + moneyFmt(f.net)) + '</span></div>' +
-    (f.roomCode
+    (code && f.roomCode === code
+      ? '<button class="friendBtn" disabled>За столом</button>'
+      : code
+      ? '<button class="friendBtn gold" data-call="' + esc(f.tgId) + '">Позвать за стол</button>'
+      : f.roomCode
       ? '<button class="friendBtn gold" data-seat="' + esc(f.roomCode) + '">Сесть рядом</button>'
       : '<button class="friendBtn" data-call="' + esc(f.tgId) + '">Позвать</button>') +
     '<button class="friendDel" data-del="' + esc(f.tgId) + '" title="Убрать из своих">×</button></div>'
@@ -4311,9 +4382,12 @@ function bindSocial() {
 /* таймер хода на экране: полоса и секунды у активного, последние 5 — красным */
 let lastTickSec = null;
 setInterval(() => {
+  const pl = document.getElementById('primazLeft');
+  if (pl && state && state.phase === 'primaz' && state.primaz)
+    pl.textContent = Math.max(0, Math.ceil((state.primaz.deadline - Date.now()) / 1000));
   document.querySelectorAll('.turnTimer').forEach(el => {
     const left = Math.max(0, Number(el.dataset.deadline) - Date.now());
-    const limit = Number(el.dataset.limit) || 15000;
+    const limit = Number(el.dataset.limit) || 20000;
     const fill = el.querySelector('.turnTimerFill');
     const label = el.querySelector('span');
     if (fill) fill.style.transform = 'scaleX(' + Math.max(0, Math.min(1, left / limit)) + ')';
@@ -4748,6 +4822,8 @@ function render(prev) {
     const canStart = s.you.isCreator &&
       (s.bankerMode === 'ace' ? s.players.length >= 2 : s.players.some(p => p.role === 'opponent'));
     $('startBtn').classList.toggle('hidden', !s.you.isCreator);
+    $('lobbyFriendsBtn').classList.toggle('hidden', !(s.seatsFree > 0));
+    $('lobbyFriendsBtn').textContent = '👥 Пригласить друзей за стол (свободно мест: ' + (s.seatsFree || 0) + ')';
     $('startBtn').disabled = !canStart;
     $('lobbyHint').textContent = 'Выход Банкира ' + fmt(s.bankerExit || 500) + ' ₽ · минимум ' +
       fmt(s.minBet || 100) + ' ₽ · ставка вплоть до всего банка' +
@@ -5036,7 +5112,12 @@ function render(prev) {
         ((i >= prevCount && prevP && prevP.cardCount > 0 && !(prevP.hand && prevP.hand.length))
           ? 'reveal ' : '') +
         (bust && i === hand.length - 1 ? 'bustGrey' : ''))));
-    } else if (p.hand && p.hand.length) p.hand.forEach((c, i) => cards.appendChild(cardEl(c, false, false, i >= prevCount)));
+    } else if (p.hand && p.hand.length) {
+      p.hand.forEach((c, i) => cards.appendChild(cardEl(c, false, false, i >= prevCount)));
+      // на «Стуке» соперник видит только первую карту Банкира — остальные рубашками
+      for (let k = p.hand.length; k < p.cardCount; k++)
+        cards.appendChild(cardEl(null, false, false, k >= prevCount));
+    }
     else if (p.cardCount) for (let k = 0; k < p.cardCount; k++) cards.appendChild(cardEl(null, false, false, k >= prevCount));
     else cards.innerHTML = '<span class="nocards">' + (p.waiting ? 'наблюдатель' : '&nbsp;') + '</span>';
     cards.dataset.n = cards.children.length;
@@ -5054,7 +5135,7 @@ function render(prev) {
       (orderText ? '<span class="order">' + orderText + '</span>' : '') + '</span></span>';
     // отыгравший в этом круге: место обычное, только пометка «Отыграл»
     const played = p.role === 'opponent' && !p.waiting && !p.cardCount &&
-      !showdownHand && ['bet', 'playerDraw', 'banker'].includes(s.phase);
+      !showdownHand && ['bet', 'primaz', 'playerDraw', 'banker'].includes(s.phase);
     if (played) seat.classList.add('played');
     // плашка статуса по состоянию: победа, ход, банкир, отыгравший, ожидание
     const status = isWinner ? ['win', '🏆 Победа']
@@ -5070,14 +5151,24 @@ function render(prev) {
     }
     // ставка поставившего — крупной плашкой под аватаром места
     const betAmt = (s.phase === 'result' && s.lastShowdown && s.lastShowdown.oppId === p.id)
-      ? s.lastShowdown.bet
+      ? (s.lastShowdown.oppBet || s.lastShowdown.bet)
       : (p.id === s.currentId && s.currentBet > 0 &&
-         (s.phase === 'playerDraw' || s.phase === 'banker')) ? s.currentBet : 0;
+         (s.phase === 'primaz' || s.phase === 'playerDraw' || s.phase === 'banker')) ? s.currentBet : 0;
     if (betAmt > 0) {
       const bt = document.createElement('div');
       bt.className = 'betTag';
       bt.textContent = 'Ставка ' + fmt(betAmt) + ' ₽';
       seat.appendChild(bt);
+    }
+    const primazAmtSeat = (s.primaz && s.phase === 'primaz')
+      ? ((s.primaz.contributions.find(c => c.id === p.id) || {}).amount || 0)
+      : (s.phase === 'result' && s.lastShowdown && s.lastShowdown.primaz)
+      ? ((s.lastShowdown.primaz.find(c => c.id === p.id) || {}).amount || 0) : 0;
+    if (primazAmtSeat > 0) {
+      const pt = document.createElement('div');
+      pt.className = 'betTag primazTag';
+      pt.textContent = 'Примаз ' + fmt(primazAmtSeat) + ' ₽';
+      seat.appendChild(pt);
     }
     // церемонии на Банкире: «Петля» красно-золотая, «Казна» золотая
     if (p.role === 'banker' && /«Петля»/.test(s.lastEvent || '')) seat.classList.add('petlyaGlow');
@@ -5090,7 +5181,7 @@ function render(prev) {
     if (s.turnActorId && p.id === s.turnActorId && s.turnDeadline) {
       const tt = document.createElement('div');
       tt.className = 'turnTimer'; tt.dataset.deadline = s.turnDeadline;
-      tt.dataset.limit = s.turnMs || 15000;
+      tt.dataset.limit = s.turnMs || 20000;
       tt.innerHTML = '<div class="turnTimerFill"></div><span></span>';
       seat.appendChild(tt);
     }
@@ -5208,6 +5299,43 @@ function render(prev) {
     $('drawer').classList.toggle('myTurn', mineNow);
     $('drawerBackdrop').classList.toggle('myTurn', mineNow);
   }
+  // приглашение друзей: кнопка в шапке, когда есть свободные места
+  const invBtn = $('inviteBtn');
+  invBtn.classList.toggle('hidden', !(s.seatsFree > 0));
+  invBtn.innerHTML = '👥' + (s.seatsFree > 0 ? '<span class="freeN">' + s.seatsFree + '</span>' : '');
+  // примаз на «Стуке»: панель вкладчиков, выход Банкира, закрытие рукой
+  const inPrimaz = s.phase === 'primaz' && s.primaz;
+  $('panel').classList.toggle('primazActive', !!inPrimaz);
+  $('primazRow').classList.toggle('hidden', !inPrimaz);
+  $('primazInfo').classList.toggle('hidden', !inPrimaz);
+  if (inPrimaz) {
+    const pr = s.primaz;
+    const left = Math.max(0, Math.ceil((pr.deadline - Date.now()) / 1000));
+    $('primazInfo').innerHTML = '🤝 <b>Примаз к последней руке</b> (' + esc(pr.oppNick) +
+      '): ставка ' + fmt(s.currentBet) + ' ₽ + примаз ' + fmt(pr.total) +
+      ' ₽ против банка ' + fmt(s.bank) + ' ₽ · осталось <span id="primazLeft">' + left + '</span> с' +
+      (pr.contributions.length
+        ? '<br>' + pr.contributions.map(c => esc(c.nick) + ' ' + fmt(c.amount) + ' ₽').join(' · ')
+        : '<br>Пока никто не примазался') +
+      (pr.stage === 'offer' && pr.offerNick
+        ? '<br>Предложение по часовой стрелке: <b>' + esc(pr.offerNick) + '</b>' +
+          (pr.queue && pr.queue.length ? ' · дальше: ' + pr.queue.map(esc).join(', ') : '')
+        : pr.stage === 'banker' ? '<br>Круг примаза завершён — слово Банкиру.' : '') +
+      (pr.passed && pr.passed.length ? '<br>Отказались: ' + pr.passed.map(esc).join(', ') : '') +
+      (pr.exitTaken ? '<br>Банкир забрал свой выход.' : '');
+    const canP = pr.canPrimaz;
+    $('primazMinus').classList.toggle('hidden', !canP);
+    $('primazPlus').classList.toggle('hidden', !canP);
+    $('primazAmount').classList.toggle('hidden', !canP);
+    $('primazBtn').classList.toggle('hidden', !canP);
+    $('primazPassBtn').classList.toggle('hidden', !canP);
+    if (canP) syncPrimazControls();
+    $('takeExitBtn').classList.toggle('hidden', !pr.canTakeExit);
+    if (pr.canTakeExit) $('takeExitBtn').textContent = 'Забрать выход ' + fmt(pr.exitAmount) + ' ₽';
+    const bankerStageMine = pr.stage === 'banker' && s.bankerId === myId;
+    $('primazDoneBtn').classList.toggle('hidden', !(pr.oppId === myId || bankerStageMine));
+    $('primazDoneBtn').textContent = bankerStageMine ? 'Не забирать — играем' : 'Играем';
+  }
   $('betRow').classList.toggle('hidden', !myBet);
   $('betFrac').classList.toggle('hidden', !myBet);
   if (s.round && s.round !== lastRoundSeen && s.phase !== 'lobby') {
@@ -5265,6 +5393,14 @@ function render(prev) {
   if (s.phase === 'result' && s.lastShowdown) {
     // итог дуэли — заголовком в нижней панели: карты рук на столе не перекрыты
     $('waitLine').textContent = s.lastShowdown.headline || 'Дуэль окончена';
+  } else if (s.phase === 'primaz' && s.primaz) {
+    $('waitLine').textContent = s.primaz.canPrimaz
+      ? 'Тебе предлагают примазаться к последней руке — своими деньгами или отказ.'
+      : s.primaz.canTakeExit ? 'Люди примазываются — можешь забрать свой выход.'
+      : s.primaz.oppId === myId ? 'Примаз предлагают по кругу к твоей ставке.'
+      : s.primaz.stage === 'offer' && s.primaz.offerNick
+        ? 'Примаз предлагают по часовой стрелке: сейчас ' + s.primaz.offerNick + '.'
+        : 'Идёт примаз к последней руке…';
   } else if (s.you.waiting) {
     $('waitLine').textContent = 'Ты наблюдатель — в игре со следующего круга.';
   } else if (s.phase === 'ace') {
@@ -5408,7 +5544,7 @@ const TUT_STEPS = [
   { title: 'Твоя карта и ставка', cards: [['9','♥','red']],
     text: 'Свою первую карту ты видишь до ставки — по ней и решай, сколько бить. Минимум 100 ₽ (при выходе Банкира больше 500 ₽ — 10% выхода), все суммы круглые, а бить можно вплоть до всего банка, если позволяет баланс.' },
   { title: '«Ещё» или «Хватит»', cards: [['9','♥','red'],['8','♠','']],
-    text: 'Поставил — добирай кнопкой «Ещё» или вставай кнопкой «Хватит». Тут 17: брать рискованно, любая карта от 7 — перебор, а перебор — ставка в банк. На ход 15 секунд.' },
+    text: 'Поставил — добирай кнопкой «Ещё» или вставай кнопкой «Хватит». Тут 17: брать рискованно, любая карта от 7 — перебор, а перебор — ставка в банк. На ход 20 секунд, на «Стуке» — 25.' },
   { title: 'Банкир играет после тебя', cards: [['К','♣',''],['7','♠','']],
     text: 'Встал ты — теперь добирает Банкир, твоих карт он не видит. У кого больше очков, тот и выиграл. Равенство — победа Банкира.' },
   { title: '«Петля» и «Казна»', cards: [['8','♦','red'],['7','♣','']],
@@ -5418,7 +5554,7 @@ const TUT_STEPS = [
   { title: 'Золотое очко', cards: [['Т','♥','red'],['Т','♠','']],
     text: 'Два туза первыми двумя картами — «золотое очко» = 21. У тебя — автоматическая победа 1 к 1, её не бьёт даже «Бетон». У Банкира два туза — тоже золотое очко и его мгновенная победа.' },
   { title: '«Стук»', cards: [['badge','Банк 1 500 ₽']],
-    text: 'Банк вырос до трёх выходов Банкира (1 500 ₽ при выходе 500 ₽) — со следующего круга «Стук»: решающий круг за весь банк, даже если банк вырос выше порога. Устоял Банкир до последней руки — банк его. Первый Банкир — по тузу буби, дальше право банковать идёт по часовой стрелке через всех.' },
+    text: 'Банк вырос до трёх выходов Банкира (1 500 ₽ при выходе 500 ₽) — со следующего круга «Стук»: решающий круг за весь банк. На «Стуке» Банкир показывает свою первую карту текущему сопернику, а к последней руке можно примазаться своими деньгами — выигрыш по вкладам. Банкир в момент примаза может забрать свой выход. Устоял Банкир до последней руки — банк его.' },
   { title: 'Готов за катран', cards: [['21','','']],
     text: 'Вот и вся наука. Ранг растёт только от «Стуков». Правила всегда под рукой: настройки катрана → «Правила игры», обучение — там же.' },
 ];
