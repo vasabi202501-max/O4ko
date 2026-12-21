@@ -1122,7 +1122,7 @@ function newRoom(creatorNick, aiBanker, testDeck, bots, bankerMode, open, settin
     currentBet: 0,
     log: [],
     lastEvent: '',
-    lastShowdown: null,   // публичное вскрытие последней дуэли
+    lastShowdown: null,   // вскрытие последней дуэли: руки — только участникам (showdownFor)
     shout: null,          // выкрик по комбинации: {id, playerId, nick, text}
     flexId: null,         // добровольная янтарная подсветка руки на 19–20 (право повыпендриваться)
     botReact: null,       // реакция бота облачком: {id, playerId, nick, kind, text}
@@ -1193,11 +1193,50 @@ const opponentsOf = room => {
 const currentOpponent = room => opponentsOf(room)[room.turnSeat] || null;
 
 const ROOM_LOG_LIMIT = 1000; // роспись длинной партии не обрезается на 200 строках
-function log(room, text, kind) {
-  room.log.push({ text, kind: kind || '' });
+/* see — id тех, кому запись можно показывать целиком (карты/очки дуэли).
+   Правило владельца: никто, кроме Банкира, не видит карты отыгравшего;
+   руки вскрытия видят только активный соперник и Банкир. Остальным
+   сервер карты и счёт в росписи не отправляет — только итог дуэли.
+   Проверка честности колоды после круга — как раньше, целиком. */
+function log(room, text, kind, see) {
+  room.log.push({ text, kind: kind || '', see: see || null });
   if (room.log.length > ROOM_LOG_LIMIT)
     room.log.splice(0, room.log.length - ROOM_LOG_LIMIT);
   room.lastEvent = text;
+  room.lastEventSee = see || null;
+}
+const CARD_TOKEN = /(?:10|[7-9ВДКТ])[♠♥♦♣]/g;
+function redactCards(text) {
+  return String(text || '')
+    .replace(CARD_TOKEN, '🂠')
+    .replace(/Ничья \d+:\d+/g, 'Ничья')
+    .replace(/\d+ против \d+/g, 'по очкам')
+    .replace(/Перебор (соперника|Банкира) \(\d+\)/g, 'Перебор $1')
+    .replace(/ = \d+/g, '')
+    .replace(/встаёт на \d+/g, 'встаёт')
+    .replace(/стало \d+/g, 'карта взята')
+    .replace(/приходит 🂠, /g, '');
+}
+const canSee = (see, me) => !see || !!(me && see.includes(me.id));
+function logFor(room, me) {
+  return room.log.slice(-200).map(l => canSee(l.see, me)
+    ? { text: l.text, kind: l.kind }
+    : { text: redactCards(l.text), kind: l.kind });
+}
+/* вскрытие дуэли персонально: участники видят руки и счёт, остальные —
+   рубашки (null по числу карт) и только итог: кто выиграл и сумму */
+function showdownFor(room, me) {
+  const sd = room.lastShowdown;
+  if (!sd) return null;
+  if (me && (me.id === sd.oppId || me.id === sd.bankerId)) return sd;
+  return { ...sd, hidden: true, tag: null,
+    oppHand: sd.oppHand.map(() => null),
+    bankerHand: sd.bankerHand.map(() => null),
+    oppTotal: null, bankerTotal: null,
+    headline: sd.result === 'opp'
+      ? `${sd.oppNick} +${money(sd.bet)}`
+      : `Банкир ${sd.bankerNick} +${money(sd.bet)}`,
+    reason: 'Дуэль окончена.' };
 }
 
 /* ---------- статистика стола/вечера ---------- */
@@ -1250,9 +1289,10 @@ function statDuel(room, winner, loser, bet, ratedBet) {
   // очков ранга за обычную победу нет: ранг — только за «Стуки»
   room.stats.biggestBank = Math.max(room.stats.biggestBank, room.bank);
 }
-function statsState(room) {
+function statsState(room, meId) {
   const rows = Object.values(room.stats.players)
-    .map(r => ({ ...r, net: r.isOwner ? Math.max(0, r.won - r.lost) : r.won - r.lost,
+    .map(r => ({ ...r, bestCombo: r.id === meId ? r.bestCombo
+        : String(r.bestCombo || '').replace(/^21: .*/, '21'), net: r.isOwner ? Math.max(0, r.won - r.lost) : r.won - r.lost,
       leagueRank: r.isOwner ? OWNER_RANK : leagueRank(r.leaguePoints || 0) }))
     .sort((a, b) => b.net - a.net);
   return { biggestBank: room.stats.biggestBank, stukCount: room.stats.stukCount,
@@ -1321,7 +1361,7 @@ function stateFor(room, me) {
     tournament: { minutes: room.tournament.minutes, endsAt: room.tournament.endsAt,
       finished: room.tournament.finished, winnerNick: room.tournament.winnerNick,
       standings: room.tournament.standings },
-    stats: statsState(room), lastSummary: room.lastSummary,
+    stats: statsState(room, me && me.id), lastSummary: room.lastSummary,
     fair: room.fair ? { round: room.fair.round, hash: room.fair.hash } : null,
     fairRevealed: room.fairRevealed,
     round: room.round,
@@ -1330,12 +1370,12 @@ function stateFor(room, me) {
     turnMs: room.turnLimitMs || room.turnMs || 15000, turnDeadline: room.turnDeadline || null,
     turnActorId: room.turnActorId || null,
     deckLeft: room.deck.length,
-    lastEvent: room.lastEvent,
-    lastShowdown: room.lastShowdown,
+    lastEvent: canSee(room.lastEventSee, me) ? room.lastEvent : redactCards(room.lastEvent),
+    lastShowdown: showdownFor(room, me),
     shout: room.shout,
     flexId: room.flexId || null,
     botReact: room.botReact || null,
-    log: room.log.slice(-200),
+    log: logFor(room, me),
     you: me ? {
       id: me.id, nick: me.nick, role: me.role, balance: me.balance, waiting: !!me.waiting,
       isOwner: isOwnerPlayer(me),
@@ -1706,9 +1746,10 @@ function settleDuel(room, opp, result, reason, tag) {
   else if (loseShout) shout(room, result === 'opp' ? banker : opp, loseShout);
   if (tag === 'golden') botReact(room, 'golden', result === 'opp' ? opp : banker);
   room.lastShowdown = {
+    oppId: opp.id, bankerId: banker.id,
     oppNick: opp.nick, oppHand: opp.hand, oppTotal,
     bankerNick: banker.nick, bankerHand: banker.hand, bankerTotal,
-    result, reason, bet, headline,
+    result, reason, bet, headline, tag: tag || null,
   };
   const bankBefore = room.bank;
   // рейтинговая часть ставки: подъёмная часть ставки соперника и подъёмная
@@ -1748,10 +1789,10 @@ function settleDuel(room, opp, result, reason, tag) {
   if (result === 'opp') {
     room.bank -= bet;
     opp.balance += bet * 2; // ставка назад + выплата 1 к 1 из банка
-    log(room, `${opp.nick} выигрывает ${money(bet)} из банка. ${reason} Банк: ${money(room.bank)}.`, 'win');
+    log(room, `${opp.nick} выигрывает ${money(bet)} из банка. ${reason} Банк: ${money(room.bank)}.`, 'win', [opp.id, banker.id]);
   } else {
     room.bank += bet;
-    log(room, `${opp.nick} проигрывает ставку ${money(bet)} в банк. ${reason} Банк: ${money(room.bank)}.`, 'lose');
+    log(room, `${opp.nick} проигрывает ставку ${money(bet)} в банк. ${reason} Банк: ${money(room.bank)}.`, 'lose', [opp.id, banker.id]);
   }
   if (!winShout && !loseShout) {
     // фраза бота на выигрыш/проигрыш — не чаще раза в дуэль и с вероятностью
@@ -1864,12 +1905,12 @@ function placeBet(room, opp, amount) {
   const second = drawCard(room);
   if (second) opp.hand.push(second);
   if (isGolden(opp.hand)) {
-    log(room, `«Золотое очко» у ${opp.nick}: ${handStr(opp.hand)} — мгновенная победа, Банкир не играет.`, 'win');
+    log(room, `«Золотое очко» у ${opp.nick}: ${handStr(opp.hand)} — мгновенная победа, Банкир не играет.`, 'win', [opp.id, bankerOf(room).id]);
     settleDuel(room, opp, 'opp', '«Золотое очко» из двух тузов.', 'golden');
     return null;
   }
   if (handTotal(opp.hand) === 21) {
-    log(room, `21 у ${opp.nick}: ${handStr(opp.hand)} — мгновенная победа, Банкир не играет.`, 'win');
+    log(room, `21 у ${opp.nick}: ${handStr(opp.hand)} — мгновенная победа, Банкир не играет.`, 'win', [opp.id, bankerOf(room).id]);
     settleDuel(room, opp, 'opp', '21 у соперника — мгновенная победа.', '21');
     return null;
   }
@@ -1886,10 +1927,10 @@ function playerHit(room, opp) {
   const t = handTotal(opp.hand);
   if (opp.bot && t < 21) botPhrase(room, opp, 'hit', 0.25);
   if (t > 21) {
-    log(room, `${opp.nick} перебрал: ${handStr(opp.hand)} = ${t}.`);
+    log(room, `${opp.nick} перебрал: ${handStr(opp.hand)} = ${t}.`, '', [opp.id, bankerOf(room).id]);
     settleDuel(room, opp, 'banker', `Перебор соперника (${t}).`, 'bustOpp');
   } else if (t === 21) {
-    log(room, `21 у ${opp.nick}: ${handStr(opp.hand)} — мгновенная победа, Банкир не играет.`, 'win');
+    log(room, `21 у ${opp.nick}: ${handStr(opp.hand)} — мгновенная победа, Банкир не играет.`, 'win', [opp.id, bankerOf(room).id]);
     settleDuel(room, opp, 'opp', '21 у соперника — мгновенная победа.', '21');
   }
   return null;
@@ -1917,22 +1958,22 @@ function bankerCheck(room) {
   const opp = currentOpponent(room);
   const t = handTotal(banker.hand);
   if (isGolden(banker.hand)) {
-    log(room, `«Золотое очко» у Банкира: ${handStr(banker.hand)} = 21 — мгновенная победа Банкира.`, 'win');
+    log(room, `«Золотое очко» у Банкира: ${handStr(banker.hand)} = 21 — мгновенная победа Банкира.`, 'win', [opp.id, banker.id]);
     settleDuel(room, opp, 'banker', '«Золотое очко» Банкира из двух тузов.', 'golden');
     return true;
   }
   if (banker.hand.length >= 2 && t === 20) {
-    log(room, `«Бетон»! У Банкира 20: ${handStr(banker.hand)} — банкирское очко, мгновенная победа.`, 'beton');
+    log(room, `«Бетон»! У Банкира 20: ${handStr(banker.hand)} — банкирское очко, мгновенная победа.`, 'beton', [opp.id, banker.id]);
     settleDuel(room, opp, 'banker', '«Бетон» 20 — мгновенная победа Банкира.', 'beton');
     return true;
   }
   if (banker.hand.length >= 2 && t === 21) {
-    log(room, `21 у Банкира: ${handStr(banker.hand)} — мгновенная победа.`, 'beton');
+    log(room, `21 у Банкира: ${handStr(banker.hand)} — мгновенная победа.`, 'beton', [opp.id, banker.id]);
     settleDuel(room, opp, 'banker', '21 у Банкира — мгновенная победа.', 'banker21');
     return true;
   }
   if (t > 21) {
-    log(room, `Банкир перебрал: ${handStr(banker.hand)} = ${t}.`);
+    log(room, `Банкир перебрал: ${handStr(banker.hand)} = ${t}.`, '', [opp.id, banker.id]);
     settleDuel(room, opp, 'opp', `Перебор Банкира (${t}).`, 'bustBanker');
     return true;
   }
@@ -1940,7 +1981,7 @@ function bankerCheck(room) {
     petlyaShout(room, banker);
   }
   if (banker.hand.length >= 2 && t === 17) {
-    log(room, `«Казна»! У Банкира 17: ${handStr(banker.hand)}. «У меня казна, я больше не могу» — вскрытие.`, 'kazna');
+    log(room, `«Казна»! У Банкира 17: ${handStr(banker.hand)}. «У меня казна, я больше не могу» — вскрытие.`, 'kazna', [opp.id, banker.id]);
     showdown(room, 'kazna');
     return true;
   }
@@ -1951,7 +1992,7 @@ function showdown(room, tag) {
   const banker = bankerOf(room);
   const opp = currentOpponent(room);
   const bt = handTotal(banker.hand), ot = handTotal(opp.hand);
-  log(room, `Вскрытие: ${opp.nick} — ${handStr(opp.hand)} = ${ot}; Банкир — ${handStr(banker.hand)} = ${bt}.`);
+  log(room, `Вскрытие: ${opp.nick} — ${handStr(opp.hand)} = ${ot}; Банкир — ${handStr(banker.hand)} = ${bt}.`, '', [opp.id, banker.id]);
   if (ot > bt) settleDuel(room, opp, 'opp', `${ot} против ${bt}.`, tag);
   else if (ot === bt) settleDuel(room, opp, 'banker', `Ничья ${ot}:${bt} — победа Банкира.`, tag);
   else settleDuel(room, opp, 'banker', `${bt} против ${ot}.`, tag);
@@ -1975,7 +2016,7 @@ function bankerHit(room) {
   }
   banker.hand.push(c);
   const nt = handTotal(banker.hand);
-  if (t === 15) log(room, `«Петля»: на 15 Банкир обязан брать — приходит ${cardStr(c)}, стало ${nt}.`, 'petlya');
+  if (t === 15) log(room, `«Петля»: на 15 Банкир обязан брать — приходит ${cardStr(c)}, стало ${nt}.`, 'petlya', [banker.id]);
   if (!bankerCheck(room) && (banker.ai || banker.bot)) scheduleAi(room);
   return null;
 }
@@ -1987,7 +2028,7 @@ function bankerStand(room) {
   if (banker.hand.length < 2) return 'Банкир сначала берёт вторую карту.';
   if (t === 15) return '«Петля»: на 15 встать нельзя, обязан брать.';
   if (t === 17) return '«Казна»: вскрытие уже идёт.';
-  log(room, `Банкир встаёт на ${t}.`);
+  log(room, `Банкир встаёт на ${t}.`, '', [banker.id, ...(currentOpponent(room) ? [currentOpponent(room).id] : [])]);
   if (banker.bot) botPhrase(room, banker, 'stand', 0.25);
   showdown(room);
   return null;
@@ -2036,7 +2077,7 @@ function scheduleAi(room) {
     const banker = bankerOf(room);
     if (room.phase !== 'banker' || !(banker.ai || banker.bot)) return;
     const d = aiDecide(room);
-    log(room, `${banker.ai ? 'Банкир-ИИ' : 'Банкир ' + banker.nick} ${d.why}.`, 'ai');
+    log(room, `${banker.ai ? 'Банкир-ИИ' : 'Банкир ' + banker.nick} ${d.why}.`, 'ai', [banker.id]);
     if (d.hit) bankerHit(room);
     else if (bankerStand(room) && handTotal(banker.hand) === 17) showdown(room, 'kazna');
     broadcast(room);
@@ -2793,11 +2834,12 @@ wss.on('connection', ws => {
             } else {
               const sd = room.phase === 'result' ? room.lastShowdown : null;
               const myTotal = sd
-                ? (me.role === 'banker' && sd.bankerNick === me.nick ? sd.bankerTotal
-                  : me.role === 'opponent' && sd.oppNick === me.nick ? sd.oppTotal : 0)
+                ? (sd.bankerId === me.id ? sd.bankerTotal
+                  : sd.oppId === me.id ? sd.oppTotal : 0)
                 : handTotal(me.hand);
               const myMove = (room.phase === 'playerDraw' && currentOpponent(room)?.id === me.id) ||
-                (room.phase === 'banker' && bankerOf(room)?.id === me.id) || !!sd;
+                (room.phase === 'banker' && bankerOf(room)?.id === me.id) ||
+                !!(sd && (sd.oppId === me.id || sd.bankerId === me.id));
               if (!myMove || (myTotal !== 19 && myTotal !== 20))
                 return sendError(ws, 'Повыпендриваться можно только на своих 19–20.');
               room.flexId = me.id;

@@ -2379,6 +2379,66 @@
   #resultProgress i{display:block;height:100%;width:0;border-radius:99px;
     background:linear-gradient(90deg,#8c2b34,#d4af37)}
   #resultProgress.hidden{display:none}
+
+  /* ===== карты отыгравшего + ставка под аватаром (21.12.2026) ===== */
+  /* ставка игрока — крупной плашкой прямо под аватаром/плашкой места:
+     видно, сколько поставлено, карты и ник не перекрывает */
+  .betTag{display:block;width:max-content;max-width:100%;margin:3px auto 1px;
+    padding:2px 8px;border-radius:999px;white-space:nowrap;
+    font-family:'Oswald',sans-serif;font-size:12.5px;font-weight:700;letter-spacing:0;
+    color:#241a08;background:linear-gradient(180deg,#ffe9a8,#d4af37);
+    border:1px solid #fff3d1;box-shadow:0 4px 12px rgba(0,0,0,.7)}
+  @media (orientation:landscape) and (max-height:540px){
+    .betTag{font-size:12px;padding:1px 9px;margin-top:2px}
+  }
+  /* «ХОД» и «БРИЛЛИАНТ» разведены: полоса под статус выше, зазор до плашки */
+  #seats .seat,#seats .seat.me{padding-top:28px}
+  .statusTag{top:3px}
+  #seats .seat .plateText{gap:3px}
+  #seats .seat .diamondTag{margin:1px auto 3px}
+  @media (orientation:landscape) and (max-height:540px){
+    #seats .seat,#seats .seat.me{padding-top:23px}
+    .statusTag{top:2px}
+  }
+  /* медальон «СТУК!» уже: карточки по краям не накрывает, текст банка
+     двумя строками и не режется */
+  #centerInfo.stuk{width:min(30%,118px)}
+  #centerInfo.stuk .big{font-size:20px}
+  #centerInfo.stuk .small{white-space:normal;line-height:1.3;font-size:11.5px}
+  @media (orientation:landscape) and (max-height:540px){
+    #centerInfo.stuk{width:min(20%,104px)}
+    #centerInfo.stuk .big{font-size:16px}
+    #centerInfo.stuk .small{font-size:10.5px}
+  }
+  /* баннер закрытия цикла/пересдачи: компактная плашка у самого верха,
+     без колоды-картинки, верхние места закрывает минимально */
+  #cutOverlay{align-items:flex-start;padding-top:6px}
+  #cutOverlay .cutBox{padding:7px 14px;gap:0;max-width:min(86vw,330px);border-radius:16px}
+  #cutOverlay .cutDeck{display:none}
+  #cutOverlay .cutLabel{padding:0;font-size:13px;line-height:1.35;max-width:100%}
+  @media (orientation:landscape) and (max-height:540px){
+    #cutOverlay{padding-top:4px}
+    #cutOverlay .cutLabel{font-size:12px}
+  }
+  /* пузыри реплик у краёв: внутрь стола и с переносом, текст целиком */
+  .shoutBubble,.reactBubble{max-width:min(160px,58vw);overflow-wrap:break-word}
+  #seats .seat:has(.shoutBubble),#seats .seat:has(.reactBubble){z-index:12}
+  .seat .shoutBubble.bubbleRight,.seat .reactBubble.bubbleRight{left:10px}
+  .seat .shoutBubble.bubbleLeft,.seat .reactBubble.bubbleLeft{right:10px}
+  /* своё место с плашкой ставки/«Бриллиантом» выше: баланс и таймер
+     не уезжают под строку события внизу стола */
+  #seats .seat.me:has(.diamondTag){transform:translate(-50%,calc(-50% - 8px))}
+  #seats .seat.me:has(.betTag){transform:translate(-50%,calc(-50% - 24px))}
+  @media (orientation:landscape) and (max-height:540px){
+    #seats .seat.me:has(.betTag){transform:translate(-50%,calc(-50% - 12px))}
+    #seats .seat,#seats .seat.me{padding-top:20px}
+    /* альбомный «Стук»: медальон компактный и поверх краёв мест —
+       «СТУК!» и банк читаются целиком, карты мест он не накрывает */
+    #centerInfo.stuk{padding:2px 7px 3px;gap:0;z-index:5;top:43%}
+    #centerInfo.stuk .big{font-size:15px;line-height:1.15}
+    #centerInfo.stuk .small{font-size:10px;line-height:1.2}
+    #centerInfo.stuk #bankChips,#centerInfo.stuk #bankBarWrap{display:none}
+  }
 </style>
 </head>
 <body>
@@ -4697,16 +4757,21 @@ function render(prev) {
     // в центре: она накрывала карты обеих рук дуэли. В центре остаётся
     // компактный медальон банка со счётом, руки видны целиком.
     $('centerBig').textContent = bank <= 0 ? 'Банк забран!' : 'Банк ' + fmt(bank) + ' ₽';
-    $('centerSmall').innerHTML = esc(s.lastShowdown.oppNick) + ' ' + s.lastShowdown.oppTotal +
-      ' : ' + s.lastShowdown.bankerTotal + ' Банкир ' + esc(s.lastShowdown.bankerNick) +
-      (bank <= 0 ? '<br>смена банкира' : '');
+    // третьим за столом счёт не показываем: карты отыгравшего видит
+    // только Банкир (и сам соперник), остальным — кто с кем и итог внизу
+    $('centerSmall').innerHTML = s.lastShowdown.hidden
+      ? esc(s.lastShowdown.oppNick) + ' vs Банкир ' + esc(s.lastShowdown.bankerNick) +
+        (bank <= 0 ? '<br>смена банкира' : '')
+      : esc(s.lastShowdown.oppNick) + ' ' + s.lastShowdown.oppTotal +
+        ' : ' + s.lastShowdown.bankerTotal + ' Банкир ' + esc(s.lastShowdown.bankerNick) +
+        (bank <= 0 ? '<br>смена банкира' : '');
   } else {
     $('centerBig').textContent = s.phase === 'ace' ? 'Т♦'
       : s.stuk ? 'СТУК!' : 'Банк ' + fmt(bank) + ' ₽';
+    // ставка теперь под аватаром поставившего, в медальоне её не дублируем
     $('centerSmall').innerHTML = s.phase === 'ace' ? 'сдача на Банкира'
-      : (s.stuk ? 'банк ' + fmt(bank) + ' ₽ · ' : '') +
-        'круг ' + s.round +
-        (s.currentBet ? ' · ставка ' + fmt(s.currentBet) + ' ₽' : '');
+      : s.stuk ? 'банк ' + fmt(bank) + ' ₽<br>круг ' + s.round
+      : 'круг ' + s.round;
   }
   $('statusLine').textContent =
     s.phase === 'ace' ? 'Определяем Банкира по тузу буби…'
@@ -4806,19 +4871,17 @@ function render(prev) {
     const seat = document.createElement('div');
     seat.dataset.pid = p.id;
     const duelDone = s.phase === 'result' && s.lastShowdown;
-    const isWinner = duelDone && ((s.lastShowdown.result === 'opp' && p.role === 'opponent' && s.lastShowdown.oppNick === p.nick) ||
-      (s.lastShowdown.result === 'banker' && p.role === 'banker' && s.lastShowdown.bankerNick === p.nick));
+    const isWinner = duelDone && ((s.lastShowdown.result === 'opp' && s.lastShowdown.oppId === p.id) ||
+      (s.lastShowdown.result === 'banker' && s.lastShowdown.bankerId === p.id));
     const isLoser = duelDone && !isWinner &&
-      ((p.role === 'opponent' && s.lastShowdown.oppNick === p.nick) ||
-       (p.role === 'banker' && s.lastShowdown.bankerNick === p.nick));
+      (s.lastShowdown.oppId === p.id || s.lastShowdown.bankerId === p.id);
     seat.className = 'seat' + (isMe ? ' me' : '') + (p.role === 'banker' ? ' banker' : '') +
       ((p.isTurn || p.isBankerTurn) ? ' active' : '') +
       ((p.role === 'banker' || p.id === s.currentId) ? ' duelSide' : '') +
       (isWinner ? ' winner' : '') + (isLoser ? ' loser' : '') +
       (s.flexId && s.flexId === p.id ? ' flex' : '');
-    const showdownHand = s.phase === 'result' && s.lastShowdown && (
-      (p.role === 'banker' && s.lastShowdown.bankerNick === p.nick) ||
-      (p.role === 'opponent' && s.lastShowdown.oppNick === p.nick));
+    const showdownHand = s.phase === 'result' && s.lastShowdown &&
+      (s.lastShowdown.bankerId === p.id || s.lastShowdown.oppId === p.id);
     const cards = document.createElement('div'); cards.className = 'cards';
     const prevP = prev && prev.players ? prev.players.find(x => x.id === p.id) : null;
     // Анимация сдачи — по смыслу, а не только по числу карт: новая сдача
@@ -4826,12 +4889,11 @@ function render(prev) {
     // быть видны, иначе карта «вдруг меняется на другую» без объяснений.
     const roundChanged = !!(prev && prev !== s && prev.round && s.round && prev.round !== s.round);
     const prevShowdownMine = !!(prev && prev.phase === 'result' && prev.lastShowdown &&
-      ((p.role === 'banker' && prev.lastShowdown.bankerNick === p.nick) ||
-       (p.role === 'opponent' && prev.lastShowdown.oppNick === p.nick)));
+      (prev.lastShowdown.bankerId === p.id || prev.lastShowdown.oppId === p.id));
     let prevCount;
     if (!prevP || roundChanged) prevCount = 0; // новая сдача — все карты летят заново
     else if (showdownHand && prevShowdownMine)
-      prevCount = (p.role === 'banker' ? prev.lastShowdown.bankerHand : prev.lastShowdown.oppHand).length;
+      prevCount = (prev.lastShowdown.bankerId === p.id ? prev.lastShowdown.bankerHand : prev.lastShowdown.oppHand).length;
     else if (showdownHand)
       // вскрытие: закрытые карты переворачиваются с анимацией;
       // уже видимые лица (своя рука) не переигрываем
@@ -4846,8 +4908,9 @@ function render(prev) {
         if (p.hand[i].r !== prevP.hand[i].r || p.hand[i].s !== prevP.hand[i].s) { prevCount = i; break; }
     } else prevCount = (prevP.hand && prevP.hand.length) || prevP.cardCount || 0;
     if (showdownHand) {
-      const hand = p.role === 'banker' ? s.lastShowdown.bankerHand : s.lastShowdown.oppHand;
-      const bust = (p.role === 'banker' ? s.lastShowdown.bankerTotal : s.lastShowdown.oppTotal) > 21;
+      // третьим сервер присылает null вместо карт — здесь лягут рубашки
+      const hand = s.lastShowdown.bankerId === p.id ? s.lastShowdown.bankerHand : s.lastShowdown.oppHand;
+      const bust = (s.lastShowdown.bankerId === p.id ? s.lastShowdown.bankerTotal : s.lastShowdown.oppTotal) > 21;
       hand.forEach((c, i) => cards.appendChild(cardEl(c, false, false, i >= prevCount,
         // закрытая карта переворачивается рубашкой к лицу; своя видимая рука не переигрывается
         ((i >= prevCount && prevP && prevP.cardCount > 0 && !(prevP.hand && prevP.hand.length))
@@ -4877,6 +4940,17 @@ function render(prev) {
       tag.className = 'statusTag ' + status[0];
       tag.textContent = status[1];
       seat.appendChild(tag);
+    }
+    // ставка поставившего — крупной плашкой под аватаром места
+    const betAmt = (s.phase === 'result' && s.lastShowdown && s.lastShowdown.oppId === p.id)
+      ? s.lastShowdown.bet
+      : (p.id === s.currentId && s.currentBet > 0 &&
+         (s.phase === 'playerDraw' || s.phase === 'banker')) ? s.currentBet : 0;
+    if (betAmt > 0) {
+      const bt = document.createElement('div');
+      bt.className = 'betTag';
+      bt.textContent = 'Ставка ' + fmt(betAmt) + ' ₽';
+      seat.appendChild(bt);
     }
     // церемонии на Банкире: «Петля» красно-золотая, «Казна» золотая
     if (p.role === 'banker' && /«Петля»/.test(s.lastEvent || '')) seat.classList.add('petlyaGlow');
@@ -4917,7 +4991,7 @@ function render(prev) {
     // (активная с таймером выше прочих) наезжали друг на друга;
     // портрет на шестерых шире (rx 37) — нижние места не касаются моего
     const rx = isLandscape() ? 38 : (total >= 6 ? 37 : 36),
-      ry = isLandscape() ? 37 : 38.5; // верхнее место выше: пузырь не касается медальона
+      ry = isLandscape() ? 38.5 : 38.5; // верхнее место выше: пузырь не касается медальона
     el.style.left = (50 + rx * Math.cos(ang)) + '%';
     el.style.top = (50 + ry * Math.sin(ang)) + '%';
     if (Math.sin(ang) < -0.4) el.classList.add('posTop');
@@ -4939,10 +5013,9 @@ function render(prev) {
     ['bet','playerDraw','banker'].includes(s.phase)
     ? 'Ходит ' + activeP.nick + ' • карт на руках: ' + (activeP.cardCount || 0) : '';
   const myShow = s.phase === 'result' && s.lastShowdown
-    ? (s.you.role === 'banker' ? s.lastShowdown.bankerHand : s.lastShowdown.oppHand) : null;
-  const myCards = myShow && s.lastShowdown &&
-    (s.you.role === 'banker' ? s.lastShowdown.bankerNick === s.you.nick
-                             : s.lastShowdown.oppNick === s.you.nick) ? myShow : s.you.hand;
+    ? (s.lastShowdown.bankerId === myId ? s.lastShowdown.bankerHand
+       : s.lastShowdown.oppId === myId ? s.lastShowdown.oppHand : null) : null;
+  const myCards = myShow || s.you.hand;
   // своя карта в панели: при новой сдаче анимируем, даже если число карт
   // то же (ждал с одной картой — банк опустел — пересдали другую)
   let prevMyCount = prev && prev.you ? (prev.you.hand || []).length : 0;
@@ -4953,7 +5026,7 @@ function render(prev) {
       if (myCards[i].r !== prev.you.hand[i].r || myCards[i].s !== prev.you.hand[i].s) { prevMyCount = i; break; }
   }
   const myVisibleTotal = myCards === s.you.hand ? s.you.handTotal
-    : (s.you.role === 'banker' ? s.lastShowdown.bankerTotal : s.lastShowdown.oppTotal);
+    : (s.lastShowdown.bankerId === myId ? s.lastShowdown.bankerTotal : s.lastShowdown.oppTotal);
   mh.classList.toggle('flex', !!(s.flexId && s.flexId === myId));
   const myBet = s.phase === 'bet' && s.you.isTurn;
   const myDraw = s.phase === 'playerDraw' && s.you.isTurn;
@@ -4972,7 +5045,7 @@ function render(prev) {
   if (myCards.length) {
     const t = document.createElement('div'); t.id = 'myTotal';
     t.textContent = '= ' + (myCards === s.you.hand ? s.you.handTotal
-      : (s.you.role === 'banker' ? s.lastShowdown.bankerTotal : s.lastShowdown.oppTotal));
+      : (s.lastShowdown.bankerId === myId ? s.lastShowdown.bankerTotal : s.lastShowdown.oppTotal));
     mh.appendChild(t);
   }
   // сигнал твоего хода: ход только что перешёл к тебе (не на каждом рендере)
@@ -5101,7 +5174,7 @@ function render(prev) {
       if (s.currentId !== myId) sndBet(s.currentBet, s.bank);
       spawnChips(seatByPid(s.currentId), $('centerInfo'));
     } else if (prev.phase !== 'result' && s.phase === 'result' && s.lastShowdown) {
-      const oppP = s.players.find(x => x.role === 'opponent' && x.nick === s.lastShowdown.oppNick);
+      const oppP = s.players.find(x => x.id === s.lastShowdown.oppId);
       if (s.lastShowdown.result === 'opp') spawnChips($('centerInfo'), oppP && seatByPid(oppP.id));
       else spawnChips(oppP && seatByPid(oppP.id), $('centerInfo'));
     }
@@ -5109,7 +5182,7 @@ function render(prev) {
   // «Золотое очко»: вспышка золотых искр, встряска стола, торжественный звон
   if (prev && prev.phase !== 'result' && s.phase === 'result' && s.lastShowdown &&
       /^Золотое очко/.test(s.lastShowdown.headline || '')) {
-    const oppP2 = s.players.find(x => x.role === 'opponent' && x.nick === s.lastShowdown.oppNick);
+    const oppP2 = s.players.find(x => x.id === s.lastShowdown.oppId);
     spawnSparks((oppP2 && seatByPid(oppP2.id)) || $('centerInfo'));
     spawnSparks($('centerInfo'));
     sndGolden();
@@ -5125,8 +5198,8 @@ function render(prev) {
       (s.lastShowdown.oppTotal > 21 || s.lastShowdown.bankerTotal > 21) &&
       !/^Золотое очко/.test(s.lastShowdown.headline || '')) {
     sndBust();
-    const myBust = (s.lastShowdown.oppNick === s.you.nick && s.lastShowdown.oppTotal > 21) ||
-      (s.lastShowdown.bankerNick === s.you.nick && s.lastShowdown.bankerTotal > 21);
+    const myBust = (s.lastShowdown.oppId === myId && s.lastShowdown.oppTotal > 21) ||
+      (s.lastShowdown.bankerId === myId && s.lastShowdown.bankerTotal > 21);
     buzz(myBust ? [90, 50, 150] : 35, myBust);
   }
   if (prev && s.lastEvent !== prev.lastEvent) {
