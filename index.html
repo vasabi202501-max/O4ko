@@ -4398,7 +4398,7 @@ function render(prev) {
   // цель «Стука» не дублируем — она в верхней строке «Банк X/цель»
   $('bankHint').innerHTML = s.phase === 'ace'
     ? 'выход <b>' + fmt(exitSum) + ' ₽</b>'
-    : s.stuk ? '<b>СТУК · ЗА ВЕСЬ БАНК</b>'
+    : s.stuk ? ''
     : s.stukPending ? '<b>Стук со следующего круга!</b>'
     : 'выход <b>' + fmt(exitSum) + '</b> · до Стука <b>' + fmt(toStuk) + ' ₽' +
       (toStuk <= 300 ? '!' : '') + '</b>';
