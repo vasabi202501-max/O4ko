@@ -861,7 +861,9 @@
     background:linear-gradient(180deg,#1c201df5,#101312f8);border:1px solid #d4af37;
     color:#f3efe6;font-size:14.5px;font-weight:700;box-shadow:0 14px 34px #000c;
     opacity:0;pointer-events:none;transition:opacity .25s ease,transform .25s ease}
-  #toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+  /* тост не запирает стол: нажимаются только его кнопки, текст — сквозь */
+  #toast.show{opacity:1;transform:translate(-50%,0);pointer-events:none}
+  #toast.show button{pointer-events:auto}
   #toast button{margin:8px 4px 0;padding:9px 16px;border-radius:999px;cursor:pointer;
     font-family:inherit;font-weight:800;border:1px solid #f3d57b;
     background:linear-gradient(180deg,#e5be5c,#b68a2e);color:#141008}
@@ -1316,8 +1318,8 @@
   }
   body.lite .aceItem,body.lite #panel{box-shadow:0 4px 10px rgba(0,0,0,.55)}
   /* меню/шторка: навигация по разделам вместо одной длинной композиции */
-  .drawerNav{position:sticky;top:-14px;z-index:2;display:flex;gap:6px;padding:10px 0 8px;
-    background:#101312f5}
+  .drawerNav{position:sticky;top:-16px;z-index:2;display:flex;gap:6px;padding:12px 0 8px;
+    background:#101312;box-shadow:0 10px 14px -8px #000}
   .drawerNav button{flex:1;padding:9px 4px;border-radius:999px;cursor:pointer;
     font-family:inherit;font-size:13px;font-weight:800;color:#f3d882;
     background:#171b19;border:1px solid rgba(212,175,55,.45)}
@@ -1325,6 +1327,15 @@
   .drawerNav button.sel{background:rgba(212,175,55,.22);border-color:#d4af37;color:#ffe9a8}
   .drawerNav #drawerClose{flex:none;width:44px;font-size:15px}
   #drawerBackdrop{position:fixed;inset:0;z-index:9;background:rgba(0,0,0,.45)}
+  /* панель в свой ход — сверху, а не снизу: ставка и «Ещё/Хватит» внизу
+     остаются видны и нажимаются, фон стол не запирает */
+  #drawer.myTurn{inset:52px 0 auto 0;max-height:54dvh;border-radius:0 0 26px 26px;
+    border-top:none;border-bottom:2px solid #d4af37}
+  #drawerBackdrop.myTurn{background:transparent;pointer-events:none}
+  #socialReturnBtn{margin-top:2px}
+  #socialGameNote{text-align:center;color:#ffe1a1;font-size:13px;line-height:1.4;
+    border:1px solid rgba(212,175,55,.45);border-radius:12px;padding:8px 10px;
+    background:rgba(36,26,16,.85)}
   #drawer h3{scroll-margin-top:66px}
   details.settings .setLabel{font-family:'Oswald',sans-serif;letter-spacing:.08em;
     text-transform:uppercase;color:#d4af37;font-size:13px;text-align:center}
@@ -2185,6 +2196,8 @@
       <button class="iconbtn soundBtn" title="Звук" aria-label="Звук">♪</button>
     </div>
     <div class="socSub" id="socialSub"></div>
+    <div id="socialGameNote" class="hidden"></div>
+    <button class="socBtn gold hidden" id="socialReturnBtn">🃏 Вернуться за стол</button>
     <div id="socialContent"></div>
   </div>
 
@@ -2304,6 +2317,7 @@
     <button data-soc="friends">👥 Друзья</button>
     <button data-soc="profile">👤 Профиль</button>
     <button data-soc="rating">🏆 Рейтинг</button>
+    <button data-soc="history">🕘 История</button>
     <button data-soc="collection">🎴 Коллекция</button>
     <button id="shareBtn">📤 Поделиться игрой</button>
     <button id="fairBtn">🔍 Проверить честность</button>
@@ -2884,11 +2898,13 @@ $('createBtn').onclick = () => { sndChip();
   ...authFields(),
   settings: { exit: exitSumSel, tournamentMinutes: tournamentSel, duel: duelSel } }); };
 function leaveToMenu() {
+  closeOverlays('leave');
   $('leaveModal').classList.remove('hidden');
 }
-$('leaveStayBtn').onclick = () => $('leaveModal').classList.add('hidden');
+function closeLeaveModal() { $('leaveModal').classList.add('hidden'); flushToast(); }
+$('leaveStayBtn').onclick = closeLeaveModal;
 $('leaveModal').onclick = e => {
-  if (e.target === $('leaveModal')) $('leaveModal').classList.add('hidden');
+  if (e.target === $('leaveModal')) closeLeaveModal();
 };
 $('leaveYesBtn').onclick = () => {
   $('leaveModal').classList.add('hidden');
@@ -2910,8 +2926,11 @@ function finishLeaveToMenu() {
   if (ws) { const w = ws; ws = null; w.onclose = null; w.close(); }
   $('game').classList.add('hidden');
   $('lobby').classList.add('hidden');
-  closeDrawer();
+  closeOverlays();
+  pendingToast = null;
   $('socialScreen').classList.add('hidden');
+  $('socialReturnBtn').classList.add('hidden');
+  $('socialGameNote').classList.add('hidden');
   $('mainNav').classList.remove('hidden'); setNavSel('katran');
   $('login').classList.remove('hidden');
   $('err').textContent = '';
@@ -2978,12 +2997,14 @@ document.querySelectorAll('#betRow .chip[data-d]').forEach(b => b.onclick = () =
 const emotePopup = $('emotePopup'), emoteToggleBtn = $('emoteToggleBtn');
 function setEmotePopup(open) {
   if (open) {
+    closeOverlays('emote');
     // меню всплывает над нижней панелью, справа
     const panel = $('panel');
     emotePopup.style.bottom = ((panel ? panel.offsetHeight : 0) + 36) + 'px';
   }
   emotePopup.classList.toggle('hidden', !open);
   emoteToggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (!open) flushToast();
 }
 emoteToggleBtn.onclick = e => {
   e.stopPropagation();
@@ -3012,6 +3033,39 @@ $('finishLeaveBtn').onclick = leaveToMenu;
    нажатие на вкладку тут же закрывало панель — «кнопки не работают». */
 let drawerSection = 'drawerStats';
 function drawerOpen() { return !$('drawer').classList.contains('hidden'); }
+function socialOpen() { return !$('socialScreen').classList.contains('hidden'); }
+function myTurnNow() {
+  return !!(state && state.you &&
+    (((state.phase === 'bet' || state.phase === 'playerDraw') && state.you.isTurn) ||
+     (state.phase === 'banker' && state.you.isBankerTurn)));
+}
+/* Один всплывающий слой поверх стола в каждый момент: панель, соцраздел,
+   реакции, правила, обучение, выход, тост. Новый слой закрывает предыдущий,
+   ничего не накладывается и не мигает друг поверх друга. Баннер пересдачи —
+   часть стола: при открытом слое не показывается. */
+let overlaySwitching = false;
+function anyOverlayOpen() {
+  return drawerOpen() || socialOpen() ||
+    !$('emotePopup').classList.contains('hidden') ||
+    !$('rulesModal').classList.contains('hidden') ||
+    !$('tutorialModal').classList.contains('hidden') ||
+    !$('onboardModal').classList.contains('hidden') ||
+    !$('leaveModal').classList.contains('hidden');
+}
+function closeOverlays(except) {
+  overlaySwitching = true;
+  try {
+    $('cutOverlay').classList.add('hidden');
+    if (except !== 'drawer') closeDrawer();
+    if (except !== 'emote') setEmotePopup(false);
+    if (except !== 'rules') $('rulesModal').classList.add('hidden');
+    if (except !== 'tutorial') hideTutorial();
+    if (except !== 'onboard') $('onboardModal').classList.add('hidden');
+    if (except !== 'leave') $('leaveModal').classList.add('hidden');
+    if (except !== 'social' && socialOpen()) hideSocial();
+    if (except !== 'toast') hideToast(true);
+  } finally { overlaySwitching = false; }
+}
 function setDrawerTab(id) {
   drawerSection = id;
   document.querySelectorAll('.drawerNav button[data-goto]').forEach(b =>
@@ -3027,7 +3081,12 @@ function scrollDrawerTo(id, smooth) {
   d.scrollTo({ top: Math.max(0, top), behavior: smooth ? 'smooth' : 'auto' });
 }
 function openDrawer(id) {
+  closeOverlays('drawer');
   renderProfile();
+  // в свой ход панель сверху и без запирающего фона: ставка внизу живая
+  const mine = myTurnNow();
+  $('drawer').classList.toggle('myTurn', mine);
+  $('drawerBackdrop').classList.toggle('myTurn', mine);
   $('drawerBackdrop').classList.remove('hidden');
   $('drawer').classList.remove('hidden');
   $('statsBtn').setAttribute('aria-expanded', 'true');
@@ -3035,10 +3094,14 @@ function openDrawer(id) {
   requestAnimationFrame(() => scrollDrawerTo(id, false));
 }
 function closeDrawer() {
+  const was = drawerOpen();
   $('drawer').classList.add('hidden');
+  $('drawer').classList.remove('myTurn');
   $('drawerBackdrop').classList.add('hidden');
+  $('drawerBackdrop').classList.remove('myTurn');
   $('statsBtn').setAttribute('aria-expanded', 'false');
   $('histBtn').setAttribute('aria-expanded', 'false');
+  if (was) flushToast();
 }
 $('statsBtn').onclick = () =>
   (drawerOpen() && drawerSection === 'drawerStats') ? closeDrawer() : openDrawer('drawerStats');
@@ -3046,7 +3109,14 @@ $('histBtn').onclick = () =>
   (drawerOpen() && drawerSection === 'drawerHistory') ? closeDrawer() : openDrawer('drawerHistory');
 $('drawerClose').onclick = closeDrawer;
 $('drawerBackdrop').onclick = closeDrawer;
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (!$('rulesModal').classList.contains('hidden')) closeRules();
+  else if (!$('tutorialModal').classList.contains('hidden')) tutClose(false);
+  else if (!$('leaveModal').classList.contains('hidden')) closeLeaveModal();
+  else if (socialOpen()) hideSocial();
+  else closeDrawer();
+});
 document.querySelectorAll('.drawerNav button[data-goto]').forEach(b =>
   b.onclick = () => scrollDrawerTo(b.dataset.goto, true));
 $('shareBtn').onclick = e => { e.stopPropagation(); shareKatka(); };
@@ -3128,21 +3198,43 @@ function applyCollection(sel) {
   if (state && state.phase !== 'lobby') render(state);
 }
 applyCollection(collectionSel);
-let toastTimer = null;
+let toastTimer = null, currentToast = null, pendingToast = null;
 function showToast(text, actions, ms) {
+  // тост не ложится поверх панели/раздела/модалки и не спорит с другим
+  // тостом: ждёт в очереди, пока стол не освободится
+  if (anyOverlayOpen() || currentToast) {
+    pendingToast = { text, actions, ms };
+    return;
+  }
+  currentToast = { text, actions, ms };
   const t = $('toast'); t.innerHTML = '';
   t.appendChild(document.createTextNode(text));
   if (actions && actions.length) {
     const row = document.createElement('div');
     actions.forEach(a => { const b = document.createElement('button');
       b.textContent = a.label;
-      b.onclick = () => { t.classList.remove('show'); a.fn(); };
+      b.onclick = () => { hideToast(); a.fn(); };
       row.appendChild(b); });
     t.appendChild(row);
   }
+  // за столом тост — над нижней панелью, кнопки ставки не накрывает
+  t.style.bottom = !$('game').classList.contains('hidden')
+    ? (($('panel') ? $('panel').offsetHeight : 0) + 26) + 'px' : '86px';
   t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), ms || 3200);
+  toastTimer = setTimeout(() => hideToast(), ms || 3200);
+}
+function hideToast(requeue) {
+  if (currentToast && requeue && !pendingToast) pendingToast = currentToast;
+  currentToast = null;
+  clearTimeout(toastTimer);
+  $('toast').classList.remove('show');
+  if (!requeue) flushToast();
+}
+function flushToast() {
+  if (overlaySwitching || currentToast || !pendingToast || anyOverlayOpen()) return;
+  const p = pendingToast; pendingToast = null;
+  showToast(p.text, p.actions, p.ms);
 }
 /* приглашение по ссылке: ?room=CODE на сайте, start=katran_CODE в боте */
 function inviteLink(code) {
@@ -3213,11 +3305,27 @@ function setNavSel(tab) {
     b.classList.toggle('sel', b.dataset.tab === tab));
 }
 function showSocial(tab) {
+  // в свой ход со стола не уводим: таймер 15 секунд, ставка важнее профиля
+  if (myTurnNow()) {
+    closeOverlays();
+    showToast('Сейчас твой ход за катраном — сначала ставка и карты, потом разделы.');
+    return;
+  }
   socialTab = tab;
+  closeOverlays('social');
   $('login').classList.add('hidden'); $('lobby').classList.add('hidden');
-  $('game').classList.add('hidden'); closeDrawer();
+  $('game').classList.add('hidden');
   $('socialScreen').classList.remove('hidden');
-  $('mainNav').classList.remove('hidden');
+  // за столом/в лобби нижняя навигация не нужна и путает: одна понятная
+  // кнопка возврата. В меню навигация как была.
+  const atTable = !!state;
+  $('mainNav').classList.toggle('hidden', atTable);
+  $('socialReturnBtn').classList.toggle('hidden', !atTable);
+  const note = $('socialGameNote');
+  note.classList.toggle('hidden', !atTable);
+  if (atTable) note.textContent = state.phase === 'lobby'
+    ? 'Ты в лобби катрана — игра начнётся, когда создатель нажмёт «Начать».'
+    : 'Игра за катраном идёт, таймер хода тикает. Когда ход перейдёт к тебе — вернём за стол сами.';
   setNavSel(tab);
   $('socialTitle').textContent = SOC_TITLES[tab][0];
   $('socialSub').textContent = SOC_TITLES[tab][1];
@@ -3228,11 +3336,20 @@ function showSocial(tab) {
 }
 function hideSocial() {
   $('socialScreen').classList.add('hidden');
+  $('socialReturnBtn').classList.add('hidden');
+  $('socialGameNote').classList.add('hidden');
   setNavSel('katran');
-  if (state && state.phase === 'lobby') $('lobby').classList.remove('hidden');
-  else if (state) { $('game').classList.remove('hidden'); $('mainNav').classList.add('hidden'); }
-  else { $('login').classList.remove('hidden'); loadTables(); }
+  if (state && state.phase === 'lobby') {
+    $('lobby').classList.remove('hidden'); $('mainNav').classList.remove('hidden');
+  } else if (state) {
+    $('game').classList.remove('hidden'); $('mainNav').classList.add('hidden');
+  } else {
+    $('login').classList.remove('hidden'); $('mainNav').classList.remove('hidden');
+    loadTables();
+  }
+  flushToast();
 }
+$('socialReturnBtn').onclick = () => { sndCard(); hideSocial(); };
 document.querySelectorAll('#mainNav button').forEach(b => b.onclick = () => {
   sndCard();
   if (b.dataset.tab === 'katran') hideSocial(); else showSocial(b.dataset.tab);
@@ -3832,11 +3949,15 @@ function spawnSparks(fromEl) {
 
 function render(prev) {
   const s = state;
+  // открытый соцраздел апдейты сервера не выдёргивают из-под игрока:
+  // стол под ним обновляется молча, возврат — кнопкой или в свой ход
+  const socOpen = socialOpen();
   if (s.phase === 'lobby') {
     document.body.classList.remove('allin');
     maybeStartMusic();
-    $('login').classList.add('hidden'); $('game').classList.add('hidden'); $('lobby').classList.remove('hidden');
-    $('socialScreen').classList.add('hidden'); $('mainNav').classList.remove('hidden');
+    $('login').classList.add('hidden'); $('game').classList.add('hidden');
+    $('lobby').classList.toggle('hidden', socOpen);
+    if (!socOpen) { $('socialScreen').classList.add('hidden'); $('mainNav').classList.remove('hidden'); }
     closeDrawer();
     setNavSel('katran');
     $('roomCode').textContent = s.code;
@@ -3864,8 +3985,9 @@ function render(prev) {
     return;
   }
   stopMusic();
-  $('login').classList.add('hidden'); $('lobby').classList.add('hidden'); $('game').classList.remove('hidden');
-  $('socialScreen').classList.add('hidden'); $('mainNav').classList.add('hidden');
+  $('login').classList.add('hidden'); $('lobby').classList.add('hidden');
+  $('game').classList.toggle('hidden', socOpen);
+  if (!socOpen) { $('socialScreen').classList.add('hidden'); $('mainNav').classList.add('hidden'); }
   // новый выкрик: пузырь у места на ~3 секунды
   if (s.shout && s.shout.id !== shoutIdSeen) {
     shoutIdSeen = s.shout.id;
@@ -4241,6 +4363,16 @@ function render(prev) {
     const prevMine = ((prev.phase === 'bet' || prev.phase === 'playerDraw') && prev.you.isTurn) ||
       (prev.phase === 'banker' && prev.you.isBankerTurn);
     if (!prevMine && drawerOpen()) closeDrawer();
+    // и из соцраздела возвращаем за стол сами: ход твой, таймер тикает
+    if (!prevMine && socialOpen()) hideSocial();
+    // правила/обучение поверх стола в твой ход тоже не висят
+    if (!prevMine && !$('rulesModal').classList.contains('hidden')) closeRules();
+    if (!prevMine && !$('tutorialModal').classList.contains('hidden')) hideTutorial();
+  }
+  if (drawerOpen()) {
+    const mineNow = myBet || myDraw || myBanker;
+    $('drawer').classList.toggle('myTurn', mineNow);
+    $('drawerBackdrop').classList.toggle('myTurn', mineNow);
   }
   $('betRow').classList.toggle('hidden', !myBet);
   $('betFrac').classList.toggle('hidden', !myBet);
@@ -4264,7 +4396,8 @@ function render(prev) {
           : bankerChanged
             ? 'Цикл закрыт — новый Банкир ' + bankerP.nick + '. Карты пересданы всем'
             : 'Новый круг ' + s.round + ' — карты пересданы всем';
-      cut.classList.remove('hidden');
+      // баннер пересдачи не ложится поверх панели/раздела/модалки
+      cut.classList.toggle('hidden', anyOverlayOpen());
       clearTimeout(cut._hideTimer);
       cut._hideTimer = setTimeout(() => cut.classList.add('hidden'), 1500);
       sndCard();
@@ -4479,14 +4612,23 @@ function tutRender() {
   tutVoiceSync();
   if (!$('tutorialModal').classList.contains('hidden')) tutSpeak();
 }
-function tutClose(done) {
+function hideTutorial() {
   try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) {}
   $('tutorialModal').classList.add('hidden');
+}
+function tutClose(done) {
+  hideTutorial();
   localStorage.setItem(ONBOARD_KEY, done ? 'tutorial-done' : 'skipped');
+  flushToast();
 }
 function openTutorial() {
+  if (myTurnNow()) {
+    closeOverlays();
+    showToast('Сейчас твой ход за катраном — обучение подождёт до конца дуэли.');
+    return;
+  }
+  closeOverlays('tutorial');
   tutStep = 0;
-  $('onboardModal').classList.add('hidden');
   $('tutorialModal').classList.remove('hidden');
   tutRender();
 }
@@ -4494,6 +4636,7 @@ $('onboardNewBtn').onclick = openTutorial;
 $('onboardProBtn').onclick = () => {
   localStorage.setItem(ONBOARD_KEY, 'experienced');
   $('onboardModal').classList.add('hidden');
+  flushToast();
 };
 $('tutNextBtn').onclick = () => {
   if (tutStep >= TUT_STEPS.length - 1) tutClose(true);
@@ -4508,13 +4651,22 @@ $('tutVoiceBtn').onclick = () => {
   if (tutVoiceOn) tutSpeak();
   else try { speechSynthesis.cancel(); } catch (e) {}
 };
-const openRules = () => $('rulesModal').classList.remove('hidden');
+function closeRules() { $('rulesModal').classList.add('hidden'); flushToast(); }
+const openRules = () => {
+  if (myTurnNow()) {
+    closeOverlays();
+    showToast('Сейчас твой ход за катраном — правила подождут до конца дуэли.');
+    return;
+  }
+  closeOverlays('rules');
+  $('rulesModal').classList.remove('hidden');
+};
 $('rulesBtn').onclick = openRules;
-$('rulesBtn2').onclick = () => { closeDrawer(); openRules(); };
+$('rulesBtn2').onclick = openRules;
 $('tutorialBtn').onclick = openTutorial;
-$('tutorialBtn2').onclick = () => { closeDrawer(); openTutorial(); };
-$('rulesCloseBtn').onclick = () => $('rulesModal').classList.add('hidden');
-$('rulesModal').onclick = e => { if (e.target === $('rulesModal')) $('rulesModal').classList.add('hidden'); };
+$('tutorialBtn2').onclick = openTutorial;
+$('rulesCloseBtn').onclick = closeRules;
+$('rulesModal').onclick = e => { if (e.target === $('rulesModal')) closeRules(); };
 /* вопрос про опыт — только совсем новым: ни ника, ни профиля, ни комнаты */
 if (!localStorage.getItem(ONBOARD_KEY)) {
   if (localStorage.getItem('ochko-nick') || localStorage.getItem('ochko-room') ||
