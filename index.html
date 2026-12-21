@@ -2115,18 +2115,62 @@
   .dayGroup:not([open]) .daySummary::after{content:'▸'}
   .daySummary span{opacity:.92;font-size:13.5px;text-align:right}
   .dayGroup .histRow{margin-top:7px}
+  .histMore{margin-top:7px}
+  .histMore>summary{cursor:pointer;list-style:none;text-align:center;
+    padding:8px;border-radius:10px;font-size:13px;color:#d4af37;
+    border:1px dashed rgba(212,175,55,.4);background:rgba(212,175,55,.05)}
+  .histMore>summary::-webkit-details-marker{display:none}
+  /* создатель игры: ранг «Бриллиант» — высший, выше «Легенды хаты» */
+  .diamondTag{display:inline-block;padding:1px 8px;border-radius:999px;
+    font-size:11px;font-weight:800;letter-spacing:.06em;color:#0b2b33;
+    background:linear-gradient(180deg,#e8fbff,#9be7f5 55%,#5fc6dd);
+    box-shadow:0 0 12px rgba(155,231,245,.55),inset 0 1px 0 #fff}
+  .seat .diamondTag{font-size:8.5px;padding:0 5px;margin-top:1px;
+    letter-spacing:0;white-space:nowrap}
+  .ownerAva{box-shadow:0 0 0 2px #9be7f5,0 0 22px rgba(155,231,245,.65)!important}
+  .diamondRank{color:#bdf1fc!important;text-shadow:0 0 14px rgba(155,231,245,.8)}
+  /* шапка входа липкая: веер не уезжает и не режется при прокрутке,
+     при прокрутке шапка компактно сжимается (класс heroCompact из JS) */
+  #login .hero{position:sticky;top:-14px;z-index:5;padding-top:14px;
+    margin:-14px -16px 0;padding-left:16px;padding-right:16px;
+    background:linear-gradient(180deg,#0a0c0b 92%,rgba(10,12,11,0));
+    padding-bottom:12px;
+    transition:padding .25s ease}
+  #login .hero h1,#login .heroWord,#login .heroFan,#login .heroTag,
+  #login .heroChips{transition:all .25s ease}
+  /* компенсация высоты: компактная шапка короче, без запаса прокрутка
+     откатилась бы к нулю и шапка дёргалась туда-сюда */
+  #login.heroCompact{padding-bottom:200px}
+  #login.heroCompact .hero{padding-top:8px;padding-bottom:6px}
+  #login.heroCompact .hero h1{font-size:30px}
+  #login.heroCompact .heroWord{font-size:15px;margin-top:0}
+  #login.heroCompact .heroFan{height:58px;margin-top:2px}
+  #login.heroCompact .heroCard{width:42px;height:58px;margin:0 -10px}
+  #login.heroCompact .heroChips,#login.heroCompact .heroTag{display:none}
+  #login.heroCompact .heroGlow{height:80px}
+  @media (prefers-reduced-motion:reduce){
+    #login .hero,#login .hero h1,#login .heroFan{transition:none}}
   /* церемония туза буби разгружена: места шире, ник и счётчик карт
      крупнее, карта в стопке больше — подписи не теснятся */
-  .aceItem{width:86px;padding:7px 4px 6px;border-radius:16px}
-  .aceItem .card{width:42px;height:59px}
-  .aceNick{font-size:13.5px;line-height:1.3;margin-top:2px}
+  .aceItem{width:96px;padding:8px 5px 7px;border-radius:16px}
+  .aceItem .card{width:46px;height:64px}
+  .aceNick{font-size:15px;line-height:1.25;margin-top:3px;font-weight:700;
+    white-space:normal;overflow:visible;text-overflow:clip;
+    overflow-wrap:break-word;max-width:92px}
+  .aceItem>div{max-width:92px;white-space:normal;overflow:visible;
+    text-overflow:clip}
+  #aceText{font-size:17px;max-width:min(176px,50vw)}
+  .aceTextMain{font-size:17px;font-weight:700;max-width:none;
+    white-space:normal;overflow:visible;text-overflow:clip}
+  .aceTextSub{font-size:13.5px}
   .aceCount{top:-9px;right:-9px;min-width:30px;padding:1px 7px;
     border-radius:999px;font-size:13.5px;line-height:20px;
     box-shadow:0 4px 10px rgba(0,0,0,.6)}
   #aceText{font-size:14.5px}
   @media (orientation:portrait){
-    .aceItem{width:84px}.aceItem .card{width:40px;height:56px}
-    .aceNick{font-size:13.5px}
+    .aceItem{width:92px}.aceItem .card{width:44px;height:62px}
+    .aceNick{font-size:14.5px}
+    #aceText,.aceTextMain{font-size:16px}
   }
   @media (orientation:portrait) and (max-height:760px){
     .aceItem{width:74px;padding:5px 3px 5px}.aceItem .card{width:34px;height:48px}
@@ -2459,7 +2503,7 @@
     </ul>
     <h4>Ранг за «Стуки»</h4>
     <p>Ранг растёт <b>только от «Стуков»</b>: очки даёт банк, который ты раздербанил на «Стуке», и банк, который довёз Банкиром. Очки пропорциональны размеру банка: полный банк «Стука» — 30 очков при любом выходе. Обычные победы и подъёмные фишки очков не дают.</p>
-    <p>Лестница: <b>Залётный → Гость (10) → Свой человек (25) → Завсегдатай (50) → Бывалый (100) → Уважаемый (250) → Хозяин катрана (500) → Держатель банка (850) → Легенда хаты (1 400)</b>.</p>
+    <p>Лестница: <b>Залётный → Гость (10) → Свой человек (25) → Завсегдатай (50) → Бывалый (100) → Уважаемый (250) → Хозяин катрана (500) → Держатель банка (850) → Легенда хаты (1 400)</b>. Выше всей лестницы — <b>💎 Бриллиант</b>, ранг создателя игры.</p>
     <p style="text-align:center;opacity:.85">Не попадайте в тюрьму. Спешите делать добро.</p>
     <button class="rulesClose" id="rulesCloseBtn">Понятно, за стол</button>
   </div>
@@ -2670,14 +2714,17 @@ function renderProfile() {
   const nick = (state && state.you && state.you.nick) || localStorage.getItem('ochko-nick') ||
     (tgProfile && tgProfile.nick) || 'Игрок';
   const prof = (state && state.you && state.you.profile) || tgProfile;
-  const rank = prof && prof.leagueRank
+  const rank = prof && prof.isOwner
+    ? '💎 Бриллиант · создатель игры'
+    : prof && prof.leagueRank
     ? prof.leagueRank + ' · ' + (prof.leaguePoints || 0) + ' очк. за «Стуки»'
     : counters ? counters.leagueRank + ' · ' + counters.leaguePoints + ' очк. за «Стуки» за этим столом'
     : 'Залётный · 0 очк. за «Стуки»';
   const html = '<b>' + esc(nick) + '</b>' + (q.title ? ' · 🏅 ' + esc(q.title) : '') +
     (prof ? '<br>✈️ Telegram-профиль · баланс: <b>' + prof.balance.toLocaleString('ru-RU') + ' ₽</b>' +
       '<br>Дуэлей: ' + prof.stats.duels + ' · побед: ' + prof.stats.wins +
-      ' · итог: ' + (prof.stats.net >= 0 ? '+' : '') + prof.stats.net.toLocaleString('ru-RU') + ' ₽' : '') +
+      ' · итог: ' + ((prof.isOwner ? Math.max(0, prof.stats.net) : prof.stats.net) >= 0 ? '+' : '') +
+      (prof.isOwner ? Math.max(0, prof.stats.net) : prof.stats.net).toLocaleString('ru-RU') + ' ₽' : '') +
     '<br>Ранг за «Стуки»: <b>' + esc(rank) + '</b>' +
     (counters ? '<br>Игроком: ' + counters.playerWins + '/' + counters.playerDuels +
       ' · Банкиром: ' + counters.bankerWins + '/' + counters.bankerDuels +
@@ -3606,7 +3653,8 @@ function renderFriends(d) {
   h += d.friends.map(f =>
     '<div class="friendRow"><div class="friendAva">' + esc((f.nick || '?').charAt(0).toUpperCase()) +
     '<span class="dot' + (f.online ? ' on' : '') + '"></span></div>' +
-    '<div class="friendMain"><b>' + esc(f.nick) + (f.username ? ' <span style="color:#8b7d5c">@' + esc(f.username) + '</span>' : '') + '</b>' +
+    '<div class="friendMain"><b>' + (f.isOwner ? '💎 ' : '') + esc(f.nick) +
+    (f.username ? ' <span style="color:#8b7d5c">@' + esc(f.username) + '</span>' : '') + '</b>' +
     '<span>' + (f.roomCode ? 'За катраном · банк ' + fmt(f.bank) + ' ₽'
       : f.online ? 'В игре · свободен'
       : agoFmt(f.updatedAt) + ' · итог ' + moneyFmt(f.net)) + '</span></div>' +
@@ -3622,15 +3670,21 @@ function renderProfileTab(d) {
   const me = d.me, st = me.stats;
   const pct = me.nextRank ? Math.min(100, me.leaguePoints / me.nextRank.points * 100) : 100;
   let h = '<div class="socCard" style="text-align:center">' +
-    '<div class="friendAva" style="width:62px;height:62px;font-size:27px;margin:0 auto">' +
+    '<div class="friendAva' + (me.isOwner ? ' ownerAva' : '') +
+    '" style="width:62px;height:62px;font-size:27px;margin:0 auto">' +
     esc((me.nick || '?').charAt(0).toUpperCase()) + '</div>' +
     '<h3 style="font-size:21px;margin-top:8px">' + esc(me.nick) + '</h3>' +
+    (me.isOwner ? '<p style="margin-top:4px"><span class="diamondTag">' +
+      '💎 БРИЛЛИАНТ · СОЗДАТЕЛЬ ИГРЫ</span></p>' : '') +
     '<p>' + (me.username ? '@' + esc(me.username) + ' · ' : '') +
     'баланс <b style="color:#f3d882">' + fmt(me.balance) + ' ₽</b></p>' +
-    '<p style="margin-top:6px">Ранг за «Стуки»: <b style="color:#f3d882">' + esc(me.leagueRank) +
-    '</b> · ' + me.leaguePoints + ' очк.' +
-    (me.nextRank ? ' · до «' + esc(me.nextRank.name) + '» ещё ' +
-      (me.nextRank.points - me.leaguePoints) : ' · высший ранг') + '</p>' +
+    (me.isOwner
+      ? '<p style="margin-top:6px">Ранг: <b class="diamondRank">💎 Бриллиант</b>' +
+        ' · высший ранг, выше «Легенды хаты»</p>'
+      : '<p style="margin-top:6px">Ранг за «Стуки»: <b style="color:#f3d882">' +
+        esc(me.leagueRank) + '</b> · ' + me.leaguePoints + ' очк.' +
+        (me.nextRank ? ' · до «' + esc(me.nextRank.name) + '» ещё ' +
+          (me.nextRank.points - me.leaguePoints) : ' · высший ранг') + '</p>') +
     '<div class="rankBar"><div class="rankFill" style="width:' + pct + '%"></div></div>' +
     '<p style="font-size:12.5px;opacity:.8;margin-top:6px">Очки даёт только «Стук», ' +
     'и чем больше банк — тем больше очков: сопернику за честную часть банка, которую ' +
@@ -3638,7 +3692,8 @@ function renderProfileTab(d) {
     'банку: полный банк «Стука» — 30 очк. при любом выходе. Обычные победы и ' +
     'подъёмные фишки очков ранга не дают.<br>Залётный → Гость (10) → ' +
     'Свой человек (25) → Завсегдатай (50) → Бывалый (100) → Уважаемый (250) → ' +
-    'Хозяин катрана (500) → Держатель банка (850) → Легенда хаты (1 400).</p>' +
+    'Хозяин катрана (500) → Держатель банка (850) → Легенда хаты (1 400).' +
+    '<br>💎 Бриллиант — ранг создателя игры, выше всей лестницы.</p>' +
     ((st.rescueDebt || 0) > 0
       ? '<p style="margin-top:6px;color:#e8c98a;font-size:13px">Подъёмные фишки из хаты: <b>' +
         fmt(st.rescueDebt) + ' ₽</b>. Подъёмная часть ставок в рейтинг и ранг не идёт, ' +
@@ -3691,6 +3746,12 @@ function renderHistoryTab(d) {
     }
     return groups;
   };
+  // внутри дня список короткий: первые строки видны, остальные — под
+  // свёрнутым «Ещё N», свежий день при этом открыт
+  const foldRows = (rowsHtml, total, keep) => total <= keep ? rowsHtml.join('')
+    : rowsHtml.slice(0, keep).join('') +
+      '<details class="histMore"><summary>Ещё ' + (total - keep) +
+      ' — показать</summary>' + rowsHtml.slice(keep).join('') + '</details>';
   const dayHead = (g, what) =>
     '<summary class="daySummary"><b>' + esc(dayName(g.at)) + '</b><span>' +
     what + ': ' + g.rows.length + ' · итог <b class="' +
@@ -3701,7 +3762,7 @@ function renderHistoryTab(d) {
     tablesHtml = '<div class="socSection">Мои столы</div>' +
       groupByDay(d.tables).map((g, gi) =>
         '<details class="dayGroup"' + (gi === 0 ? ' open' : '') + '>' +
-        dayHead(g, 'столов') + g.rows.map(t => {
+        dayHead(g, 'столов') + foldRows(g.rows.map(t => {
           const who = t.players.length ? 'с ' + t.players.map(esc).join(', ') : 'свои за столом';
           return '<div class="histRow"><div class="histMain"><b>Катран ' +
             esc(t.code) + '</b><span>' + who + ' · дуэлей ' + t.duels +
@@ -3710,7 +3771,7 @@ function renderHistoryTab(d) {
                 : ' — банк раздербанил ' + esc(t.stukBy)) : '') : '') +
             '</span></div><div class="histNet ' + (t.net >= 0 ? 'pos' : 'neg') + '">' +
             moneyFmt(t.net) + '</div></div>';
-        }).join('') + '</details>').join('');
+        }), g.rows.length, 5) + '</details>').join('');
   }
   const weekAgo = Date.now() - 7 * 86400e3;
   const week = d.history.filter(x => x.at >= weekAgo);
@@ -3722,14 +3783,14 @@ function renderHistoryTab(d) {
   const duelsHtml = '<div class="socSection">Дуэли</div>' +
     groupByDay(d.history).map((g, gi) =>
       '<details class="dayGroup"' + (gi === 0 ? ' open' : '') + '>' +
-      dayHead(g, 'дуэлей') + g.rows.map(x =>
+      dayHead(g, 'дуэлей') + foldRows(g.rows.map(x =>
         '<div class="histRow"><div class="histMain"><b>' +
         (x.result === 'win' ? '🏆 ' : '') +
         (x.role === 'banker' ? 'Банкиром против ' : 'Против Банкира ') + esc(x.foeNick) + '</b>' +
         '<span>счёт ' + x.myTotal + ' : ' + x.foeTotal + ' · ставка ' + fmt(x.bet) + ' ₽' +
         tagText(x) + (x.stuk ? ' · «Стук»' : '') + '</span></div>' +
         '<div class="histNet ' + (x.net >= 0 ? 'pos' : 'neg') + '">' + moneyFmt(x.net) + '</div></div>'
-      ).join('') + '</details>').join('');
+      ), g.rows.length, 8) + '</details>').join('');
   return '<div class="socCard"><h3>За неделю</h3><p>Дуэлей: ' + week.length +
     ' · итог <b class="' + (weekNet >= 0 ? 'pos' : 'neg') + '">' + moneyFmt(weekNet) +
     '</b></p></div>' + tablesHtml + duelsHtml;
@@ -3741,14 +3802,16 @@ function renderRatingTab(d) {
     '<button data-period="all" class="' + (ratingPeriod === 'all' ? 'sel' : '') + '">Всё время</button></div>';
   if (!lb.rows.length && d.bankerWeek)
     h += '<div class="socCard" style="text-align:center"><h3>🎩 Банкир недели</h3>' +
-      '<p><b style="color:#f3d882">' + esc(d.bankerWeek.nick) + '</b> — дольше всех ' +
+      '<p><b style="color:#f3d882">' + (d.bankerWeek.isOwner ? '💎 ' : '') +
+      esc(d.bankerWeek.nick) + '</b> — дольше всех ' +
       'держал банк: ' + d.bankerWeek.rounds + ' кругов Банкиром за неделю.</p></div>';
   if (!lb.rows.length)
     return h + '<div class="socCard"><h3>Пока пусто</h3><p>Рейтинг считается по живым ' +
       'игрокам с Telegram-профилем. Сыграй дуэль — и появишься здесь.</p></div>';
   if (d.bankerWeek)
     h += '<div class="socCard" style="text-align:center"><h3>🎩 Банкир недели</h3>' +
-      '<p><b style="color:#f3d882">' + esc(d.bankerWeek.nick) +
+      '<p><b style="color:#f3d882">' + (d.bankerWeek.isOwner ? '💎 ' : '') +
+      esc(d.bankerWeek.nick) +
       (d.bankerWeek.me ? ' (ты)' : '') + '</b> — дольше всех держал банк: ' +
       d.bankerWeek.rounds + ' ' +
       (d.bankerWeek.rounds % 10 === 1 && d.bankerWeek.rounds % 100 !== 11 ? 'круг'
@@ -3760,19 +3823,24 @@ function renderRatingTab(d) {
   const medals = ['🥇', '🥈', '🥉'];
   h += '<div class="podium">' + order.map(r =>
     '<div class="pod' + (r.place === 1 ? ' first' : '') + '"><div class="medal">' +
-    medals[r.place - 1] + '</div><b>' + esc(r.nick) + (r.me ? ' (ты)' : '') + '</b>' +
+    medals[r.place - 1] + '</div><b>' + (r.isOwner ? '💎 ' : '') + esc(r.nick) +
+    (r.me ? ' (ты)' : '') + '</b>' +
     '<span class="' + (r.net >= 0 ? 'pos' : 'neg') + '">' + moneyFmt(r.net) + '</span>' +
-    '<span>' + esc(r.leagueRank) + '</span></div>').join('') + '</div>';
+    '<span' + (r.isOwner ? ' class="diamondRank"' : '') + '>' +
+    esc(r.leagueRank) + '</span></div>').join('') + '</div>';
   h += '<div class="socSection">Таблица</div>' + lb.rows.map(r =>
     '<div class="leadRow' + (r.me ? ' me' : '') + '"><div class="leadPlace">' + r.place + '</div>' +
-    '<div class="friendMain"><b>' + esc(r.nick) + (r.me ? ' (ты)' : '') + '</b>' +
-    '<span>' + esc(r.leagueRank) + ' · побед ' + r.wins + '/' + r.duels + '</span></div>' +
+    '<div class="friendMain"><b>' + (r.isOwner ? '💎 ' : '') + esc(r.nick) +
+    (r.me ? ' (ты)' : '') + '</b>' +
+    '<span' + (r.isOwner ? ' class="diamondRank"' : '') + '>' + esc(r.leagueRank) +
+    ' · побед ' + r.wins + '/' + r.duels + '</span></div>' +
     '<div class="histNet ' + (r.net >= 0 ? 'pos' : 'neg') + '">' + moneyFmt(r.net) + '</div></div>'
   ).join('');
   if (lb.me && lb.me.place > lb.rows.length)
     h += '<div class="leadRow me"><div class="leadPlace">' + lb.me.place + '</div>' +
-      '<div class="friendMain"><b>' + esc(lb.me.nick) + ' (ты)</b>' +
-      '<span>' + esc(lb.me.leagueRank) + '</span></div>' +
+      '<div class="friendMain"><b>' + (lb.me.isOwner ? '💎 ' : '') + esc(lb.me.nick) +
+      ' (ты)</b><span' + (lb.me.isOwner ? ' class="diamondRank"' : '') + '>' +
+      esc(lb.me.leagueRank) + '</span></div>' +
       '<div class="histNet ' + (lb.me.net >= 0 ? 'pos' : 'neg') + '">' +
       moneyFmt(lb.me.net) + '</div></div>';
   if (d.guest) h += guestNote();
@@ -4573,6 +4641,7 @@ function render(prev) {
     seat.innerHTML = '<span class="plate"><span class="avatar">' +
       avatarHTML(p) + '</span><span class="plateText">' +
       (p.role === 'banker' ? '<span class="bankerTag">👑 БАНКИР</span>' : '') +
+      (p.isOwner ? '<span class="diamondTag">💎 БРИЛЛИАНТ</span>' : '') +
       '<span class="nick' + (p.connected ? '' : ' off') + '">' +
       esc(p.nick) + (p.id === myId ? ' (ты)' : '') + '</span>' +
       (orderText ? '<span class="order">' + orderText + '</span>' : '') + '</span></span>';
@@ -4907,14 +4976,48 @@ const TUT_VOICE = [
   'Банк вырос до трёх выходов — со следующего круга Стук, решающий круг за весь банк.',
   'Вот и вся наука. Ранг растёт только от Стуков. За стол!',
 ];
+/* голос обучения: выбираем лучший доступный русский голос, а не первый
+   попавшийся (первый на телефонах часто самый «обломный» робот).
+   Предпочтение — живым голосам Google/Microsoft/Samsung и именным;
+   темп спокойный, тон ровный, с уважением. Список голосов браузер
+   отдаёт не сразу — кэшируем и обновляем по voiceschanged. */
+let tutVoiceCache = null;
+function tutPickVoice() {
+  try {
+    const voices = speechSynthesis.getVoices()
+      .filter(x => /^ru/i.test(x.lang || ''));
+    if (!voices.length) return null;
+    const score = v => {
+      const name = (v.name || '').toLowerCase();
+      let sc = 0;
+      if (/google/.test(name)) sc += 50;          // Google русский — самый живой
+      if (/microsoft/.test(name)) sc += 40;
+      if (/samsung/.test(name)) sc += 35;
+      if (/pavel|dmitry|yuri|milena|katya|elena|svetlana|irina|oksana/.test(name)) sc += 30;
+      if (/female|woman|жен/.test(name)) sc += 6;
+      if (/male|man|муж/.test(name)) sc += 4;
+      if (/compact|eloquence|robot|synth/.test(name)) sc -= 40;
+      if (v.localService) sc += 5;                // локальный не ждёт сети
+      if (/ru[-_]ru/i.test(v.lang || '')) sc += 10;
+      return sc;
+    };
+    return voices.slice().sort((a, b) => score(b) - score(a))[0];
+  } catch (e) { return null; }
+}
+try {
+  if ('speechSynthesis' in window) {
+    tutVoiceCache = tutPickVoice();
+    speechSynthesis.onvoiceschanged = () => { tutVoiceCache = tutPickVoice(); };
+  }
+} catch (e) {}
 function tutSpeak() {
   try {
     if (!tutVoiceOn || !('speechSynthesis' in window)) return;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(TUT_VOICE[tutStep] || '');
-    u.lang = 'ru-RU'; u.rate = 1.02; u.pitch = 0.92;
-    const v = speechSynthesis.getVoices().find(x => /^ru/i.test(x.lang));
-    if (v) u.voice = v;
+    u.lang = 'ru-RU'; u.rate = 0.94; u.pitch = 1.0; u.volume = 1;
+    const v = tutVoiceCache || tutPickVoice();
+    if (v) { tutVoiceCache = v; u.voice = v; u.lang = v.lang || 'ru-RU'; }
     speechSynthesis.speak(u);
   } catch (e) {}
 }
@@ -4967,6 +5070,17 @@ $('tutNextBtn').onclick = () => {
 };
 $('tutBackBtn').onclick = () => { if (tutStep > 0) { tutStep--; tutRender(); } };
 $('tutSkipBtn').onclick = () => tutClose(false);
+/* вход: при прокрутке шапка с веером остаётся сверху компактной,
+   веер не уезжает за край и не режется */
+try {
+  const loginEl = $('login');
+  loginEl.addEventListener('scroll', () => {
+    const top = loginEl.scrollTop;
+    // гистерезис: сжимаемся при прокрутке вниз, раскрываемся только у верха
+    if (top > 40) loginEl.classList.add('heroCompact');
+    else if (top < 4) loginEl.classList.remove('heroCompact');
+  }, { passive: true });
+} catch (e) {}
 $('tutVoiceBtn').onclick = () => {
   tutVoiceOn = !tutVoiceOn;
   localStorage.setItem('ochko-tut-voice', tutVoiceOn ? '1' : '0');

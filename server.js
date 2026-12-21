@@ -431,16 +431,65 @@ function resolveProfile(msg, ws) {
   }
   return auth;
 }
+/* ---------- создатель игры: ранг «Бриллиант» и деньги всегда есть ----------
+   Решение владельца 21.12.2026: ему как создателю сразу высший ранг
+   «Бриллиант» (выше «Легенды хаты»), обычным игрокам шкала прежняя.
+   Точный tgId владельца в коде не зашит: надёжно задаётся переменной
+   OWNER_TG_ID в Render (можно несколько через запятую) или
+   OWNER_USERNAME; пока они не заданы, создатель определяется по его
+   Telegram-никам в игре («Серый» / «Сергей Сергеевич»). Если задана хоть
+   одна переменная — совпадение по нику больше не работает.
+   Деньги создателя: баланс не падает ниже порога, подъёмные и долг
+   rescueDebt ему не начисляются и не отображаются, итог дуэлей не
+   показывается убытком. Ставки и банк за столом считаются как обычно. */
+const OWNER_TG_IDS = new Set(String(process.env.OWNER_TG_ID || '')
+  .split(/[,\s]+/).filter(Boolean));
+const OWNER_USERNAMES = new Set(String(process.env.OWNER_USERNAME || '')
+  .split(/[,\s]+/).filter(Boolean).map(x => x.replace(/^@/, '').toLowerCase()));
+const OWNER_NICKS = ['серый', 'сергей сергеевич'];
+const OWNER_RANK = 'Бриллиант';
+const OWNER_BALANCE_FLOOR = 10000;
+function isOwnerProfile(prof) {
+  if (!prof) return false;
+  if (OWNER_TG_IDS.size || OWNER_USERNAMES.size)
+    return OWNER_TG_IDS.has(String(prof.tgId)) ||
+      OWNER_USERNAMES.has(String(prof.username || '').toLowerCase());
+  return OWNER_NICKS.includes(String(prof.nick || '').trim().toLowerCase());
+}
+const isOwnerPlayer = p => !!(p && p.profile && isOwnerProfile(p.profile));
+function rankOfProfile(prof) {
+  return isOwnerProfile(prof) ? OWNER_RANK
+    : leagueRank(normalizeProfile(prof).stats.leaguePoints || 0);
+}
+/* деньги создателя всегда есть: тихий подъём до порога и списание долга
+   подъёмных, без записей в роспись и без rescueDebt */
+function ensureOwnerMoney(prof) {
+  if (!isOwnerProfile(prof)) return false;
+  const st = normalizeProfile(prof).stats;
+  let changed = false;
+  if (!(prof.balance >= OWNER_BALANCE_FLOOR)) { prof.balance = OWNER_BALANCE_FLOOR; changed = true; }
+  if (st.rescueDebt) { st.rescueDebt = 0; changed = true; }
+  if (changed) { prof.updatedAt = Date.now(); saveProfiles(prof); }
+  return changed;
+}
 const publicProfile = (prof, verified) => prof ? {
-  tgId: prof.tgId, nick: prof.nick, balance: prof.balance, stats: prof.stats,
+  tgId: prof.tgId, nick: prof.nick,
+  balance: (ensureOwnerMoney(prof), prof.balance),
+  stats: prof.stats,
   collection: normalizeProfile(prof).stats.collection,
+  isOwner: isOwnerProfile(prof),
   leaguePoints: prof.stats.leaguePoints || 0,
-  leagueRank: leagueRank(prof.stats.leaguePoints || 0),
+  leagueRank: rankOfProfile(prof),
   verified: !!verified,
 } : null;
 function syncProfile(player) {
   const prof = player && player.profile;
   if (!prof) return;
+  if (!player.tournament && isOwnerProfile(prof) &&
+      player.balance < OWNER_BALANCE_FLOOR) {
+    player.balance = OWNER_BALANCE_FLOOR; // деньги создателя всегда есть, тихо
+    ensureOwnerMoney(prof);
+  }
   if (prof.balance !== player.balance || prof.nick !== player.nick) {
     prof.balance = player.balance; prof.nick = player.nick; prof.updatedAt = Date.now();
     saveProfiles(prof);
@@ -529,10 +578,14 @@ function leaderboard(period, meId) {
     const st = prof.stats;
     const w = st.weekly && st.weekly.key === wk ? st.weekly : { net: 0, duels: 0, wins: 0 };
     const src = period === 'week' ? w : st;
+    const owner = isOwnerProfile(prof);
+    if (owner) ensureOwnerMoney(prof);
     return { tgId: String(prof.tgId), nick: prof.nick, username: prof.username || '',
-      net: src.net || 0, duels: src.duels || 0, wins: src.wins || 0,
-      balance: prof.balance, leaguePoints: st.leaguePoints || 0,
-      leagueRank: leagueRank(st.leaguePoints || 0), me: String(prof.tgId) === String(meId) };
+      // итог создателя убытком не показываем
+      net: owner ? Math.max(0, src.net || 0) : (src.net || 0),
+      duels: src.duels || 0, wins: src.wins || 0,
+      balance: prof.balance, leaguePoints: st.leaguePoints || 0, isOwner: owner,
+      leagueRank: rankOfProfile(prof), me: String(prof.tgId) === String(meId) };
   }).filter(r => r.duels > 0)
     .sort((a, b) => b.net - a.net || b.wins - a.wins || b.duels - a.duels);
   rows.forEach((r, i) => { r.place = i + 1; });
@@ -573,7 +626,9 @@ function bankerOfWeek(meId) {
     const w = prof.stats.weekly;
     const rounds = w && w.key === wk ? (w.bankerRounds || 0) : 0;
     if (rounds > 0 && (!best || rounds > best.rounds))
-      best = { nick: prof.nick, rounds, me: String(prof.tgId) === String(meId) };
+      best = { nick: prof.nick, rounds, isOwner: isOwnerProfile(prof),
+        leagueRank: rankOfProfile(prof),
+        me: String(prof.tgId) === String(meId) };
   }
   return best;
 }
@@ -616,16 +671,26 @@ function socialData(prof) {
   const friends = (st.friends || []).map(id => profiles[String(id)]).filter(Boolean)
     .map(fp => { normalizeProfile(fp); const on = onlineInfo(fp.tgId);
       return { tgId: String(fp.tgId), nick: fp.nick, username: fp.username || '',
-        balance: fp.balance, net: fp.stats.net || 0, duels: fp.stats.duels || 0,
+        isOwner: isOwnerProfile(fp), leagueRank: rankOfProfile(fp),
+        balance: fp.balance,
+        net: isOwnerProfile(fp) ? Math.max(0, fp.stats.net || 0) : (fp.stats.net || 0),
+        duels: fp.stats.duels || 0,
         wins: fp.stats.wins || 0, updatedAt: fp.updatedAt || 0, ...on }; })
     .sort((a, b) => (b.online - a.online) || (b.updatedAt - a.updatedAt));
+  const owner = isOwnerProfile(prof);
+  if (owner) ensureOwnerMoney(prof);
   const rankPts = st.leaguePoints || 0;
-  const nextRank = LEAGUE_RANKS.find(([min]) => min > rankPts);
+  const nextRank = owner ? null : LEAGUE_RANKS.find(([min]) => min > rankPts);
+  // история создателя: итог дуэлей убытком не показываем
+  const history = (st.history || []).slice(0, 60).map(x => owner
+    ? { ...x, net: Math.max(0, x.net || 0), ratedNet: Math.max(0, x.ratedNet || 0) } : x);
   return {
     type: 'social',
     me: { tgId: String(prof.tgId), nick: prof.nick, username: prof.username || '',
+      isOwner: owner,
       balance: prof.balance, createdAt: prof.createdAt,
-      stats: { duels: st.duels, wins: st.wins, losses: st.losses, net: st.net,
+      stats: { duels: st.duels, wins: st.wins, losses: st.losses,
+        net: owner ? Math.max(0, st.net || 0) : st.net,
         bankerDuels: st.bankerDuels, bankerWins: st.bankerWins,
         playerDuels: st.playerDuels, playerWins: st.playerWins,
         stukWins: st.stukWins, stukHolds: st.stukHolds || 0,
@@ -633,13 +698,13 @@ function socialData(prof) {
         allIns: st.allIns || 0, bestWin: st.bestWin || 0,
         rescueDebt: st.rescueDebt || 0, rescueTotal: st.rescueTotal || 0 },
       notifyGather: !!st.notifyGather,
-      leaguePoints: rankPts, leagueRank: leagueRank(rankPts),
+      leaguePoints: rankPts, leagueRank: rankOfProfile(prof),
       nextRank: nextRank ? { name: nextRank[1], points: nextRank[0] } : null },
     friends,
     achievements: ACHIEVEMENTS.map(a => ({ id: a.id, icon: a.icon, title: a.title,
       text: a.text, unlockedAt: st.achievements[a.id] || null })),
-    history: (st.history || []).slice(0, 60),
-    tables: tablesHistory(st, prof.nick),
+    history,
+    tables: tablesHistory({ history }, prof.nick),
     bankerWeek: bankerOfWeek(prof.tgId),
     leaderboardWeek: leaderboard('week', prof.tgId),
     leaderboardAll: leaderboard('all', prof.tgId),
@@ -733,10 +798,10 @@ const rankUnitOf = room => stukOf(room) / 30;
      любом исходе, нерейтинговый выигрыш Банкира при взятии банка — тоже.
    Бесконечно сливать и получать можно только ради самой игры: рейтинг,
    достижения и эффективный баланс (баланс минус долг) от этого не растут. */
-const rescueDebtOf = p => (p && p.profile)
+const rescueDebtOf = p => (p && p.profile && !isOwnerPlayer(p))
   ? Math.max(0, normalizeProfile(p.profile).stats.rescueDebt || 0) : 0;
 function addRescueDebt(p, amount) {
-  if (!p || !p.profile || !(amount > 0)) return 0;
+  if (!p || !p.profile || !(amount > 0) || isOwnerPlayer(p)) return 0;
   const st = normalizeProfile(p.profile).stats;
   st.rescueDebt = Math.max(0, (st.rescueDebt || 0) + amount);
   p.profile.updatedAt = Date.now();
@@ -755,6 +820,17 @@ function repayRescueDebt(p, amount) {
   return repaid;
 }
 function grantRescue(room, p, announce) {
+  // создатель без гроша не остаётся и подъёмных не берёт: деньги всегда
+  // есть, тихо и без долга (в турнире — только до стартового, балансы равны)
+  if (isOwnerPlayer(p)) {
+    const floor = p.tournament ? startBalanceOf(room)
+      : Math.max(startBalanceOf(room), OWNER_BALANCE_FLOOR);
+    const grant = Math.max(0, floor - p.balance);
+    p.balance = Math.max(p.balance, floor);
+    ensureOwnerMoney(p.profile);
+    syncProfile(p);
+    return grant;
+  }
   const target = startBalanceOf(room);
   const grant = Math.max(0, target - p.balance);
   p.balance = target;
@@ -1073,7 +1149,8 @@ function addPlayer(room, nick, role, waiting, profile) {
     // waiting: сел посреди круга — наблюдатель до следующего круга
     waiting: !!waiting,
     // зарегистрированный через Telegram играет на свой постоянный баланс
-    balance: profile ? profile.balance : startBalanceOf(room),
+    balance: profile ? (ensureOwnerMoney(profile), profile.balance)
+      : startBalanceOf(room),
     profile: profile || null, tgId: profile ? profile.tgId : null,
     connected: true, ws: null, hand: [],
   };
@@ -1127,6 +1204,7 @@ function log(room, text, kind) {
 function statEntry(room, p) {
   if (!room.stats.players[p.id]) {
     room.stats.players[p.id] = { id: p.id, nick: p.nick, bot: !!p.bot, ai: !!p.ai,
+      isOwner: isOwnerPlayer(p),
       won: 0, lost: 0, duels: 0, wins: 0, losses: 0, streak: 0, bestStreak: 0,
       leaguePoints: 0, stukHolds: 0,
       bankerDuels: 0, bankerWins: 0, playerDuels: 0, playerWins: 0,
@@ -1174,7 +1252,8 @@ function statDuel(room, winner, loser, bet, ratedBet) {
 }
 function statsState(room) {
   const rows = Object.values(room.stats.players)
-    .map(r => ({ ...r, net: r.won - r.lost, leagueRank: leagueRank(r.leaguePoints || 0) }))
+    .map(r => ({ ...r, net: r.isOwner ? Math.max(0, r.won - r.lost) : r.won - r.lost,
+      leagueRank: r.isOwner ? OWNER_RANK : leagueRank(r.leaguePoints || 0) }))
     .sort((a, b) => b.net - a.net);
   return { biggestBank: room.stats.biggestBank, stukCount: room.stats.stukCount,
     cycles: room.stats.cycles, rows };
@@ -1259,6 +1338,7 @@ function stateFor(room, me) {
     log: room.log.slice(-200),
     you: me ? {
       id: me.id, nick: me.nick, role: me.role, balance: me.balance, waiting: !!me.waiting,
+      isOwner: isOwnerPlayer(me),
       profile: publicProfile(me.profile, true),
       hand: me.hand, handTotal: handTotal(me.hand),
       isCreator: me.id === room.creatorId,
@@ -1266,7 +1346,8 @@ function stateFor(room, me) {
       isBankerTurn: !!(banker && me.id === banker.id && room.phase === 'banker'),
       quests: (() => { const e = statEntry(room, me); return {
         wins: e.wins, bankerDuels: e.bankerDuels, stukWins: e.stukWins, allIns: e.allIns,
-        leaguePoints: e.leaguePoints, leagueRank: leagueRank(e.leaguePoints),
+        leaguePoints: e.leaguePoints,
+        leagueRank: isOwnerPlayer(me) ? OWNER_RANK : leagueRank(e.leaguePoints),
         bankerWins: e.bankerWins, playerWins: e.playerWins, playerDuels: e.playerDuels,
         bestCombo: e.bestCombo }; })(),
     } : null,
@@ -1274,6 +1355,8 @@ function stateFor(room, me) {
     currentId: cur ? cur.id : null,
     players: room.players.map(p => ({
       id: p.id, nick: p.nick, role: p.role, balance: p.balance, waiting: !!p.waiting,
+      isOwner: isOwnerPlayer(p),
+      leagueRank: p.profile ? rankOfProfile(p.profile) : null,
       isBanker: p.role === 'banker',
       handOrder: (() => { const i = opponentsOf(room).findIndex(x => x.id === p.id);
         return i < 0 ? null : i + 1; })(),
@@ -1383,6 +1466,7 @@ function drawCard(room) {
 function startGame(room) {
   const tournament = !!(room.tournament.minutes || room.tournament.testSec);
   for (const p of room.players) {
+    p.tournament = tournament;
     // турнир — равные стартовые балансы; обычный стол — профиль Telegram
     // сохраняет свой постоянный баланс, гостям выдаётся стартовый
     if (tournament || !p.profile) p.balance = startBalanceOf(room);
@@ -1583,8 +1667,8 @@ function awardStukRankPoints(room, player, ratedAmount, kind) {
     saveProfiles(player.profile);
   }
   log(room, kind === 'banker'
-    ? `🏆 Банкир ${player.nick} довёз банк «Стука» ${money(ratedAmount)} — +${pts} очк. ранга (ранг: ${leagueRank(player.profile ? player.profile.stats.leaguePoints : e.leaguePoints)}).`
-    : `🏆 ${player.nick} раздербанил на «Стуке» ${money(ratedAmount)} из банка — +${pts} очк. ранга (ранг: ${leagueRank(player.profile ? player.profile.stats.leaguePoints : e.leaguePoints)}).`,
+    ? `🏆 Банкир ${player.nick} довёз банк «Стука» ${money(ratedAmount)} — +${pts} очк. ранга (ранг: ${(isOwnerPlayer(player) ? OWNER_RANK : leagueRank(player.profile ? player.profile.stats.leaguePoints : e.leaguePoints))}).`
+    : `🏆 ${player.nick} раздербанил на «Стуке» ${money(ratedAmount)} из банка — +${pts} очк. ранга (ранг: ${(isOwnerPlayer(player) ? OWNER_RANK : leagueRank(player.profile ? player.profile.stats.leaguePoints : e.leaguePoints))}).`,
     'stuk');
   return pts;
 }
