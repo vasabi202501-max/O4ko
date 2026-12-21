@@ -1449,7 +1449,7 @@
     backdrop-filter:blur(3px)}
   #onboardModal.hidden,#tutorialModal.hidden,#rulesModal.hidden{display:none!important}
   body.lite #onboardModal,body.lite #tutorialModal,body.lite #rulesModal{backdrop-filter:none}
-  .onbCard{width:min(94vw,400px);max-height:92dvh;overflow-y:auto;text-align:center;
+  .onbCard{width:min(100%,400px);max-height:92dvh;overflow-y:auto;text-align:center;
     padding:24px 20px 18px;border-radius:22px;background:linear-gradient(180deg,#1d150d,#0d0906);
     border:1px solid #d4af37;box-shadow:0 24px 54px #000d,inset 0 1px 0 rgba(255,240,200,.16);
     animation:screenIn .26s cubic-bezier(.25,1,.35,1) both}
@@ -1483,7 +1483,7 @@
   .tutNav button:disabled{opacity:.35}
   .tutSkip{margin-top:12px;background:none;border:none;color:#cbbd93;font-family:inherit;
     font-size:14.5px;text-decoration:underline;cursor:pointer;padding:6px}
-  .rulesCard{width:min(94vw,460px);max-height:92dvh;overflow-y:auto;text-align:left;
+  .rulesCard{width:min(100%,460px);max-height:92dvh;overflow-y:auto;text-align:left;
     padding:22px 20px 16px;border-radius:22px;background:linear-gradient(180deg,#1d150d,#0d0906);
     border:1px solid #d4af37;box-shadow:0 24px 54px #000d;
     animation:screenIn .26s cubic-bezier(.25,1,.35,1) both}
@@ -2150,27 +2150,12 @@
     letter-spacing:0;white-space:nowrap}
   .ownerAva{box-shadow:0 0 0 2px #9be7f5,0 0 22px rgba(155,231,245,.65)!important}
   .diamondRank{color:#bdf1fc!important;text-shadow:0 0 14px rgba(155,231,245,.8)}
-  /* шапка входа липкая: веер не уезжает и не режется при прокрутке,
-     при прокрутке шапка компактно сжимается (класс heroCompact из JS) */
-  #login .hero{position:sticky;top:-14px;z-index:5;padding-top:14px;
-    margin:-14px -16px 0;padding-left:16px;padding-right:16px;
-    background:linear-gradient(180deg,#0a0c0b 92%,rgba(10,12,11,0));
-    padding-bottom:12px;
-    transition:padding .25s ease}
-  #login .hero h1,#login .heroWord,#login .heroFan,#login .heroTag,
-  #login .heroChips{transition:all .25s ease}
-  /* компенсация высоты: компактная шапка короче, без запаса прокрутка
-     откатилась бы к нулю и шапка дёргалась туда-сюда */
-  #login.heroCompact{padding-bottom:200px}
-  #login.heroCompact .hero{padding-top:8px;padding-bottom:6px}
-  #login.heroCompact .hero h1{font-size:30px}
-  #login.heroCompact .heroWord{font-size:15px;margin-top:0}
-  #login.heroCompact .heroFan{height:58px;margin-top:2px}
-  #login.heroCompact .heroCard{width:42px;height:58px;margin:0 -10px}
-  #login.heroCompact .heroChips,#login.heroCompact .heroTag{display:none}
-  #login.heroCompact .heroGlow{height:80px}
-  @media (prefers-reduced-motion:reduce){
-    #login .hero,#login .hero h1,#login .heroFan{transition:none}}
+  /* шапка входа НЕ липкая и высоту при прокрутке не меняет: прежняя
+     sticky-шапка при прокрутке уменьшала
+     высоту контента, scrollTop сбрасывался ниже порога, класс
+     снимался — цикл дёргания, а текст профиля наезжал на веер и
+     кнопку. Теперь шапка естественно уезжает вверх при прокрутке,
+     наложений нет и дёргаться нечему. */
   /* церемония туза буби разгружена: места шире, ник и счётчик карт
      крупнее, карта в стопке больше — подписи не теснятся */
   .aceItem{width:96px;padding:8px 5px 7px;border-radius:16px}
@@ -2304,6 +2289,40 @@
   body.lite #ceremonyFx.petlya,body.lite #ceremonyFx.kazna{animation-duration:.9s}
   @media (prefers-reduced-motion:reduce){
     #roseMark svg,.heroGlow,.statusTag.turn,#bankCoins i,#ceremonyFx{animation:none!important}
+  }
+
+  /* ===== доработка по видео живого теста 21.12.2026 ===== */
+  /* обучение: текст целиком в экране, слова переносятся, справа не режется */
+  #tutorialModal,#onboardModal,#rulesModal{padding:14px}
+  .onbCard p,#tutText{overflow-wrap:break-word;word-break:normal;hyphens:auto}
+  .onbCard h3{overflow-wrap:break-word}
+  /* статусы мест: сверху места зарезервирована полоса под плашку статуса,
+     «ХОД»/«ПОБЕДА»/«ХОЗЯИН БАНКА» не наезжают на ник; «БРИЛЛИАНТ» —
+     отдельной строкой над ником, таймер внизу места её не касается */
+  #seats .seat{padding-top:15px}
+  #seats .seat.me{padding-top:15px}
+  .statusTag{top:-3px;max-width:calc(100% + 14px);overflow:hidden;text-overflow:ellipsis}
+  #seats .seat .plateText{display:flex;flex-direction:column;align-items:center;gap:1px}
+  #seats .seat .diamondTag{display:block;margin:0 auto 1px}
+  #seats .seat .bankerTag{display:block;line-height:1.1}
+  @media (orientation:landscape) and (max-height:540px){
+    #seats .seat,#seats .seat.me{padding-top:11px}
+    .statusTag{top:-3px;font-size:8.5px;padding:1px 8px}
+  }
+  /* медальон банка: мелкий текст укрупнён и читаем */
+  #centerInfo .small{font-size:12.5px;line-height:1.3;color:#e2d5ae}
+  #bankHint{font-size:12px;line-height:1.35;color:#d8c9a3;white-space:normal;
+    overflow-wrap:break-word}
+  #bankHint b{color:#f3d882}
+  @media (orientation:landscape) and (max-height:540px){
+    /* альбомный стол низкий: медальон компактнее по высоте (монеты и
+       фишки скрыты), иначе верхнее и нижнее места накрывают банк */
+    #centerInfo{gap:1px;padding:4px 8px 5px}
+    #centerInfo .big{font-size:16px}
+    #centerInfo .small{font-size:11.5px}
+    #bankCoins{display:none}
+    #bankHint{display:block;font-size:11px;line-height:1.3;margin-top:0}
+    #bankBarWrap{margin-top:2px}
   }
 </style>
 </head>
@@ -4615,7 +4634,7 @@ function render(prev) {
     ? 'выход <b>' + fmt(exitSum) + ' ₽</b>'
     : s.stuk ? ''
     : s.stukPending ? '<b>Стук со следующего круга!</b>'
-    : 'выход <b>' + fmt(exitSum) + '</b> · до Стука <b>' + fmt(toStuk) + ' ₽' +
+    : 'выход <b>' + fmt(exitSum) + ' ₽</b><br>до Стука <b>' + fmt(toStuk) + ' ₽' +
       (toStuk <= 300 ? '!' : '') + '</b>';
   if (isResult) {
     // заголовок итога — в нижнюю панель (waitLine), а не широкой плашкой
@@ -5129,20 +5148,22 @@ const TUT_STEPS = [
     text: 'Вот и вся наука. Ранг растёт только от «Стуков». Правила всегда под рукой: настройки катрана → «Правила игры», обучение — там же.' },
 ];
 let tutStep = 0;
-/* голосовые подсказки обучения: синтез речи браузера, короткая фраза на шаг.
-   Выключается кнопкой в обучении, выбор запоминается. На слабом телефоне
-   не грузит: никакого аудио-файла, говорит сам браузер. */
+/* голосовые подсказки обучения: короткие фразы записаны нейросетевым
+   русским голосом в voice.js (грузится лениво при открытии обучения,
+   стол и вход его не тянут). Браузерный TTS на телефонах звучит
+   роботом — он только запасной, если запись не загрузилась.
+   Выключается кнопкой в обучении, выбор запоминается. */
 let tutVoiceOn = localStorage.getItem('ochko-tut-voice') !== '0';
 const TUT_VOICE = [
-  'Ты против Банкира. Цель — ближе к двадцати одному, но не перебрать.',
-  'Свою первую карту ты видишь до ставки. По ней и решай, сколько бить.',
-  'Поставил — добирай кнопкой «Ещё» или вставай кнопкой «Хватит». На ход пятнадцать секунд.',
-  'Встал ты — добирает Банкир. Твоих карт он не видит. Равенство — победа Банкира.',
-  'Петля: у Банкира пятнадцать — обязан брать. Казна: семнадцать — брать больше нельзя.',
-  'Двадцать у Банкира — бетон, его мгновенная победа. Двадцать одно у тебя — твоя.',
-  'Два туза первыми картами — золотое очко. Автоматическая победа.',
-  'Банк вырос до трёх выходов — со следующего круга Стук, решающий круг за весь банк.',
-  'Вот и вся наука. Ранг растёт только от Стуков. За стол!',
+  'Ты против Банкира. Цель — ближе к двадцати одному.',
+  'Свою карту видишь до ставки. По ней и решай.',
+  'Добирай кнопкой «Ещё» или вставай — «Хватит».',
+  'Встал ты — добирает Банкир. Равенство — его победа.',
+  'Петля — пятнадцать, обязан брать. Казна — семнадцать, стоп.',
+  'Двадцать у Банкира — бетон. Двадцать одно у тебя — победа.',
+  'Два туза — золотое очко. Сразу победа.',
+  'Банк вырос втрое — Стук. Круг за весь банк.',
+  'Вот и вся наука. Садись за стол!',
 ];
 /* голос обучения: выбираем лучший доступный русский голос, а не первый
    попавшийся (первый на телефонах часто самый «обломный» робот).
@@ -5158,10 +5179,12 @@ function tutPickVoice() {
     const score = v => {
       const name = (v.name || '').toLowerCase();
       let sc = 0;
-      if (/google/.test(name)) sc += 50;          // Google русский — самый живой
+      if (/yandex|alena|filipp/.test(name)) sc += 60; // Яндекс — самый живой русский
+      if (/irina|pavel/.test(name)) sc += 55;
+      if (/google/.test(name)) sc += 50;
       if (/microsoft/.test(name)) sc += 40;
       if (/samsung/.test(name)) sc += 35;
-      if (/pavel|dmitry|yuri|milena|katya|elena|svetlana|irina|oksana/.test(name)) sc += 30;
+      if (/dmitry|yuri|milena|katya|elena|svetlana|oksana/.test(name)) sc += 30;
       if (/female|woman|жен/.test(name)) sc += 6;
       if (/male|man|муж/.test(name)) sc += 4;
       if (/compact|eloquence|robot|synth/.test(name)) sc -= 40;
@@ -5178,16 +5201,45 @@ try {
     speechSynthesis.onvoiceschanged = () => { tutVoiceCache = tutPickVoice(); };
   }
 } catch (e) {}
-function tutSpeak() {
+let tutAudio = null, tutVoiceLoading = false;
+function tutStop() {
+  // остановка сразу при клике на навигацию, до перерисовки шага
+  try { if (tutAudio) { tutAudio.pause(); tutAudio.currentTime = 0; } } catch (e) {}
+  try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) {}
+}
+function tutSpeakSynth() {
   try {
     if (!tutVoiceOn || !('speechSynthesis' in window)) return;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(TUT_VOICE[tutStep] || '');
-    u.lang = 'ru-RU'; u.rate = 0.94; u.pitch = 1.0; u.volume = 1;
+    u.lang = 'ru-RU'; u.rate = 1.02; u.pitch = 1.0; u.volume = 1;
     const v = tutVoiceCache || tutPickVoice();
     if (v) { tutVoiceCache = v; u.voice = v; u.lang = v.lang || 'ru-RU'; }
     speechSynthesis.speak(u);
   } catch (e) {}
+}
+function tutSpeak() {
+  try {
+    if (!tutVoiceOn) return;
+    tutStop();
+    const play = () => {
+      const src = window.TUT_VOICE_MP3 && window.TUT_VOICE_MP3[tutStep];
+      if (!src) { tutSpeakSynth(); return; }
+      if (!tutAudio) tutAudio = new Audio();
+      tutAudio.src = src;
+      const pr = tutAudio.play();
+      if (pr && pr.catch) pr.catch(() => tutSpeakSynth());
+    };
+    if (window.TUT_VOICE_MP3) { play(); return; }
+    if (tutVoiceLoading) return;
+    tutVoiceLoading = true;
+    const sc = document.createElement('script');
+    sc.src = 'voice.js';
+    sc.onload = () => { tutVoiceLoading = false;
+      if (tutVoiceOn && !$('tutorialModal').classList.contains('hidden')) play(); };
+    sc.onerror = () => { tutVoiceLoading = false; tutSpeakSynth(); };
+    document.head.appendChild(sc);
+  } catch (e) { tutSpeakSynth(); }
 }
 function tutVoiceSync() {
   $('tutVoiceBtn').textContent = tutVoiceOn ? '🔊 Голос: включён' : '🔇 Голос: выключен';
@@ -5207,7 +5259,7 @@ function tutRender() {
   if (!$('tutorialModal').classList.contains('hidden')) tutSpeak();
 }
 function hideTutorial() {
-  try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) {}
+  tutStop();
   $('tutorialModal').classList.add('hidden');
 }
 function tutClose(done) {
@@ -5233,28 +5285,18 @@ $('onboardProBtn').onclick = () => {
   flushToast();
 };
 $('tutNextBtn').onclick = () => {
+  tutStop();
   if (tutStep >= TUT_STEPS.length - 1) tutClose(true);
   else { tutStep++; tutRender(); }
 };
-$('tutBackBtn').onclick = () => { if (tutStep > 0) { tutStep--; tutRender(); } };
-$('tutSkipBtn').onclick = () => tutClose(false);
-/* вход: при прокрутке шапка с веером остаётся сверху компактной,
-   веер не уезжает за край и не режется */
-try {
-  const loginEl = $('login');
-  loginEl.addEventListener('scroll', () => {
-    const top = loginEl.scrollTop;
-    // гистерезис: сжимаемся при прокрутке вниз, раскрываемся только у верха
-    if (top > 40) loginEl.classList.add('heroCompact');
-    else if (top < 4) loginEl.classList.remove('heroCompact');
-  }, { passive: true });
-} catch (e) {}
+$('tutBackBtn').onclick = () => { tutStop(); if (tutStep > 0) { tutStep--; tutRender(); } };
+$('tutSkipBtn').onclick = () => { tutStop(); tutClose(false); };
 $('tutVoiceBtn').onclick = () => {
   tutVoiceOn = !tutVoiceOn;
   localStorage.setItem('ochko-tut-voice', tutVoiceOn ? '1' : '0');
   tutVoiceSync();
   if (tutVoiceOn) tutSpeak();
-  else try { speechSynthesis.cancel(); } catch (e) {}
+  else tutStop();
 };
 function closeRules() { $('rulesModal').classList.add('hidden'); flushToast(); }
 const openRules = () => {
