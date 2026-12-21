@@ -2895,6 +2895,389 @@
     #roundBoardHead{font-size:11px;padding:4px 7px}
     .shoutBubble,.reactBubble{max-width:150px;font-size:11px;padding:4px 8px}
   }
+
+  /* ===== альбомное меню на одном экране (видео владельца 21.12.2026) =====
+     Было: шапка с веером занимала весь экран, ник, кнопка, профиль и
+     катраны уезжали под сгиб, прокрутка в три экрана, плашки наезжали.
+     Требование владельца: в альбомном прокручивать никуда не надо, всё
+     видно сразу. Главный экран — две колонки: слева веер, справа ник,
+     «Сесть за катран», профиль, «Катраны сейчас» и настройки. Разделы
+     меню — компактная сетка в две колонки. В портрете обёртки колонок
+     display:contents — вёрстка прежняя, ничего не меняется. */
+  .loginLeft,.loginRight{display:contents}
+  @media (orientation:landscape) and (max-height:540px){
+    /* --- главный экран --- */
+    #login{display:grid;grid-template-columns:272px minmax(0,1fr);
+      column-gap:14px;max-width:none;width:100%;margin:0;
+      padding:6px 12px 8px;overflow:hidden}
+    .loginLeft{display:block;min-height:0}
+    .loginRight{display:flex;flex-direction:column;gap:6px;
+      min-height:0;min-width:0;overflow:hidden}
+    #login .hero{height:100%;display:flex;flex-direction:column;
+      align-items:center;justify-content:center;padding:4px 6px}
+    .heroEmblem{width:36px;height:36px;margin:0 auto -2px}
+    .hero h1{font-size:40px;line-height:1.05;padding-top:0}
+    .hero .heroWord{font-size:16px;letter-spacing:7px;margin:0 0 0 7px}
+    #login .heroFan{height:88px;margin:6px 0 0}
+    #login .heroCard{width:50px;height:70px;margin:0 -12px;border-radius:8px}
+    #login .heroFan::before{width:220px;height:96px}
+    #login .heroFan::after{width:190px;height:20px}
+    .heroChips{margin-top:0;gap:6px}
+    .heroChips span{width:19px;height:19px;border-width:2px}
+    .heroTag{display:block;font-size:12px;margin:5px 0 0;line-height:1.3}
+    #login .soundCorner{top:6px;right:8px;width:34px;height:34px}
+    #login .chetki{display:none}
+    #inviteBanner{padding:7px 10px;font-size:12.5px;line-height:1.35}
+    #nick{padding:9px 14px;font-size:16px;flex:none}
+    #createBtn{min-height:44px;font-size:19px;flex:none}
+    #profileBox{font-size:12px;line-height:1.45;flex:none}
+    #tgLoginBox{flex-direction:row;justify-content:center;gap:10px;flex:none}
+    #tgLoginBox .tgLoginHint{font-size:12px}
+    #tgWidget{width:auto;min-height:34px}
+    .tablesHead{flex:none}
+    .tablesHead h2{font-size:15px}
+    #refreshTables{padding:4px 12px;font-size:12.5px}
+    #tablesList{flex:1;min-height:0;overflow-y:auto;display:flex;
+      flex-direction:column;gap:6px;scrollbar-width:thin}
+    #tablesEmpty{font-size:13px;padding:2px 0;flex:none}
+    .tableCard{display:grid;grid-template-columns:minmax(0,1fr) auto;
+      grid-template-areas:"top btn" "meta btn" "players btn";
+      column-gap:12px;align-items:center;padding:7px 12px;border-radius:14px}
+    .tableCard .tTop{grid-area:top}
+    .tableCard .tTitle{font-size:14.5px}
+    .tableCard .tPhase{font-size:12px}
+    .tableCard .tMeta{grid-area:meta;font-size:12px;line-height:1.35;margin-top:1px}
+    .tableCard .tPlayers{grid-area:players;font-size:12px;line-height:1.35;margin-top:0;
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .tableCard button{grid-area:btn;width:auto;margin-top:0;
+      padding:9px 16px;font-size:14px;min-height:38px}
+    details.settings{flex:none;padding:0 12px;border-radius:14px}
+    details.settings summary{padding:7px 0;font-size:13.5px}
+    /* открытые настройки — лист поверх экрана со своей прокруткой,
+       а не растягивают главный экран */
+    details.settings[open]{position:fixed;inset:8px;z-index:40;
+      overflow-y:auto;padding:2px 16px 14px;background:#12100ce8;
+      box-shadow:0 24px 60px #000d}
+    #err{min-height:0;font-size:12.5px;flex:none}
+    #err:empty{display:none}
+
+    /* --- разделы меню: Друзья / Профиль / История / Рейтинг / Коллекция --- */
+    #socialScreen{max-width:none;width:100%;margin:0;padding:6px 12px 8px;
+      gap:5px;overflow:hidden}
+    .socHead{gap:8px;flex:none}
+    .socHead h2{font-size:19px}
+    .socHead .iconbtn{width:32px;height:32px}
+    .socSub{font-size:12px;margin:0;flex:none;
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #socialGameNote{flex:none;font-size:12.5px}
+    #socialReturnBtn{flex:none;margin-top:0;padding:9px;font-size:14.5px}
+    #socialContent{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;
+      display:grid;grid-template-columns:1fr 1fr;gap:7px 12px;
+      align-content:start;padding-right:2px}
+    #socialContent>*{min-width:0}
+    #socialContent .socSection{grid-column:1/3;font-size:13.5px;margin:2px 2px 0}
+    #socialContent .socCard{padding:10px 12px;border-radius:14px}
+    #socialContent .socCard h3{font-size:15px}
+    #socialContent .socCard p{font-size:12.5px;line-height:1.4}
+    .socBtn{margin-top:7px;padding:10px;font-size:14.5px}
+    .inviteLink{margin-top:7px;padding:7px 10px;font-size:12.5px}
+    /* друзья: приглашение и добавление — во всю ширину, люди в две колонки */
+    #socialContent[data-tab="friends"] .socCard,
+    #socialContent[data-tab="friends"] .addFriendRow{grid-column:1/3}
+    #socialContent[data-tab="friends"] .socCard .socBtn{display:inline-block;
+      width:calc(50% - 5px);vertical-align:top}
+    #socialContent[data-tab="friends"] .socCard .socBtn + .socBtn{margin-left:6px}
+    .addFriendRow input{padding:9px 14px;font-size:14px}
+    .friendRow{padding:7px 10px;margin-bottom:0;border-radius:14px;gap:9px}
+    .friendAva{width:36px;height:36px;font-size:16px}
+    .friendMain b{font-size:14.5px}
+    .friendMain span{font-size:11.5px}
+    .friendBtn{padding:8px 12px;font-size:12.5px}
+    /* профиль: карточка и статистика рядом, достижения одной сеткой */
+    .statGrid{gap:6px}
+    .statCell{padding:7px 3px;border-radius:12px}
+    .statCell b{font-size:16px}
+    .statCell span{font-size:10.5px}
+    #socialContent .achGrid{grid-column:1/3;grid-template-columns:repeat(5,1fr);gap:7px}
+    .ach{padding:8px;border-radius:13px}
+    .ach .achIco{font-size:19px}
+    .ach b{font-size:12.5px}
+    .ach span{font-size:11px}
+    /* история и рейтинг: строки в две колонки */
+    .histRow{padding:7px 11px;margin-bottom:0;border-radius:13px}
+    .histMain b{font-size:13.5px}
+    .histMain span{font-size:11.5px}
+    .histNet{font-size:15px}
+    .dayGroup{margin-bottom:0}
+    .daySummary{padding:8px 11px;font-size:13px}
+    .segRow{grid-column:1/3;gap:7px}
+    .segRow button{padding:8px;font-size:13.5px}
+    .podium{margin-top:0;gap:7px}
+    .pod{padding:8px 4px 7px}
+    .pod.first{padding-top:12px}
+    .pod .medal{font-size:20px}
+    .pod b{font-size:13px}
+    .pod span{font-size:11.5px}
+    .leadRow{padding:6px 11px;margin-bottom:0;border-radius:13px}
+    /* коллекция: поток в две колонки, всё компактно */
+    #socialContent[data-tab="collection"]{display:block;columns:2;column-gap:14px}
+    #socialContent[data-tab="collection"]>*{break-inside:avoid;margin-bottom:7px}
+    #socialContent[data-tab="collection"] .socSection{margin:0 2px 5px}
+    .medalGrid{grid-template-columns:repeat(5,1fr);gap:6px}
+    .medal{padding:7px 3px 6px;border-radius:13px}
+    .medal .medalDisc{width:38px;height:38px;font-size:19px;margin-bottom:4px}
+    .medal b{font-size:11px;line-height:1.2}
+    .medal span{font-size:10px}
+    .titleRow{padding:5px 10px;margin-bottom:5px;border-radius:11px;font-size:13px}
+    .collGrid{grid-template-columns:repeat(3,1fr);gap:7px}
+    .collItem{padding:7px 4px 6px;border-radius:13px}
+    .collPrev{height:46px}
+    .collPrev .card{width:32px;height:45px}
+    .feltPrev{width:62px;height:40px}
+    .collItem b{font-size:12px;margin-top:4px}
+    .collItem span{font-size:10.5px}
+
+    /* --- лобби: код и игроки слева, кнопки справа --- */
+    #lobby{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+      grid-template-rows:auto auto 1fr auto;column-gap:16px;row-gap:7px;
+      max-width:none;width:100%;margin:0;padding:8px 14px;overflow:hidden;
+      align-content:center}
+    #lobby .chetki,#lobby .ornament{display:none}
+    #lobbyCodeHint{grid-column:1;grid-row:1}
+    #roomCode{grid-column:1;grid-row:2;font-size:32px}
+    #playerList{grid-column:1;grid-row:3;overflow-y:auto;min-height:0;
+      font-size:15px;line-height:1.55}
+    #lobbyBotControls{grid-column:2;grid-row:1}
+    .lobbyInvite{grid-column:2;grid-row:2}
+    #lobbyFriendsBtn{grid-column:2;grid-row:3;align-self:start;margin-top:0}
+    #startBtn{grid-column:2;grid-row:4;min-height:46px}
+    #lobbyLeaveBtn{grid-column:1;grid-row:4;min-height:46px}
+    #lobbyHint{grid-column:1/3;grid-row:5;font-size:12.5px}
+    #lobby .socBtn{padding:10px;font-size:14.5px}
+  }
+  /* альбомный повыше (веб без шапки Telegram): веер чуть крупнее */
+  @media (orientation:landscape) and (min-height:361px) and (max-height:540px){
+    .heroEmblem{width:42px;height:42px}
+    .hero h1{font-size:46px}
+    #login .heroFan{height:102px}
+    #login .heroCard{width:58px;height:81px;margin:0 -14px}
+    .heroTag{font-size:13px}
+  }
+
+  /* альбомное меню, второй проход: разделы плотнее, без лишней прокрутки */
+  .loginActions,.titleList,.collSide{display:contents}
+  @media (orientation:landscape) and (max-height:540px){
+    /* ник и кнопка в один ряд — катранам остаётся место */
+    .loginActions{display:flex;gap:8px;flex:none}
+    .loginActions #nick{flex:1;min-width:0}
+    .loginActions #createBtn{flex:none;width:238px}
+    #profileBox{font-size:11.5px;line-height:1.4}
+    #tgWidget{min-height:30px}
+    .tablesHead h2{font-size:14.5px}
+
+    /* друзья: приглашение и добавление компактно, люди в две колонки */
+    #socialContent[data-tab="friends"] .socCard{padding:8px 12px}
+    #socialContent[data-tab="friends"] .socCard p{display:none}
+    #socialContent[data-tab="friends"] .socCard h3{display:inline-block;
+      margin-right:12px;vertical-align:middle}
+    #socialContent[data-tab="friends"] .socCard .socBtn{display:inline-block;
+      width:auto;padding:8px 18px;margin-top:0;vertical-align:middle}
+    #socialContent[data-tab="friends"] .socCard .inviteLink{display:inline-block;
+      margin:0 10px 0 0;padding:6px 10px;vertical-align:middle}
+    .friendRow{padding:5px 9px}
+    .friendAva{width:32px;height:32px;font-size:14px}
+    .friendBtn{padding:7px 11px}
+
+    /* профиль: карточка, статистика и напоминание в ряд, достижения сеткой;
+       длинное объяснение рангов в альбомном прячем — лестница есть в коллекции */
+    #socialContent[data-tab="profile"]{grid-template-columns:1.15fr 1fr .9fr}
+    #socialContent[data-tab="profile"] .socSection,
+    #socialContent[data-tab="profile"] .achGrid{grid-column:1/4}
+    #socialContent[data-tab="profile"] .rankExplain{display:none}
+    #socialContent[data-tab="profile"] .friendAva{width:42px!important;
+      height:42px!important;font-size:19px!important}
+    #socialContent[data-tab="profile"] .socCard h3{font-size:17px!important;
+      margin-top:4px!important}
+    #socialContent[data-tab="profile"] .socCard p{margin-top:2px!important}
+    .rankBar{margin-top:5px;height:8px}
+    #socialContent[data-tab="profile"] .socCard .socBtn{padding:8px 6px;font-size:13px}
+    .ach span{display:none}
+    .ach{padding:7px 6px;text-align:center}
+    .ach .achIco{font-size:18px}
+
+    /* история: строки дня в три колонки */
+    #socialContent[data-tab="history"]{display:block}
+    #socialContent[data-tab="history"]>*{margin-bottom:7px}
+    #socialContent[data-tab="history"] .socCard{padding:7px 12px}
+    #socialContent[data-tab="history"] .socCard h3{display:inline-block;margin-right:10px}
+    #socialContent[data-tab="history"] .socCard p{display:inline-block}
+    .dayGroup[open]{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+    .dayGroup .daySummary{grid-column:1/4}
+    .dayGroup .histMore{grid-column:1/4;margin-top:0}
+    .histRow{padding:6px 10px;gap:7px}
+
+    /* рейтинг: таблица в три колонки */
+    #socialContent[data-tab="rating"]{grid-template-columns:repeat(3,1fr)}
+    #socialContent[data-tab="rating"] .segRow,
+    #socialContent[data-tab="rating"] .socSection{grid-column:1/4}
+    #socialContent[data-tab="rating"] .podium{grid-column:2/4}
+    .leadRow{padding:5px 10px}
+
+    /* коллекция: медали во всю ширину, титулы слева, рубашки и сукно справа */
+    #socialContent[data-tab="collection"]{display:grid;columns:auto;
+      grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:7px 14px}
+    #socialContent[data-tab="collection"]>*{margin-bottom:0}
+    #socialContent[data-tab="collection"]>.socSection{grid-column:1/3}
+    .medalGrid{grid-column:1/3;grid-template-columns:repeat(10,1fr);gap:6px}
+    .medal{padding:6px 2px 5px}
+    .medal .medalDisc{width:34px;height:34px;font-size:17px;margin-bottom:3px}
+    .medal b{font-size:10.5px}
+    .titleList{display:grid;grid-template-columns:1fr 1fr;gap:5px;
+      align-content:start;min-width:0}
+    .titleList .socSection{grid-column:1/3}
+    .titleRow{padding:4px 8px;margin-bottom:0;font-size:12px;gap:5px}
+    .titleRow .tMark{width:18px}
+    .collSide{display:block;min-width:0}
+    .collSide .socSection{margin:0 2px 5px}
+    .collSide .socSection + .collGrid{margin-bottom:7px}
+    .collSide .collGrid{grid-template-columns:repeat(5,1fr);gap:6px}
+    .collSide .collGrid:last-of-type{grid-template-columns:repeat(3,1fr)}
+    .collItem{padding:6px 3px 5px}
+    .collPrev{height:40px}
+    .collPrev .card{width:28px;height:40px}
+    .feltPrev{width:54px;height:36px}
+    .collItem b{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .collItem span{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .collSide .socCard{padding:7px 10px;margin-top:7px}
+    .collSide .socCard p{font-size:11.5px}
+  }
+
+  /* альбомное меню, третий проход: сетки не распирает содержимым */
+  @media (orientation:landscape) and (max-height:540px){
+    #login .soundCorner{left:10px;right:auto}
+    #tgLoginBox .tgLoginHint{font-size:11.5px;max-width:46%}
+    #socialContent{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+    #socialContent[data-tab="profile"]{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,.9fr)}
+    #socialContent[data-tab="rating"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+    #socialContent .achGrid{grid-template-columns:repeat(10,minmax(0,1fr));gap:6px}
+    .ach{padding:6px 3px}
+    .ach .achIco{font-size:16px;line-height:1.15}
+    .ach b{font-size:10.5px;line-height:1.2}
+    .statGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+    .statCell{padding:5px 2px}
+    .statCell b{font-size:15px}
+    .statCell span{font-size:10px}
+    #socialContent[data-tab="profile"] .socCard p{font-size:11.5px;line-height:1.35}
+    #socialContent[data-tab="profile"] .friendAva{width:38px!important;height:38px!important}
+    .dayGroup[open]{grid-template-columns:repeat(3,minmax(0,1fr))}
+    .daySummary{padding:6px 11px}
+    .histRow{padding:5px 9px}
+    .histMain b{font-size:12.5px}
+    .histMain span{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .histNet{font-size:13.5px}
+    .segRow button{padding:6px}
+    .pod{padding:6px 3px}
+    .pod.first{padding-top:9px}
+    .pod .medal{font-size:17px}
+    .leadPlace{width:24px;font-size:14px}
+    .friendMain b{font-size:13.5px}
+    .friendMain span{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .addFriendRow input{padding:7px 13px}
+    #socialContent .socSection{font-size:12.5px}
+    .medalGrid{grid-template-columns:repeat(10,minmax(0,1fr))}
+    .medal .medalDisc{width:30px;height:30px;font-size:15px}
+    .medal b{font-size:10px}
+    .medal span{font-size:9.5px}
+    .titleList{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+    .titleRow{min-width:0}
+    .collSide .collGrid{grid-template-columns:repeat(5,minmax(0,1fr))}
+    .collSide .collGrid:last-of-type{grid-template-columns:repeat(3,minmax(0,1fr))}
+    .collItem{min-width:0}
+    .collPrev{height:34px}
+    .collPrev .card{width:24px;height:34px}
+    .feltPrev{width:48px;height:32px}
+    /* пояснение про оформление в альбомном прячем — оно есть в портрете */
+    .collSide .socCard{display:none}
+  }
+
+  /* альбомное меню, четвёртый проход: друзья и история в две колонки */
+  .friendsLeft,.friendsRight,.historyLeft,.historyRight{display:contents}
+  @media (orientation:landscape) and (max-height:540px){
+    /* подзаголовок раздела в альбомном прячем — заголовка и навигации хватает,
+       высота уходит содержимому */
+    .socSub{display:none}
+    .friendMain b span{display:inline}
+    #socialContent[data-tab="friends"]{grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);
+      overflow:hidden}
+    .friendsLeft,.friendsRight{display:block;min-height:0;min-width:0;
+      overflow-y:auto;scrollbar-width:thin}
+    .friendsLeft>*{margin-bottom:7px}
+    .friendsRight .socSection{margin:0 2px 6px}
+    .friendsRight .friendRow{margin-bottom:6px}
+    #socialContent[data-tab="friends"] .socCard,
+    #socialContent[data-tab="friends"] .addFriendRow{grid-column:auto}
+    #socialContent[data-tab="friends"] .socCard h3{display:block;margin:0 0 6px}
+    #socialContent[data-tab="friends"] .socCard .socBtn{display:block;width:100%}
+    #socialContent[data-tab="friends"] .socCard .inviteLink{display:block;margin:0 0 7px}
+    #socialContent[data-tab="history"]{display:grid;overflow:hidden;
+      grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:0 14px}
+    .historyLeft,.historyRight{display:block;min-height:0;min-width:0;
+      overflow-y:auto;scrollbar-width:thin}
+    .historyLeft>*,.historyRight>*{margin-bottom:7px}
+    .historyRight .dayGroup[open]{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+    .historyRight .daySummary,.historyRight .histMore{grid-column:1/3}
+    .medal b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .titleRow{padding:3px 8px}
+    .collPrev{height:30px}
+    .collPrev .card{width:21px;height:30px}
+    .feltPrev{width:44px;height:29px}
+  }
+
+  /* альбомное меню, финальный дожим */
+  @media (orientation:landscape) and (max-height:540px){
+    #tgLoginBox .tgLoginHint{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .historyLeft .dayGroup[open]{grid-template-columns:minmax(0,1fr)}
+    .historyLeft .daySummary,.historyLeft .histMore{grid-column:1}
+    .historyRight .histMain b{font-size:11.5px}
+    .historyRight .histNet{font-size:12.5px;margin-left:4px}
+    .leadRow{padding:4px 10px}
+    .pod{padding:5px 3px}
+    .medal{padding:5px 2px 4px}
+    .collItem{padding:5px 3px 4px}
+  }
+  /* совсем низкий альбомный (Telegram с шапкой): ещё плотнее */
+  @media (orientation:landscape) and (max-height:360px){
+    .socHead h2{font-size:17px}
+    .socHead .iconbtn{width:28px;height:28px}
+    #socialScreen{padding:4px 10px 6px;gap:4px}
+    #socialContent[data-tab="profile"] .friendAva{width:32px!important;height:32px!important}
+    .statCell b{font-size:14px}
+    .pod .medal{font-size:15px}
+    .medal .medalDisc{width:26px;height:26px;font-size:13px}
+    .collPrev{height:26px}
+    .collPrev .card{width:18px;height:26px}
+    .feltPrev{width:40px;height:26px}
+  }
+
+  @media (orientation:landscape) and (max-height:540px){
+    details.settings[open]{background:#14100a}
+    details.settings .mode{padding:8px 12px;font-size:14px}
+    .segRow button{padding:5px}
+    #lobbyCodeHint{font-size:12.5px}
+    #roomCode{font-size:28px;letter-spacing:5px}
+    #playerList{font-size:14px;line-height:1.45}
+    #lobby .socBtn{padding:8px;font-size:13.5px}
+    #startBtn,#lobbyLeaveBtn{min-height:42px;font-size:16px}
+    #lobbyHint{font-size:11.5px;line-height:1.35}
+    .hostBotHint{font-size:11px}
+  }
+
+  @media (orientation:landscape) and (max-height:540px){
+    #playerList{font-size:13.5px;line-height:1.35}
+    #playerList li{padding:1px 0}
+    .lobbyAvatar{width:24px;height:24px}
+    #lobby .socBtn{padding:7px 6px;font-size:12.5px}
+  }
 </style>
 </head>
 <body>
@@ -2903,7 +3286,7 @@
   <div id="login" class="screen">
     <div class="chetki" aria-hidden="true"></div>
     <button class="iconbtn soundBtn soundCorner" title="Звук" aria-label="Звук">♪</button>
-    <div class="hero">
+    <div class="loginLeft"><div class="hero">
       <div class="heroGlow" aria-hidden="true"></div>
       <div class="heroEmblem" aria-hidden="true"></div>
       <h1>21</h1>
@@ -2915,10 +3298,11 @@
       </div>
       <div class="heroChips" aria-hidden="true"><span></span><span></span><span></span></div>
       <p class="heroTag">Чифир, пайка и баланда встретили ребят</p>
-    </div>
+    </div></div>
+    <div class="loginRight">
     <div id="inviteBanner" class="hidden"></div>
-    <input id="nick" type="text" maxlength="20" placeholder="Твой ник">
-    <button class="act gold" id="createBtn">Сесть за катран</button>
+    <div class="loginActions"><input id="nick" type="text" maxlength="20" placeholder="Твой ник">
+    <button class="act gold" id="createBtn">Сесть за катран</button></div>
     <div id="profileBox"></div>
     <!-- обычный браузер: вход через Telegram (тот же профиль, что в боте);
          в Mini App блок скрыт — там профиль приходит из initData.
@@ -2981,6 +3365,7 @@
       </div>
     </details>
     <div id="err"></div>
+    </div>
   </div>
 
   <!-- Лобби -->
@@ -4479,6 +4864,7 @@ function guestNote() {
 function renderSocial() {
   const d = socialCache, box = $('socialContent');
   if (!d) return;
+  box.dataset.tab = socialTab;
   if (socialTab === 'friends') box.innerHTML = renderFriends(d);
   else if (socialTab === 'profile') box.innerHTML = renderProfileTab(d);
   else if (socialTab === 'history') box.innerHTML = renderHistoryTab(d);
@@ -4493,7 +4879,7 @@ function currentRoomCode() {
 }
 function renderFriends(d) {
   const code = currentRoomCode();
-  let h = '<div class="socCard"><h3>Пригласить за свой катран</h3>' +
+  let h = '<div class="friendsLeft"><div class="socCard"><h3>Пригласить за свой катран</h3>' +
     '<p>Друг перейдёт по ссылке и сядет сразу за твой стол. Код вводить не надо.</p>';
   if (code) {
     h += '<div class="inviteLink">' + esc(inviteLink(code)) + '</div>' +
@@ -4505,11 +4891,11 @@ function renderFriends(d) {
       '<button class="socBtn gold" id="socCreateBtn">Создать катран</button>';
   }
   h += '</div>';
-  if (d.guest) return h + guestNote();
+  if (d.guest) return h + '</div>' + guestNote();
   h += '<div class="socSection">Добавить своего</div>' +
     '<div class="addFriendRow"><input id="friendQuery" type="text" ' +
     'placeholder="@username или ник друга"><button id="friendAddBtn">Добавить</button></div>' +
-    '<div class="socSection">Свои люди</div>';
+    '</div><div class="friendsRight"><div class="socSection">Свои люди</div>';
   if (!d.friends.length)
     h += '<div class="socCard"><p>Пока пусто. Добавь друга по @username — он должен ' +
       'хоть раз зайти в игру через Telegram. Или позови по ссылке выше: ' +
@@ -4541,7 +4927,7 @@ function renderFriends(d) {
       : '<button class="friendBtn" data-call="' + esc(f.tgId) + '">Позвать</button>') +
     '<button class="friendDel" data-del="' + esc(f.tgId) + '" title="Убрать из своих">×</button></div>'
   ).join('');
-  return h;
+  return h + '</div>';
 }
 function renderProfileTab(d) {
   if (d.guest || !d.me) return guestNote();
@@ -4566,7 +4952,7 @@ function renderProfileTab(d) {
         (me.nextRank ? ' · до «' + esc(me.nextRank.name) + '» ещё ' +
           (me.nextRank.points - me.leaguePoints) : ' · высший ранг') + '</p>') +
     '<div class="rankBar"><div class="rankFill" style="width:' + pct + '%"></div></div>' +
-    '<p style="font-size:12.5px;opacity:.8;margin-top:6px">Очки даёт только «Стук», ' +
+    '<p class="rankExplain" style="font-size:12.5px;opacity:.8;margin-top:6px">Очки даёт только «Стук», ' +
     'и чем больше банк — тем больше очков: сопернику за честную часть банка, которую ' +
     'раздербанил, Банкиру за банк, который довёз и удержал. Очки пропорциональны ' +
     'банку: полный банк «Стука» — 30 очк. при любом выходе. Обычные победы и ' +
@@ -4671,9 +5057,9 @@ function renderHistoryTab(d) {
         tagText(x) + (x.stuk ? ' · «Стук»' : '') + '</span></div>' +
         '<div class="histNet ' + (x.net >= 0 ? 'pos' : 'neg') + '">' + moneyFmt(x.net) + '</div></div>'
       ), g.rows.length, 8) + '</details>').join('');
-  return '<div class="socCard"><h3>За неделю</h3><p>Дуэлей: ' + week.length +
+  return '<div class="historyLeft"><div class="socCard"><h3>За неделю</h3><p>Дуэлей: ' + week.length +
     ' · итог <b class="' + (weekNet >= 0 ? 'pos' : 'neg') + '">' + moneyFmt(weekNet) +
-    '</b></p></div>' + tablesHtml + duelsHtml;
+    '</b></p></div>' + tablesHtml + '</div><div class="historyRight">' + duelsHtml + '</div>';
 }
 function renderRatingTab(d) {
   const lb = ratingPeriod === 'week' ? d.leaderboardWeek : d.leaderboardAll;
@@ -4753,7 +5139,7 @@ function renderCollectionTab(d) {
     [100,'Бывалый'],[250,'Уважаемый'],[500,'Хозяин катрана'],[850,'Держатель банка'],
     [1400,'Легенда хаты']];
   const myPts = d.me && !d.me.isOwner ? (d.me.leaguePoints || 0) : null;
-  h += '<div class="socSection">История титулов</div>' +
+  h += '<div class="titleList"><div class="socSection">История титулов</div>' +
     (d.me && d.me.isOwner
       ? '<div class="titleRow now"><span class="tMark">💎</span>' +
         '<span class="tName">Бриллиант · создатель</span>' +
@@ -4767,13 +5153,13 @@ function renderCollectionTab(d) {
         '<span class="tPts">' + (pts ? pts.toLocaleString('ru-RU') + ' очк.' : 'старт') +
         '</span></div>';
     }).join('');
-  h += '<div class="socSection">Рубашки карт</div><div class="collGrid">' +
+  h += '</div><div class="collSide"><div class="socSection">Рубашки карт</div><div class="collGrid">' +
     c.backs.map(x => item('back', x, backPrev(x.id))).join('') + '</div>' +
     '<div class="socSection">Сукно стола</div><div class="collGrid">' +
     c.felts.map(x => item('felt', x,
       '<div class="collPrev"><div class="feltPrev ' + x.id + '"></div></div>')).join('') +
     '</div><div class="socCard"><p>Открывается игрой и достижениями, не покупкой. ' +
-    'Оформление видишь ты сам за своим столом — преимущества оно не даёт.</p></div>';
+    'Оформление видишь ты сам за своим столом — преимущества оно не даёт.</p></div></div>';
   if (d.guest) h += guestNote();
   return h;
 }
