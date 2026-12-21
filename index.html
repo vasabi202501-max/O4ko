@@ -2040,6 +2040,69 @@
   }
   /* «Открытый катран» заблокирован в режиме «один на один» — видно глазами */
   .mode:disabled{opacity:.38;cursor:not-allowed}
+  /* ===== веер на входе: настоящие резные карты, туз буби по центру,
+     бордовые рубашки с гильошем по краям, золотое свечение и тень на
+     сукне; раскрытие веера один раз при входе (transform/opacity,
+     без бесконечных анимаций — слабый телефон не грузим) ===== */
+  #login .heroFan{height:136px;margin:16px 0 2px;align-items:flex-start}
+  #login .heroFan::before{content:'';position:absolute;left:50%;top:46%;
+    width:320px;height:150px;transform:translate(-50%,-50%);border-radius:50%;
+    pointer-events:none;z-index:0;
+    background:radial-gradient(ellipse,rgba(212,175,55,.34) 0%,rgba(212,175,55,.12) 45%,transparent 72%)}
+  #login .heroFan::after{content:'';position:absolute;left:50%;bottom:2px;
+    width:280px;height:30px;transform:translateX(-50%);border-radius:50%;
+    pointer-events:none;z-index:0;
+    background:radial-gradient(ellipse,rgba(0,0,0,.78) 0%,rgba(0,0,0,.35) 55%,transparent 75%)}
+  #login .heroCard{position:relative;width:84px;height:118px;margin:0 -19px;
+    border-radius:11px;overflow:hidden;padding:0;background:#f6f0e2;
+    transform-origin:50% 132%;
+    box-shadow:0 16px 30px rgba(0,0,0,.72),0 4px 10px rgba(0,0,0,.55),
+      inset 0 0 0 1px rgba(184,140,40,.45);
+    animation:heroFanIn .9s cubic-bezier(.22,1.25,.36,1) backwards}
+  #login .heroCard svg{width:100%;height:100%;display:block}
+  #login .hc1{--r:-17deg;--y:15px;z-index:1;animation-delay:.05s}
+  #login .hc2{--r:-8.5deg;--y:4px;z-index:2;animation-delay:.16s}
+  #login .hc3{--r:0deg;--y:0px;z-index:3;animation-delay:.27s;
+    box-shadow:0 0 0 1.5px rgba(243,216,130,.85),0 0 30px rgba(212,175,55,.55),
+      0 20px 36px rgba(0,0,0,.78)}
+  #login .hc4{--r:8.5deg;--y:4px;z-index:2;animation-delay:.16s}
+  #login .hc5{--r:17deg;--y:15px;z-index:1;animation-delay:.05s}
+  #login .heroCard{transform:rotate(var(--r)) translateY(var(--y))}
+  #login .hc3{transform:rotate(0deg) translateY(0) scale(1.06)}
+  @keyframes heroFanIn{
+    0%{transform:rotate(0deg) translateY(34px) scale(.9);opacity:0}
+    60%{opacity:1}
+    100%{transform:rotate(var(--r)) translateY(var(--y));opacity:1}}
+  #login .hc3{animation-name:heroFanInAce}
+  @keyframes heroFanInAce{
+    0%{transform:rotate(0deg) translateY(34px) scale(.9);opacity:0}
+    60%{opacity:1}
+    100%{transform:rotate(0deg) translateY(0) scale(1.06);opacity:1}}
+  #login .heroFan:hover .hc1{transform:rotate(-22deg) translateY(20px)}
+  #login .heroFan:hover .hc2{transform:rotate(-12deg) translateY(7px)}
+  #login .heroFan:hover .hc4{transform:rotate(12deg) translateY(7px)}
+  #login .heroFan:hover .hc5{transform:rotate(22deg) translateY(20px)}
+  @media (orientation:portrait) and (max-height:820px){
+    #login .heroFan{height:118px}
+    #login .heroCard{width:72px;height:101px;margin:0 -16px}
+    #login .heroFan::before{width:270px;height:126px}
+    #login .heroFan::after{width:238px}
+  }
+  @media (orientation:landscape) and (max-height:540px){
+    #login .heroFan{height:90px;margin-top:12px}
+    #login .heroCard{width:56px;height:78px;margin:0 -13px;border-radius:8px}
+    #login .heroFan::before{width:230px;height:104px}
+    #login .heroFan::after{width:200px;height:22px}
+  }
+  /* Telegram lite: свечение и тень легче, раскрытие короче */
+  body.lite #login .heroFan::before{opacity:.45}
+  body.lite #login .heroCard{box-shadow:0 8px 16px rgba(0,0,0,.65);
+    animation-duration:.45s}
+  body.lite #login .hc3{box-shadow:0 0 0 1.5px rgba(243,216,130,.8),
+    0 0 16px rgba(212,175,55,.45),0 10px 20px rgba(0,0,0,.7)}
+  @media (prefers-reduced-motion:reduce){
+    #login .heroCard{animation:none!important}
+  }
 </style>
 </head>
 <body>
@@ -4854,6 +4917,16 @@ if (!localStorage.getItem(ONBOARD_KEY)) {
     $('onboardModal').classList.remove('hidden');
   }
 }
+
+/* веер на входе — настоящие резные карты: бордовые рубашки по краям,
+   К♠ и Д♥ по бокам, туз буби по центру с золотым свечением */
+(function buildHeroFan() {
+  const fan = document.querySelector('#login .heroFan');
+  if (!fan) return;
+  const art = [carvedBackSVG(), cardSVG('К', '♠', true),
+    cardSVG('Т', '♦', true), cardSVG('Д', '♥', true), carvedBackSVG()];
+  fan.querySelectorAll('.heroCard').forEach((el, i) => { el.innerHTML = art[i] || ''; });
+})();
 
 renderProfile();
 </script>
