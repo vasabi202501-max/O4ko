@@ -912,56 +912,56 @@ function bankerTakesBank(room, banker) {
   room.bankRescueOwn = 0;
   room.bankRescueOther = 0;
 }
-// боты владельца, у каждого свой характер: порог добора и жадность ставки
+// боты за катраном, у каждого свой характер: порог добора и жадность ставки
 const BOT_PROFILES = [
-  { nick: 'Орёл', standAt: 17, greed: 1.5, phrases: {
-    win: ['Орёл не промахивается.', 'С высоты виднее. Моё.', 'Чистая работа — забираю монету.'],
-    lose: ['Ладно, ещё круг — и я сверху.', 'Перья помяли, не страшно.'],
-    bust: ['Перебор! Лишняя была карта, как знал.', 'Орёл перелетел… бывает.', 'Перебрал. Сам виноват, никто не тянул.'],
-    stand: ['Стою ровно — пусть Банкир теперь потеет.', 'Орлу хватит. Вскрывайся.'],
-    bigbet: ['Ставлю по-орлиному!', 'Крупно иду. Держитесь.', 'Гулять так гулять — ставлю по-большому!', 'Не газуй… хотя ладно, сам знаю, что делаю.'],
-    rebuy: ['Рано списывать Орла — подъёмные взял, продолжаем!', 'Не уходим: заначка из хаты, ещё полетаем.'],
-    stuk: ['Стук! Вот теперь полетаем!', 'Стук! Весь банк на столе, шутки кончились.'] } },
-  { nick: 'Рашпиль', standAt: 16, greed: 1.1, phrases: {
-    win: ['Подпилил — и моё.', 'Рашпиль своё берёт тихо.', 'Банк пухнет — пора забирать своё.'],
-    lose: ['Соскользнуло… бывает.', 'Ещё подпилю, погоди.'],
-    bust: ['Перебрал. Забирай монету, Банкир.', 'Эх, жадность фраера сгубила…'],
-    stand: ['Хватит, дальше только перебор кормить.', 'Рашпиль встал ровно. Твой выход.', 'Хватит. Дальше только моросить.'],
-    bigbet: ['Точим по-крупному.', 'Ставка с зазубринами!', 'Заходим по-взрослому, держи карман шире!'],
-    rebuy: ['Докупился из хаты — точим дальше!', 'Рашпиль не уходит, подъёмные в деле.', 'Подъёмные взял. Теперь без газа, аккуратно.'],
-    stuk: ['Стук! Точим банк!'] } },
-  { nick: 'Филат', standAt: 18, greed: 0.8, phrases: {
-    win: ['Филат не спешит — Филат забирает.', 'Потихоньку, по-свойски.', 'Хорошего понемногу — а монета моя.', 'Забираю по-честному, карты всё видели.'],
-    lose: ['Эх, Филат, Филат…', 'Не мой круг, видать.'],
-    bust: ['Туда её, в отбой… Не пошла масть.', 'Перебор. Филат, ну как так.'],
-    stand: ['Мне хватит, карта сегодня скользкая.', 'Филат стоит. Хорошего понемногу.', 'Встал ровно. Вскрывайся, Банкир.'],
-    bigbet: ['Редко, но метко ставлю.', 'Филат решил рискнуть.', 'Не дрогни, Банкир, проверим твою масть.'],
-    rebuy: ['Хата подкинула — Филат ещё посидит.', 'Рано уходить, подъёмные взял.'],
-    stuk: ['Стук… Филат, соберись.'] } },
-  { nick: 'Анри', standAt: 17, greed: 1.0, phrases: {
-    win: ['Элегантно. Как в Париже.', 'Анри доволен. Очень.', 'Очко! Снимай шляпу, Банкир.'],
-    lose: ['C’est la vie, господа.', 'Анри сохраняет лицо.', 'Не мой круг. Следующий — мой.'],
-    bust: ['Перебор… Анри слегка перестарался.', 'Лишняя карта. Quelle tristesse.'],
-    stand: ['Анри стоит красиво. Вскрывайтесь.', 'Хватит — дальше только перебор кормить.'],
-    bigbet: ['Ставка с шармом!', 'Анри идёт ва-банк по-французски.', 'Заходим по-взрослому, господа!', 'Покубаторил — и на весь банк.'],
-    rebuy: ['Анри докупился — банкет продолжается!', 'Подъёмные из хаты, и снова шарм.'],
-    stuk: ['Стук! Шампанское потом.'] } },
-  { nick: 'Мамонт', standAt: 16, greed: 1.6, phrases: {
-    win: ['Мамонт прошёл — банк мой.', 'Тяжёлая поступь, лёгкие деньги.', 'Бетон! Попробуй сдвинь.'],
-    lose: ['Мамонта не свалить одним кругом.', 'Хм. Земля дрогнула, но я стою.'],
-    bust: ['Перебор! Мамонт перестарался.', 'Эх, жадность мамонта сгубила…'],
-    stand: ['Мамонт встал. Земля не дрогнет.', 'Стою ровно — пусть Банкир потеет.'],
-    bigbet: ['Мамонт ставит по-большому!', 'Держите стол, иду крупно.', 'Банк пухнет — Мамонт забирает своё!'],
-    rebuy: ['Мамонт докупился — рано списывать!', 'Подъёмные взял. Поступь продолжается.', 'Хата подкинула — сижу дальше, не ухожу.'],
-    stuk: ['СТУК! Мамонт идёт за всем банком!'] } },
-  { nick: 'Волчок', standAt: 18, greed: 1.3, phrases: {
-    win: ['Волчок укусил — и утащил.', 'Кручусь-верчусь, банк беру.', 'Чистая работа, забираю монету.', 'Снимай, Банкир, без мороки.'],
-    lose: ['Укусили Волчка… отомщу.', 'Ладно, закручусь ещё.'],
-    bust: ['Перебор! Волчок перекрутился.', 'Лишняя была карта, как знал…'],
-    stand: ['Волчок встал. Вскрывайся, Банкир.', 'Хватит крутиться — стою.', 'Карта скользкая сегодня, не буду жадничать.'],
-    bigbet: ['Волчок закрутился по-крупному!', 'Ставка — как укус!', 'Гулять так гулять!'],
-    rebuy: ['Волчок докупился — ещё покрутимся!', 'Не уходим: подъёмные из хаты в деле!'],
-    stuk: ['Стук! Волчок уже крутится!'] } },
+  { nick: 'Батя', standAt: 17, greed: 1.5, phrases: {
+    win: ['Батя своё забрал. По-честному.', 'Так, спокойно. Монета у Бати.', 'Видал? Учись, пока Батя за столом.'],
+    lose: ['Ладно. Батя не сердится, Батя запоминает.', 'Круг твой. Следующий посмотрим.'],
+    bust: ['Перебор. Батя сам виноват, никто не тянул.', 'Лишняя карта. Бывает и у Бати.'],
+    stand: ['Батя встал. Вскрывайся, Банкир.', 'Хватит. Дальше — твоя работа.'],
+    bigbet: ['Батя ставит по-взрослому.', 'Крупно идём. Держитесь, ребят.', 'Не газуй… хотя Батя сам знает, что делает.'],
+    rebuy: ['Рано Батю списывать — подъёмные взял, сидим дальше.', 'Хата подкинула. Батя ещё посидит.'],
+    stuk: ['Стук! Вот теперь по-серьёзному.', 'Стук. Весь банк на столе, шутки кончились.'] } },
+  { nick: 'Дед', standAt: 18, greed: 0.8, phrases: {
+    win: ['Дед не спешит — Дед забирает.', 'Потихоньку, по-свойски. Моё.', 'Хорошего понемногу, а монета моя.', 'Забираю по-честному, карты всё видели.'],
+    lose: ['Эх, Дед, Дед…', 'Не мой круг, видать. Поживём — увидим.'],
+    bust: ['Туда её, в отбой… Не пошла масть.', 'Перебор. Дед, ну как так.'],
+    stand: ['Мне хватит, карта сегодня скользкая.', 'Дед стоит. Хорошего понемногу.', 'Встал ровно. Вскрывайся, Банкир.'],
+    bigbet: ['Редко, но метко ставлю.', 'Дед решил рискнуть. Не дрогни, Банкир.'],
+    rebuy: ['Хата подкинула — Дед ещё посидит.', 'Рано уходить, подъёмные взял.'],
+    stuk: ['Стук… Дед, соберись.'] } },
+  { nick: 'Старший', standAt: 16, greed: 1.1, phrases: {
+    win: ['Старший своё берёт тихо и по правилам.', 'Порядок за столом — монета моя.', 'Банк пухнет — пора забирать своё.'],
+    lose: ['Соскользнуло… бывает. Без обид.', 'Круг твой, уважаю. Ещё сыграем.'],
+    bust: ['Перебрал. Забирай монету, Банкир.', 'Эх, жадность сгубила…'],
+    stand: ['Хватит, дальше только перебор кормить.', 'Старший встал ровно. Твой выход.', 'Хватит. Дальше только моросить.'],
+    bigbet: ['Ставим по-взрослому, держи карман шире.', 'Заходим крепко, но с уважением.'],
+    rebuy: ['Докупился из хаты — сидим дальше.', 'Старший не уходит, подъёмные в деле.', 'Подъёмные взял. Теперь без газа, аккуратно.'],
+    stuk: ['Стук! Порядок такой: играем за весь банк.'] } },
+  { nick: 'Тихий', standAt: 17, greed: 1.0, phrases: {
+    win: ['Тихо забрал. Спасибо за игру.', 'Моё. Без шума.', 'Очко. Снимай шляпу, Банкир.'],
+    lose: ['Бывает. Тихо посижу ещё.', 'Не мой круг. Следующий — мой.'],
+    bust: ['Перебор… слегка перестарался.', 'Лишняя карта. Жаль.'],
+    stand: ['Тихий стоит. Вскрывайтесь.', 'Хватит — дальше только перебор кормить.'],
+    bigbet: ['Тихо, но крупно ставлю.', 'Покубаторил — и на весь банк.', 'Заходим по-взрослому, господа.'],
+    rebuy: ['Докупился. Сижу дальше, не шумлю.', 'Подъёмные из хаты, и снова в деле.'],
+    stuk: ['Стук. Теперь тихо и внимательно.'] } },
+  { nick: 'Молчун', standAt: 18, greed: 1.3, phrases: {
+    win: ['Моё.', 'Забрал.', 'Чистая работа.'],
+    lose: ['Бывает.', 'Ладно.'],
+    bust: ['Перебор.', 'Лишняя была.'],
+    stand: ['Хватит.', 'Стою. Вскрывайся.'],
+    bigbet: ['Крупно.', 'Гулять так гулять.', 'Ставка — как слово. Одно.'],
+    rebuy: ['Докупился.', 'Сижу дальше.'],
+    stuk: ['Стук. Играем.'] } },
+  { nick: 'Крепкий', standAt: 16, greed: 1.6, phrases: {
+    win: ['Крепкий прошёл — банк мой.', 'Тяжёлая поступь, лёгкие деньги.', 'Бетон! Попробуй сдвинь.'],
+    lose: ['Крепкого одним кругом не свалить.', 'Хм. Земля дрогнула, но я стою.'],
+    bust: ['Перебор! Крепкий перестарался.', 'Эх, жадность сгубила…'],
+    stand: ['Крепкий встал. Земля не дрогнет.', 'Стою ровно — пусть Банкир потеет.'],
+    bigbet: ['Крепкий ставит по-большому!', 'Держите стол, иду крупно.', 'Банк пухнет — Крепкий забирает своё!'],
+    rebuy: ['Крепкий докупился — рано списывать!', 'Подъёмные взял. Поступь продолжается.', 'Хата подкинула — сижу дальше, не ухожу.'],
+    stuk: ['СТУК! Крепкий идёт за всем банком!'] } },
 ];
 // фраза без повтора подряд: последняя сказанная этим ботом исключается из пула
 const pickPhrase = (arr, avoid) => {
@@ -972,30 +972,30 @@ const pickPhrase = (arr, avoid) => {
 /* реакции ботов на действия живого игрока: ухмылка, прищур, ответная фраза
    облачком у иконки бота (отдельный канал botReact, выкрик игрока не затирает) */
 const BOT_REACTIONS = {
-  'Орёл': { flex: ['😏 Высоко сидишь…', 'Прищур орла: посмотрим.'],
-    emote: ['😏', 'Сверху всё видно.'],
-    allin: ['Весь банк? Смело. 🦅', 'Орёл насторожился.', 'Ух, на весь банк!', 'Проверяем масть на весь банк!', 'Не газуй, вась. Покубаторь.'],
-    golden: ['Два туза! Красиво.', '😏 Вот это полёт.'] },
-  'Рашпиль': { flex: ['Светится… подпилим.', '😏 Девятнадцать, говоришь?'],
-    emote: ['😏', 'Точим дальше.'],
-    allin: ['Весь банк — с зазубринами!', 'Рашпиль присвистнул.', 'Иду на весь банк! Держись, Банкир.'],
-    golden: ['Два туза. Чисто подпилил.', '😏 Золото, ничего не скажешь.'] },
-  'Филат': { flex: ['Эх, красуется…', 'Филат прищурился.'],
+  'Батя': { flex: ['😏 Высоко сидишь…', 'Батя прищурился: посмотрим.'],
+    emote: ['😏', 'Батя всё видит.'],
+    allin: ['Весь банк? Смело, уважаю.', 'Батя насторожился.', 'Ух, на весь банк!', 'Не газуй, вась. Покубаторь.'],
+    golden: ['Два туза! Красиво, по-взрослому.', '😏 Вот это ход.'] },
+  'Дед': { flex: ['Эх, красуется…', 'Дед прищурился.'],
     emote: ['😏', 'По-свойски, по-свойски.', 'Чифир будешь?'],
-    allin: ['Весь банк?! Филат, держись.', 'Редко так ходят. Уважаю.', 'Покубаторил крепко, однако.'],
-    golden: ['Золотое очко… Филат снял шляпу.', 'Два туза. Бывает же.'] },
-  'Анри': { flex: ['✨ Шарм! Анри оценил.', '😏 Très bien…'],
-    emote: ['😏', 'Анри улыбается.'],
-    allin: ['Ва-банк по-французски!', 'Анри поднял бровь.'],
-    golden: ['Magnifique! Два туза!', 'Золото. Анри аплодирует.'] },
-  'Мамонт': { flex: ['Светится, как бивень.', 'Мамонт фыркнул. 😏'],
+    allin: ['Весь банк?! Дед, держись.', 'Редко так ходят. Уважаю.', 'Покубаторил крепко, однако.'],
+    golden: ['Золотое очко… Дед снял шляпу.', 'Два туза. Бывает же.'] },
+  'Старший': { flex: ['Светится… посмотрим по порядку.', '😏 Девятнадцать, говоришь?'],
+    emote: ['😏', 'Порядок за столом.'],
+    allin: ['Весь банк — по-взрослому!', 'Старший присвистнул.', 'Иду на весь банк! Держись, Банкир.'],
+    golden: ['Два туза. Чисто, по правилам.', '😏 Золото, ничего не скажешь.'] },
+  'Тихий': { flex: ['😏 Тихо красуется…', 'Тихий оценил.'],
+    emote: ['😏', 'Тихий улыбается.'],
+    allin: ['Весь банк. Тихо и смело.', 'Тихий поднял бровь.'],
+    golden: ['Два туза. Красиво.', 'Золото. Тихий аплодирует.'] },
+  'Молчун': { flex: ['😏', 'Вижу.'],
+    emote: ['😏', '…'],
+    allin: ['Весь банк. Сильно.', 'Ух.', 'Фильтруй базар — весь банк идёт!'],
+    golden: ['Два туза. Золото.', '😏 Красиво.'] },
+  'Крепкий': { flex: ['Светится, как бивень.', 'Крепкий фыркнул. 😏'],
     emote: ['😏', 'Земля дрогнула.'],
-    allin: ['ВЕСЬ БАНК! Вот это поступь!', 'Мамонт уважает тяжёлый ход.', 'Гулять так гулять — на всю котлету!'],
-    golden: ['Два туза! Мамонт аж сел.', 'Золотое очко. Сильно.', 'Два туза. Золото само пришло.'] },
-  'Волчок': { flex: ['Крутится-вертится, красуется!', '😏 Волчок прищурился.'],
-    emote: ['😏', 'Волчок уже крутится.'],
-    allin: ['Весь банк! Волчок закружился!', 'Ух, на весь банк!', 'Иду на весь банк! Держись, Банкир.', 'Гулять так гулять — на всю котлету!', 'Проверяем масть на весь банк!', 'Фильтруй базар — весь банк идёт!'],
-    golden: ['Два туза! Волчок укусил золото!', '😏 Красиво утащил.'] },
+    allin: ['ВЕСЬ БАНК! Вот это поступь!', 'Крепкий уважает тяжёлый ход.', 'Гулять так гулять — на всю котлету!'],
+    golden: ['Два туза! Крепкий аж сел.', 'Золотое очко. Сильно.', 'Два туза. Золото само пришло.'] },
 };
 let botReactSeq = 0;
 /* kind: flex|emote|allin|golden; actor — живой игрок. Не чаще раза в дуэль
@@ -2206,7 +2206,7 @@ function botWantsHit(room, bot) {
   }
   hitWin /= n;
   const standWin = standWinOf(t);
-  // характер: жадные рискуют охотнее, осторожный Филат встаёт раньше; плюс живая ошибка
+  // характер: жадные рискуют охотнее, осторожный Дед встаёт раньше; плюс живая ошибка
   const bias = (1 - (bot.greed || 1)) * 0.05 + (bot.standAt >= 18 ? 0.03 : bot.standAt <= 16 ? -0.02 : 0)
     - (t <= 16 ? 0.04 : 0); // на 15–16 стоять почти всегда хуже, чем лезть
   const noise = (Math.random() - 0.5) * 0.10;
@@ -2565,6 +2565,14 @@ function adminPlayerAction(body) {
     const v = Math.round((Number(body.value) || 0) / 100) * 100;
     if (!(v >= 0 && v <= 10000000)) return { code: 400, error: 'Баланс: от 0 до 10 000 000 ₽, круглыми сотнями.' };
     prof.balance = v; note = 'баланс ' + v + ' ₽';
+  } else if (action === 'addBalance') {
+    // кнопки «+500 / +1 000 / +2 000 ₽»: прибавляют к балансу, а не задают итог
+    const v = Math.round((Number(body.value) || 0) / 100) * 100;
+    if (!(v > 0 && v <= 1000000)) return { code: 400, error: 'Добавить: от 100 до 1 000 000 ₽, круглыми сотнями.' };
+    const next = (Math.round(prof.balance) || 0) + v;
+    if (next > 10000000) return { code: 400, error: 'Баланс не может превысить 10 000 000 ₽.' };
+    prof.balance = next;
+    note = '+' + v.toLocaleString('ru-RU') + ' ₽, баланс ' + next.toLocaleString('ru-RU') + ' ₽';
   } else if (action === 'setPoints') {
     const v = Math.floor(Number(body.value));
     if (!(v >= 0 && v <= 100000)) return { code: 400, error: 'Очки ранга: от 0 до 100 000.' };
@@ -2594,7 +2602,7 @@ function adminPlayerAction(body) {
       String(x.tgId) === String(prof.tgId));
     if (!seated.length) continue;
     for (const pl of seated) {
-      if (action === 'setBalance' && !room.tournament.minutes)
+      if ((action === 'setBalance' || action === 'addBalance') && !room.tournament.minutes)
         pl.balance = prof.balance;
       if (action === 'setBlocked' && st.blocked) {
         if (pl.ws && pl.ws.readyState === 1)
@@ -2629,18 +2637,32 @@ button.ghost{background:transparent;color:#e8c97a;border:1px solid rgba(201,162,
 .stat{background:rgba(20,14,10,.72);border:1px solid rgba(201,162,89,.3);border-radius:14px;padding:12px}
 .stat b{display:block;font-size:24px;color:#e8c97a}.stat span{font-size:12px;color:#b9ac8f}
 .tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
-.tools input{flex:2;min-width:180px}.tools select{flex:1;min-width:150px;width:auto}
-.tablewrap{overflow-x:auto;border-radius:14px;border:1px solid rgba(201,162,89,.3)}
-table{border-collapse:collapse;width:100%;min-width:1180px;background:rgba(20,14,10,.72);font-size:14px}
-th,td{padding:10px 12px;text-align:left;border-bottom:1px solid rgba(239,230,213,.08);white-space:nowrap}
-th{color:#e8c97a;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.tools input{flex:2 1 180px;min-width:0}.tools select{flex:1 1 150px;min-width:0;width:auto}
 .pos{color:#8fe3a8}.neg{color:#ff9d8a}.muted{color:#b9ac8f}
 .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
-.ctl{display:flex;gap:6px;align-items:center;margin:3px 0}
-.ctl input{width:96px;padding:7px 9px;font-size:14px;border-radius:9px}
-.ctl select{width:auto;padding:7px 9px;font-size:14px;border-radius:9px}
-.ctl button{padding:7px 12px;font-size:13px;border-radius:9px}
-.ctl .lbl{width:74px;color:#b9ac8f;font-size:12px;flex:none}
+/* карточки игроков: на телефоне одна колонка, листать вбок не надо */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px}
+.pcard{background:rgba(20,14,10,.72);border:1px solid rgba(201,162,89,.35);
+border-radius:16px;padding:16px;box-shadow:0 10px 26px rgba(0,0,0,.4);min-width:0}
+.pcard .nick{font-size:20px;font-weight:800;color:#efe6d5;overflow-wrap:anywhere}
+.pcard .who{color:#b9ac8f;font-size:13px;margin-top:2px;overflow-wrap:anywhere}
+.pcard .badges{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap}
+.pcard .balrow{display:flex;justify-content:space-between;align-items:baseline;gap:10px;
+margin:14px 0 4px;padding-top:12px;border-top:1px solid rgba(239,230,213,.1)}
+.pcard .balrow span{color:#b9ac8f;font-size:13px}
+.pcard .balrow b{font-size:22px;color:#e8c97a;white-space:nowrap}
+.pcard .meta{color:#b9ac8f;font-size:12.5px;line-height:1.55;margin-top:10px;overflow-wrap:anywhere}
+.lbl{display:block;color:#b9ac8f;font-size:11.5px;font-weight:700;letter-spacing:.05em;
+text-transform:uppercase;margin:14px 0 7px}
+.addrow{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.addrow button{padding:14px 4px;font-size:16px;border-radius:12px;white-space:nowrap}
+.ctl{display:flex;gap:8px;align-items:stretch}
+.ctl input{flex:1;min-width:0;padding:12px;font-size:16px;border-radius:12px}
+.ctl select{flex:1;min-width:0;width:auto;padding:12px;font-size:15px;border-radius:12px}
+.ctl button{padding:12px 16px;font-size:15px;border-radius:12px;white-space:nowrap}
+.blockbtn{width:100%;margin-top:16px;padding:14px;font-size:16px}
+@media (max-width:640px){body{padding:14px 10px 34px}h1{font-size:22px}
+.stats{grid-template-columns:repeat(2,1fr)}.stat b{font-size:20px}}
 button.danger{background:linear-gradient(180deg,#e88a7a,#c95f4a);color:#2a0f08}
 button:disabled{opacity:.45;cursor:not-allowed}
 .badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:800}
@@ -2682,27 +2704,36 @@ async function load(){const r=await api('/admin/api/players?sort='+sort+'&q='+en
  document.getElementById('logout').style.display='';
  const d=r.data;
  const RANKS=['Залётный','Гость','Свой человек','Завсегдатай','Бывалый','Уважаемый','Хозяин катрана','Держатель банка','Легенда хаты'];
- const rows=d.players.map(p=>{
+ const cards=d.players.map(p=>{
   const id=esc(p.tgId);
   const titleOpts='<option value=""'+(p.titleOverride===''?' selected':'')+'>Титул: по списку хаты</option>'+
    '<option value="none"'+(p.titleOverride==='none'?' selected':'')+'>Титул: нет</option>'+
    RANKS.map(r=>'<option value="'+esc(r)+'"'+(p.titleOverride===r?' selected':'')+'>Титул: '+esc(r)+'</option>').join('');
-  return '<tr><td><b>'+esc(p.nick)+'</b>'+(p.username?'<br><span class="muted">@'+esc(p.username)+'</span>':'')+
-  (p.blocked?'<br><span class="badge block">⛔ заблокирован</span>':'')+
-  (p.honoraryRank?'<br><span class="badge legend">👑 '+esc(p.honoraryRank)+'</span>':'')+
-  '</td><td>'+esc(p.leagueRank||'Залётный')+'<br><span class="muted">'+(p.leaguePoints||0)+' очк.</span></td><td>'+money(p.balance)+'</td><td>'+p.duels+'</td><td>'+p.wins+'</td>'+
-  '<td class="'+(p.net>=0?'pos':'neg')+'">'+(p.net>0?'+':'')+money(p.net)+'</td>'+
-  '<td>'+date(p.createdAt)+'</td><td>'+date(p.updatedAt)+'</td>'+
-  '<td><div class="ctl"><span class="lbl">Баланс ₽</span><input id="bal-'+id+'" type="number" min="0" step="100" value="'+p.balance+'">'+
-  '<button data-act="setBalance" data-id="'+id+'" data-nick="'+esc(p.nick)+'">Задать</button></div>'+
-  '<div class="ctl"><span class="lbl">Очки ранга</span><input id="pts-'+id+'" type="number" min="0" step="1" value="'+(p.actualPoints||0)+'">'+
-  '<button data-act="setPoints" data-id="'+id+'" data-nick="'+esc(p.nick)+'">Задать</button></div>'+
-  '<div class="ctl"><span class="lbl">Особый титул</span><select id="ttl-'+id+'" data-id="'+id+'" data-nick="'+esc(p.nick)+'"'+(p.isOwner?' disabled':'')+'>'+titleOpts+'</select></div>'+
-  '<div class="ctl"><span class="lbl">Доступ</span>'+
+  const addBtn=v=>'<button data-act="addBalance" data-val="'+v+'" data-bal="'+p.balance+
+   '" data-id="'+id+'" data-nick="'+esc(p.nick)+'">+'+v.toLocaleString('ru-RU')+' ₽</button>';
+  return '<div class="pcard"><div class="nick">'+esc(p.nick)+'</div>'+
+  '<div class="who">'+(p.username?'@'+esc(p.username)+' · ':'')+
+  esc(p.leagueRank||'Залётный')+' · '+(p.leaguePoints||0)+' очк.</div>'+
+  ((p.blocked||p.honoraryRank)?'<div class="badges">'+
+   (p.honoraryRank?'<span class="badge legend">👑 '+esc(p.honoraryRank)+'</span>':'')+
+   (p.blocked?'<span class="badge block">⛔ заблокирован</span>':'')+'</div>':'')+
+  '<div class="balrow"><span>Баланс сейчас</span><b>'+money(p.balance)+'</b></div>'+
+  '<span class="lbl">Добавить денег одним нажатием</span>'+
+  '<div class="addrow">'+addBtn(500)+addBtn(1000)+addBtn(2000)+'</div>'+
+  '<span class="lbl">Или задать итог вручную</span>'+
+  '<div class="ctl"><input id="bal-'+id+'" type="number" min="0" step="100" inputmode="numeric" value="'+p.balance+'">'+
+  '<button class="ghost" data-act="setBalance" data-id="'+id+'" data-nick="'+esc(p.nick)+'">Задать итог</button></div>'+
+  '<span class="lbl">Очки ранга</span>'+
+  '<div class="ctl"><input id="pts-'+id+'" type="number" min="0" step="1" inputmode="numeric" value="'+(p.actualPoints||0)+'">'+
+  '<button class="ghost" data-act="setPoints" data-id="'+id+'" data-nick="'+esc(p.nick)+'">Задать</button></div>'+
+  '<span class="lbl">Особый титул</span>'+
+  '<div class="ctl"><select id="ttl-'+id+'" data-id="'+id+'" data-nick="'+esc(p.nick)+'"'+(p.isOwner?' disabled':'')+'>'+titleOpts+'</select></div>'+
   (p.blocked
-    ? '<button data-act="setBlocked" data-val="0" data-id="'+id+'" data-nick="'+esc(p.nick)+'">Разблокировать</button>'
-    : '<button class="danger" data-act="setBlocked" data-val="1" data-id="'+id+'" data-nick="'+esc(p.nick)+'"'+(p.isOwner?' disabled':'')+'>Заблокировать</button>')+
-  '</div></td></tr>';}).join('');
+    ? '<button class="blockbtn" data-act="setBlocked" data-val="0" data-id="'+id+'" data-nick="'+esc(p.nick)+'">Разблокировать</button>'
+    : '<button class="danger blockbtn" data-act="setBlocked" data-val="1" data-id="'+id+'" data-nick="'+esc(p.nick)+'"'+(p.isOwner?' disabled':'')+'>Заблокировать</button>')+
+  '<div class="meta">Дуэлей: '+p.duels+' · побед: '+p.wins+' · итог: <span class="'+
+  (p.net>=0?'pos':'neg')+'">'+(p.net>0?'+':'')+money(p.net)+'</span><br>'+
+  'Регистрация: '+date(p.createdAt)+' · активность: '+date(p.updatedAt)+'</div></div>';}).join('');
  view.innerHTML='<div class="stats">'+
   '<div class="stat"><b>'+d.total+'</b><span>игроков всего</span></div>'+
   '<div class="stat"><b>'+d.registeredToday+'</b><span>новых сегодня</span></div>'+
@@ -2710,15 +2741,14 @@ async function load(){const r=await api('/admin/api/players?sort='+sort+'&q='+en
   '<div class="stat"><b>'+money(d.totalBalance)+'</b><span>сумма балансов</span></div>'+
   '<div class="stat"><b>'+d.totalDuels+'</b><span>дуэлей сыграно</span></div></div>'+
   '<div class="tools"><input id="q" placeholder="Поиск по нику или @username" value="'+esc(query)+'">'+
-  '<select id="sort"><option value="date">Сначала новые</option><option value="balance">По балансу</option>'+
-  '<option value="activity">По активности</option><option value="duels">По дуэлям</option>'+
-  '<option value="net">По итогу ±₽</option></select></div>'+
+  '<select id="sort"><option value="date">Новые</option><option value="balance">Баланс</option>'+
+  '<option value="activity">Активность</option><option value="duels">Дуэли</option>'+
+  '<option value="net">Итог ±₽</option></select></div>'+
   '<div class="sub">Показано: '+d.shown+' из '+d.total+' · источник: '+(d.source==='postgres'?'база Neon':'файл на сервере')+'</div>'+
   '<div id="msg"></div>'+
-  '<div class="tablewrap"><table><thead><tr><th>Игрок</th><th>Ранг</th><th>Баланс</th><th>Дуэли</th><th>Победы</th>'+
-  '<th>Итог</th><th>Регистрация</th><th>Активность</th><th>Управление владельца</th></tr></thead><tbody>'+
-  (rows||'<tr><td colspan="9" class="muted">Никого не нашлось.</td></tr>')+'</tbody></table></div>'+
-  '<div class="sub" style="margin-top:10px">Баланс задаётся круглыми сотнями. Очки ранга — честный счёт за «Стуки». '+
+  '<div class="cards">'+(cards||'<div class="card muted">Никого не нашлось.</div>')+'</div>'+
+  '<div class="sub" style="margin-top:12px">Кнопки «+500 / +1 000 / +2 000 ₽» прибавляют к балансу. '+
+  '«Задать итог» ставит баланс ровно на введённую сумму, круглыми сотнями. Очки ранга — честный счёт за «Стуки». '+
   'Особый титул держит ранг независимо от очков (как «Легенда хаты» у RI_Osman). '+
   'Заблокированный высаживается из-за стола и больше не садится, пока не разблокируешь.</div>';
  const sel=document.getElementById('sort');sel.value=sort;
@@ -2735,8 +2765,12 @@ async function load(){const r=await api('/admin/api/players?sort='+sort+'&q='+en
   if(m&&r.status!==200)m.style.color='#ff9d8a';};
  view.querySelectorAll('button[data-act]').forEach(b=>{b.onclick=()=>{
   const id=b.dataset.id,nick=b.dataset.nick;
-  if(b.dataset.act==='setBalance'){const v=document.getElementById('bal-'+id).value;
-   act(id,'setBalance',Number(v),'Задать баланс '+nick+': '+Number(v).toLocaleString('ru-RU')+' ₽?');}
+  if(b.dataset.act==='addBalance'){const v=Number(b.dataset.val),bal=Number(b.dataset.bal)||0;
+   act(id,'addBalance',v,'Добавить +'+v.toLocaleString('ru-RU')+' ₽ игроку '+nick+
+    '? Баланс станет '+(bal+v).toLocaleString('ru-RU')+' ₽.');}
+  else if(b.dataset.act==='setBalance'){const v=document.getElementById('bal-'+id).value;
+   act(id,'setBalance',Number(v),'Задать итог баланса '+nick+': ровно '+
+    Number(v).toLocaleString('ru-RU')+' ₽? Это не прибавка, а новая сумма целиком.');}
   else if(b.dataset.act==='setPoints'){const v=document.getElementById('pts-'+id).value;
    act(id,'setPoints',Number(v),'Задать очки ранга '+nick+': '+v+'?');}
   else if(b.dataset.act==='setBlocked'){const v=b.dataset.val==='1';
