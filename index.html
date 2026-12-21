@@ -2783,6 +2783,118 @@
     #myHand.fxNew .prettyBadge{animation:none}
     .prettySpark{display:none}
   }
+
+  /* ===== альбомный стол заново (скриншот владельца 21.12.2026) =====
+     Было: места гигантскими колонками наезжали друг на друга, медальон
+     банка прятался за верхним и нижним местами, табло отбоя накрывало
+     правое место, панель справа огромная и пустая. Теперь в альбомном
+     место — компактная горизонтальная плашка по овалу: слева аватар,
+     ник, рука и баланс, справа карты; медальон банка по центру виден
+     целиком, панель действий справа узкая и по содержимому. */
+  @media (orientation:landscape) and (max-height:540px){
+    #app{padding:4px 8px}
+    #game{grid-template-columns:minmax(0,1fr) 248px;column-gap:8px}
+    #topbar{padding-bottom:2px}
+    #topbar .iconbtn{width:32px;height:30px;line-height:30px;font-size:14px}
+    #topInfo{font-size:13px}
+    #statusLine{font-size:13.5px;letter-spacing:.05em;line-height:1.25;
+      height:auto;margin:0 4px;padding:1px 8px}
+    #hostBotBar{margin:0;padding:1px 6px;gap:5px}
+    #hostBotBar .hostBotTitle{font-size:13px}
+    #hostBotBar button{min-height:26px;padding:3px 9px;font-size:11.5px}
+    #tableBotHint{font-size:10.5px}
+    #tableWrap{margin:1px 2px;border-width:9px}
+    #railLayer{inset:-9px}
+    #eventLine{font-size:11.5px;line-height:1.25;min-height:20px;max-height:34px;
+      margin:1px 4px 0;padding:2px 8px}
+    /* панель справа по содержимому, а не на всю высоту с пустотой */
+    #panel{align-self:center;padding:7px 8px;row-gap:4px}
+    #myHand{min-height:62px}
+    #panel>.row{gap:8px}
+    #panel>.row button.act{flex:1;min-width:0;min-height:40px;padding:8px 10px;font-size:15.5px}
+    #primazRow button.act{flex:1;min-width:0}
+    #myHand.prettyFx{padding-bottom:22px}
+    #betRow{gap:5px}
+    #betRow button.chip{min-height:34px;padding:6px 10px;font-size:14px}
+    #betAmount{font-size:18px;min-width:76px}
+    #betFrac{gap:4px}
+    #betFrac button{padding:4px 8px;font-size:11.5px}
+    #waitLine{min-height:16px;font-size:12px!important}
+    .winShowTitle{font-size:14px}
+    .winShowNote{font-size:11px}
+    /* места: горизонтальные плашки, без scale-ужатия */
+    #seats .seat:not(.freeSeat){
+      width:146px;max-width:146px;display:grid;align-items:center;
+      grid-template-columns:minmax(0,1fr) auto;
+      grid-template-areas:"plate cards" "bal cards" "bet bet" "timer timer";
+      column-gap:5px;row-gap:1px;padding:11px 6px 4px;border-radius:14px;
+      text-align:left;transform:translate(-50%,-50%)}
+    #seats .seat.me,#seats .seat.me:has(.diamondTag),
+    #seats .seat.me:has(.betTag){width:146px;max-width:146px;
+      padding:11px 6px 4px;transform:translate(-50%,-50%)}
+    #seats .seat .plate{grid-area:plate;width:100%;gap:3px;
+      padding:1px 4px 1px 1px;justify-content:flex-start}
+    #seats .seat .avatar,#seats .seat.me .avatar{width:16px;height:16px;font-size:9px}
+    #seats .seat .plateText,#seats .seat.me .plateText{flex:1;min-width:0;max-width:none;gap:0;
+      align-items:flex-start;text-align:left}
+    #seats .seat .bankerTag{display:none}
+    #seats .seat .diamondTag{font-size:6.5px;letter-spacing:0;padding:0 4px;margin:0;line-height:1.3}
+    #seats .seat .nick,#seats .seat.me .nick{font-size:10.5px;line-height:1.15;
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;
+      -webkit-line-clamp:unset;max-width:100%}
+    #seats .seat .order{font-size:7px;letter-spacing:-.2px;line-height:1.15}
+    #seats .seat .cards{grid-area:cards;min-height:37px;margin:0;
+      justify-content:flex-end}
+    #seats .seat .cards .card{width:26px;height:37px;border-radius:4px}
+    #seats .seat .cards .card + .card{margin-left:-16px}
+    #seats .seat .cards[data-n="3"] .card + .card{margin-left:-19px}
+    #seats .seat .cards[data-n="4"] .card + .card{margin-left:-21px}
+    #seats .seat .cards[data-n="5"] .card + .card{margin-left:-23px}
+    #seats .seat .cards[data-n="6"] .card + .card{margin-left:-24px}
+    #seats .seat .cards[data-n="7"] .card + .card{margin-left:-25px}
+    #seats .seat .cards[data-n="8"] .card + .card{margin-left:-25.5px}
+    #seats .seat .cards[data-n="9"] .card + .card{margin-left:-26px}
+    #seats .seat.me .cards{min-height:40px}
+    #seats .seat.me .cards .card{width:28px;height:40px}
+    #seats .seat.me .cards .card + .card{margin-left:-18px}
+    #seats .seat.me .cards[data-n="3"] .card + .card{margin-left:-21px}
+    #seats .seat.me .cards[data-n="4"] .card + .card{margin-left:-23.5px}
+    #seats .seat.me .cards[data-n="5"] .card + .card{margin-left:-25.5px}
+    #seats .seat.me .cards[data-n="6"] .card + .card{margin-left:-26.5px}
+    #seats .seat.me .cards[data-n="7"] .card + .card{margin-left:-27.5px}
+    #seats .seat.me .cards[data-n="8"] .card + .card{margin-left:-28px}
+    #seats .seat .balRow{grid-area:bal;min-height:13px;justify-content:flex-start;
+      padding-left:3px}
+    #seats .seat .bal{font-size:10.5px;line-height:1.15}
+    #seats .seat .betTag{grid-area:bet;margin:1px auto 0;font-size:10.5px;
+      padding:0 8px;line-height:1.3}
+    /* таймер — своя полоска под ставкой, плашку ставки не накрывает */
+    #seats .seat .turnTimer{grid-area:timer;position:relative;
+      height:8px;margin:1px 0 0}
+    #seats .seat .turnTimer span{line-height:8px;font-size:8.5px}
+    .statusTag{top:1px;font-size:8px;padding:1px 7px;line-height:1.3}
+    #seats .seat.freeSeat{width:86px;max-width:86px;min-height:56px;
+      padding:5px 2px;transform:translate(-50%,-50%)}
+    #seats .seat.freeSeat .freePlus{width:24px;height:24px;font-size:17px}
+    #seats .seat.freeSeat .freeSeatText{font-size:11px}
+    #seats .seat.freeSeat .freeSeatSub{font-size:9px}
+    /* медальон банка по центру и целиком: компактный по высоте */
+    #centerInfo{width:min(30%,118px);top:46%;padding:3px 7px 4px;gap:0}
+    #centerInfo .big{font-size:14.5px;white-space:nowrap}
+    #centerInfo .small{font-size:9px;line-height:1.2;white-space:nowrap}
+    #bankHint{font-size:9px;line-height:1.2;white-space:nowrap;
+      overflow:hidden;text-overflow:ellipsis;max-width:100%}
+    #bankBarWrap{margin-top:2px}
+    #bankBar{height:5px}
+    #centerInfo.result{width:min(30%,124px);top:46%;padding:5px 8px 6px}
+    #centerInfo.result .big{font-size:14px;white-space:nowrap}
+    #centerInfo.result .small{font-size:9.5px;line-height:1.2}
+    #centerInfo.stuk{width:min(26%,110px);top:46%}
+    /* табло отбоя в углу стола, правое место не накрывает */
+    #roundBoard{top:5px;right:5px;width:138px;max-width:28vw}
+    #roundBoardHead{font-size:11px;padding:4px 7px}
+    .shoutBubble,.reactBubble{max-width:150px;font-size:11px;padding:4px 8px}
+  }
 </style>
 </head>
 <body>
@@ -5658,11 +5770,12 @@ function render(prev) {
   const total = Math.max(rotated.length, s.maxPlayers || 6);
   const placeSeat = (el, i) => {
     const ang = (90 + i * 360 / Math.max(1, total)) * Math.PI / 180;
-    // альбомный: овал выше (ry 36.5), иначе укрупнённые плашки соседей
-    // (активная с таймером выше прочих) наезжали друг на друга;
+    // альбомный: места компактными плашками по широкому овалу
+    // (rx 39.5, ry 37) — боковые соседи разнесены по высоте,
+    // медальон банка по центру свободен;
     // портрет на шестерых шире (rx 37) — нижние места не касаются моего
-    const rx = isLandscape() ? 38 : (total >= 6 ? 37 : 36),
-      ry = isLandscape() ? 31 : 35; // верхнее и нижнее места не касаются центра:
+    const rx = isLandscape() ? 39.5 : (total >= 6 ? 37 : 36),
+      ry = isLandscape() ? 37 : 35; // верхнее и нижнее места не касаются центра:
     // верхнее держит padTop от заголовка, нижнее остаётся ниже медальона банка
     el.style.left = (50 + rx * Math.cos(ang)) + '%';
     el.style.top = (49 + ry * Math.sin(ang)) + '%';
@@ -5683,11 +5796,11 @@ function render(prev) {
     // хода, нижний баланс — строку события
     const wrap = $('tableWrap').getBoundingClientRect();
     const r = el.getBoundingClientRect();
-    const padTop = isLandscape() ? 8 : 14;
+    const padTop = isLandscape() ? 3 : 14;
     // портрет: -4, а не 6 из патча — при 6 своё место со ставкой
     // упиралось в зазор и бейдж «Ход» всё ещё касался медальона банка;
     // до строки события при этом остаётся ~9px
-    const padBottom = isLandscape() ? 10 : -4;
+    const padBottom = isLandscape() ? 3 : -4;
     let dx = 0, dy = 0;
     if (r.top < wrap.top + padTop) dy = wrap.top + padTop - r.top;
     else if (r.bottom > wrap.bottom - padBottom) dy = wrap.bottom - padBottom - r.bottom;
