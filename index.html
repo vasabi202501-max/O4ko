@@ -2656,6 +2656,43 @@
     #betAmount{min-width:82px}
     #panel:not(:has(#betRow:not(.hidden))) #myHand{grid-column:1/3;justify-content:center}
   }
+  /* ===== читаемая строка события и заголовок хода (21.12.2026) =====
+     по скриншоту владельца: строка события залазила под карточку своего
+     места, заголовок хода — под плашку верхнего места. Места теперь
+     прижимаются внутрь стола (placeSeat), а строка и заголовок живут
+     на плотной плашке поверх сукна и читаются целиком. */
+  #statusLine{position:relative;z-index:6;margin:0 8px;border-radius:999px;
+    background:rgba(10,7,5,.62);padding:1px 10px;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  #eventLine{position:relative;z-index:15;margin:3px 8px 4px;
+    padding:4px 12px;border-radius:12px;background:rgba(10,7,5,.88);
+    border:1px solid rgba(212,175,55,.38);font-size:13px;line-height:1.35;
+    min-height:27px;max-height:44px;color:#f3efe6}
+  @media (orientation:portrait) and (max-height:760px){
+    #eventLine{font-size:12px;min-height:24px;max-height:40px;margin:2px 6px 3px}
+  }
+  @media (orientation:landscape) and (max-height:540px){
+    #eventLine{font-size:12px;min-height:23px;max-height:38px;margin:2px 6px 2px}
+    #statusLine{margin:0 6px}
+    /* низкий альбомный стол: места чуть меньше, друг на друга не залазят */
+    #seats .seat{transform:translate(-50%,-50%) scale(.86)}
+    #seats .seat.me{transform:translate(-50%,-58%) scale(.86)}
+    #seats .seat.me:has(.diamondTag){transform:translate(-50%,calc(-58% - 3px)) scale(.86)}
+    #seats .seat.me:has(.betTag){transform:translate(-50%,calc(-58% - 10px)) scale(.86)}
+  }
+  /* табло отбоя компактнее и свёрнуто по умолчанию: медальон банка
+     и правое место не закрывает, открывается нажатием на заголовок */
+  #roundBoard{width:126px;max-width:34vw;max-height:42%}
+  @media (orientation:landscape) and (max-height:540px){
+    #roundBoard{width:138px;max-width:28vw;max-height:calc(100% - 12px)}
+  }
+  /* друзья: понятная подпись онлайн/офлайн и результат приглашения */
+  .onLabel{font-weight:800;white-space:nowrap}
+  .onLabel.on{color:#35d07f}
+  .onLabel.off{color:#9a8c6d}
+  .friendBtn.invited{background:rgba(53,208,127,.18)!important;
+    border-color:rgba(53,208,127,.65)!important;color:#b8e6c8!important}
+  .friendBtn:disabled{opacity:.85}
 </style>
 </head>
 <body>
@@ -3061,7 +3098,9 @@ let tgProfile = null; // профиль Telegram с сервера: ник, ба
 let shoutIdSeen = 0, shoutUntil = 0, shoutTimer = null;
 let botReactIdSeen = 0, botReactUntil = 0, botReactTimer = null;
 let lastRoundSeen = 0, lastStukSeen = false;
-let roundBoardOpen = true, roundBoardSeenRound = null;
+let roundBoardOpen = false, roundBoardSeenRound = null; // табло свёрнуто по умолчанию
+const invitedFriends = new Set(); // кого уже позвали за этот стол: кнопка «Позвал ✓»
+let pendingInviteTg = null; // tgId друга, чей ответ сервера ждём
 let leaving = false, leaveTimer = null;
 /* защита от двойных нажатий: после «Ставка»/«Ещё»/«Хватит» кнопки хода
    блокируются до ответа сервера (состояния с изменившейся подписью хода),
@@ -3620,8 +3659,21 @@ function connect(onOpen) {
         [{ label: 'Сесть рядом', fn: () => joinByCode(msg.code) },
          { label: 'Позже', fn: () => {} }], 12000);
     } else if (msg.type === 'inviteSent') {
-      showToast(msg.sent ? 'Позвал друга за катран 👥'
-        : 'Друг сейчас не в игре — отправь ему ссылку-приглашение.');
+      const tgId = String(msg.tgId || pendingInviteTg || '');
+      pendingInviteTg = null;
+      const btn = document.querySelector('[data-call="' + tgId + '"]');
+      if (msg.sent) {
+        invitedFriends.add(tgId);
+        if (btn) { btn.disabled = true; btn.classList.add('invited');
+          btn.classList.remove('gold'); btn.textContent = 'Позвал ✓'; }
+        showToast(msg.via === 'bot'
+          ? '👥 Приглашение отправлено через бота — друг офлайн, увидит в Telegram.'
+          : '👥 Приглашение отправлено — друг получил зов за стол.');
+      } else {
+        if (btn) { btn.disabled = false; btn.textContent = 'Позвать за стол'; }
+        showToast(msg.reason ||
+          'Друг офлайн, приглашение уйдёт через бота, если он писал /start.');
+      }
     } else if (msg.type === 'left') {
       if (msg.profile) tgProfile = msg.profile;
       if (msg.blocked || msg.afk) { // владелец закрыл доступ / три круга без хода
@@ -4266,12 +4318,15 @@ function renderFriends(d) {
     '<span class="dot' + (f.online ? ' on' : '') + '"></span></div>' +
     '<div class="friendMain"><b>' + (f.isOwner ? '💎 ' : '') + esc(f.nick) +
     (f.username ? ' <span style="color:#8b7d5c">@' + esc(f.username) + '</span>' : '') + '</b>' +
-    '<span>' + (f.leagueRank ? (f.honoraryRank ? '👑 ' : '') + esc(f.leagueRank) + ' · ' : '') +
+    '<span><span class="onLabel ' + (f.online ? 'on">● онлайн' : 'off">○ офлайн') +
+    '</span> · ' + (f.leagueRank ? (f.honoraryRank ? '👑 ' : '') + esc(f.leagueRank) + ' · ' : '') +
     (f.roomCode ? 'За катраном · банк ' + fmt(f.bank) + ' ₽'
       : f.online ? 'В игре · свободен'
       : agoFmt(f.updatedAt) + ' · итог ' + moneyFmt(f.net)) + '</span></div>' +
     (code && f.roomCode === code
       ? '<button class="friendBtn" disabled>За столом</button>'
+      : invitedFriends.has(String(f.tgId))
+      ? '<button class="friendBtn invited" disabled>Позвал ✓</button>'
       : code
       ? '<button class="friendBtn gold" data-call="' + esc(f.tgId) + '">Позвать за стол</button>'
       : f.roomCode
@@ -4537,7 +4592,19 @@ function bindSocial() {
   document.querySelectorAll('[data-call]').forEach(b => b.onclick = () => {
     const code = currentRoomCode();
     if (!code) { showToast('Сначала сядь за катран — звать будет куда.'); return; }
+    if (b.disabled) return;
+    // явная реакция сразу: кнопка «Зову…», дальше ответ сервера —
+    // «Позвал ✓» и тост, или честная причина отказа
+    b.disabled = true; b.textContent = 'Зову…';
+    pendingInviteTg = String(b.dataset.call);
     ensureSend({ type: 'inviteFriend', tgId: b.dataset.call, code, ...authFields() });
+    setTimeout(() => { // сервер молчит — не оставляем кнопку висеть
+      if (pendingInviteTg === String(b.dataset.call)) {
+        pendingInviteTg = null;
+        if (b.isConnected) { b.disabled = false; b.textContent = 'Позвать за стол'; }
+        showToast('Сервер не ответил — попробуй ещё раз.');
+      }
+    }, 8000);
   });
   document.querySelectorAll('[data-del]').forEach(b => b.onclick = () =>
     ensureSend({ type: 'friendRemove', tgId: b.dataset.del, ...authFields() }));
@@ -4993,10 +5060,9 @@ function renderRoundBoard(s) {
     s.phase !== 'lobby' && s.phase !== 'ace' && s.phase !== 'finished');
   box.classList.toggle('hidden', !show);
   if (!show) return;
-  if (roundBoardSeenRound !== board.round) {
-    roundBoardSeenRound = board.round;
-    roundBoardOpen = true; // новый прошлый круг — показать, дальше сворачивает игрок
-  }
+  if (roundBoardSeenRound !== board.round)
+    roundBoardSeenRound = board.round; // новый круг табло сам не раскрывает:
+  // медальон и правое место не закрывает, открывает игрок нажатием
   box.classList.toggle('collapsed', !roundBoardOpen);
   const rows = board.entries.map(e => {
     const winIsOpp = e.result === 'opp';
@@ -5027,6 +5093,23 @@ function renderRoundBoard(s) {
   };
 }
 
+/* короткая строка события на столе: суть одной понятной строкой,
+   полный текст остаётся в росписи ходов */
+function shortEvent(text, s) {
+  if (!text) return '';
+  let m = text.match(/^(?:«Стук»! Решающий круг за весь банк\.|Новый круг — (\d+)\.) Банк: ([\d\s]+ ₽)\. Ход: (.+?) \((\d+-я рука)\) — смотрит свою карту и ставит\.$/);
+  if (m) {
+    const head = m[1] ? 'Новый круг ' + m[1] : '«Стук»!';
+    const who = s && s.you && s.you.isTurn ? 'Твой ход' : 'Ход: ' + m[3];
+    return head + ' · Банк ' + m[2] + ' · ' + who + ' (' + m[4] + ')';
+  }
+  m = text.match(/^Ход переходит по часовой стрелке: (.+?)(?: \((\d+-я рука)\))?\.$/);
+  if (m) {
+    const who = s && s.you && s.you.isTurn ? 'Твой ход' : 'Ход: ' + m[1];
+    return who + (m[2] ? ' (' + m[2] + ')' : '');
+  }
+  return text;
+}
 function render(prev) {
   const s = state;
   // открытый соцраздел апдейты сервера не выдёргивают из-под игрока:
@@ -5220,7 +5303,9 @@ function render(prev) {
     : s.phase === 'banker' ? 'Банкир ' + (bankerP ? bankerP.nick : '') + ' добирает…'
     : (s.phase === 'bet' || s.phase === 'playerDraw') && curP ? 'Сейчас: ' + curP.nick + ' против Банкира ' + (bankerP ? bankerP.nick : '')
     : '';
-  $('eventLine').textContent = s.lastEvent || '';
+  // строка события коротко и понятно: длинный текст росписи целиком
+  // остаётся в истории, на столе — суть одной строкой
+  $('eventLine').textContent = shortEvent(s.lastEvent || '', s);
   // чистая роспись для игрока: технические цифры расчёта Банкира (kind ai)
   // и хэш колоды (kind fair) — только под кнопкой «Подробно»
   $('history').innerHTML = s.log
@@ -5453,7 +5538,8 @@ function render(prev) {
     // (активная с таймером выше прочих) наезжали друг на друга;
     // портрет на шестерых шире (rx 37) — нижние места не касаются моего
     const rx = isLandscape() ? 38 : (total >= 6 ? 37 : 36),
-      ry = isLandscape() ? 38.5 : 38.5; // верхнее место выше: пузырь не касается медальона
+      ry = isLandscape() ? 33 : 36; // места целиком внутри стола:
+    // верхнее не накрывает заголовок хода, нижнее — строку события
     el.style.left = (50 + rx * Math.cos(ang)) + '%';
     el.style.top = (50 + ry * Math.sin(ang)) + '%';
     if (Math.sin(ang) < -0.4) el.classList.add('posTop');
@@ -5465,6 +5551,19 @@ function render(prev) {
     if (i > 0 && Math.sin(ang) > 0.2) el.querySelectorAll('.shoutBubble,.reactBubble')
       .forEach(b => b.classList.add('bubbleAbove'));
     seats.appendChild(el);
+    // страховка геометрией: карточка места не вылезает за стол ни сверху
+    // (заголовок хода), ни снизу (строка события), ни по бокам
+    const wrap = $('tableWrap').getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    let dx = 0, dy = 0;
+    if (r.top < wrap.top + 2) dy = wrap.top + 2 - r.top;
+    else if (r.bottom > wrap.bottom - 2) dy = wrap.bottom - 2 - r.bottom;
+    if (r.left < wrap.left + 2) dx = wrap.left + 2 - r.left;
+    else if (r.right > wrap.right - 2) dx = wrap.right - 2 - r.right;
+    if (dx || dy) {
+      el.style.left = (el.offsetLeft + dx) + 'px';
+      el.style.top = (el.offsetTop + dy) + 'px';
+    }
   };
   rotated.forEach((p, i) => placeSeat(seatEl(p, i === 0), i));
   for (let i = rotated.length; i < total; i++) {

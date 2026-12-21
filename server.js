@@ -596,6 +596,7 @@ function collectionState(prof) {
   return { selected: { ...st.collection }, backs: pack(COLLECTION.backs), felts: pack(COLLECTION.felts) };
 }
 const onlineSockets = new Map(); // tgId -> Set<ws>: кто сейчас на связи
+const inviteCooldown = new Map(); // "кто>кого" -> время зова: антиспам приглашений
 function registerSocket(ws, prof) {
   if (!ws || !prof) return;
   ws._tgId = String(prof.tgId);
@@ -684,13 +685,20 @@ function bankerOfWeek(meId) {
    на получателя. Токен бота — из окружения, в код не попадает. */
 const TG_API_BASE = process.env.TELEGRAM_API_BASE || 'https://api.telegram.org';
 const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://o4ko.onrender.com';
+/* автообновление Android-приложения: APK при запуске спрашивает
+   /api/app-version и, если versionCode новее своего, предлагает
+   «Обновить» одной кнопкой. При каждой новой сборке APK поднять
+   versionCode/versionName здесь и заменить apkUrl на ссылку файла. */
+const APP_VERSION = { versionCode: 8, versionName: '3.5',
+  apkUrl: 'https://drive.usercontent.google.com/download?id=109NrXXZLTP27a8TSta5s6WyC4D8GV2MH&export=download&confirm=t', // APK v3.5 на Google Drive владельца, доступ по ссылке
+  notes: 'Примаз с разрешения, стол на шестерых, хозяин и боты, табло отбоя, проверка обновлений.' };
 function tgSendMessage(chatId, text) {
-  if (!TG_BOT_TOKEN || typeof fetch !== 'function') return;
-  fetch(`${TG_API_BASE}/bot${TG_BOT_TOKEN}/sendMessage`, {
+  if (!TG_BOT_TOKEN || typeof fetch !== 'function') return Promise.resolve(false);
+  return fetch(`${TG_API_BASE}/bot${TG_BOT_TOKEN}/sendMessage`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ chat_id: chatId, text }),
     signal: AbortSignal.timeout(4000),
-  }).catch(() => {}); // бот недоступен/игрок не писал боту — молча пропускаем
+  }).then(r => r.ok).catch(() => false); // бот недоступен/игрок не писал боту
 }
 function notifyGatherFriends(room, creatorProf) {
   if (!creatorProf) return 0;
@@ -3480,6 +3488,10 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end(JSON.stringify({ rooms: listPublicRooms() }));
   }
+  if (url === '/api/app-version') {
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(JSON.stringify(APP_VERSION));
+  }
   const file = url === '/' ? '/index.html' : url;
   const root = fs.existsSync(path.join(__dirname, 'public')) ? path.join(__dirname, 'public') : __dirname;
   const fp = path.join(root, path.normalize(file));
@@ -3879,17 +3891,38 @@ wss.on('connection', ws => {
           break;
         }
         case 'inviteFriend': {
+          // всегда явный ответ inviteSent: клиент показывает «Позвал ✓»
+          // или честную причину, кнопка не остаётся без реакции
+          const reply = (sent, via, reason) => ws.send(JSON.stringify(
+            { type: 'inviteSent', tgId: String(msg.tgId || ''), sent, via, reason: reason || null }));
           const auth = resolveProfile(msg, ws);
-          if (!auth || auth.error) return sendError(ws, 'Сначала войди через Telegram.', auth && auth.code);
+          if (!auth || auth.error) { reply(0, 'none', 'Сначала войди через Telegram — звать могут только свои.'); break; }
           const code = String(msg.code || (room && room.code) || '').toUpperCase().trim();
-          if (!code || !rooms.has(code)) return sendError(ws, 'Сначала сядь за катран — звать некуда.');
-          const set = onlineSockets.get(String(msg.tgId));
+          if (!code || !rooms.has(code)) { reply(0, 'none', 'Сначала сядь за катран — звать некуда.'); break; }
+          const friendId = String(msg.tgId || '');
+          const friendProf = profiles[friendId];
+          if (!friendProf) { reply(0, 'none', 'Такого игрока в игре ещё нет — отправь ему ссылку-приглашение.'); break; }
+          // антиспам: одного друга зовём не чаще раза в минуту
+          const now = Date.now();
+          const key = String(auth.profile.tgId) + '>' + friendId;
+          if (now - (inviteCooldown.get(key) || 0) < 60e3) {
+            reply(0, 'none', 'Ты уже звал его только что — дай ему минуту.'); break;
+          }
+          inviteCooldown.set(key, now);
+          const set = onlineSockets.get(friendId);
           let sent = 0;
           if (set) for (const w of set) if (w.readyState === 1) {
             w.send(JSON.stringify({ type: 'invite', code,
               fromNick: auth.profile.nick })); sent++;
           }
-          ws.send(JSON.stringify({ type: 'inviteSent', sent }));
+          if (sent) { reply(sent, 'game'); break; }
+          // друг офлайн — приглашение реально уходит через бота со ссылкой
+          tgSendMessage(friendId, `👥 ${auth.profile.nick} зовёт тебя за катран «21 — Очко». ` +
+            `Заходи: ${PUBLIC_BASE_URL}/?room=${code}`).then(ok => {
+            if (ok) reply(1, 'bot');
+            else reply(0, 'none', 'Друг офлайн, а бот ему написать не смог — ' +
+              'приглашение уйдёт через бота, если он писал /start. Или отправь ему ссылку.');
+          });
           break;
         }
         case 'rematch': {
