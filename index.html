@@ -2020,7 +2020,13 @@
     <div id="tablesEmpty" class="hidden">Катранов пока нет — твой будет первым.</div>
     <details class="settings">
       <summary>⚙ Настройки катрана</summary>
-      <div class="setLabel">Кто будет Банкиром</div>
+      <div class="setLabel">Формат стола</div>
+      <div class="modes" id="duelModes">
+        <button class="mode sel" data-duel="0">Обычный катран</button>
+        <button class="mode" data-duel="1">⚔ Один на один</button>
+      </div>
+      <div class="sub" id="duelHint" style="font-size:13px;opacity:.85;margin-top:6px">Дуэль с другом на двоих, без полного стола и ботов. Правила те же: живой Банкир, банк и «Стук».</div>
+      <div class="setLabel" style="margin-top:10px">Кто будет Банкиром</div>
       <div class="modes" id="modes">
         <button class="mode sel" data-mode="ace">Банкир — по тузу буби</button>
         <button class="mode" data-mode="ai">Один против ИИ-Банкира</button>
@@ -2047,7 +2053,7 @@
         <button class="mode" data-tourn="30">30 мин</button>
         <button class="mode" data-tourn="60">60 мин</button>
       </div>
-      <div class="botsRow" style="margin-top:10px">
+      <div class="botsRow" id="botsRow" style="margin-top:10px">
         <span>Боты за столом:</span>
         <button class="chip" id="botsMinus">−</button>
         <span id="botsCount">3</span>
@@ -2227,6 +2233,7 @@
       <button id="tutBackBtn">Назад</button>
       <button id="tutNextBtn" class="gold">Дальше</button>
     </div>
+    <button class="tutSkip" id="tutVoiceBtn">🔊 Голос: включён</button>
     <button class="tutSkip" id="tutSkipBtn">Пропустить обучение</button>
   </div>
 </div>
@@ -2236,7 +2243,8 @@
     <h3 id="rulesTitle">Правила игры «21 — Очко»</h3>
     <h4>Стол и колода</h4>
     <ul>
-      <li>За столом до шести: <b>Банкир</b> и до пяти соперников. Руки идут по часовой стрелке: 1-я, 2-я … последняя.</li>
+      <li>За столом до шести: <b>Банкир</b> и до пяти соперников. Руки идут по часовой стрелке: 1-я, 2-я … последняя. Формат <b>«один на один»</b> — та же игра на двоих, без полного стола.</li>
+      <li><b>Честность колоды</b>: перед кругом сервер публикует отпечаток (хэш) запечатанной колоды, после круга раскрывает порядок карт — кнопка «Проверить честность» в панели 📊 пересчитает и покажет, что колоду не подменяли.</li>
       <li>Колода — <b>32 карты</b>: 7, 8, 9, 10, валет, дама, король, туз. Шестёрок нет.</li>
       <li>Очки: 7–10 — по номиналу, <b>валет — 2, дама — 3, король — 4, туз — 11</b>.</li>
       <li>После каждого круга все 32 карты тасуются заново. Если колода закончилась посреди круга, отбой автоматически перетасовывается — карты на руках при этом не дублируются.</li>
@@ -2298,7 +2306,7 @@
     <button data-soc="rating">🏆 Рейтинг</button>
     <button data-soc="collection">🎴 Коллекция</button>
     <button id="shareBtn">📤 Поделиться игрой</button>
-    <button id="fairBtn">🔍 Проверить колоду</button>
+    <button id="fairBtn">🔍 Проверить честность</button>
     <button id="rulesBtn2">📜 Правила игры</button>
     <button id="tutorialBtn2">🎓 Обучение</button>
   </div>
@@ -2313,7 +2321,7 @@
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
-let ws = null, state = null, myId = null, bet = 100, bots = 3, mode = 'ace', openTable = true;
+let ws = null, state = null, myId = null, bet = 100, bots = 3, mode = 'ace', openTable = true, duelSel = false;
 let exitSumSel = 500, tournamentSel = 0, emoteCooldownUntil = 0;
 let soundOn = localStorage.getItem('ochko-sound') !== '0', audioCtx = null;
 let tgProfile = null; // профиль Telegram с сервера: ник, баланс, статистика
@@ -2518,21 +2526,27 @@ async function shareKatka() {
 async function verifyFair() {
   const box = $('fairBox');
   if (!state) { box.textContent = 'Сначала сядь за катран.'; return; }
-  let html = '';
-  if (state.fair) html += 'Круг ' + state.fair.round + ': колода запечатана до раздачи, хэш <b>' +
-    esc(state.fair.hash) + '</b>.<br>';
+  let html = '<b>Как проверяется честность.</b> Перед каждым кругом сервер ' +
+    'тасует колоду и публикует её отпечаток — хэш. Подменить карты после ' +
+    'этого нельзя: отпечаток перестанет сходиться. После круга сервер ' +
+    'раскрывает порядок колоды, и твой телефон сам пересчитывает отпечаток.<br>';
+  if (state.fair) html += 'Круг ' + state.fair.round + ': колода запечатана до раздачи, ' +
+    'отпечаток уже опубликован — карты этого круга подменить нельзя.<br>';
   const r = state.fairRevealed;
   if (!r) { box.innerHTML = html + 'Прошлый круг ещё не раскрыт — проверка появится после круга.'; return; }
-  html += 'Круг ' + r.round + ' раскрыт: seed <b>' + esc(r.seed) + '</b><br>Порядок колоды: ' +
-    esc(r.deck) + '<br>Хэш: <b>' + esc(r.hash) + '</b><br>';
+  let verdict = '';
   try {
     const buf = await crypto.subtle.digest('SHA-256',
       new TextEncoder().encode(r.seed + ':' + r.deck));
     const hex = [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
-    html += hex === r.hash
-      ? '✅ Совпало: колода не менялась после запечатывания.'
-      : '❌ Не совпало!';
-  } catch (e) { html += 'Проверь вручную: SHA-256 от «seed:порядок колоды».'; }
+    verdict = hex === r.hash
+      ? '✅ Круг ' + r.round + ': совпало. Колода не менялась после запечатывания — сдача честная.'
+      : '❌ Круг ' + r.round + ': не совпало! Покажи это хозяину стола.';
+  } catch (e) { verdict = 'Не удалось пересчитать на этом устройстве — технические данные ниже.'; }
+  html += '<b>' + verdict + '</b>' +
+    '<details style="margin-top:6px"><summary>Технические данные круга ' + r.round + '</summary>' +
+    'seed: ' + esc(r.seed) + '<br>Порядок колоды: ' + esc(r.deck) +
+    '<br>Хэш: ' + esc(r.hash) + '<br>Проверка вручную: SHA-256 от «seed:порядок колоды».</details>';
   box.innerHTML = html;
 }
 
@@ -2749,6 +2763,17 @@ document.querySelectorAll('#modes .mode').forEach(b => b.onclick = () => {
   document.querySelectorAll('#modes .mode').forEach(x => x.classList.toggle('sel', x === b));
   sndCard();
 });
+document.querySelectorAll('#duelModes .mode').forEach(b => b.onclick = () => {
+  duelSel = b.dataset.duel === '1';
+  document.querySelectorAll('#duelModes .mode').forEach(x => x.classList.toggle('sel', x === b));
+  $('botsRow').style.display = duelSel ? 'none' : '';
+  if (duelSel) { // дуэль — только свои по ссылке, в открытый список не вешаем
+    openTable = false;
+    document.querySelectorAll('#openModes .mode').forEach(x =>
+      x.classList.toggle('sel', x.dataset.open === '0'));
+  }
+  sndCard();
+});
 document.querySelectorAll('#openModes .mode').forEach(b => b.onclick = () => {
   openTable = b.dataset.open === '1';
   document.querySelectorAll('#openModes .mode').forEach(x => x.classList.toggle('sel', x === b));
@@ -2854,9 +2879,10 @@ const myNick = () => {
 };
 $('createBtn').onclick = () => { sndChip();
   if (pendingInvite) { joinByCode(pendingInvite); return; }
-  ensureSend({ type: 'create', nick: myNick(), bankerMode: mode, bots, open: openTable,
+  ensureSend({ type: 'create', nick: myNick(), bankerMode: mode,
+  bots: duelSel ? 0 : bots, open: openTable,
   ...authFields(),
-  settings: { exit: exitSumSel, tournamentMinutes: tournamentSel } }); };
+  settings: { exit: exitSumSel, tournamentMinutes: tournamentSel, duel: duelSel } }); };
 function leaveToMenu() {
   $('leaveModal').classList.remove('hidden');
 }
@@ -3060,7 +3086,8 @@ function renderTables(list) {
     card.innerHTML =
       '<div class="tTop"><span class="tTitle">Стол ' + esc(r.creatorNick) + '</span>' +
       '<span class="tPhase">' + esc(r.phaseLabel) + '</span></div>' +
-      '<div class="tMeta">' + esc(r.modeLabel) + ' · мест ' + r.seatsTaken + '/6' +
+      '<div class="tMeta">' + (r.duel ? '⚔ один на один · ' : '') + esc(r.modeLabel) +
+      ' · мест ' + r.seatsTaken + '/' + (r.maxPlayers || 6) +
       (r.round ? ' · круг ' + r.round : '') +
       ' · банк ' + r.bank.toLocaleString('ru-RU') + ' ₽' +
       (r.bankerExit ? ' · выход ' + r.bankerExit.toLocaleString('ru-RU') + ' ₽' : '') +
@@ -3327,6 +3354,13 @@ function renderProfileTab(d) {
     cell(st.stukWins + '/' + (st.stukHolds || 0), '«Стуки» взято/отбито') +
     cell(st.goldenWins, 'золотых очков') + cell(st.allIns, 'ва-банков выиграно') +
     cell(fmt(st.bestWin) + ' ₽', 'лучший выигрыш') + '</div>';
+  h += '<div class="socCard"><h3>🔔 Напоминание своим</h3>' +
+    '<p>Когда друг откроет катран, бот напишет тебе в Telegram: ' +
+    '«За катраном собираются, заходи». Только если сам включишь, ' +
+    'не чаще раза в полчаса. Боту нужно хоть раз написать /start.</p>' +
+    '<button class="socBtn' + (me.notifyGather ? ' gold' : '') + '" id="notifyToggleBtn">' +
+    (me.notifyGather ? '🔔 Напоминания включены — выключить'
+      : 'Включить напоминания в Telegram') + '</button></div>';
   h += '<div class="socSection">Достижения</div><div class="achGrid">' +
     d.achievements.map(a => '<div class="ach' + (a.unlockedAt ? ' open' : '') + '">' +
       '<div class="achIco">' + a.icon + '</div><b>' + esc(a.title) + '</b>' +
@@ -3339,12 +3373,27 @@ function renderHistoryTab(d) {
   if (!d.history.length)
     return '<div class="socCard"><h3>Пока пусто</h3><p>Сыграй первую дуэль — ' +
       'результат сам запишется сюда: соперник, счёт и итог в рублях.</p></div>';
+  let tablesHtml = '';
+  if (d.tables && d.tables.length) {
+    tablesHtml = '<div class="socSection">Мои столы</div>' + d.tables.map(t => {
+      const day = new Date(t.at).toLocaleDateString('ru-RU',
+        { day: 'numeric', month: 'long' });
+      const who = t.players.length ? 'с ' + t.players.map(esc).join(', ') : 'свои за столом';
+      return '<div class="histRow"><div class="histMain"><b>' + esc(day) +
+        ' · катран ' + esc(t.code) + '</b><span>' + who + ' · дуэлей ' + t.duels +
+        (t.stuk ? ' · «Стук»' + (t.stukBy
+          ? (t.stukBy === 'ты' ? ' — банк раздербанил ты 👑'
+            : ' — банк раздербанил ' + esc(t.stukBy)) : '') : '') +
+        '</span></div><div class="histNet ' + (t.net >= 0 ? 'pos' : 'neg') + '">' +
+        moneyFmt(t.net) + '</div></div>';
+    }).join('');
+  }
   const weekAgo = Date.now() - 7 * 86400e3;
   const week = d.history.filter(x => x.at >= weekAgo);
   const weekNet = week.reduce((a, x) => a + x.net, 0);
   let h = '<div class="socCard"><h3>За неделю</h3><p>Дуэлей: ' + week.length +
     ' · итог <b class="' + (weekNet >= 0 ? 'pos' : 'neg') + '">' + moneyFmt(weekNet) +
-    '</b></p></div><div class="socSection">Дуэли</div>';
+    '</b></p></div>' + tablesHtml + '<div class="socSection">Дуэли</div>';
   let lastDay = '';
   for (const x of d.history) {
     const day = new Date(x.at).toLocaleDateString('ru-RU',
@@ -3368,9 +3417,22 @@ function renderRatingTab(d) {
   let h = '<div class="segRow">' +
     '<button data-period="week" class="' + (ratingPeriod === 'week' ? 'sel' : '') + '">Неделя</button>' +
     '<button data-period="all" class="' + (ratingPeriod === 'all' ? 'sel' : '') + '">Всё время</button></div>';
+  if (!lb.rows.length && d.bankerWeek)
+    h += '<div class="socCard" style="text-align:center"><h3>🎩 Банкир недели</h3>' +
+      '<p><b style="color:#f3d882">' + esc(d.bankerWeek.nick) + '</b> — дольше всех ' +
+      'держал банк: ' + d.bankerWeek.rounds + ' кругов Банкиром за неделю.</p></div>';
   if (!lb.rows.length)
     return h + '<div class="socCard"><h3>Пока пусто</h3><p>Рейтинг считается по живым ' +
       'игрокам с Telegram-профилем. Сыграй дуэль — и появишься здесь.</p></div>';
+  if (d.bankerWeek)
+    h += '<div class="socCard" style="text-align:center"><h3>🎩 Банкир недели</h3>' +
+      '<p><b style="color:#f3d882">' + esc(d.bankerWeek.nick) +
+      (d.bankerWeek.me ? ' (ты)' : '') + '</b> — дольше всех держал банк: ' +
+      d.bankerWeek.rounds + ' ' +
+      (d.bankerWeek.rounds % 10 === 1 && d.bankerWeek.rounds % 100 !== 11 ? 'круг'
+        : [2, 3, 4].includes(d.bankerWeek.rounds % 10) &&
+          ![12, 13, 14].includes(d.bankerWeek.rounds % 100) ? 'круга' : 'кругов') +
+      ' Банкиром за неделю.</p></div>';
   const top = lb.rows.slice(0, 3);
   const order = top.length === 3 ? [top[1], top[0], top[2]] : top;
   const medals = ['🥇', '🥈', '🥉'];
@@ -3397,7 +3459,9 @@ function renderRatingTab(d) {
 function renderCollectionTab(d) {
   const c = d.collection;
   const backPrev = id => '<div class="collPrev"><div class="card back">' +
-    (id === 'rose' ? roseBackSVG() : id === 'ivory' ? ivoryBackSVG() : carvedBackSVG()) +
+    (id === 'rose' ? roseBackSVG() : id === 'ivory' ? ivoryBackSVG()
+      : id === 'stuk' ? stukBackSVG() : id === 'golden' ? goldenBackSVG()
+      : carvedBackSVG()) +
     '</div></div>';
   const item = (kind, x, prev) =>
     '<button class="collItem' + (c.selected[kind] === x.id ? ' sel' : '') +
@@ -3418,6 +3482,11 @@ function renderCollectionTab(d) {
 function bindSocial() {
   const on = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
   on('socShareBtn', () => shareInvite(currentRoomCode()));
+  on('notifyToggleBtn', () => {
+    const onNow = !(socialCache.me && socialCache.me.notifyGather);
+    ensureSend({ type: 'notifySet', on: onNow, ...authFields() });
+    showToast(onNow ? '🔔 Напоминания включены.' : 'Напоминания выключены.');
+  });
   on('socCopyBtn', () => copyInvite(currentRoomCode()));
   on('socCreateBtn', () => { hideSocial(); $('createBtn').click(); });
   on('friendAddBtn', () => {
@@ -3629,13 +3698,49 @@ function ivoryBackSVG(){
       <text y="15" text-anchor="middle" font-size="42" fill="#16181a" font-family="serif">♠</text>
     </g></svg>`;
 }
+function stukBackSVG(){
+  // награда за «Стук»: чёрное сукно, золотой круг банка и корона Банкира
+  return `<svg viewBox="0 0 200 280">
+    <rect width="200" height="280" rx="14" fill="#f5efe0"/>
+    <rect x="8" y="8" width="184" height="264" rx="10" fill="#101418"/>
+    <rect x="15" y="15" width="170" height="250" rx="7" fill="none" stroke="#d4af37" stroke-width="1.4"/>
+    <rect x="21" y="21" width="158" height="238" rx="4" fill="none" stroke="#8c2b34" stroke-width=".9" stroke-dasharray="4 3"/>
+    <g transform="translate(100,140)">
+      <circle r="52" fill="none" stroke="#d4af37" stroke-width="2"/>
+      <circle r="44" fill="none" stroke="#d4af37" stroke-width=".9" stroke-dasharray="3 3"/>
+      <path d="M-30 -6 L-20 -30 L-6 -14 L0 -34 L6 -14 L20 -30 L30 -6 Z" fill="#d4af37" stroke="#8a6d2f" stroke-width="1.2"/>
+      <rect x="-30" y="-6" width="60" height="7" rx="2" fill="#b88c28"/>
+      <text y="34" text-anchor="middle" font-family="'Oswald',sans-serif" font-weight="700" font-size="24" letter-spacing="3" fill="#f3d882">СТУК</text>
+    </g></svg>`;
+}
+function goldenBackSVG(){
+  // награда за золотое очко: два туза на бордовом с золотым гильошем
+  const uid='guilloche'+(++backSeq);
+  return `<svg viewBox="0 0 200 280">
+    <defs><pattern id="${uid}" width="20" height="20" patternUnits="userSpaceOnUse">
+      <path d="M0 10 Q5 0 10 10 T20 10" fill="none" stroke="#d4af37" stroke-width="0.7" opacity="0.5"/>
+      <path d="M0 10 Q5 20 10 10 T20 10" fill="none" stroke="#d4af37" stroke-width="0.7" opacity="0.5"/>
+    </pattern></defs>
+    <rect width="200" height="280" rx="14" fill="#f5efe0"/>
+    <rect x="8" y="8" width="184" height="264" rx="10" fill="#4a0d12"/>
+    <rect x="14" y="14" width="172" height="252" rx="7" fill="url(#${uid})" stroke="#d4af37" stroke-width="1.5"/>
+    <g transform="translate(100,140)">
+      <circle r="54" fill="none" stroke="#d4af37" stroke-width="1.6" stroke-dasharray="3 2"/>
+      <circle r="46" fill="#3d090c" stroke="#d4af37" stroke-width="1.2"/>
+      <text x="-17" y="16" text-anchor="middle" font-family="serif" font-size="44" fill="#f3d882">♥</text>
+      <text x="19" y="16" text-anchor="middle" font-family="serif" font-size="44" fill="#e8e2d2">♠</text>
+      <text y="-24" text-anchor="middle" font-family="'Oswald',sans-serif" font-weight="700" font-size="21" fill="#f3d882">Т · Т</text>
+    </g></svg>`;
+}
 function backSVG(){
-  const kind = collectionSel.back === 'rose' ? 'rose'
-    : collectionSel.back === 'ivory' ? 'ivory' : 'carved';
+  const kind = ['rose', 'ivory', 'stuk', 'golden'].includes(collectionSel.back)
+    ? collectionSel.back : 'carved';
   const key = 'back:' + kind;
   let svg = SVG_CACHE.get(key);
   if (!svg) {
-    svg = kind === 'rose' ? roseBackSVG() : kind === 'ivory' ? ivoryBackSVG() : carvedBackSVG();
+    svg = kind === 'rose' ? roseBackSVG() : kind === 'ivory' ? ivoryBackSVG()
+      : kind === 'stuk' ? stukBackSVG() : kind === 'golden' ? goldenBackSVG()
+      : carvedBackSVG();
     SVG_CACHE.set(key, svg);
   }
   // id паттерна гильоша должен быть уникальным у каждой рубашки на экране,
@@ -3735,7 +3840,9 @@ function render(prev) {
     closeDrawer();
     setNavSel('katran');
     $('roomCode').textContent = s.code;
-    $('lobbyCodeHint').textContent = s.open
+    $('lobbyCodeHint').textContent = s.duel
+      ? '⚔ Дуэль один на один. Отправь другу ссылку или код — и начинайте:'
+      : s.open
       ? 'Катран открыт — виден в списке на входе. Код, если нужен:'
       : 'Закрытый катран — в списке не показывается. Отправь код своим:';
     $('playerList').innerHTML = s.players.map(p =>
@@ -3752,6 +3859,7 @@ function render(prev) {
       (s.tournament && s.tournament.minutes ? ' · турнир ' + s.tournament.minutes + ' мин' : '') + '. ' +
       (!s.you.isCreator ? 'Ждём, пока создатель начнёт игру.'
       : canStart ? (s.bankerMode === 'ace' ? 'Все на месте. Банкира определит туз буби.' : 'Все на месте — начинай.')
+      : s.duel ? 'Ждём второго: отправь другу ссылку-приглашение выше.'
       : 'Ждём соперника: отправь ему код комнаты.');
     return;
   }
@@ -4328,6 +4436,35 @@ const TUT_STEPS = [
     text: 'Вот и вся наука. Ранг растёт только от «Стуков». Правила всегда под рукой: настройки катрана → «Правила игры», обучение — там же.' },
 ];
 let tutStep = 0;
+/* голосовые подсказки обучения: синтез речи браузера, короткая фраза на шаг.
+   Выключается кнопкой в обучении, выбор запоминается. На слабом телефоне
+   не грузит: никакого аудио-файла, говорит сам браузер. */
+let tutVoiceOn = localStorage.getItem('ochko-tut-voice') !== '0';
+const TUT_VOICE = [
+  'Ты против Банкира. Цель — ближе к двадцати одному, но не перебрать.',
+  'Свою первую карту ты видишь до ставки. По ней и решай, сколько бить.',
+  'Поставил — добирай кнопкой «Ещё» или вставай кнопкой «Хватит». На ход пятнадцать секунд.',
+  'Встал ты — добирает Банкир. Твоих карт он не видит. Равенство — победа Банкира.',
+  'Петля: у Банкира пятнадцать — обязан брать. Казна: семнадцать — брать больше нельзя.',
+  'Двадцать у Банкира — бетон, его мгновенная победа. Двадцать одно у тебя — твоя.',
+  'Два туза первыми картами — золотое очко. Автоматическая победа.',
+  'Банк вырос до трёх выходов — со следующего круга Стук, решающий круг за весь банк.',
+  'Вот и вся наука. Ранг растёт только от Стуков. За стол!',
+];
+function tutSpeak() {
+  try {
+    if (!tutVoiceOn || !('speechSynthesis' in window)) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(TUT_VOICE[tutStep] || '');
+    u.lang = 'ru-RU'; u.rate = 1.02; u.pitch = 0.92;
+    const v = speechSynthesis.getVoices().find(x => /^ru/i.test(x.lang));
+    if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+function tutVoiceSync() {
+  $('tutVoiceBtn').textContent = tutVoiceOn ? '🔊 Голос: включён' : '🔇 Голос: выключен';
+}
 function tutRender() {
   const st = TUT_STEPS[tutStep];
   $('tutTitle').textContent = st.title;
@@ -4339,15 +4476,19 @@ function tutRender() {
     '<i class="' + (i === tutStep ? 'on' : '') + '"></i>').join('');
   $('tutBackBtn').disabled = tutStep === 0;
   $('tutNextBtn').textContent = tutStep === TUT_STEPS.length - 1 ? 'За стол!' : 'Дальше';
+  tutVoiceSync();
+  if (!$('tutorialModal').classList.contains('hidden')) tutSpeak();
 }
 function tutClose(done) {
+  try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) {}
   $('tutorialModal').classList.add('hidden');
   localStorage.setItem(ONBOARD_KEY, done ? 'tutorial-done' : 'skipped');
 }
 function openTutorial() {
-  tutStep = 0; tutRender();
+  tutStep = 0;
   $('onboardModal').classList.add('hidden');
   $('tutorialModal').classList.remove('hidden');
+  tutRender();
 }
 $('onboardNewBtn').onclick = openTutorial;
 $('onboardProBtn').onclick = () => {
@@ -4360,6 +4501,13 @@ $('tutNextBtn').onclick = () => {
 };
 $('tutBackBtn').onclick = () => { if (tutStep > 0) { tutStep--; tutRender(); } };
 $('tutSkipBtn').onclick = () => tutClose(false);
+$('tutVoiceBtn').onclick = () => {
+  tutVoiceOn = !tutVoiceOn;
+  localStorage.setItem('ochko-tut-voice', tutVoiceOn ? '1' : '0');
+  tutVoiceSync();
+  if (tutVoiceOn) tutSpeak();
+  else try { speechSynthesis.cancel(); } catch (e) {}
+};
 const openRules = () => $('rulesModal').classList.remove('hidden');
 $('rulesBtn').onclick = openRules;
 $('rulesBtn2').onclick = () => { closeDrawer(); openRules(); };

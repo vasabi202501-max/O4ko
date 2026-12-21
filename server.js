@@ -60,7 +60,12 @@ const emptyStats = () => ({ duels: 0, wins: 0, losses: 0, net: 0, bankerDuels: 0
   ratedGoldenWins: 0, ratedAllIns: 0,
   friends: [], history: [], achievements: {},
   collection: { back: 'carved', felt: 'green' },
-  weekly: { key: '', net: 0, duels: 0, wins: 0 } });
+  // напоминание «за катраном собираются» в Telegram: только по явному
+  // включению самим игроком, по умолчанию выключено; lastNotifyAt — антиспам
+  notifyGather: 0, lastNotifyAt: 0,
+  // кругов отбанковано (для «Банкира недели»: кто дольше держал банк)
+  bankerRounds: 0,
+  weekly: { key: '', net: 0, duels: 0, wins: 0, bankerRounds: 0 } });
 /* старые профили (файл/Neon) дополняем новыми полями без миграции схемы:
    всё социальное живёт внутри stats JSONB */
 function normalizeProfile(prof) {
@@ -127,7 +132,11 @@ function normalizeProfile(prof) {
   if (!Array.isArray(st.history)) st.history = [];
   if (!st.achievements || typeof st.achievements !== 'object') st.achievements = {};
   st.collection = Object.assign({ back: 'carved', felt: 'green' }, st.collection || {});
-  st.weekly = Object.assign({ key: '', net: 0, duels: 0, wins: 0 }, st.weekly || {});
+  st.notifyGather = st.notifyGather ? 1 : 0;
+  st.lastNotifyAt = Math.max(0, Number(st.lastNotifyAt) || 0);
+  st.bankerRounds = Math.max(0, Number(st.bankerRounds) || 0);
+  st.weekly = Object.assign({ key: '', net: 0, duels: 0, wins: 0, bankerRounds: 0 }, st.weekly || {});
+  st.weekly.bankerRounds = Math.max(0, Number(st.weekly.bankerRounds) || 0);
   return prof;
 }
 for (const prof of Object.values(profiles)) normalizeProfile(prof);
@@ -474,6 +483,10 @@ const COLLECTION = {
     { id: 'ivory', title: 'Слоновая кость', hint: 'ранг «Бывалый» за «Стуки» · 100 очк.',
       // кто успел открыть рубашку по прежнему порогу — не отбираем
       unlocked: st => (st.leaguePoints || 0) >= 100 || !!st.ivoryGrandfather },
+    { id: 'stuk', title: '«Стук»', hint: 'выиграть дуэль на «Стуке»',
+      unlocked: st => (st.ratedStukWins || 0) >= 1 },
+    { id: 'golden', title: 'Золотое очко', hint: 'выиграть двумя тузами',
+      unlocked: st => (st.ratedGoldenWins || 0) >= 1 },
   ],
   felts: [
     { id: 'green', title: 'Зелёное', hint: 'стоит сейчас', unlocked: () => true },
@@ -504,7 +517,7 @@ function onlineInfo(tgId) {
   for (const room of rooms.values()) {
     const p = room.players.find(x => x.tgId && String(x.tgId) === String(tgId) && x.connected);
     if (p) return { online: true, roomCode: room.code, bank: room.bank,
-      phase: room.phase, seatsFree: Math.max(0, MAX_PLAYERS - room.players.length) };
+      phase: room.phase, seatsFree: Math.max(0, (room.maxPlayers || MAX_PLAYERS) - room.players.length) };
   }
   const set = onlineSockets.get(String(tgId));
   return { online: !!(set && [...set].some(w => w.readyState === 1)), roomCode: null };
@@ -524,6 +537,77 @@ function leaderboard(period, meId) {
     .sort((a, b) => b.net - a.net || b.wins - a.wins || b.duels - a.duels);
   rows.forEach((r, i) => { r.place = i + 1; });
   return { period, rows: rows.slice(0, 50), me: rows.find(r => r.me) || null, total: rows.length };
+}
+/* история своих столов: дуэли из st.history группируем по столу (код +
+   одна сессия: разрыв больше 2 часов — уже другой стол). Кто раздербанил
+   банк — победа соперника на «Стуке» (моя или против меня Банкиром). */
+function tablesHistory(st, meNick) {
+  const out = [];
+  for (const x of (st.history || [])) {
+    const last = out[out.length - 1];
+    if (!last || last.code !== x.code || last.firstAt - x.at > 2 * 3600e3) {
+      out.push({ code: x.code, at: x.at, firstAt: x.at, duels: 0, net: 0,
+        players: [], stuk: false, stukBy: null });
+    }
+    const t = out[out.length - 1];
+    t.firstAt = Math.min(t.firstAt, x.at);
+    t.duels += 1; t.net += x.net || 0;
+    for (const nick of [x.foeNick, x.bankerNick])
+      if (nick && nick !== meNick && !t.players.includes(nick)) t.players.push(nick);
+    if (x.stuk) {
+      t.stuk = true;
+      if (x.role === 'opponent' && x.result === 'win') t.stukBy = 'ты';
+      else if (x.role === 'banker' && x.result === 'loss') t.stukBy = x.foeNick;
+    }
+    if (out.length > 20) break;
+  }
+  return out.slice(0, 20).map(({ firstAt, ...t }) => t);
+}
+/* Банкир недели: кто за неделю отбанковал больше всех кругов — дольше
+   всех держал банк. Только живые Telegram-профили, боты сюда не попадают. */
+function bankerOfWeek(meId) {
+  const wk = weekKeyOf();
+  let best = null;
+  for (const prof of Object.values(profiles)) {
+    normalizeProfile(prof);
+    const w = prof.stats.weekly;
+    const rounds = w && w.key === wk ? (w.bankerRounds || 0) : 0;
+    if (rounds > 0 && (!best || rounds > best.rounds))
+      best = { nick: prof.nick, rounds, me: String(prof.tgId) === String(meId) };
+  }
+  return best;
+}
+/* напоминание своим в Telegram: «за катраном собираются». Только друзьям
+   создателя стола, кто сам включил notifyGather, не чаще раза в 30 минут
+   на получателя. Токен бота — из окружения, в код не попадает. */
+const TG_API_BASE = process.env.TELEGRAM_API_BASE || 'https://api.telegram.org';
+const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://o4ko.onrender.com';
+function tgSendMessage(chatId, text) {
+  if (!TG_BOT_TOKEN || typeof fetch !== 'function') return;
+  fetch(`${TG_API_BASE}/bot${TG_BOT_TOKEN}/sendMessage`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ chat_id: chatId, text }),
+    signal: AbortSignal.timeout(4000),
+  }).catch(() => {}); // бот недоступен/игрок не писал боту — молча пропускаем
+}
+function notifyGatherFriends(room, creatorProf) {
+  if (!creatorProf) return 0;
+  normalizeProfile(creatorProf);
+  const now = Date.now();
+  let sent = 0;
+  for (const id of creatorProf.stats.friends || []) {
+    const fp = profiles[String(id)];
+    if (!fp || String(fp.tgId) === String(creatorProf.tgId)) continue;
+    normalizeProfile(fp);
+    if (!fp.stats.notifyGather) continue; // сам не включил — не пишем
+    if (now - (fp.stats.lastNotifyAt || 0) < 30 * 60e3) continue; // антиспам
+    fp.stats.lastNotifyAt = now;
+    tgSendMessage(fp.tgId, `🃏 За катраном собираются: ${creatorProf.nick} открыл стол «21 — Очко»` +
+      (room.duel ? ' (один на один)' : '') + `. Заходи: ${PUBLIC_BASE_URL}/?room=${room.code}`);
+    saveProfiles(fp);
+    sent++;
+  }
+  return sent;
 }
 function socialData(prof) {
   normalizeProfile(prof);
@@ -548,12 +632,15 @@ function socialData(prof) {
         goldenWins: st.goldenWins || 0,
         allIns: st.allIns || 0, bestWin: st.bestWin || 0,
         rescueDebt: st.rescueDebt || 0, rescueTotal: st.rescueTotal || 0 },
+      notifyGather: !!st.notifyGather,
       leaguePoints: rankPts, leagueRank: leagueRank(rankPts),
       nextRank: nextRank ? { name: nextRank[1], points: nextRank[0] } : null },
     friends,
     achievements: ACHIEVEMENTS.map(a => ({ id: a.id, icon: a.icon, title: a.title,
       text: a.text, unlockedAt: st.achievements[a.id] || null })),
     history: (st.history || []).slice(0, 60),
+    tables: tablesHistory(st, prof.nick),
+    bankerWeek: bankerOfWeek(prof.tgId),
     leaderboardWeek: leaderboard('week', prof.tgId),
     leaderboardAll: leaderboard('all', prof.tgId),
     collection: collectionState(prof),
@@ -587,7 +674,7 @@ function recordProfileDuel(room, opp, banker, result, bet, tag, oppTotal, banker
     if (!e.p.profile) continue;
     const prof = normalizeProfile(e.p.profile), st = prof.stats;
     const wk = weekKeyOf();
-    if (!st.weekly || st.weekly.key !== wk) st.weekly = { key: wk, net: 0, duels: 0, wins: 0 };
+    if (!st.weekly || st.weekly.key !== wk) st.weekly = { key: wk, net: 0, duels: 0, wins: 0, bankerRounds: 0 };
     st.weekly.duels += 1; st.weekly.net += e.isWin ? ratedBet : -ratedBet;
     if (e.isWin && ratedBet > 0) {
       st.weekly.wins += 1;
@@ -926,6 +1013,9 @@ function newRoom(creatorNick, aiBanker, testDeck, bots, bankerMode, open, settin
   // лимит хода: 15 секунд любому игроку (правило владельца); в тестах ужимается
   const turnMs = ALLOW_TEST_DECK && settings && Number(settings.turnMs) > 0
     ? Math.max(50, Math.min(60000, Number(settings.turnMs))) : 15000;
+  // формат «один на один»: дуэль с другом без полного стола, правила те же,
+  // мест ровно два, ботов нет
+  const duel = !!(settings && settings.duel);
   const room = {
     code: makeCode(),
     settings: { exit, tournamentMinutes }, turnMs, turnTimer: null, turnKey: '', turnDeadline: null, turnActorId: null,
@@ -934,6 +1024,7 @@ function newRoom(creatorNick, aiBanker, testDeck, bots, bankerMode, open, settin
     stats: { biggestBank: 0, stukCount: 0, cycles: 0, players: {} },
     emoteAt: {},
     lastSummary: null,
+    duel, maxPlayers: duel ? 2 : MAX_PLAYERS,
     open: open !== false, // открытый стол виден в публичном списке; закрытый — только по коду
     createdAt: Date.now(), lastLiveAt: Date.now(),
     bankerMode: mode,
@@ -962,7 +1053,7 @@ function newRoom(creatorNick, aiBanker, testDeck, bots, bankerMode, open, settin
   if (room.aiBanker) {
     room.players.unshift({ id: 'ai-banker', token: null, nick: 'Банкир-ИИ', role: 'banker', balance: startBalanceOf(room), connected: true, ws: null, hand: [], ai: true });
   }
-  addBots(room, bots);
+  addBots(room, duel ? 0 : bots);
   return { room, player: creator };
 }
 
@@ -1134,6 +1225,7 @@ function stateFor(room, me) {
     code: room.code,
     phase: room.phase,
     aiBanker: room.aiBanker, bankerMode: room.bankerMode, open: room.open,
+    duel: !!room.duel, maxPlayers: room.maxPlayers || MAX_PLAYERS,
     aceDeal: room.aceDeal, aceWinner: room.aceWinner,
     bank: room.bank,
     bankerExit: exitOf(room), minBet: minBetOf(room), stukBank: stukOf(room),
@@ -1417,6 +1509,17 @@ function newRound(room) {
   for (const p of opponentsOf(room)) {
     if (p.balance < minBetOf(room)) grantRescue(room, p);
   }
+  // «Банкир недели»: круг засчитан тому, кто держит банк в этом круге
+  { const bp = bankerOf(room);
+    if (bp && bp.profile) {
+      const prof = normalizeProfile(bp.profile), st = prof.stats;
+      const wk = weekKeyOf();
+      if (!st.weekly || st.weekly.key !== wk)
+        st.weekly = { key: wk, net: 0, duels: 0, wins: 0, bankerRounds: 0 };
+      st.weekly.bankerRounds = (st.weekly.bankerRounds || 0) + 1;
+      st.bankerRounds = (st.bankerRounds || 0) + 1;
+      saveProfiles(prof);
+    } }
   room.turnSeat = 0;
   room.currentBet = 0;
   room.phase = 'bet';
@@ -2114,9 +2217,10 @@ function publicRoom(room) {
       nick: p.nick, role: p.role, isBanker: p.role === 'banker',
       bot: !!p.bot, ai: !!p.ai, connected: !!p.connected, waiting: !!p.waiting,
     })),
+    duel: !!room.duel, maxPlayers: room.maxPlayers || MAX_PLAYERS,
     seatsTaken: room.players.length,
-    seatsFree: Math.max(0, MAX_PLAYERS - room.players.length),
-    isFull: room.players.length >= MAX_PLAYERS,
+    seatsFree: Math.max(0, (room.maxPlayers || MAX_PLAYERS) - room.players.length),
+    isFull: room.players.length >= (room.maxPlayers || MAX_PLAYERS),
     bank: room.bank, round: room.round,
     bankerExit: exitOf(room), minBet: minBetOf(room), stukBank: stukOf(room),
     tournamentMinutes: room.tournament.minutes,
@@ -2432,9 +2536,11 @@ wss.on('connection', ws => {
           const { room: r, player } = newRoom(msg.nick, msg.aiBanker, testDeck, msg.bots, msg.bankerMode, msg.open, msg.settings, auth && auth.profile);
           log(r, `Стол: выход Банкира ${money(exitOf(r))}, минимум ${money(minBetOf(r))}, «Стук» на ${money(stukOf(r))}` +
             (r.tournament.minutes ? `, турнир ${r.tournament.minutes} мин` : '') + '.');
-          log(r, `Комната создана. ${r.open ? 'Открытый стол — виден в списке.' : 'Закрытый стол — вход только по коду.'} Код: ${r.code}. ${r.bankerMode === 'ai' ? 'Банкир — ИИ.' : r.bankerMode === 'ace' ? 'Банкир — по тузу буби.' : 'Создатель — Банкир.'}` +
+          log(r, `Комната создана. ${r.duel ? 'Формат «один на один» — дуэль на двоих. ' : ''}${r.open ? 'Открытый стол — виден в списке.' : 'Закрытый стол — вход только по коду.'} Код: ${r.code}. ${r.bankerMode === 'ai' ? 'Банкир — ИИ.' : r.bankerMode === 'ace' ? 'Банкир — по тузу буби.' : 'Создатель — Банкир.'}` +
             (r.bots ? ` За столом боты: ${r.players.filter(p => p.bot).map(p => p.nick).join(', ')}.` : ''));
           bind(r, player);
+          // своим, кто сам включил напоминания, — «за катраном собираются»
+          notifyGatherFriends(r, auth && auth.profile);
           break;
         }
         case 'join': {
@@ -2459,7 +2565,8 @@ wss.on('connection', ws => {
             bind(r, existing);
             break;
           }
-          if (r.players.length >= MAX_PLAYERS) return sendError(ws, 'Стол полон (6 участников).');
+          if (r.players.length >= (r.maxPlayers || MAX_PLAYERS))
+            return sendError(ws, r.duel ? 'Дуэль уже идёт: за столом двое.' : 'Стол полон (6 участников).');
           const creatorP = r.players.find(x => x.id === r.creatorId);
           if (auth && auth.profile && creatorP && creatorP.profile) {
             addMutualFriends(auth.profile, creatorP.profile);
@@ -2596,7 +2703,8 @@ wss.on('connection', ws => {
             ws.send(JSON.stringify({ type: 'social', guest: true, me: null, friends: [],
               achievements: ACHIEVEMENTS.map(a => ({ id: a.id, icon: a.icon, title: a.title,
                 text: a.text, unlockedAt: null })),
-              history: [], leaderboardWeek: leaderboard('week', null),
+              history: [], tables: [], bankerWeek: bankerOfWeek(null),
+              leaderboardWeek: leaderboard('week', null),
               leaderboardAll: leaderboard('all', null),
               collection: { selected: { back: 'carved', felt: 'green' },
                 backs: COLLECTION.backs.map(x => ({ id: x.id, title: x.title, hint: x.hint, unlocked: x.id === 'carved' })),
@@ -2644,6 +2752,15 @@ wss.on('connection', ws => {
           ws.send(JSON.stringify({ type: 'profile',
             profile: publicProfile(prof, auth.verified),
             sessionToken: issueSessionToken(prof, auth.verified) }));
+          break;
+        }
+        case 'notifySet': {
+          const auth = resolveProfile(msg, ws);
+          if (!auth || auth.error) return sendError(ws, 'Напоминания включаются после входа через Telegram.', auth && auth.code);
+          const prof = normalizeProfile(auth.profile);
+          prof.stats.notifyGather = msg.on ? 1 : 0;
+          prof.updatedAt = Date.now(); saveProfiles(prof);
+          ws.send(JSON.stringify(socialData(prof)));
           break;
         }
         case 'inviteFriend': {
@@ -2721,6 +2838,7 @@ if (require.main === module) {
 module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshDeck, pickPhrase,
   profileFromInitData, profileFromTelegramLogin, resolveProfile,
   issueSessionToken, profileFromSessionToken, SESSION_TTL_MS,
+  _social: { tablesHistory, bankerOfWeek, COLLECTION, notifyGatherFriends },
   _profileDb: { ensureProfileTable, loadProfilesFromDb, upsertProfilesToDb,
     profileFromRow, emptyStats, PROFILE_TABLE_SQL, PROFILE_UPSERT_SQL,
     markProfilesDirty, saveProfiles, flushProfiles, dirtyProfileIds,
