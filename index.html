@@ -3278,6 +3278,45 @@
     .lobbyAvatar{width:24px;height:24px}
     #lobby .socBtn{padding:7px 6px;font-size:12.5px}
   }
+
+  /* ===== поправки по видео-тесту (документ владельца 21.12.2026) =====
+     1) Альбомное место: сетка plate/cards/bal/bet/timer уже была, таймер
+        бейдж не накрывал — накрывала плашка статуса «Ход/Банкир» сверху.
+        Месту с бейджем ранга даём верхний отступ под статус, бейдж и
+        таймер закрепляем в потоке сетки, как в документе.
+     2) Панель справа: безопасная зона снизу; растягивать панель на всю
+        высоту (align-self:stretch + space-between из документа) нельзя —
+        владелец уже велел убрать огромную пустую панель справа.
+     3) Лобби в портрете компактнее: «Начать игру» без прокрутки. */
+  @media (orientation:landscape) and (max-height:540px){
+    #app{padding-bottom:max(4px,env(safe-area-inset-bottom))}
+    #seats .seat:not(.freeSeat):has(.diamondTag){padding-top:16px}
+    #seats .seat .plateText,#seats .seat.me .plateText{
+      display:flex;flex-direction:column;align-items:flex-start;gap:1px}
+    #seats .seat .diamondTag{position:static;margin:0;line-height:1.25}
+    #seats .seat .turnTimer{grid-area:timer;position:relative;
+      width:100%;height:10px;margin:2px 0 0;z-index:2}
+    #seats .seat .turnTimer span{line-height:10px;font-size:8.5px}
+    #panel{padding:7px 8px max(8px,env(safe-area-inset-bottom))}
+  }
+  @media (orientation:portrait){
+    #lobby{gap:7px;padding:10px 14px}
+    #lobbyCodeHint{font-size:13.5px;line-height:1.35}
+    #roomCode{font-size:30px;line-height:1.1}
+    #playerList{font-size:15px;line-height:1.45}
+    #playerList li{padding:2px 0}
+    #playerList .freeSeatBtn{padding:3px 10px;font-size:13.5px}
+    #playerList .freeSeatBtn span:last-child{
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #playerList .freePlus{width:24px;height:24px;font-size:18px}
+    #lobbyBotControls{margin:2px 0;gap:6px}
+    #lobbyBotControls .socBtn{padding:7px 12px}
+    #lobby .socBtn{margin-top:0;padding:10px 12px;font-size:14.5px}
+    .lobbyInvite .socBtn{padding:9px 6px;font-size:13.5px;line-height:1.25}
+    #lobbyFriendsBtn{padding:9px 8px;font-size:13.5px;line-height:1.25}
+    #startBtn,#lobbyLeaveBtn{min-height:46px;padding:11px 18px;font-size:17px}
+    #lobbyHint{font-size:12.5px;line-height:1.4}
+  }
 </style>
 </head>
 <body>
@@ -5220,7 +5259,13 @@ function bindSocial() {
     ensureSend({ type: 'collectionSet', kind, id, ...authFields() });
   });
 }
-/* таймер хода на экране: полоса и секунды у активного, последние 5 — красным */
+/* таймер хода на экране: полоса и секунды у активного, последние 5 — красным.
+   Серверный лимит — 20 с обычный круг, 25 с «Стук» (turnLimitOf);
+   полоса считается от абсолютного turnDeadline, поэтому после сворачивания
+   Mini App в плавающее окно сразу пересчитываем экран, без визуального скачка. */
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && state) render(state);
+});
 let lastTickSec = null;
 setInterval(() => {
   const pl = document.getElementById('primazLeft');
