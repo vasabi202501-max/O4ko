@@ -2941,7 +2941,8 @@
       <button data-emote="По-свойски">По-свойски</button>
       <button data-emote="Не мороси 😏">Не мороси 😏</button>
       <button data-emote="Чифир будешь?" class="wide2">Чифир будешь?</button>
-      <button data-emote="Красиво ушёл" class="wide3">Красиво ушёл</button>
+      <button data-emote="Красиво ушёл" class="wide2">Красиво ушёл</button>
+      <button data-emote="Фраерок">Фраерок</button>
       <button data-emote="✨ Гляньте!" id="flexBtn" class="hidden" title="Повыпендриваться на 19–20">✨ Гляньте! (19–20)</button>
     </div>
   </div>
@@ -3069,6 +3070,7 @@
       <li>На «Стуке» <b>Банкир показывает свою первую карту текущему сопернику</b> по очерёдности — только ему и только первую, вторую и следующие добранные не показывает; остальные за столом карту Банкира не видят.</li>
       <li>Банк опустел — цикл закрыт, следующий Банкир выходит заново.</li>
       <li><b>Табло отбоя</b> справа показывает прошлый круг только после его завершения: кто какой комбинацией выиграл и какие карты ушли в отбой. Во время круга чужие карты табло не раскрывает.</li>
+      <li>После дуэли <b>победные карты и комбинацию победителя видят все за столом</b> — видно, на что он выиграл. Карты проигравшего видит только Банкир и сам игрок.</li>
     </ul>
     <h4>Ранг за «Стуки»</h4>
     <p>Ранг растёт <b>только от «Стуков»</b>: очки даёт банк, который ты раздербанил на «Стуке», и банк, который довёз Банкиром. Очки пропорциональны размеру банка: полный банк «Стука» — 30 очков при любом выходе. Обычные победы и подъёмные фишки очков не дают.</p>
@@ -5302,10 +5304,15 @@ function render(prev) {
     // в центре: она накрывала карты обеих рук дуэли. В центре остаётся
     // компактный медальон банка со счётом, руки видны целиком.
     $('centerBig').textContent = bank <= 0 ? 'Банк забран!' : 'Банк ' + fmt(bank) + ' ₽';
-    // третьим за столом счёт не показываем: карты отыгравшего видит
-    // только Банкир (и сам соперник), остальным — кто с кем и итог внизу
-    $('centerSmall').innerHTML = s.lastShowdown.hidden
-      ? esc(s.lastShowdown.oppNick) + ' vs Банкир ' + esc(s.lastShowdown.bankerNick) +
+    // третьим за столом — кто с кем и счёт победителя (его карты
+    // внизу и на месте); счёт проигравшего только Банкиру и ему самому
+    const sdC = s.lastShowdown;
+    const winTotC = sdC.result === 'opp' ? sdC.oppTotal : sdC.bankerTotal;
+    const winNickC = sdC.result === 'opp' ? sdC.oppNick : sdC.bankerNick;
+    $('centerSmall').innerHTML = sdC.hidden
+      ? esc(sdC.oppNick) + ' vs Банкир ' + esc(sdC.bankerNick) +
+        (winTotC === null || winTotC === undefined ? ''
+          : '<br>🏆 ' + esc(winNickC) + ' = ' + winTotC) +
         (bank <= 0 ? '<br>смена банкира' : '')
       : esc(s.lastShowdown.oppNick) + ' ' + s.lastShowdown.oppTotal +
         (s.lastShowdown.bankerTotal === null || s.lastShowdown.bankerTotal === undefined
@@ -5645,9 +5652,9 @@ function render(prev) {
   let botTurnShown = false;
   // показ победы внизу, где свои карты: на время результата (пауза
   // сервера 3 с) — кто выиграл и на каких картах, потом панель сама
-  // возвращается к своим картам следующего хода. Победные карты —
-  // только участникам вскрытия: третьим сервер карт не присылает
-  // (hidden), им внизу только итог без карт.
+  // возвращается к своим картам следующего хода. Победные карты и
+  // комбинацию видят все за столом; карты проигравшего сервер
+  // третьим не присылает (hidden — рука проигравшего рубашками).
   const sdWin = isResult ? s.lastShowdown : null;
   mh.classList.toggle('winShow', !!sdWin);
   if (sdWin) {
@@ -5655,8 +5662,7 @@ function render(prev) {
     const winnerNick = winnerOpp ? sdWin.oppNick : sdWin.bankerNick;
     const rawWinHand = (winnerOpp ? sdWin.oppHand : sdWin.bankerHand) || [];
     let winTotal = winnerOpp ? sdWin.oppTotal : sdWin.bankerTotal;
-    const entitled = !sdWin.hidden && (sdWin.oppId === myId || sdWin.bankerId === myId);
-    let winCards = entitled ? rawWinHand.filter(Boolean) : [];
+    let winCards = rawWinHand.filter(Boolean);
     // карта Банкира не отыгрывалась: сопернику её не показываем,
     // сам Банкир свою карту знает — ему показываем из своей руки
     if (sdWin.bankerCardKept && !winnerOpp) {
@@ -5681,8 +5687,13 @@ function render(prev) {
       }
     }
     const notes = [];
-    // про неотработанную карту Банкира уже говорит строка события —
-    // внизу не дублируем, там только победа и победные карты
+    // комбинация победителя — всем за столом, чтобы было видно,
+    // на что он выиграл; про неотработанную карту Банкира уже
+    // говорит строка события — внизу её не дублируем
+    const combo = { golden: 'Золотое очко — два туза', '21': '21',
+      beton: 'Бетон — 20 у Банкира', banker21: '21 у Банкира',
+      kazna: 'Казна — 17 у Банкира' }[sdWin.tag];
+    if (combo && winCards.length) notes.push(combo);
     if (winnerOpp && sdWin.primaz && sdWin.primaz.length)
       notes.push('Примаз: ' + sdWin.primaz.map(c => c.nick + ' ' + fmt(c.amount) + ' ₽').join(' · '));
     if (notes.length) {

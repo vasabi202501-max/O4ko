@@ -1360,7 +1360,7 @@ const CARD_TOKEN = /(?:10|[7-9ВДКТ])[♠♥♦♣]/g;
 function redactCards(text) {
   return String(text || '')
     .replace(CARD_TOKEN, '🂠')
-    .replace(/Ничья \d+:\d+/g, 'Ничья')
+    .replace(/Ничья \d+:\d+/g, 'Вскрытие по очкам')
     .replace(/\d+ против \d+/g, 'по очкам')
     .replace(/Перебор (соперника|Банкира) \(\d+\)/g, 'Перебор $1')
     .replace(/ = \d+/g, '')
@@ -1374,19 +1374,33 @@ function logFor(room, me) {
     ? { text: l.text, kind: l.kind }
     : { text: redactCards(l.text), kind: l.kind });
 }
-/* вскрытие дуэли персонально: участники видят руки и счёт, остальные —
-   рубашки (null по числу карт) и только итог: кто выиграл и сумму */
+/* вскрытие дуэли персонально: участники видят руки и счёт целиком.
+   Остальным за столом — победные карты и комбинация победителя
+   (правило владельца: видно, на что он выиграл), а карты
+   проигравшего по-прежнему только Банкиру и самому игроку —
+   третьим сервер их не отправляет, только рубашки по числу карт.
+   Неотработанная карта Банкира-победителя третьим не показывается:
+   в lastShowdown она уже закрыта ([null], bankerTotal null). */
 function showdownFor(room, me) {
   const sd = room.lastShowdown;
   if (!sd) return null;
   if (me && (me.id === sd.oppId || me.id === sd.bankerId)) return sd;
-  return { ...sd, hidden: true, tag: null,
-    oppHand: sd.oppHand.map(() => null),
-    bankerHand: sd.bankerHand.map(() => null),
-    oppTotal: null, bankerTotal: null,
-    headline: sd.result === 'opp'
+  const winnerOpp = sd.result === 'opp';
+  // метка исхода третьим — только комбинация победителя, не проигравшего
+  const winTag = ['golden', '21', 'beton', 'banker21', 'kazna'].includes(sd.tag)
+    ? sd.tag : null;
+  const prefix = winTag === 'golden' ? 'Золотое очко! '
+    : winTag === '21' || winTag === 'banker21' ? '21! '
+    : winTag === 'beton' ? 'Бетон 20 · '
+    : winTag === 'kazna' ? 'Казна 17 · ' : '';
+  return { ...sd, hidden: true, tag: winTag,
+    oppHand: winnerOpp ? sd.oppHand : sd.oppHand.map(() => null),
+    bankerHand: winnerOpp ? sd.bankerHand.map(() => null) : sd.bankerHand,
+    oppTotal: winnerOpp ? sd.oppTotal : null,
+    bankerTotal: winnerOpp ? null : sd.bankerTotal,
+    headline: prefix + (winnerOpp
       ? `${sd.oppNick} +${money(sd.bet)}`
-      : `Банкир ${sd.bankerNick} +${money(sd.bet)}`,
+      : `Банкир ${sd.bankerNick} +${money(sd.bet)}`),
     reason: 'Дуэль окончена.' };
 }
 
@@ -3753,7 +3767,7 @@ wss.on('connection', ws => {
         case 'emote': {
           if (!room || !me) return;
           const allowed = ['😏', '🔥', '💀', 'Банкуй!', 'Красиво!', 'Ещё круг!', 'В банке…', 'Иду на…', 'На сколько бьёшь?', '✨ Гляньте!',
-            'Не газуй', 'Покубаторь', 'Фильтруй базар', 'Не мороси 😏', 'По-свойски', 'Чифир будешь?', 'Красиво ушёл', 'Сам знаю'];
+            'Не газуй', 'Покубаторь', 'Фильтруй базар', 'Не мороси 😏', 'По-свойски', 'Чифир будешь?', 'Красиво ушёл', 'Сам знаю', 'Фраерок'];
           const text = String(msg.text || '');
           if (!allowed.includes(text)) return sendError(ws, 'Такая эмоция недоступна.');
           const now = Date.now();
