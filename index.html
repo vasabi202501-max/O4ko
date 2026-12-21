@@ -1363,7 +1363,10 @@
   .hero{padding-top:8px}
   .hero h1{line-height:1.14;padding-top:4px}
   .tablesHead{margin-top:10px;position:relative;z-index:2}
-  #mainNav{position:relative;z-index:6;background:linear-gradient(180deg,#171008,#0a0705)}
+  #mainNav{position:relative;z-index:6;background-color:#0d0906;
+    background-image:linear-gradient(180deg,#1a120a,#0d0906);
+    border-top:1px solid rgba(212,175,55,.45);
+    box-shadow:0 -8px 20px rgba(0,0,0,.85)}
   @media (orientation:portrait) and (max-height:820px){
     .hero h1{font-size:52px}.hero .heroWord{font-size:21px}
     #login .heroFan{height:96px}#login .heroCard{width:60px;height:84px;font-size:24px}
@@ -2028,6 +2031,15 @@
     .card.goldenAce,#seats .seat.crownIn .plate{animation:none!important}
     #duelShade{transition:none!important}
   }
+  /* реплики на узких телефонах: ширина ограничена, длинные слова переносятся,
+     пузырь не выходит за край экрана и не накрывает соседнее место целиком */
+  .shoutBubble,.reactBubble{max-width:min(175px,54vw);white-space:normal;
+    overflow-wrap:break-word}
+  @media (orientation:portrait){
+    .shoutBubble,.reactBubble{max-width:min(156px,48vw);font-size:10.5px;padding:4px 8px}
+  }
+  /* «Открытый катран» заблокирован в режиме «один на один» — видно глазами */
+  .mode:disabled{opacity:.38;cursor:not-allowed}
 </style>
 </head>
 <body>
@@ -2730,7 +2742,12 @@ document.addEventListener('pointerdown', () => { if (soundOn) try { ac(); } catc
    upload.wikimedia.org; для «Лунной» сначала локальный music.mp3,
    если он лежит рядом с сервером. */
 function inMenu() {
-  return !$('login').classList.contains('hidden') || !$('lobby').classList.contains('hidden');
+  if (!$('login').classList.contains('hidden') ||
+      !$('lobby').classList.contains('hidden')) return true;
+  // соцраздел из главного меню или из лобби — та же менюшная музыка;
+  // за столом (state и фаза не lobby) классика не играет
+  return !$('socialScreen').classList.contains('hidden') &&
+    (!state || state.phase === 'lobby');
 }
 const CLASSICS = (() => {
   const tracks = [
@@ -2818,14 +2835,17 @@ document.querySelectorAll('#duelModes .mode').forEach(b => b.onclick = () => {
   duelSel = b.dataset.duel === '1';
   document.querySelectorAll('#duelModes .mode').forEach(x => x.classList.toggle('sel', x === b));
   $('botsRow').style.display = duelSel ? 'none' : '';
+  const openBtn = document.querySelector('#openModes .mode[data-open="1"]');
   if (duelSel) { // дуэль — только свои по ссылке, в открытый список не вешаем
     openTable = false;
     document.querySelectorAll('#openModes .mode').forEach(x =>
       x.classList.toggle('sel', x.dataset.open === '0'));
-  }
+    if (openBtn) openBtn.disabled = true;
+  } else if (openBtn) openBtn.disabled = false;
   sndCard();
 });
 document.querySelectorAll('#openModes .mode').forEach(b => b.onclick = () => {
+  if (duelSel && b.dataset.open === '1') return; // дуэль в открытый список нельзя
   openTable = b.dataset.open === '1';
   document.querySelectorAll('#openModes .mode').forEach(x => x.classList.toggle('sel', x === b));
   sndCard();
@@ -2848,6 +2868,8 @@ function connect(onOpen) {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   ws = new WebSocket(proto + '://' + location.host);
   ws.onopen = () => {
+    unlockActions(); // сеть моргнула на нажатии — кнопки не остаются заперты
+    if (state) render(state);
     // вход через Telegram один раз на соединении: сервер проверит подпись
     // initData/tgLogin или сессионный токен и привяжет профиль к сокету
     if (hasTelegramAuth())
@@ -3498,7 +3520,12 @@ function renderProfileTab(d) {
     'банку: полный банк «Стука» — 30 очк. при любом выходе. Обычные победы и ' +
     'подъёмные фишки очков ранга не дают.<br>Залётный → Гость (10) → ' +
     'Свой человек (25) → Завсегдатай (50) → Бывалый (100) → Уважаемый (250) → ' +
-    'Хозяин катрана (500) → Держатель банка (850) → Легенда хаты (1 400).</p></div>';
+    'Хозяин катрана (500) → Держатель банка (850) → Легенда хаты (1 400).</p>' +
+    ((st.rescueDebt || 0) > 0
+      ? '<p style="margin-top:6px;color:#e8c98a;font-size:13px">Подъёмные фишки из хаты: <b>' +
+        fmt(st.rescueDebt) + ' ₽</b>. Подъёмная часть ставок в рейтинг и ранг не идёт, ' +
+        'честная считается как обычно — отыграешь, и долг закроется сам.</p>'
+      : '') + '</div>';
   const cell = (v, label) => '<div class="statCell"><b>' + v + '</b><span>' + label + '</span></div>';
   h += '<div class="statGrid">' +
     cell(st.duels, 'дуэлей') + cell(st.wins, 'побед') +
@@ -4511,6 +4538,8 @@ function render(prev) {
     const prevMine = ((prev.phase === 'bet' || prev.phase === 'playerDraw') && prev.you.isTurn) ||
       (prev.phase === 'banker' && prev.you.isBankerTurn);
     if (!prevMine && drawerOpen()) closeDrawer();
+    // меню реплик в свой ход поверх карт не висит
+    if (!prevMine && !$('emotePopup').classList.contains('hidden')) setEmotePopup(false);
     // и из соцраздела возвращаем за стол сами: ход твой, таймер тикает
     if (!prevMine && socialOpen()) hideSocial();
     // правила/обучение поверх стола в твой ход тоже не висят

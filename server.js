@@ -912,6 +912,12 @@ const ATMOSPHERE_PHRASES = {
     'Петля. Не газуй, карта сама придёт.'],
   stukBet: ['За весь банк иду. Покубаторил крепко.',
     'Покубаторил — и на весь банк.', 'Стук есть стук. Иду за всем банком.'],
+  // Банкир выиграл на равенстве очков: спокойно и с уважением к сопернику,
+  // без подколок — ничья за Банкиром по правилам, а не по хитрости
+  tieWin: ['Ровно разошлись. По правилам банк остаётся у Банкира.',
+    'Ничья — за Банкиром, так заведено. Хорошо сыграл.',
+    'Поровну вышло. Монета остаётся дома, без обид.',
+    'Ровный счёт. Банк держу я — следующий круг твой шанс.'],
 };
 function petlyaShout(room, banker) {
   if (!banker.bot) return shout(room, banker, 'Петля… беру');
@@ -1025,7 +1031,7 @@ function newRoom(creatorNick, aiBanker, testDeck, bots, bankerMode, open, settin
     emoteAt: {},
     lastSummary: null,
     duel, maxPlayers: duel ? 2 : MAX_PLAYERS,
-    open: open !== false, // открытый стол виден в публичном списке; закрытый — только по коду
+    open: duel ? false : open !== false, // дуэль 1х1 — только свои по ссылке; открытый стол виден в списке
     createdAt: Date.now(), lastLiveAt: Date.now(),
     bankerMode: mode,
     aiBanker: mode === 'ai',
@@ -1403,8 +1409,25 @@ function aceCeremony(room) {
   log(room, `Сдачу начинает ${participants[seat].nick}.`, 'ace');
   const step = () => {
     const alive = participants.filter(x => room.players.includes(x));
-    if (alive.length < 2) { // все разошлись посреди церемонии
-      if (alive.length === 1) { alive[0].role = 'banker'; room.aceDeal = []; newCycle(room, true); }
+    if (alive.length < 2) { // участники разошлись посреди церемонии
+      const remaining = room.players.filter(p => !p.ai);
+      if (alive.length === 1 && remaining.length >= 2) {
+        // остался один участник и наблюдатели: он Банкир, наблюдатели
+        // вступают с первого круга (waiting снимает newRound)
+        alive[0].role = 'banker'; alive[0].waiting = false;
+        room.aceDeal = []; newCycle(room, true);
+      } else if (remaining.length >= 2) {
+        // участников не осталось, только наблюдатели: церемония заново
+        // с ними, иначе стол завис бы в фазе ace без таймера
+        for (const p of remaining) { p.waiting = false; p.role = 'opponent'; }
+        log(room, 'Участники сдачи разошлись — сдача на Банкира заново для оставшихся.', 'ace');
+        aceCeremony(room);
+        return;
+      } else {
+        // один или никого: играть не с кем, стол ждёт в лобби
+        // (waiting и роли сбрасывает toLobby)
+        toLobby(room);
+      }
       broadcast(room);
       return;
     }
@@ -1643,7 +1666,11 @@ function settleDuel(room, opp, result, reason, tag) {
     const winner = result === 'opp' ? opp : banker;
     const loser = result === 'opp' ? banker : opp;
     const bust = tag === 'bustOpp' || tag === 'bustBanker';
+    // равенство очков — победа Банкира: у бота-Банкира своя спокойная
+    // реплика про ничью, а не обычная фраза атаки
+    const isTie = result === 'banker' && oppTotal === bankerTotal;
     if (!(bust && botPhrase(room, loser, 'bust', 0.55)) &&
+        !(isTie && botPhrase(room, winner, 'tieWin', 0.75)) &&
         !botPhrase(room, winner, 'win', 0.5)) botPhrase(room, loser, 'lose', 0.4);
   }
   room.stats.biggestBank = Math.max(room.stats.biggestBank, room.bank);
@@ -2243,8 +2270,7 @@ setInterval(() => {
   for (const [code, room] of rooms) {
     const liveHumans = room.players.some(p => !p.bot && !p.ai && p.connected);
     if (!liveHumans && now - (room.lastLiveAt || room.createdAt || now) > 10 * 60 * 1000) {
-      clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer); clearTimeout(room.reactTimer); clearTurnTimer(room);
-      rooms.delete(code);
+      closeRoom(room); // все таймеры, включая aceTimer церемонии туза буби
     }
   }
 }, 60 * 1000).unref();
