@@ -1991,6 +1991,43 @@
     #bankHint{font-size:9px;margin-top:1px}
     #bankBarWrap{margin-top:3px}
   }
+
+  /* ============================================================
+     АНИМАЦИИ СТОЛА ПОБОГАЧЕ, НО ЛЁГКИЕ (владелец 21.12.2026):
+     сдача карт от центра по дуге, переворот при вскрытии, фишки,
+     «Стук» с затемнением и золотым банком, золотое очко, корона
+     к новому Банкиру. Только transform/opacity (WAAPI в JS),
+     без blur и тяжёлых теней; lite короче и тише, reduced-motion
+     всё это выключает.
+     ============================================================ */
+  #seats .cards,#myHand{perspective:640px}
+  .card.flying{position:relative;z-index:14;pointer-events:none}
+  .card.reveal{overflow:visible}
+  .card .flipBack{position:absolute;inset:0;border-radius:inherit;overflow:hidden;
+    backface-visibility:hidden;-webkit-backface-visibility:hidden;pointer-events:none}
+  .card .flipBack svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .card.goldenAce{outline:2px solid #f3d882;outline-offset:1px;
+    box-shadow:0 0 18px rgba(243,216,130,.75),0 6px 14px rgba(0,0,0,.65);
+    animation:goldenAcePulse .95s cubic-bezier(.2,1.4,.35,1) both}
+  @keyframes goldenAcePulse{0%{transform:scale(1)}38%{transform:scale(1.13) rotate(-2deg)}
+    70%{transform:scale(1.05) rotate(1deg)}100%{transform:scale(1)}}
+  body.lite .card.goldenAce{animation:none;box-shadow:0 0 10px rgba(243,216,130,.55),0 4px 10px rgba(0,0,0,.6)}
+  /* «Стук»: банк в золоте, один удар-пульс медальона при объявлении */
+  #centerInfo.stuk{border-color:#f3d882;
+    box-shadow:0 0 0 1.5px rgba(243,216,130,.75),0 0 34px rgba(212,175,55,.5),0 14px 30px rgba(0,0,0,.8)}
+  /* seatIn с fill both перекрывал бы WAAPI-пульс медальона — входная
+     анимация центра не нужна, медальон всегда на месте */
+  #centerInfo{animation:none}
+  body.lite #duelShade{transition:opacity .35s ease}
+  /* корона летит к новому Банкиру по дуге поверх стола */
+  #crownFly{position:absolute;z-index:15;font-size:30px;line-height:1;pointer-events:none;
+    text-shadow:0 3px 8px rgba(0,0,0,.8),0 0 16px rgba(243,216,130,.8)}
+  #seats .seat.crownIn .plate{animation:crownIn .8s cubic-bezier(.2,1.6,.35,1) both}
+  @keyframes crownIn{0%{transform:scale(1)}40%{transform:scale(1.12)}100%{transform:scale(1)}}
+  @media (prefers-reduced-motion:reduce){
+    .card.goldenAce,#seats .seat.crownIn .plate{animation:none!important}
+    #duelShade{transition:none!important}
+  }
 </style>
 </head>
 <body>
@@ -3871,6 +3908,7 @@ function cardEl(c, big, aceWin, animate, extraCls) {
   d.className = 'card' + dealCls + (big ? ' big' : '') + (aceWin ? ' acewin' : '') +
     (extraCls ? ' ' + extraCls : '') +
     (c.s === '♥' || c.s === '♦' ? ' red' : '');
+  d.dataset.r = c.r;
   d.innerHTML = cardSVG(c.r, c.s, big);
   return d;
 }
@@ -3896,11 +3934,13 @@ setInterval(() => {
 function spawnChips(fromEl, toEl) {
   const wrap = $('tableWrap');
   if (!fromEl || !toEl || !wrap) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { sndChip(); return; }
+  const liteFx = document.body.classList.contains('lite');
   const wr = wrap.getBoundingClientRect();
   const fr = fromEl.getBoundingClientRect(), tr = toEl.getBoundingClientRect();
   const x0 = fr.left + fr.width / 2 - wr.left - 11, y0 = fr.top + fr.height / 2 - wr.top - 11;
   const x1 = tr.left + tr.width / 2 - wr.left - 11, y1 = tr.top + tr.height / 2 - wr.top - 11;
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < (liteFx ? 3 : 5); i++) {
     const chip = document.createElement('div');
     chip.className = 'flyChip' + (i % 2 ? ' red' : '');
     chip.style.left = x0 + 'px'; chip.style.top = y0 + 'px';
@@ -3910,7 +3950,7 @@ function spawnChips(fromEl, toEl) {
       { transform: 'translate(0,0) rotate(0deg) scale(1)', opacity: 1 },
       { transform: `translate(${dx / 2}px,${dy / 2 - 46}px) rotate(180deg) scale(1.12)`, opacity: 1, offset: .55 },
       { transform: `translate(${dx}px,${dy}px) rotate(360deg) scale(.92)`, opacity: .95 },
-    ], { duration: 620, delay: i * 70, easing: 'cubic-bezier(.3,.7,.4,1)', fill: 'backwards' });
+    ], { duration: liteFx ? 420 : 620, delay: i * (liteFx ? 45 : 70), easing: 'cubic-bezier(.3,.7,.4,1)', fill: 'backwards' });
     anim.onfinish = () => chip.remove();
     setTimeout(() => chip.remove(), 1400);
   }
@@ -3927,7 +3967,8 @@ function spawnSparks(fromEl) {
   const wr = wrap.getBoundingClientRect();
   const r = fromEl ? fromEl.getBoundingClientRect() : wr;
   const cx = r.left + r.width / 2 - wr.left, cy = r.top + r.height / 2 - wr.top;
-  for (let i = 0; i < 42; i++) {
+  const sparkN = document.body.classList.contains('lite') ? 18 : 42;
+  for (let i = 0; i < sparkN; i++) {
     const sp = document.createElement('div');
     sp.className = 'spark';
     const sz = 6 + Math.random() * 8;
@@ -3946,6 +3987,110 @@ function spawnSparks(fromEl) {
   }
 }
 
+
+/* ---------- анимации стола: сдача по дуге, вскрытие, корона, «Стук» ----------
+   Только transform/opacity через WAAPI. lite — короче и с меньшим
+   разлётом, prefers-reduced-motion — без полётов вовсе. */
+function animateTableFx(prev) {
+  const s = state;
+  if (!s || s.phase === 'lobby') return;
+  const liteFx = document.body.classList.contains('lite');
+  const noMotion = reducedMotion();
+  // золотое очко: тузы победителя вспыхивают золотом (искры — ниже в render)
+  if (s.phase === 'result' && s.lastShowdown &&
+      /^Золотое очко/.test(s.lastShowdown.headline || '')) {
+    document.querySelectorAll('#seats .seat.winner .card[data-r="Т"], #myHand .card[data-r="Т"]')
+      .forEach(el => el.classList.add('goldenAce'));
+  }
+  if (noMotion) {
+    document.querySelectorAll('.card.deal').forEach(el => el.classList.remove('deal'));
+    return;
+  }
+  const wrap = $('tableWrap'), center = $('centerInfo');
+  if (!wrap || !center) return;
+  const wr = wrap.getBoundingClientRect(), cr = center.getBoundingClientRect();
+  const deckX = cr.left + cr.width / 2, deckY = cr.top + cr.height / 2;
+  // вскрытие: рубашка уходит поворотом, лицо открывается следом
+  document.querySelectorAll('#seats .card.reveal').forEach((el, i) => {
+    el.classList.remove('deal');
+    const back = document.createElement('span');
+    back.className = 'flipBack'; back.innerHTML = backSVG();
+    el.appendChild(back);
+    const face = el.querySelector(':scope > svg');
+    const dur = liteFx ? 320 : 520, delay = i * (liteFx ? 45 : 75);
+    back.animate([
+      { transform: 'rotateY(0deg)', opacity: 1 },
+      { transform: 'rotateY(92deg)', opacity: 1 },
+    ], { duration: dur * .46, delay, easing: 'ease-in', fill: 'backwards' })
+      .onfinish = () => back.remove();
+    setTimeout(() => back.remove(), delay + dur);
+    if (face) face.animate([
+      { transform: 'rotateY(-92deg)' },
+      { transform: 'rotateY(0deg)' },
+    ], { duration: dur * .54, delay: delay + dur * .46, easing: 'cubic-bezier(.2,1.25,.35,1)', fill: 'backwards' });
+  });
+  // сдача: новая карта летит от центра стола (колоды) к месту по дуге
+  const dealCards = [...document.querySelectorAll('#seats .card.deal, #myHand .card.deal')];
+  dealCards.forEach((el, i) => {
+    el.classList.remove('deal'); el.classList.add('flying');
+    // конечный transform — после снятия CSS-анимации deal, иначе WAAPI
+    // интерполирует к её rotateY-матрице и карта сжимается в полоску
+    const endT = getComputedStyle(el).transform;
+    const r = el.getBoundingClientRect();
+    const dx = deckX - (r.left + r.width / 2), dy = deckY - (r.top + r.height / 2);
+    const dist = Math.hypot(dx, dy);
+    const lift = Math.min(liteFx ? 34 : 68, dist * .28);
+    const spin = dx > 24 ? -13 : dx < -24 ? 13 : -7;
+    const anim = el.animate([
+      { transform: `translate(${dx}px,${dy}px) rotate(${spin}deg) scale(.8)`, opacity: .92 },
+      { transform: `translate(${dx * .42}px,${dy * .42 - lift}px) rotate(${-spin * .45}deg) scale(1.05)`, opacity: 1, offset: .55 },
+      { transform: endT === 'none' ? 'translate(0,0) rotate(0deg) scale(1)' : endT, opacity: 1 },
+    ], { duration: liteFx ? 300 : 480, delay: i * (liteFx ? 35 : 60),
+         easing: 'cubic-bezier(.25,.75,.3,1)', fill: 'backwards' });
+    anim.onfinish = () => el.classList.remove('flying');
+    setTimeout(() => el.classList.remove('flying'), 1400);
+  });
+  if (!prev || prev === s) return;
+  // «Стук» только что объявили: удар медальона банка (затемнение — scene-stuk,
+  // вибрация и звук — рядом в render по lastStukSeen/lastEvent)
+  if (s.stuk && !prev.stuk && s.phase !== 'ace') {
+    center.animate([
+      { transform: 'translate(-50%,-50%) scale(1)' },
+      { transform: 'translate(-50%,-50%) scale(1.14)', offset: .32 },
+      { transform: 'translate(-50%,-50%) scale(.97)', offset: .6 },
+      { transform: 'translate(-50%,-50%) scale(1)' },
+    ], { duration: liteFx ? 550 : 900, easing: 'cubic-bezier(.2,1.5,.35,1)' });
+  }
+  // корона плавно переходит к новому Банкиру (не церемония туза буби —
+  // там корона стоит у победителя на сцене)
+  const prevBanker = prev.players && prev.players.find(p => p.role === 'banker');
+  const newBanker = s.players && s.players.find(p => p.role === 'banker');
+  if (prevBanker && newBanker && prevBanker.id !== newBanker.id &&
+      prev.phase !== 'ace' && s.phase !== 'ace') {
+    const fromEl = seatByPid(prevBanker.id), toEl = seatByPid(newBanker.id);
+    if (toEl) {
+      const tr = toEl.getBoundingClientRect();
+      const fr = fromEl ? fromEl.getBoundingClientRect() : cr;
+      const crown = document.createElement('div');
+      crown.id = 'crownFly'; crown.textContent = '👑'; crown.setAttribute('aria-hidden', 'true');
+      crown.style.left = (fr.left + fr.width / 2 - wr.left - 15) + 'px';
+      crown.style.top = (fr.top - wr.top - 8) + 'px';
+      wrap.appendChild(crown);
+      const dx = (tr.left + tr.width / 2) - (fr.left + fr.width / 2);
+      const dy = tr.top - fr.top;
+      const lift = Math.min(liteFx ? 40 : 76, Math.hypot(dx, dy) * .3 + 24);
+      const anim = crown.animate([
+        { transform: 'translate(0,0) rotate(-8deg) scale(.85)', opacity: 0 },
+        { transform: `translate(${dx * .5}px,${dy * .5 - lift}px) rotate(7deg) scale(1.18)`, opacity: 1, offset: .55 },
+        { transform: `translate(${dx}px,${dy}px) rotate(0deg) scale(1)`, opacity: 1 },
+      ], { duration: liteFx ? 480 : 760, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'backwards' });
+      anim.onfinish = () => crown.remove();
+      setTimeout(() => crown.remove(), 1300);
+      toEl.classList.add('crownIn');
+      setTimeout(() => toEl.classList.remove('crownIn'), 850);
+    }
+  }
+}
 
 function render(prev) {
   const s = state;
@@ -4242,7 +4387,10 @@ function render(prev) {
       const hand = p.role === 'banker' ? s.lastShowdown.bankerHand : s.lastShowdown.oppHand;
       const bust = (p.role === 'banker' ? s.lastShowdown.bankerTotal : s.lastShowdown.oppTotal) > 21;
       hand.forEach((c, i) => cards.appendChild(cardEl(c, false, false, i >= prevCount,
-        bust && i === hand.length - 1 ? 'bustGrey' : '')));
+        // закрытая карта переворачивается рубашкой к лицу; своя видимая рука не переигрывается
+        ((i >= prevCount && prevP && prevP.cardCount > 0 && !(prevP.hand && prevP.hand.length))
+          ? 'reveal ' : '') +
+        (bust && i === hand.length - 1 ? 'bustGrey' : ''))));
     } else if (p.hand && p.hand.length) p.hand.forEach((c, i) => cards.appendChild(cardEl(c, false, false, i >= prevCount)));
     else if (p.cardCount) for (let k = 0; k < p.cardCount; k++) cards.appendChild(cardEl(null, false, false, k >= prevCount));
     else cards.innerHTML = '<span class="nocards">' + (p.waiting ? 'наблюдатель' : 'отыграл') + '</span>';
@@ -4449,6 +4597,7 @@ function render(prev) {
     $('betBtn').disabled = false;
   }
 
+  animateTableFx(prev);
   // фишки: ставка летит в банк, выплата — победителю, ставка проигравшего — в банк
   if (prev && prev !== s) {
     const cardsNow = (s.players || []).reduce((a, p) => a + (p.cardCount || 0), 0) +
