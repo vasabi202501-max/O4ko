@@ -2717,6 +2717,72 @@
     color:#ffd97a;text-shadow:0 2px 10px rgba(0,0,0,.75);white-space:nowrap}
   .winShowNote{flex:1 1 100%;text-align:center;font-size:12px;color:#e6dfd1;opacity:.9}
   @media (prefers-reduced-motion:reduce){#myHand.winShow{animation:none}}
+
+  /* ===== патч v3.6 по видео + эффекты красивого набора внизу ===== */
+  /* медальон результата: текст переносится, а не режется по nowrap;
+     ширина умеренная — широкий медальон из патча накрывал бы места */
+  #centerInfo.result{width:min(36%,140px);padding:7px 10px 8px}
+  #centerInfo.result .small{white-space:normal;overflow-wrap:anywhere;
+    line-height:1.25;font-size:11px}
+  @media (orientation:landscape) and (max-height:540px){
+    #centerInfo.result{width:min(23%,112px)}
+  }
+  /* ставка под аватаром + таймер: баланс и полоса разведены отступами */
+  .seat:has(.betTag) .balRow{margin-top:2px}
+  .seat .turnTimer{margin-top:6px}
+  /* пузыри у боковых мест — над местом и к центру стола: реплика
+     верхнего бокового соседа не накрывает очки и баланс нижнего */
+  .seat.posSideLeft .shoutBubble,.seat.posSideLeft .reactBubble{
+    left:2px;right:auto;top:auto;bottom:calc(100% + 4px);transform:none}
+  .seat.posSideRight .shoutBubble,.seat.posSideRight .reactBubble{
+    left:auto;right:2px;top:auto;bottom:calc(100% + 4px);transform:none}
+  .seat.posSideLeft .shoutBubble::before,.seat.posSideLeft .reactBubble::before,
+  .seat.posSideRight .shoutBubble::before,.seat.posSideRight .reactBubble::before{
+    top:auto;bottom:-7px;border:none;border-right:1px solid #d4af37;
+    border-bottom:1px solid #d4af37;background:#120d08}
+  .seat.posSideLeft .shoutBubble::before,.seat.posSideLeft .reactBubble::before{left:22px}
+  .seat.posSideRight .shoutBubble::before,.seat.posSideRight .reactBubble::before{
+    left:auto;right:22px}
+  /* красивый набор в нижней панели своих карт/победы: золотое свечение
+     табло очков, плашка комбинации и короткий разлёт искр. Только
+     transform/opacity, без blur; в lite легче, reduced-motion — статично */
+  #myHand{position:relative}
+  #myHand.prettyFx{border-radius:16px;
+    background:linear-gradient(180deg,rgba(90,64,14,.30),rgba(30,20,6,.30));
+    box-shadow:inset 0 0 0 1px rgba(227,192,120,.65)}
+  #myHand.prettyFx::after{content:'';position:absolute;inset:0;border-radius:16px;
+    pointer-events:none;z-index:0;opacity:.55;
+    background:radial-gradient(ellipse at 50% 55%,rgba(255,217,122,.34),transparent 68%)}
+  #myHand.fxNew::after{animation:prettyGlow 1.15s ease-out both}
+  @keyframes prettyGlow{0%{opacity:0}25%{opacity:1}100%{opacity:.45}}
+  #myHand.fx-golden{background:linear-gradient(180deg,rgba(140,100,18,.45),rgba(46,30,6,.45));
+    box-shadow:inset 0 0 0 1.5px rgba(255,217,122,.9)}
+  #myHand.prettyFx #myTotal{position:relative;z-index:2;color:#ffd97a}
+  #myHand.fxNew #myTotal,#myHand.fxNew .winShowTotal{
+    animation:prettyTotalPop .55s cubic-bezier(.2,1.7,.4,1) both}
+  @keyframes prettyTotalPop{0%{transform:scale(1)}40%{transform:scale(1.28)}100%{transform:scale(1)}}
+  .prettyBadge{position:absolute;bottom:5px;left:8px;z-index:6;pointer-events:none;
+    padding:2px 10px;border-radius:999px;white-space:nowrap;
+    font-family:'Oswald',sans-serif;font-size:11.5px;font-weight:800;letter-spacing:.02em;
+    color:#241a08;background:linear-gradient(180deg,#ffe9a8,#d4af37);
+    border:1px solid #fff3d1;box-shadow:0 4px 12px rgba(0,0,0,.55)}
+  #myHand.fxNew .prettyBadge{animation:prettyBadgePop .45s cubic-bezier(.2,1.7,.4,1) both}
+  @keyframes prettyBadgePop{from{opacity:0;transform:translateY(6px) scale(.8)}
+    to{opacity:1;transform:none}}
+  .prettySpark{position:absolute;left:50%;top:55%;width:7px;height:7px;border-radius:50%;
+    background:#ffd97a;pointer-events:none;z-index:6;opacity:0;
+    animation:prettySpark .95s ease-out both;animation-delay:var(--d,0ms)}
+  @keyframes prettySpark{0%{transform:translate(-50%,-50%) scale(.4);opacity:0}
+    18%{opacity:1}
+    100%{transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) scale(1);opacity:0}}
+  body.lite #myHand.prettyFx{box-shadow:inset 0 0 0 1px rgba(227,192,120,.55)}
+  body.lite #myHand.fxNew::after{animation-duration:.7s}
+  body.lite .prettySpark{animation-duration:.65s}
+  @media (prefers-reduced-motion:reduce){
+    #myHand.fxNew::after,#myHand.fxNew #myTotal,#myHand.fxNew .winShowTotal,
+    #myHand.fxNew .prettyBadge{animation:none}
+    .prettySpark{display:none}
+  }
 </style>
 </head>
 <body>
@@ -3459,6 +3525,9 @@ const sndMug = () => { // стук кружки о стол — акцент б�
   tone(318, 0.13, 0.085, 'triangle', 205);
   tone(1240, 0.07, 0.02, 'sine', 980);
   noise(0.05, 0.035, 520);
+};
+const sndPrimaz = () => { // акцент открытия примаза: очередь не пропустить
+  tone(740, 0.12, 0.04, 'triangle'); setTimeout(() => tone(988, 0.16, 0.04, 'triangle'), 110);
 };
 const sndGolden = () => { // торжественный звон золотого очка
   [1568, 2093, 2637, 3136].forEach((f, i) =>
@@ -5123,18 +5192,40 @@ function renderRoundBoard(s) {
    полный текст остаётся в росписи ходов */
 function shortEvent(text, s) {
   if (!text) return '';
+  const shortNick = n => n.length > 14 ? n.slice(0, 13) + '…' : n;
   let m = text.match(/^(?:«Стук»! Решающий круг за весь банк\.|Новый круг — (\d+)\.) Банк: ([\d\s]+ ₽)\. Ход: (.+?) \((\d+-я рука)\) — смотрит свою карту и ставит\.$/);
   if (m) {
     const head = m[1] ? 'Новый круг ' + m[1] : '«Стук»!';
-    const who = s && s.you && s.you.isTurn ? 'Твой ход' : 'Ход: ' + m[3];
+    const who = s && s.you && s.you.isTurn ? 'Твой ход' : 'Ход: ' + shortNick(m[3]);
     return head + ' · Банк ' + m[2] + ' · ' + who + ' (' + m[4] + ')';
   }
   m = text.match(/^Ход переходит по часовой стрелке: (.+?)(?: \((\d+-я рука)\))?\.$/);
   if (m) {
-    const who = s && s.you && s.you.isTurn ? 'Твой ход' : 'Ход: ' + m[1];
+    const who = s && s.you && s.you.isTurn ? 'Твой ход' : 'Ход: ' + shortNick(m[1]);
     return who + (m[2] ? ' (' + m[2] + ')' : '');
   }
   return text;
+}
+/* красивый набор для эффектов в нижней панели: золотое очко, 21
+   (с именными комбинациями выкриков), 20 и 19 — «очень близко» */
+let lastPrettyKey = '';
+function prettyHand(cards, total) {
+  if (!cards || cards.length < 2 || total === null || total === undefined) return null;
+  const ranks = cards.map(c => c.r).sort().join(',');
+  if (cards.length === 2 && cards.every(c => c.r === 'Т'))
+    return { cls: 'fx-golden', label: '✨ Золотое очко!' };
+  if (total === 21) {
+    const combo = {
+      '7,7,7': '✨ Три семёрки!',
+      '8,9,К': '✨ Девять, восемь, король — бандероль!',
+      '9,9,Д': '✨ Тёлочка на девяносто девятке!',
+      '10,Т': '✨ Очко с двух карт!',
+    }[ranks];
+    return { cls: 'fx-21', label: combo || '✨ Очко! 21' };
+  }
+  if (total === 20) return { cls: 'fx-20', label: '✨ 20 — близко!' };
+  if (total === 19) return { cls: 'fx-close', label: '✨ 19 — близко!' };
+  return null;
 }
 function render(prev) {
   const s = state;
@@ -5316,7 +5407,7 @@ function render(prev) {
         (bank <= 0 ? '<br>смена банкира' : '')
       : esc(s.lastShowdown.oppNick) + ' ' + s.lastShowdown.oppTotal +
         (s.lastShowdown.bankerTotal === null || s.lastShowdown.bankerTotal === undefined
-          ? ' · карта Банкира не отыгрывалась'
+          ? '<br>карта Банкира в игре'
           : ' : ' + s.lastShowdown.bankerTotal + ' Банкир ' + esc(s.lastShowdown.bankerNick)) +
         (bank <= 0 ? '<br>смена банкира' : '');
   } else {
@@ -5575,7 +5666,11 @@ function render(prev) {
     // верхнее держит padTop от заголовка, нижнее остаётся ниже медальона банка
     el.style.left = (50 + rx * Math.cos(ang)) + '%';
     el.style.top = (49 + ry * Math.sin(ang)) + '%';
-    if (Math.sin(ang) < -0.4) el.classList.add('posTop');
+    // строго верхнее место — пузырь вниз в свободный центр; боковые —
+    // пузырь вверх и к центру, чтобы не накрывал нижнего соседа
+    if (Math.sin(ang) < -0.65) el.classList.add('posTop');
+    else if (Math.cos(ang) < -0.35) el.classList.add('posSideLeft');
+    else if (Math.cos(ang) > 0.35) el.classList.add('posSideRight');
     // пузырь фразы у края стола сдвигаем внутрь, чтобы не обрезался
     const bubbleCls = Math.cos(ang) < -0.35 ? 'bubbleRight'
       : Math.cos(ang) > 0.35 ? 'bubbleLeft' : '';
@@ -5657,6 +5752,7 @@ function render(prev) {
   // третьим не присылает (hidden — рука проигравшего рубашками).
   const sdWin = isResult ? s.lastShowdown : null;
   mh.classList.toggle('winShow', !!sdWin);
+  let prettyInfo = null, prettyKey = '', prettyOwn = false;
   if (sdWin) {
     const winnerOpp = sdWin.result === 'opp';
     const winnerNick = winnerOpp ? sdWin.oppNick : sdWin.bankerNick;
@@ -5686,6 +5782,9 @@ function render(prev) {
         mh.appendChild(tt);
       }
     }
+    prettyInfo = prettyHand(winCards, winTotal);
+    prettyKey = prettyInfo ? 'win:' + winnerNick + ':' +
+      winCards.map(c => c.r + c.s).join(',') + ':' + sdWin.bet : '';
     const notes = [];
     // комбинация победителя — всем за столом, чтобы было видно,
     // на что он выиграл; про неотработанную карту Банкира уже
@@ -5693,7 +5792,8 @@ function render(prev) {
     const combo = { golden: 'Золотое очко — два туза', '21': '21',
       beton: 'Бетон — 20 у Банкира', banker21: '21 у Банкира',
       kazna: 'Казна — 17 у Банкира' }[sdWin.tag];
-    if (combo && winCards.length) notes.push(combo);
+    if (prettyInfo && winCards.length) notes.push(prettyInfo.label.replace(/^✨ /, ''));
+    else if (combo && winCards.length) notes.push(combo);
     if (winnerOpp && sdWin.primaz && sdWin.primaz.length)
       notes.push('Примаз: ' + sdWin.primaz.map(c => c.nick + ' ' + fmt(c.amount) + ' ₽').join(' · '));
     if (notes.length) {
@@ -5714,8 +5814,46 @@ function render(prev) {
       const shownTotal = myCardsShown === s.you.hand ? s.you.handTotal : myVisibleTotal;
       t.textContent = shownTotal === null || shownTotal === undefined ? '' : '= ' + shownTotal;
       mh.appendChild(t);
+      // красивый набор у себя на доборе: эффект прямо на табло очков
+      if (myDraw || myBanker) {
+        prettyInfo = prettyHand(myCardsShown, shownTotal);
+        prettyOwn = !!prettyInfo;
+        prettyKey = prettyInfo ? 'own:' + s.round + ':' +
+          myCardsShown.map(c => c.r + c.s).join(',') : '';
+      }
     }
   }
+  // эффекты красивого набора внизу: свечение табло, плашка комбинации
+  // и короткий разлёт искр только при новом наборе, не на каждом рендере
+  mh.classList.remove('prettyFx', 'fx-close', 'fx-20', 'fx-21', 'fx-golden', 'fxNew');
+  if (prettyInfo) {
+    mh.classList.add('prettyFx', prettyInfo.cls);
+    const isNewPretty = prettyKey !== lastPrettyKey;
+    if (isNewPretty) {
+      mh.classList.add('fxNew');
+      if (!reducedMotion()) {
+        const liteFx = document.body.classList.contains('lite');
+        const sparks = [[-120,-34],[-84,-52],[-42,-62],[0,-68],[42,-62],[84,-52],
+          [120,-34],[-100,10],[100,10],[0,-30]].slice(0, liteFx ? 5 : 10);
+        sparks.forEach(([x, y], i) => {
+          const sp = document.createElement('i');
+          sp.className = 'prettySpark';
+          sp.style.setProperty('--x', x + 'px');
+          sp.style.setProperty('--y', y + 'px');
+          sp.style.setProperty('--d', (i * 45) + 'ms');
+          mh.appendChild(sp);
+        });
+      }
+      if (prettyOwn) { tone(880, 0.14, 0.032, 'triangle');
+        setTimeout(() => tone(1175, 0.18, 0.03, 'triangle'), 90); buzz(25); }
+    }
+    if (prettyOwn) {
+      const badge = document.createElement('div');
+      badge.className = 'prettyBadge'; badge.textContent = prettyInfo.label;
+      mh.appendChild(badge);
+    }
+  }
+  lastPrettyKey = prettyInfo ? prettyKey : '';
   // сигнал твоего хода: ход только что перешёл к тебе (не на каждом рендере)
   if (prev && prev !== s && prev.you && (myBet || myBanker)) {
     const prevMine = (prev.phase === 'bet' && prev.you.isTurn) ||
@@ -5912,6 +6050,11 @@ function render(prev) {
       if (s.lastShowdown.result === 'opp') spawnChips($('centerInfo'), oppP && seatByPid(oppP.id));
       else spawnChips(oppP && seatByPid(oppP.id), $('centerInfo'));
     }
+  }
+  // примаз только что открылся: акцентный звук, чтобы очередь по часовой
+  // не пропустили отыгравшие
+  if (prev && prev !== s && prev.phase !== 'primaz' && s.phase === 'primaz') {
+    sndPrimaz(); buzz(40);
   }
   // «Золотое очко»: вспышка золотых искр, встряска стола, торжественный звон
   if (prev && prev.phase !== 'result' && s.phase === 'result' && s.lastShowdown &&
