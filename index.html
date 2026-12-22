@@ -3489,11 +3489,6 @@
   #roseMark{
     width:clamp(172px,52vw,210px)!important;
     height:clamp(172px,52vw,210px)!important;
-    overflow:visible!important;
-  }
-  #roseMark{
-    width:clamp(172px,52vw,210px)!important;
-    height:clamp(172px,52vw,210px)!important;
     min-width:clamp(172px,52vw,210px)!important;
     min-height:clamp(172px,52vw,210px)!important;
     flex:none!important;
@@ -3521,6 +3516,11 @@
     text-shadow:0 1px 3px rgba(0,0,0,.98),0 0 6px rgba(243,216,130,.32)!important;
   }
   #centerInfo #bankHint{color:#f3e5bd!important;text-shadow:0 1px 3px #000!important}
+   /* Роза всегда круглая; системное снижение движения важнее анимации темы. */
+   #roseMark,#roseMark svg{border-radius:50%!important;}
+   @media (prefers-reduced-motion:reduce){
+     #roseMark svg,body.lite #roseMark svg{animation:none!important;}
+   }
 </style>
 </head>
 <body>
