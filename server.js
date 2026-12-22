@@ -1981,6 +1981,23 @@ function newCycle(room, first, keepBanker) {
   newRound(room);
 }
 
+function endRoundWithoutEligibleOpponents(room) {
+  // Выход уже списан в newCycle. Если ни один соперник не может сделать
+  // минимальную ставку, нельзя оставлять этот банк запертым в лобби.
+  // В обычной игре возвращаем весь остаток действующему Банкиру;
+  // в турнире штатно завершаем турнир (finishTournament сам рассчитывает банк).
+  if (room.tournament && (room.tournament.minutes || room.tournament.testSec))
+    return finishTournament(room), false;
+  const banker = bankerOf(room);
+  if (banker && room.bank > 0) {
+    const returned = room.bank;
+    bankerTakesBank(room, banker);
+    log(room, `Нет соперников с минимальной ставкой. Банк ${money(returned)} возвращён Банкиру ${banker.nick}.`, 'stuk');
+  }
+  toLobby(room);
+  return false;
+}
+
 function newRound(room) {
   if (!applyPendingBotRemovals(room)) return;
   // В круг входят только игроки, у которых хватает баланса на минимум.
@@ -2039,11 +2056,7 @@ function newRound(room) {
   room.currentBet = 0;
   room.phase = 'bet';
   const cur = currentOpponent(room);
-  if (!cur) {
-    room.phase = 'lobby';
-    log(room, 'В этом круге нет игроков с достаточным балансом. Стол ждёт, пока кто-нибудь пополнит счёт.', 'stuk');
-    return false;
-  }
+  if (!cur) return endRoundWithoutEligibleOpponents(room);
   log(room, (room.stuk ? '«Стук»! Решающий круг за весь банк. ' : `Новый круг — ${room.round}. `) +
     `Банк: ${money(room.bank)}. Ход: ${cur.nick} (1-я рука) — смотрит свою карту и ставит.`);
 }
@@ -4226,4 +4239,4 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
     markProfilesDirty, saveProfiles, flushProfiles, dirtyProfileIds,
     getProfiles: () => profiles },
   _admin: { maybeAutoRefill, adminPlayerAction },
-  _test: { resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf } };
+  _test: { resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf, endRoundWithoutEligibleOpponents } };
