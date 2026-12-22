@@ -655,6 +655,7 @@ test('portrait bet controls are compact and table cards get clarity upgrades', (
   assert.match(html, /data-frac="0\.5"[^>]*>½<\/button>/);
   assert.match(html, /data-frac="1"[^>]*>Весь<\/button>/);
   assert.match(html, /#panel:has\(#betRow:not\(\.hidden\)\)[\s\S]*?#betFrac button[\s\S]*?flex:1 1 0/);
+  assert.match(html, /\$\('betMinus'\)\.textContent = '−'[\s\S]*?\$\('betPlus'\)\.textContent = '\+'/);
   assert.match(html, /#seats \.seat \.cards \.card[\s\S]*?box-shadow:0 5px 12px/);
   assert.match(html, /width:48px!important;height:68px!important/);
 });
