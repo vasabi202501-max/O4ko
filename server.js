@@ -2334,7 +2334,7 @@ function placeBet(room, opp, amount) {
   if (room.flexId === opp.id) room.flexId = null;
   amount = Number(amount);
   if (!Number.isSafeInteger(amount) || amount <= 0)
-    return 'Сумма примаза должна быть целым положительным числом.';
+    return 'Сумма ставки должна быть целым положительным числом.';
   const minBet = minBetOf(room);
   if (amount < minBet || amount % minBet !== 0) return `Ставка — от ${minBet} ₽ и кратна ${minBet} ₽.`;
   if (amount > room.bank) return 'Ставка не может превышать банк.';
@@ -2543,7 +2543,9 @@ function primazAdd(room, p, amount) {
   if (!primazEligible(room, p)) return 'Примазаться могут отыгравшие и наблюдатели, не Банкир и не сама рука.';
   if (room.primaz.stage !== 'offer' || room.primaz.offerId !== p.id)
     return 'Примаз предлагают по часовой стрелке — сейчас предложение не тебе.';
-  amount = Math.floor(Number(amount) || 0);
+  amount = Number(amount);
+  if (!Number.isSafeInteger(amount) || amount <= 0)
+    return 'Сумма примаза должна быть целым положительным числом.';
   const minBet = minBetOf(room);
   if (amount < minBet || amount % minBet !== 0)
     return `Примаз — от ${minBet} ₽ и кратен ${minBet} ₽.`;
