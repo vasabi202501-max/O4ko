@@ -3731,6 +3731,15 @@
   #aceStage .card.falseAce{outline:2px solid #e07880;box-shadow:0 0 22px rgba(224,120,128,.75);animation:falseAceShake .35s ease}
   @keyframes falseAceShake{0%,100%{transform:none}25%{transform:rotate(-5deg) scale(1.06)}75%{transform:rotate(5deg) scale(1.06)}}
 
+
+  /* ===== ФИНАЛЬНЫЙ ПАТЧ v3: зазор между банком и местами ===== */
+  @media (orientation:portrait){
+    #roseMark{width:clamp(142px,40vw,162px)!important;height:clamp(142px,40vw,162px)!important;
+      min-width:clamp(142px,40vw,162px)!important;min-height:clamp(142px,40vw,162px)!important}
+    #centerInfo::before{width:128px;height:128px}
+    #centerInfo{top:49.5%!important}
+    #seats .seat.me:has(.betTag){transform:translate(-50%,calc(-50% + 6px))!important}
+  }
 </style>
 </head>
 <body>
@@ -5088,7 +5097,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('click', e => {
   if (quickEmoteTargetId && !e.target.closest('.quickEmoteTray') &&
-      !e.target.closest('#seats .seat')) closeQuickEmoteTray();
+      !e.target.closest('#seats .seat:not(.freeSeat)')) closeQuickEmoteTray();
 });
 window.addEventListener('resize', closeQuickEmoteTray);
 document.addEventListener('keydown', e => {
@@ -5130,6 +5139,7 @@ function closeOverlays(except) {
   overlaySwitching = true;
   try {
     $('cutOverlay').classList.add('hidden');
+    if (except !== 'quickEmote') closeQuickEmoteTray();
     if (except !== 'drawer') closeDrawer();
     if (except !== 'emote') setEmotePopup(false);
     if (except !== 'rules') $('rulesModal').classList.add('hidden');
@@ -6956,7 +6966,7 @@ function render(prev) {
     // медальон банка по центру свободен;
     // портрет на шестерых шире (rx 37) — нижние места не касаются моего
     const rx = isLandscape() ? 41 : (total >= 6 ? 40 : 38),
-      ry = isLandscape() ? 39 : 38; // расширенный овал: места дальше от медальона, центр свободнее:
+      ry = isLandscape() ? 39 : 41; // расширенный овал: верхнее и нижнее места не наезжают на банк
     // верхнее держит padTop от заголовка, нижнее остаётся ниже медальона банка
     el.style.left = (50 + rx * Math.cos(ang)) + '%';
     el.style.top = (49 + ry * Math.sin(ang)) + '%';
