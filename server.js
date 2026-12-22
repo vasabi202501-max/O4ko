@@ -541,7 +541,7 @@ const BANKER_PEEK_WINDOW = 30;
 const BANKER_PEEK_QUOTAS = Object.freeze({
   'Залётный': 0, 'Гость': 0, 'Свой человек': 0, 'Завсегдатай': 0,
   'Бывалый': 1, 'Уважаемый': 1, 'Хозяин катрана': 1,
-  'Держатель банка': 2, 'Легенда хаты': 2, 'Бриллиант': 2,
+  'Держатель банка': 2, 'Легенда хаты': 2, 'Бриллиант': Infinity,
 });
 function bankerPeekQuotaForRank(rank) {
   return BANKER_PEEK_QUOTAS[String(rank || '')] || 0;
@@ -555,26 +555,30 @@ function bankerPeekStatus(player, room) {
   const games = Math.max(0, Number(st.bankerDuels) || 0);
   const uses = st.bankerPeekUses.filter(n => n <= games && games - n < BANKER_PEEK_WINDOW);
   const rank = rankOfProfile(player.profile);
-  const quota = bankerPeekQuotaForRank(rank);
+  const rawQuota = bankerPeekQuotaForRank(rank);
+  const unlimited = rawQuota === Infinity;
+  const quota = unlimited ? null : rawQuota;
   const used = uses.length;
   const hasCards = !!(room && room.roundDuels && room.roundDuels.length);
-  return { rank, quota, used, remaining: Math.max(0, quota - used),
+  return { rank, quota, unlimited, used, remaining: unlimited ? null : Math.max(0, quota - used),
     gamesWindow: BANKER_PEEK_WINDOW, hasCards,
-    canPeek: quota > used && hasCards };
+    canPeek: (unlimited || quota > used) && hasCards };
 }
 function consumeBankerPeek(player, room) {
   if (!player || !player.profile) return { error: 'Подсмотр доступен только игрокам с игровым рангом.' };
   const status = bankerPeekStatus(player, room);
   if (!status.quota) return { error: 'Подсмотр открывается с ранга «Бывалый».' };
   if (!status.hasCards) return { error: 'В этом круге пока нет отыгранных рук.' };
-  if (status.remaining <= 0) return { error: 'Лимит подсмотров исчерпан. Новые возможности появятся после следующих 30 игр банкира.' };
-  const st = normalizeProfile(player.profile).stats;
-  const games = Math.max(0, Number(st.bankerDuels) || 0);
-  st.bankerPeekUses = st.bankerPeekUses.filter(n =>
-    n <= games && games - n < BANKER_PEEK_WINDOW);
-  st.bankerPeekUses.push(games);
-  player.profile.updatedAt = Date.now();
-  saveProfiles(player.profile);
+  if (!status.unlimited && status.remaining <= 0) return { error: 'Лимит подсмотров исчерпан. Новые возможности появятся после следующих 30 игр банкира.' };
+  if (!status.unlimited) {
+    const st = normalizeProfile(player.profile).stats;
+    const games = Math.max(0, Number(st.bankerDuels) || 0);
+    st.bankerPeekUses = st.bankerPeekUses.filter(n =>
+      n <= games && games - n < BANKER_PEEK_WINDOW);
+    st.bankerPeekUses.push(games);
+    player.profile.updatedAt = Date.now();
+    saveProfiles(player.profile);
+  }
   return bankerPeekStatus(player, room);
 }
 /* деньги создателя всегда есть: тихий подъём до порога и списание долга
