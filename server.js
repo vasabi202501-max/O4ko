@@ -4226,4 +4226,4 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
     markProfilesDirty, saveProfiles, flushProfiles, dirtyProfileIds,
     getProfiles: () => profiles },
   _admin: { maybeAutoRefill, adminPlayerAction },
-  _test: { resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford } };
+  _test: { resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf } };
