@@ -3968,6 +3968,7 @@ let shoutIdSeen = 0, shoutUntil = 0, shoutTimer = null;
 let botReactIdSeen = 0, botReactUntil = 0, botReactTimer = null;
 let playerEmoteIdSeen = 0, playerEmoteUntil = 0, playerEmoteTimer = null;
 let lastRoundSeen = 0, lastStukSeen = false;
+let bankerPeekData = null; // одноразово полученный приватный журнал текущего круга
 let roundBoardOpen = false, roundBoardSeenRound = null; // табло свёрнуто по умолчанию
 const invitedFriends = new Set(); // кого уже позвали за этот стол: кнопка «Позвал ✓»
 let pendingInviteTg = null; // tgId друга, чей ответ сервера ждём
@@ -4593,8 +4594,14 @@ function connect(onOpen) {
         localStorage.setItem('ochko-nick', tgProfile.nick);
       }
       renderProfile();
+    } else if (msg.type === 'bankerPeek') {
+      bankerPeekData = { round: msg.round, cards: Array.isArray(msg.cards) ? msg.cards : [],
+        used: msg.used, remaining: msg.remaining, quota: msg.quota };
+      if (state) render(state);
     } else if (msg.type === 'state') {
       if (leaving) return; // уже выходим: стол без нас не перерисовывает меню и статистику
+      if (bankerPeekData && (msg.round !== bankerPeekData.round ||
+          !msg.you || msg.you.id !== msg.bankerId)) bankerPeekData = null;
       // ответ сервера на наше действие: подпись хода изменилась — разблокируем
       if (actionLock && actionSig(msg) !== actionLockSig) unlockActions();
       const prev = state; state = msg; render(prev);
@@ -6377,31 +6384,53 @@ function render(prev) {
   // компактный медальон: выход и расстояние до «Стука» одной строкой,
   // цель «Стука» не дублируем — она в верхней строке «Банк X/цель»
 
-  // Личный журнал карт: сервер присылает его только Банкиру.
-  const bankerCards = Array.isArray(s.bankerRoundCards) ? s.bankerRoundCards : null;
+  // Тактический подсмотр — отдельная серверная привилегия Банкира.
+  // Сами карты никогда не входят в общий state: приходят только по bankerPeek.
+  const peekInfo = s.bankerPeekInfo;
   const cardsBtn = $('bankerCardsBtn'), cardsPanel = $('bankerCardsPanel');
-  const bankerCanSeeCards = s.you && s.you.id === s.bankerId && bankerCards !== null;
-  cardsBtn.classList.toggle('hidden', !bankerCanSeeCards);
-  if (!bankerCanSeeCards) {
+  const bankerCanUsePeek = !!(s.you && s.you.id === s.bankerId && peekInfo && peekInfo.quota > 0);
+  if (bankerPeekData && bankerPeekData.round !== s.round) bankerPeekData = null;
+  cardsBtn.classList.toggle('hidden', !bankerCanUsePeek);
+  if (!bankerCanUsePeek) {
+    cardsBtn.disabled = true;
     cardsPanel.classList.add('hidden');
     cardsPanel.innerHTML = '';
+    bankerPeekData = null;
   } else {
-    $('bankerCardsCount').textContent = bankerCards.length;
-    const groups = [];
-    bankerCards.forEach(c => {
-      let g = groups.find(x => x.nick === c.nick);
-      if (!g) { g = { nick: c.nick, cards: [] }; groups.push(g); }
-      g.cards.push(c);
-    });
-    cardsPanel.innerHTML = groups.length
-      ? groups.map(g => '<div class="bankerCardsGroup"><div class="bankerCardsNick">' +
-          esc(g.nick) + '</div><div class="bankerCardsRow">' +
-          g.cards.map(c => '<div class="bankerMiniCard">' + cardSVG(c.r, c.s, true) + '</div>').join('') +
-          '</div></div>').join('')
-      : '<div class="bankerCardsEmpty">Пока никто не завершил руку в этом круге.</div>';
+    const hasLocalPeek = !!(bankerPeekData && bankerPeekData.round === s.round);
+    cardsBtn.disabled = !hasLocalPeek && !peekInfo.canPeek;
+    cardsBtn.title = 'Лимит: ' + peekInfo.quota + ' за последние 30 игр банкира';
+    cardsBtn.innerHTML = '♠ Подсмотреть карты <span id="bankerCardsCount">' + peekInfo.remaining + '</span>';
+    if (hasLocalPeek) {
+      const groups = [];
+      bankerPeekData.cards.forEach(c => {
+        const key = c.side + '|' + c.nick;
+        let g = groups.find(x => x.key === key);
+        if (!g) { g = { key, nick: c.nick, side: c.side, cards: [] }; groups.push(g); }
+        g.cards.push(c);
+      });
+      cardsPanel.innerHTML = groups.length
+        ? groups.map(g => '<div class="bankerCardsGroup"><div class="bankerCardsNick">' +
+            esc(g.side + ' · ' + g.nick) + '</div><div class="bankerCardsRow">' +
+            g.cards.map(c => '<div class="bankerMiniCard">' + cardSVG(c.r, c.s, true) + '</div>').join('') +
+            '</div></div>').join('')
+        : '<div class="bankerCardsEmpty">В отыгранных руках пока нет открытых карт.</div>';
+    } else {
+      cardsPanel.innerHTML = '<div class="bankerCardsEmpty">Подсмотр ещё не использован.</div>';
+      cardsPanel.classList.add('hidden');
+    }
     cardsBtn.onclick = () => {
-      cardsPanel.classList.toggle('hidden');
-      cardsBtn.setAttribute('aria-expanded', String(!cardsPanel.classList.contains('hidden')));
+      if (!cardsPanel.classList.contains('hidden')) {
+        cardsPanel.classList.add('hidden');
+        cardsBtn.setAttribute('aria-expanded', 'false');
+        return;
+      }
+      if (bankerPeekData && bankerPeekData.round === s.round) {
+        cardsPanel.classList.remove('hidden');
+        cardsBtn.setAttribute('aria-expanded', 'true');
+      } else {
+        send({ type: 'bankerPeek' });
+      }
     };
   }
   $('bankHint').innerHTML = s.phase === 'ace'
