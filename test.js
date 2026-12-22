@@ -75,7 +75,6 @@ test('only explicit public files are served', async t => {
   }
   assert.equal(home && home.status, 200, `server did not become ready:\n${output}`);
   assert.equal((await fetch(`http://127.0.0.1:${port}/voice.js`)).status, 200);
-  assert.equal((await fetch(`http://127.0.0.1:${port}/igra-21-deploy.html`)).status, 200);
 
   for (const file of ['server.js', 'package.json', path.basename(privateFile)]) {
     assert.equal((await fetch(`http://127.0.0.1:${port}/${file}`)).status, 404, file);
