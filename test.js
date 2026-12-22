@@ -501,3 +501,22 @@ test('WebSocket rejects foreign origins and enforces payload and message limits'
   oversized.send('x'.repeat(65 * 1024));
   assert.equal(await payloadClose, 1009);
 });
+
+
+test('browser and server WebSocket message contracts stay in sync', () => {
+  const client = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  const server = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+  const outgoing = new Set([...client.matchAll(/\\btype\\s*:\\s*['"]([A-Za-z][\\w]*)['"]/g)]
+    .map(match => match[1]));
+  const serverCases = new Set([...server.matchAll(/case\\s+['"]([A-Za-z][\\w]*)['"]\\s*:/g)]
+    .map(match => match[1]));
+  for (const type of outgoing)
+    assert.ok(serverCases.has(type), 'client sends unsupported message: ' + type);
+
+  const emitted = new Set([...server.matchAll(/type\\s*:\\s*['"]([A-Za-z][\\w]*)['"]/g)]
+    .map(match => match[1]));
+  const handled = new Set([...client.matchAll(/msg\\.type\\s*===?\\s*['"]([A-Za-z][\\w]*)['"]/g)]
+    .map(match => match[1]));
+  for (const type of emitted)
+    assert.ok(handled.has(type), 'client does not handle server event: ' + type);
+});
