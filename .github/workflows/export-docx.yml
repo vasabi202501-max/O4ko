@@ -1,0 +1,86 @@
+name: Export full project to Word
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export-docx:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout latest project
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install DOCX generator
+        run: pip install python-docx
+      - name: Build full source document
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from docx import Document
+          from docx.shared import Inches, Pt, RGBColor
+          from docx.enum.section import WD_ORIENT
+          from docx.enum.text import WD_BREAK
+          from docx.oxml import OxmlElement
+          from docx.oxml.ns import qn
+
+          root = Path(".")
+          files = sorted(p for p in root.rglob("*") if p.is_file()
+                         and ".git" not in p.parts
+                         and not any(x in p.parts for x in ("node_modules", ".render")))
+          doc = Document()
+          sec = doc.sections[0]
+          sec.orientation = WD_ORIENT.LANDSCAPE
+          sec.page_width, sec.page_height = sec.page_height, sec.page_width
+          sec.top_margin = Inches(.55)
+          sec.bottom_margin = Inches(.55)
+          sec.left_margin = Inches(.6)
+          sec.right_margin = Inches(.6)
+
+          normal = doc.styles["Normal"]
+          normal.font.name = "Arial"
+          normal.font.size = Pt(9)
+          doc.add_heading("Клуб 21 Джентльмен — полный исходный код проекта", 0)
+          doc.add_paragraph("Снимок репозитория vasabi202501-max/O4ko, ветка main. Документ сформирован автоматически из файлов текущего checkout GitHub Actions.")
+          doc.add_paragraph("В документ включены все текстовые файлы репозитория. Бинарные файлы и каталоги зависимостей не вставляются как исходный текст.")
+          doc.add_heading("Содержание", level=1)
+          for p in files:
+              try:
+                  data = p.read_bytes()
+                  text = data.decode("utf-8")
+              except (UnicodeDecodeError, OSError):
+                  continue
+              doc.add_paragraph(str(p))
+          for p in files:
+              try:
+                  data = p.read_bytes()
+                  text = data.decode("utf-8")
+              except (UnicodeDecodeError, OSError):
+                  continue
+              doc.add_page_break()
+              doc.add_heading(str(p), level=1)
+              para = doc.add_paragraph()
+              para.paragraph_format.space_after = Pt(0)
+              para.paragraph_format.line_spacing = 1.0
+              run = para.add_run(text)
+              run.font.name = "Consolas"
+              run.font.size = Pt(7)
+              run.font.color.rgb = RGBColor(35, 35, 35)
+              run._element.rPr.rFonts.set(qn("w:eastAsia"), "Consolas")
+          doc.save("O4ko-full-project.docx")
+          print(f"Created DOCX with {len(files)} repository files")
+          PY
+      - name: Upload Word document
+        uses: actions/upload-artifact@v4
+        with:
+          name: O4ko-full-project-docx
+          path: O4ko-full-project.docx
+          if-no-files-found: error
+          retention-days: 7
