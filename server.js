@@ -25,7 +25,7 @@ const TG_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
 const PROFILE_DB_PATH = process.env.PROFILE_DB_PATH || path.join(__dirname, 'profiles.json');
 const DATABASE_URL = process.env.DATABASE_URL || '';
 const AUTO_REFILL_THRESHOLD = 1000;
-if (!TG_BOT_TOKEN) console.log('TELEGRAM_BOT_TOKEN не задан: вход через Telegram работает БЕЗ проверки подписи (тестовый режим). Задайте переменную в Render для боевой проверки.');
+if (!TG_BOT_TOKEN) console.log('TELEGRAM_BOT_TOKEN не задан: вход через Telegram отключён до настройки секрета.');
 let profiles = {};
 try { profiles = JSON.parse(fs.readFileSync(PROFILE_DB_PATH, 'utf8')) || {}; }
 catch (e) { profiles = {}; }
@@ -360,7 +360,7 @@ function verifyTelegramLogin(data, botToken) {
   const user = { id: clean.id, first_name: clean.first_name || '',
     last_name: clean.last_name || '', username: clean.username || '',
     photo_url: clean.photo_url || '' };
-  if (!TG_BOT_TOKEN) return { ok: false, code: 'tg_auth_unavailable', error: 'вход через Telegram временно недоступен: сервер не настроен' };
+  if (!token) return { ok: false, code: 'tg_auth_unavailable', error: 'вход через Telegram временно недоступен: сервер не настроен' };
   const hash = String(data.hash || '').toLowerCase();
   const dcs = Object.keys(clean).sort().map(k => k + '=' + clean[k]).join('\n');
   const secret = crypto.createHash('sha256').update(token).digest();
