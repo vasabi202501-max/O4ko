@@ -20,7 +20,7 @@ function signedInitData(fields) {
   const pairs = [...params.entries()].sort(([a], [b]) => a.localeCompare(b))
     .map(([key, value]) => key + '=' + value);
   const secret = crypto.createHmac('sha256', 'WebAppData').update(TEST_TG_TOKEN).digest();
-  const hash = crypto.createHmac('sha256', secret).update(pairs.join('\\n')).digest('hex');
+  const hash = crypto.createHmac('sha256', secret).update(pairs.join('\n')).digest('hex');
   params.set('hash', hash);
   return params.toString();
 }
@@ -240,6 +240,15 @@ test('primaz exit settlement rejects insufficient bank and malformed money atomi
   const missingList = planPrimazExit(1000, 200, 300, null, 0);
   assert.equal(missingList.ok, false);
   assert.match(missingList.error, /список вкладов/);
+});
+
+test('players below the minimum stake are ineligible without rescue funds', () => {
+  const { canAfford } = _test;
+  assert.equal(canAfford({ balance: 99 }, 100), false);
+  assert.equal(canAfford({ balance: 100 }, 100), true);
+  assert.equal(canAfford({ balance: 500 }, 100), true);
+  assert.equal(canAfford({ balance: 99.5 }, 100), false);
+  assert.equal(canAfford(null, 100), false);
 });
 
 test('32-card deck contains only the approved ranks and values', () => {

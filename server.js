@@ -574,7 +574,7 @@ const ACHIEVEMENTS = [
   { id: 'first_duel', icon: '🃏', title: 'Первая дуэль', text: 'Сыграть первую дуэль', test: st => (st.ratedDuels || 0) >= 1 },
   { id: 'first_win', icon: '🏆', title: 'Первая победа', text: 'Выиграть первую дуэль', test: st => (st.ratedWins || 0) >= 1 },
   { id: 'wins10', icon: '🔥', title: 'Десятка побед', text: 'Выиграть 10 дуэлей', test: st => (st.ratedWins || 0) >= 10 },
-  { id: 'golden', icon: '✨', title: 'Золотое очко', text: 'Выиграть двумя тузами', test: st => (st.ratedGoldenWins || 0) >= 1 },
+  { id: 'golden', icon: '✨', title: 'Золотой 21', text: 'Выиграть двумя тузами', test: st => (st.ratedGoldenWins || 0) >= 1 },
   { id: 'allin', icon: '💀', title: 'Весь банк', text: 'Поставить ва-банк и выиграть', test: st => (st.ratedAllIns || 0) >= 1 },
   { id: 'stuk', icon: '👑', title: 'Стук взят', text: 'Выиграть дуэль на «Стуке»', test: st => (st.ratedStukWins || 0) >= 1 },
   { id: 'banker10', icon: '🎩', title: 'Свой Банкир', text: 'Сыграть Банкиром 10 дуэлей', test: st => (st.ratedBankerDuels || 0) >= 10 },
@@ -602,7 +602,7 @@ const COLLECTION = {
       unlocked: (st, prof) => (prof ? effectiveLeaguePoints(prof) : (st.leaguePoints || 0)) >= 100 || !!st.ivoryGrandfather },
     { id: 'stuk', title: '«Стук»', hint: 'выиграть дуэль на «Стуке»',
       unlocked: st => (st.ratedStukWins || 0) >= 1 },
-    { id: 'golden', title: 'Золотое очко', hint: 'выиграть двумя тузами',
+    { id: 'golden', title: 'Золотой 21', hint: 'выиграть двумя тузами',
       unlocked: st => (st.ratedGoldenWins || 0) >= 1 },
   ],
   felts: [
@@ -862,6 +862,9 @@ const stukOf = room => room.settings.exit * 3;
 // потолка ставки нет (решение владельца 20.12.2026): бить можно на любую
 // сумму, сколько лежит в банке, если позволяет свой баланс (кратно минимуму).
 const startBalanceOf = room => room.settings.exit * 4;
+const canAfford = (player, amount) => !!player &&
+  Number.isSafeInteger(amount) && amount >= 0 &&
+  Number.isSafeInteger(player.balance) && player.balance >= amount;
 // очки ранга: полный банк «Стука» = 30 очк. при любом выходе (шкала и
 // пороги владельца не меняются от размера выхода и минимума ставки)
 const rankUnitOf = room => stukOf(room) / 30;
@@ -898,35 +901,6 @@ function repayRescueDebt(p, amount) {
     saveProfiles(p.profile);
   }
   return repaid;
-}
-function grantRescue(room, p, announce) {
-  // создатель без гроша не остаётся и подъёмных не берёт: деньги всегда
-  // есть, тихо и без долга (в турнире — только до стартового, балансы равны)
-  if (isOwnerPlayer(p)) {
-    const floor = p.tournament ? startBalanceOf(room)
-      : Math.max(startBalanceOf(room), OWNER_BALANCE_FLOOR);
-    const grant = Math.max(0, floor - p.balance);
-    p.balance = Math.max(p.balance, floor);
-    ensureOwnerMoney(p.profile);
-    syncProfile(p);
-    return grant;
-  }
-  const target = startBalanceOf(room);
-  const grant = Math.max(0, target - p.balance);
-  p.balance = target;
-  if (p.profile && grant > 0) {
-    const st = normalizeProfile(p.profile).stats;
-    st.rescueDebt = (st.rescueDebt || 0) + grant;
-    st.rescueTotal = (st.rescueTotal || 0) + grant;
-    st.rescueCount = (st.rescueCount || 0) + 1;
-    st.lastRescueAt = Date.now();
-    p.profile.updatedAt = Date.now();
-    saveProfiles(p.profile);
-  }
-  if (announce !== false)
-    log(room, `${p.nick} остался без гроша — хата подкинула подъёмный набор ${money(target)} (бесплатные фишки, в рейтинг не идут).`);
-  if (p.bot && grant > 0) botPhrase(room, p, 'rebuy', 0.85);
-  return grant;
 }
 /* Банкир забирает банк целиком: подъёмные ставки соперников в банке
    становятся его долгом, а честный выигрыш сверх выхода долг гасит. */
@@ -1020,7 +994,7 @@ const BOT_REACTIONS = {
   'Дед': { flex: ['Эх, красуется…', 'Дед прищурился.'],
     emote: ['😏', 'По-свойски, по-свойски.', 'Чифир будешь?'],
     allin: ['Весь банк?! Дед, держись.', 'Редко так ходят. Уважаю.', 'Покубаторил крепко, однако.'],
-    golden: ['Золотое очко… Дед снял шляпу.', 'Два туза. Бывает же.'] },
+    golden: ['Золотой 21… Дед снял шляпу.', 'Два туза. Бывает же.'] },
   'Старший': { flex: ['Светится… посмотрим по порядку.', '😏 Девятнадцать, говоришь?'],
     emote: ['😏', 'Порядок за столом.'],
     allin: ['Весь банк — по-взрослому!', 'Старший присвистнул.', 'Иду на весь банк! Держись, Банкир.'],
@@ -1036,7 +1010,7 @@ const BOT_REACTIONS = {
   'Крепкий': { flex: ['Светится, как бивень.', 'Крепкий фыркнул. 😏'],
     emote: ['😏', 'Земля дрогнула.'],
     allin: ['ВЕСЬ БАНК! Вот это поступь!', 'Крепкий уважает тяжёлый ход.', 'Гулять так гулять — на всю котлету!'],
-    golden: ['Два туза! Крепкий аж сел.', 'Золотое очко. Сильно.', 'Два туза. Золото само пришло.'] },
+    golden: ['Два туза! Крепкий аж сел.', 'Золотой 21. Сильно.', 'Два туза. Золото само пришло.'] },
 };
 let botReactSeq = 0;
 /* kind: flex|emote|allin|golden; actor — живой игрок. Не чаще раза в дуэль
@@ -1415,7 +1389,7 @@ function showdownFor(room, me) {
   // метка исхода третьим — только комбинация победителя, не проигравшего
   const winTag = ['golden', '21', 'beton', 'banker21', 'kazna'].includes(sd.tag)
     ? sd.tag : null;
-  const prefix = winTag === 'golden' ? 'Золотое очко! '
+  const prefix = winTag === 'golden' ? 'Золотой 21! '
     : winTag === '21' || winTag === 'banker21' ? '21! '
     : winTag === 'beton' ? 'Бетон 20 · '
     : winTag === 'kazna' ? 'Казна 17 · ' : '';
@@ -1526,7 +1500,7 @@ function shoutFor(hand, role, tag) {
   if (!hand || hand.length < 2) return null;
   const ranks = hand.map(c => c.r).sort().join(',');
   const t = handTotal(hand);
-  if (isGolden(hand)) return 'Золотое очко! Два туза!';
+  if (isGolden(hand)) return 'Золотой 21! Два туза!';
   // «Бетон» и «Казна» — правила только Банкира: соперник их не выкрикивает,
   // даже если выиграл дуэль у Банкира с «Казной»
   if (role === 'banker' && tag === 'beton') return 'Бетон! Двадцать — банкирское очко!';
@@ -1624,6 +1598,7 @@ function stateFor(room, me) {
     log: logFor(room, me),
     you: me ? {
       id: me.id, nick: me.nick, role: me.role, balance: me.balance, waiting: !!me.waiting,
+      waitingReason: me.waitingReason || null,
       isOwner: isOwnerPlayer(me),
       profile: publicProfile(me.profile, true),
       hand: me.hand, handTotal: handTotal(me.hand),
@@ -1643,6 +1618,7 @@ function stateFor(room, me) {
     currentId: cur ? cur.id : null,
     players: room.players.map(p => ({
       id: p.id, nick: p.nick, role: p.role, balance: p.balance, waiting: !!p.waiting,
+      waitingReason: p.waitingReason || null,
       isOwner: isOwnerPlayer(p),
       honoraryRank: (honoraryTitleOfPlayer(p) || {}).rank || null,
       leagueRank: p.profile ? rankOfProfile(p.profile)
@@ -1741,7 +1717,7 @@ function settleAfkRound(room) {
       let next = null;
       for (let i = 0; i < room.players.length; i++) {
         const cand = room.players[(bankerIdx + i) % room.players.length];
-        if (cand && !cand.ai) { next = cand; break; }
+        if (cand && !cand.ai && canAfford(cand, exitOf(room))) { next = cand; break; }
       }
       if (next) {
         next.role = 'banker'; next.waiting = false;
@@ -1968,8 +1944,16 @@ function newCycle(room, first, keepBanker) {
   // keepBanker — Банкир уже назначен (уход прежнего Банкира из-за стола)
   if (!first && !keepBanker) rotateBanker(room);
   const banker = bankerOf(room);
+  if (!banker || !canAfford(banker, exitOf(room))) {
+    room.bank = 0;
+    room.bankRescueOwn = 0; room.bankRescueOther = 0;
+    room.phase = 'lobby';
+    log(room, banker
+      ? `Банкир ${banker.nick} не может внести выход ${money(exitOf(room))}. Цикл не начат — подъёмных нет.`
+      : 'Нет Банкира, способного внести выход. Стол ждёт нового Банкира.', 'stuk');
+    return false;
+  }
   resetBankerCycleNet(room, banker);
-  if (banker.balance < exitOf(room)) grantRescue(room, banker);
   banker.balance -= exitOf(room);
   room.bank = exitOf(room);
   // выход подъёмными помечен в банке: выигрыш соперника из него — не рейтинговый
@@ -1984,12 +1968,20 @@ function newCycle(room, first, keepBanker) {
 
 function newRound(room) {
   if (!applyPendingBotRemovals(room)) return;
-  // наблюдатели, севшие посреди прошлого круга, вступают в игру с этого круга
+  // В круг входят только игроки, у которых хватает баланса на минимум.
+  // Недостаток средств означает пропуск круга, а не бесплатные подъёмные.
   for (const p of room.players) {
-    if (p.waiting) {
+    if (p.role === 'banker') continue;
+    if (!canAfford(p, minBetOf(room))) {
+      if (!p.waiting || p.waitingReason !== 'insufficientFunds')
+        log(room, `${p.nick} пропускает круг: на балансе меньше минимальной ставки ${money(minBetOf(room))}.`);
+      p.waiting = true;
+      p.waitingReason = 'insufficientFunds';
+    } else if (p.waiting) {
       p.waiting = false;
-      if (p.role !== 'banker') p.role = 'opponent';
-      log(room, `${p.nick} вступает в игру с этого круга.`);
+      p.waitingReason = null;
+      p.role = 'opponent';
+      log(room, `${p.nick} возвращается в игру: средств на минимальную ставку хватает.`);
     }
   }
   revealFair(room); // прошлый круг раскрываем: seed и порядок колоды — в проверку
@@ -2017,9 +2009,6 @@ function newRound(room) {
   // по одной закрытой карте: Банкир, затем соперники по часовой стрелке
   { const c = drawCard(room); if (c) bankerOf(room).hand.push(c); }
   for (const p of opponentsOf(room)) { const c = drawCard(room); if (c) p.hand.push(c); }
-  for (const p of opponentsOf(room)) {
-    if (p.balance < minBetOf(room)) grantRescue(room, p);
-  }
   // «Банкир недели»: круг засчитан тому, кто держит банк в этом круге
   { const bp = bankerOf(room);
     if (bp && bp.profile) {
@@ -2035,6 +2024,11 @@ function newRound(room) {
   room.currentBet = 0;
   room.phase = 'bet';
   const cur = currentOpponent(room);
+  if (!cur) {
+    room.phase = 'lobby';
+    log(room, 'В этом круге нет игроков с достаточным балансом. Стол ждёт, пока кто-нибудь пополнит счёт.', 'stuk');
+    return false;
+  }
   log(room, (room.stuk ? '«Стук»! Решающий круг за весь банк. ' : `Новый круг — ${room.round}. `) +
     `Банк: ${money(room.bank)}. Ход: ${cur.nick} (1-я рука) — смотрит свою карту и ставит.`);
 }
@@ -2123,13 +2117,13 @@ function settleDuel(room, opp, result, reason, tag) {
   let headline;
   if (result === 'opp') {
     const win = `${opp.nick} +${money(bet)}`;
-    headline = tag === 'golden' ? `Золотое очко! ${win}`
+    headline = tag === 'golden' ? `Золотой 21! ${win}`
       : tag === '21' ? `21! ${win}`
       : tag === 'bustBanker' ? `Перебор Банкира · ${win}`
       : tag === 'kazna' ? `Казна 17 · ${win}`
       : `${win} (${score})`;
   } else {
-    headline = tag === 'golden' ? `Золотое очко Банкира · +${money(bet)}`
+    headline = tag === 'golden' ? `Золотой 21 Банкира · +${money(bet)}`
       : tag === 'beton' ? `Бетон 20 · Банкир +${money(bet)}`
       : tag === 'banker21' ? `21 у Банкира · +${money(bet)}`
       : tag === 'bustOpp' ? `Перебор (${oppTotal}) · Банкир +${money(bet)}`
@@ -2225,7 +2219,7 @@ function settleDuel(room, opp, result, reason, tag) {
     for (const x of stakes) awardStukRankPoints(room, x.p, x.rated, 'opp');
   const winEntry = statEntry(room, result === 'opp' ? opp : banker);
   const winHand = result === 'opp' ? opp.hand : banker.hand;
-  if (isGolden(winHand)) winEntry.bestCombo = 'Золотое очко (два туза)';
+  if (isGolden(winHand)) winEntry.bestCombo = 'Золотой 21 (два туза)';
   else if (handTotal(winHand) === 21 && !winEntry.bestCombo) winEntry.bestCombo = '21: ' + handStr(winHand);
   if (result === 'opp') {
     room.bank -= bet;
@@ -2668,8 +2662,8 @@ function proceedAfterBet(room, opp) {
   const second = drawCard(room);
   if (second) opp.hand.push(second);
   if (isGolden(opp.hand)) {
-    log(room, `«Золотое очко» у ${opp.nick}: ${handStr(opp.hand)} — мгновенная победа, Банкир не играет.`, 'win', [opp.id, bankerOf(room).id]);
-    settleDuel(room, opp, 'opp', '«Золотое очко» из двух тузов.', 'golden');
+    log(room, `«Золотой 21» у ${opp.nick}: ${handStr(opp.hand)} — мгновенная победа, Банкир не играет.`, 'win', [opp.id, bankerOf(room).id]);
+    settleDuel(room, opp, 'opp', '«Золотой 21» из двух тузов.', 'golden');
     return null;
   }
   if (handTotal(opp.hand) === 21) {
@@ -2721,8 +2715,8 @@ function bankerCheck(room) {
   const opp = currentOpponent(room);
   const t = handTotal(banker.hand);
   if (isGolden(banker.hand)) {
-    log(room, `«Золотое очко» у Банкира: ${handStr(banker.hand)} = 21 — мгновенная победа Банкира.`, 'win', [opp.id, banker.id]);
-    settleDuel(room, opp, 'banker', '«Золотое очко» Банкира из двух тузов.', 'golden');
+    log(room, `«Золотой 21» у Банкира: ${handStr(banker.hand)} = 21 — мгновенная победа Банкира.`, 'win', [opp.id, banker.id]);
+    settleDuel(room, opp, 'banker', '«Золотой 21» Банкира из двух тузов.', 'golden');
     return true;
   }
   if (banker.hand.length >= 2 && t === 20) {
@@ -2766,7 +2760,10 @@ function bankerHit(room) {
   if (room.flexId === banker.id) room.flexId = null;
   if (isGolden(banker.hand)) { bankerCheck(room); return null; }
   const t = handTotal(banker.hand);
-  if (banker.hand.length >= 2 && t === 17) return '«Казна»: на 17 добор заблокирован.';
+  if (banker.hand.length >= 2 && t === 17) {
+    showdown(room, 'kazna');
+    return null;
+  }
   if (t === 15 && banker.hand.length >= 2 &&
       !(room.shout && room.shout.playerId === banker.id && room.shout.text.startsWith('Петля'))) {
     petlyaShout(room, banker);
@@ -2790,7 +2787,7 @@ function bankerStand(room) {
   const t = handTotal(banker.hand);
   if (banker.hand.length < 2) return 'Банкир сначала берёт вторую карту.';
   if (t === 15) return '«Петля»: на 15 встать нельзя, обязан брать.';
-  if (t === 17) return '«Казна»: вскрытие уже идёт.';
+  if (t === 17) { showdown(room, 'kazna'); return null; }
   log(room, `Банкир встаёт на ${t}.`, '', [banker.id, ...(currentOpponent(room) ? [currentOpponent(room).id] : [])]);
   if (banker.bot) botPhrase(room, banker, 'stand', 0.25);
   showdown(room);
@@ -2927,9 +2924,14 @@ function maybeBotAct(room) {
     const c = currentOpponent(room);
     if (!c || !c.bot) return;
     if (room.phase === 'bet') {
-      // докуп — в начале круга (newRound, с записью в роспись); здесь только
-      // страховка, и тоже не тихая: подъёмные всегда видны в росписи
-      if (c.balance < minBetOf(room)) grantRescue(room, c);
+      // Бот без минимальной ставки пропускает ход — бесплатных фишек нет.
+      if (!canAfford(c, minBetOf(room))) {
+        log(room, `${c.nick} пропускает ход: не хватает на минимальную ставку ${money(minBetOf(room))}.`);
+        room.discard.push(...c.hand); c.hand = []; room.currentBet = 0;
+        advance(room);
+        broadcast(room);
+        return;
+      }
       const err = placeBet(room, c, botBet(room, c));
       if (err) { // поставить невозможно — ход пропускается, стол не зависает в цикле повторов
         log(room, `${c.nick} не смог поставить (${err}) — ход пропущен.`);
@@ -3180,6 +3182,7 @@ function publicRoom(room) {
     players: room.players.map(p => ({
       nick: p.nick, role: p.role, isBanker: p.role === 'banker',
       bot: !!p.bot, ai: !!p.ai, connected: !!p.connected, waiting: !!p.waiting,
+      waitingReason: p.waitingReason || null,
     })),
     duel: !!room.duel, maxPlayers: room.maxPlayers || MAX_PLAYERS,
     seatsTaken: room.players.length,
@@ -4168,4 +4171,4 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
     markProfilesDirty, saveProfiles, flushProfiles, dirtyProfileIds,
     getProfiles: () => profiles },
   _admin: { maybeAutoRefill, adminPlayerAction },
-  _test: { resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden } };
+  _test: { resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford } };
