@@ -182,3 +182,42 @@ test('new targeted reaction phrases are allow-listed', () => {
   assert.equal(_test.isAllowedPlayerEmote('Эээ Вася...'), true);
   assert.equal(_test.isAllowedPlayerEmote('неизвестная реплика'), false);
 });
+
+test('primaz exit settlement plans reverse-order refunds without mutating source', () => {
+  const { planPrimazExit } = _test;
+  const contributions = [
+    { id: 'a', nick: 'A', amount: 300 },
+    { id: 'b', nick: 'B', amount: 400 },
+  ];
+  const plan = planPrimazExit(1000, 200, 300, contributions);
+  assert.equal(plan.ok, true);
+  assert.deepEqual(plan.refunds, [{ id: 'b', nick: 'B', amount: 200 }]);
+  assert.deepEqual(plan.contributions, [
+    { id: 'a', nick: 'A', amount: 300 },
+    { id: 'b', nick: 'B', amount: 200 },
+  ]);
+  assert.equal(plan.total, 500);
+  assert.deepEqual(contributions, [
+    { id: 'a', nick: 'A', amount: 300 },
+    { id: 'b', nick: 'B', amount: 400 },
+  ]);
+});
+
+test('primaz exit settlement rejects insufficient bank and malformed money atomically', () => {
+  const { planPrimazExit } = _test;
+  const contributions = [{ id: 'a', nick: 'A', amount: 500 }];
+  const insufficient = planPrimazExit(700, 300, 500, contributions);
+  assert.equal(insufficient.ok, false);
+  assert.match(insufficient.error, /не хватает/);
+  const malformed = planPrimazExit(1000.5, 200, 100, contributions);
+  assert.equal(malformed.ok, false);
+  assert.match(malformed.error, /Некорректные суммы/);
+  const missingContributor = planPrimazExit(1000, 200, 300, [
+    { id: '', nick: 'Без ID', amount: 100 },
+  ]);
+  assert.equal(missingContributor.ok, false);
+  assert.match(missingContributor.error, /список вкладов/);
+  const malformedEntry = planPrimazExit(1000, 200, 300, [null]);
+  assert.equal(malformedEntry.ok, false);
+  assert.match(malformedEntry.error, /список вкладов/);
+});
