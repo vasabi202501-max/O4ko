@@ -375,3 +375,12 @@ test('Telegram Login verification honors an explicitly supplied bot token', () =
   assert.equal(result.ok, true);
   assert.equal(result.verified, true);
 });
+
+
+test('minimum stake preserves 500→100 and scales larger exits by ten percent', () => {
+  const { minBetOf } = _test;
+  assert.equal(minBetOf({ settings: { exit: 500 } }), 100);
+  assert.equal(minBetOf({ settings: { exit: 1000 } }), 100);
+  assert.equal(minBetOf({ settings: { exit: 1500 } }), 150);
+  assert.equal(minBetOf({ settings: { exit: 5000 } }), 500);
+});
