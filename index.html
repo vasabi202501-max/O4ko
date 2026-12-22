@@ -3551,6 +3551,173 @@
   .bankerCardsBtn span{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:#d4af37;color:#17130a;font-size:11px;font-weight:900}
   .bankerCardsPanel{pointer-events:auto;position:absolute;z-index:35;top:8px;left:50%;transform:translateX(-50%);width:min(290px,86vw);max-height:46vh;overflow-y:auto;padding:10px 12px;border:1.5px solid #d4af37;border-radius:16px;background:rgba(12,17,15,.98);box-shadow:0 12px 32px #000d;text-align:left;color:#f6e8c2}
 
+
+  /* ===== UI POLISH PASS 1 — CLUB 21 =====
+     Только визуальный слой: игровая логика, размеры ставок и правила не меняются. */
+  :root{
+    --ui-gold:#e4c477;
+    --ui-gold-soft:rgba(228,196,119,.18);
+    --ui-ink:#090f17;
+    --ui-panel:rgba(10,16,24,.92);
+    --ui-line:rgba(228,196,119,.24);
+  }
+  button, input, summary{font-family:inherit}
+  button{touch-action:manipulation}
+  button:focus-visible, input:focus-visible, summary:focus-visible{
+    outline:2px solid var(--ui-gold)!important;
+    outline-offset:3px;
+  }
+  #topbar{
+    gap:8px;
+    padding:2px 2px 8px;
+  }
+  #topInfo{
+    color:#f4e8c9;
+    font-weight:700;
+    letter-spacing:.01em;
+    text-shadow:0 1px 5px #000;
+  }
+  #menuBtn{
+    border-color:var(--ui-line)!important;
+    background:linear-gradient(145deg,rgba(40,52,66,.94),rgba(9,15,23,.96))!important;
+    color:#f4dfaa;
+    box-shadow:0 3px 12px #0007,inset 0 1px 0 #ffffff20;
+    transition:transform .16s ease,filter .16s ease,border-color .16s ease;
+  }
+  #menuBtn:active,.bankerCardsBtn:active,button.chip:active,button.act:active{
+    transform:translateY(1px) scale(.985);
+    filter:brightness(1.13);
+  }
+  .bankerCardsBtn{
+    border-color:rgba(228,196,119,.72)!important;
+    background:linear-gradient(145deg,#493718,#17130d 72%)!important;
+    color:#ffebba!important;
+    box-shadow:0 3px 12px #0008,inset 0 1px 0 #fff2!important;
+  }
+  .bankerCardsBtn span{
+    background:linear-gradient(145deg,#fff0b5,#c79b42)!important;
+    color:#211708!important;
+    box-shadow:0 1px 3px #0008;
+  }
+  #statusLine{
+    color:#f5e5bb;
+    letter-spacing:.015em;
+    text-shadow:0 2px 7px #000;
+  }
+  #eventLine{
+    color:#f2e4c3;
+    text-shadow:0 1px 5px #000;
+    padding:3px 8px;
+  }
+  #panel{
+    position:relative;
+    isolation:isolate;
+    border:1px solid rgba(228,196,119,.18);
+    border-radius:20px 20px 14px 14px;
+    background:linear-gradient(155deg,rgba(23,31,40,.96),rgba(7,12,18,.98) 72%);
+    box-shadow:0 -7px 26px #0005,inset 0 1px 0 #ffffff14;
+    padding-top:12px;
+  }
+  #panel::before{
+    content:"";
+    position:absolute;
+    z-index:-1;
+    top:0;left:18%;right:18%;height:1px;
+    background:linear-gradient(90deg,transparent,rgba(255,230,170,.62),transparent);
+  }
+  #myHand{
+    filter:drop-shadow(0 5px 9px rgba(0,0,0,.24));
+  }
+  #betAmount,#primazAmount{
+    color:#ffedc2;
+    font-family:Georgia,serif;
+    font-weight:700;
+    text-shadow:0 2px 8px #000;
+    font-variant-numeric:tabular-nums;
+  }
+  button.chip{
+    border-color:rgba(228,196,119,.25)!important;
+    background:linear-gradient(180deg,rgba(49,57,65,.96),rgba(17,23,30,.98))!important;
+    color:#f4e8ca!important;
+    box-shadow:0 3px 9px #0005,inset 0 1px 0 #ffffff16;
+    transition:transform .16s ease,filter .16s ease,border-color .16s ease;
+  }
+  button.act{
+    border:1px solid rgba(228,196,119,.34);
+    border-radius:14px;
+    background:linear-gradient(180deg,#303b47,#151e28);
+    color:#f6edda;
+    font-weight:800;
+    letter-spacing:.015em;
+    box-shadow:0 5px 14px #0006,inset 0 1px 0 #ffffff20;
+    text-shadow:0 1px 2px #0008;
+    transition:transform .16s ease,filter .16s ease,box-shadow .16s ease;
+  }
+  button.act.gold{
+    border-color:#f0d48b;
+    background:linear-gradient(180deg,#f0d99b 0%,#c49a49 52%,#8d6427 100%);
+    color:#211708;
+    text-shadow:0 1px 0 #fff5;
+    box-shadow:0 5px 16px rgba(0,0,0,.42),inset 0 1px 0 #fff9,inset 0 -2px 0 #69471966;
+  }
+  button.act:disabled,button.chip:disabled{
+    transform:none!important;
+    filter:saturate(.45);
+    opacity:.38;
+  }
+  #betFrac button{
+    border:1px solid rgba(228,196,119,.28);
+    border-radius:999px;
+    background:rgba(21,29,38,.96);
+    color:#f3e5c4;
+    padding:9px 13px;
+    font-weight:700;
+  }
+  #drawer{
+    border:1px solid rgba(228,196,119,.26);
+    border-bottom:0;
+    border-radius:20px 20px 0 0;
+    background:linear-gradient(155deg,rgba(24,31,39,.99),rgba(7,12,18,.99));
+    box-shadow:0 -14px 40px #000b;
+    padding-bottom:max(18px,env(safe-area-inset-bottom));
+  }
+  #drawer h3{color:#f0d58f}
+  #drawer .drawerNav button,#drawer .drawerBtns button{
+    border-radius:12px;
+    border:1px solid rgba(228,196,119,.16);
+    background:rgba(255,255,255,.045);
+  }
+  .mode,.tableCard{
+    border-color:rgba(228,196,119,.22);
+    background:linear-gradient(145deg,rgba(34,43,51,.88),rgba(13,19,26,.94));
+  }
+  .mode.sel{
+    border-color:rgba(240,212,139,.82);
+    background:linear-gradient(145deg,rgba(91,69,32,.72),rgba(28,24,17,.96));
+    box-shadow:inset 0 0 0 1px rgba(240,212,139,.16),0 4px 12px #0005;
+  }
+  .tableCard{
+    box-shadow:0 5px 16px #0004,inset 0 1px 0 #ffffff0d;
+  }
+  input[type=text]{
+    border:1px solid rgba(228,196,119,.28);
+    background:rgba(8,14,21,.88);
+    color:#fff1cf;
+    box-shadow:inset 0 2px 7px #0006;
+  }
+  input[type=text]::placeholder{color:#b9b2a4}
+  @media(max-width:600px){
+    #panel{border-radius:18px 18px 12px 12px;padding:9px 9px max(10px,env(safe-area-inset-bottom))}
+    #panel .row{gap:7px;margin-top:7px}
+    #panel button.act{min-height:50px;padding:12px 16px;font-size:17px}
+    #panel button.chip{min-height:44px;padding:9px 13px}
+    #eventLine{font-size:12.5px;min-height:27px}
+    #topbar{padding-bottom:5px}
+  }
+  @media(prefers-reduced-motion:reduce){
+    #menuBtn,button.chip,button.act,.bankerCardsBtn{transition:none!important}
+  }
+
 </style>
 </head>
 <body>
