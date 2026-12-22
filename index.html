@@ -3885,6 +3885,81 @@
   #primazRow.hidden,
   #primazInfo.hidden{display:none!important}
 
+
+  /* ===== Клуб 21: компактная ставка и более читаемый стол ===== */
+  @media (orientation:portrait){
+    #panel:has(#betRow:not(.hidden)){
+      grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr)!important;
+      column-gap:8px!important;row-gap:6px!important;
+      padding:8px 9px max(8px,env(safe-area-inset-bottom))!important;
+    }
+    #panel:has(#betRow:not(.hidden)) #myHand{
+      grid-column:1!important;grid-row:1 / span 2!important;
+      min-height:88px!important;padding:0 2px!important;gap:4px!important;
+      justify-content:center!important;overflow:visible!important;
+    }
+    #panel:has(#betRow:not(.hidden)) #myHand .card.big{
+      width:60px!important;height:84px!important;
+      margin:0 -10px 0 0!important;border-radius:8px!important;
+    }
+    #panel:has(#betRow:not(.hidden)) #myHand .card.big:last-of-type{margin-right:0!important}
+    #panel:has(#betRow:not(.hidden)) #betRow{
+      grid-column:2!important;grid-row:1!important;
+      display:flex!important;gap:4px!important;width:100%!important;
+      justify-content:stretch!important;align-items:center!important;
+    }
+    #panel:has(#betRow:not(.hidden)) #betRow button.chip{
+      flex:0 0 34px!important;width:34px!important;min-width:34px!important;
+      min-height:34px!important;height:34px!important;padding:0!important;
+      border-radius:10px!important;font-size:19px!important;line-height:1!important;
+    }
+    #panel:has(#betRow:not(.hidden)) #betAmount{
+      flex:1 1 auto!important;min-width:0!important;
+      font-size:clamp(17px,5vw,21px)!important;white-space:nowrap!important;
+    }
+    #panel:has(#betRow:not(.hidden)) #betFrac{
+      grid-column:2!important;grid-row:2!important;
+      display:flex!important;gap:3px!important;width:100%!important;
+      margin:0!important;align-items:stretch!important;
+    }
+    #panel:has(#betRow:not(.hidden)) #betFrac button{
+      flex:1 1 0!important;min-width:0!important;width:auto!important;
+      min-height:34px!important;padding:4px 1px!important;
+      border-radius:9px!important;font-size:11.5px!important;
+      font-weight:900!important;white-space:nowrap!important;
+      overflow:hidden!important;text-overflow:clip!important;
+    }
+    #panel:has(#betRow:not(.hidden)) > .row:not(#betRow):not(#waitLine){
+      grid-column:1/3!important;grid-row:3!important;
+      margin:0!important;gap:7px!important;
+    }
+    #panel:has(#betRow:not(.hidden)) > .row:not(#betRow):not(#waitLine) button.act{
+      min-height:44px!important;padding:9px 12px!important;font-size:16px!important;
+    }
+    #panel:has(#betRow:not(.hidden)) #waitLine{
+      grid-column:1/3!important;grid-row:4!important;margin:0!important;
+    }
+    #panel:has(#betRow:not(.hidden)) #resultProgress{grid-column:1/3!important;grid-row:5!important}
+  }
+
+  /* Карты читаются лучше: чуть крупнее, чётче контур и глубже тень.
+     SVG остаются векторными — дополнительная нагрузка минимальна. */
+  @media (orientation:portrait){
+    #seats .seat .cards{min-height:60px!important}
+    #seats .seat .cards .card{width:42px!important;height:60px!important;border-radius:7px!important}
+    #seats .seat .cards .card + .card{margin-left:-13px!important}
+    #seats .seat.me .cards{min-height:68px!important}
+    #seats .seat.me .cards .card{width:48px!important;height:68px!important;border-radius:8px!important}
+    #seats .seat.me .cards .card + .card{margin-left:-16px!important}
+  }
+  #seats .seat .cards .card{
+    border:1px solid rgba(212,175,55,.42)!important;
+    box-shadow:0 5px 12px rgba(0,0,0,.78),0 0 0 1px rgba(255,244,210,.10)!important;
+  }
+  #seats .seat.active .cards{filter:drop-shadow(0 0 11px rgba(212,175,55,.48))!important}
+  #seats .seat .avatar{box-shadow:0 0 0 2px rgba(212,175,55,.20),0 3px 9px #000b!important}
+  #seats .seat .plate{box-shadow:0 5px 13px #000c!important}
+
 </style>
 </head>
 <body>
@@ -4069,9 +4144,9 @@
     <div id="panel">
       <div id="myHand"></div>
       <div id="betRow" class="row hidden">
-        <button class="chip" id="betMinus" data-d="-1">−100</button>
+        <button class="chip" id="betMinus" data-d="-1" aria-label="Уменьшить ставку" title="Уменьшить ставку">−</button>
         <div id="betAmount">100 ₽</div>
-        <button class="chip" id="betPlus" data-d="1">+100</button>
+        <button class="chip" id="betPlus" data-d="1" aria-label="Увеличить ставку" title="Увеличить ставку">+</button>
               </div>
       <div id="primazInfo" class="hidden"></div>
       <div id="primazRow" class="hidden">
@@ -4086,10 +4161,10 @@
         <button class="act hidden" id="primazDoneBtn">Играем</button>
       </div>
       <div id="betFrac" class="hidden">
-        <button data-frac="double" id="betDoubleBtn">×2</button>
-        <button data-frac="0.3333">⅓ банка</button>
-        <button data-frac="0.5">½ банка</button>
-        <button data-frac="1">Весь банк</button>
+        <button data-frac="double" id="betDoubleBtn" aria-label="Удвоить ставку" title="Удвоить ставку">×2</button>
+        <button data-frac="0.3333" aria-label="Одна треть банка" title="⅓ банка">⅓</button>
+        <button data-frac="0.5" aria-label="Половина банка" title="½ банка">½</button>
+        <button data-frac="1" aria-label="Весь банк" title="Весь банк">Весь</button>
       </div>
       <div class="row">
         <button class="act gold hidden" id="betBtn">Ставка</button>
@@ -5129,8 +5204,9 @@ function syncBetControls(s) {
     const f = btn.dataset.frac;
     if (f === 'double') btn.disabled = bet * 2 > cap || bet >= cap;
     else if (f === '1') {
-      btn.textContent = s.you.balance < s.bank && cap > 0
-        ? 'Ва-банк (' + cap.toLocaleString('ru-RU') + ' ₽)' : 'Весь банк';
+      btn.textContent = s.you.balance < s.bank && cap > 0 ? 'Ва-банк' : 'Весь';
+      btn.title = s.you.balance < s.bank && cap > 0
+        ? 'Ва-банк — до ' + cap.toLocaleString('ru-RU') + ' ₽' : 'Весь банк';
       btn.disabled = cap <= 0;
     } else {
       const val = Math.floor(s.bank * Number(f) / step) * step;
