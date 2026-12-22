@@ -862,6 +862,8 @@ const stukOf = room => room.settings.exit * 3;
 // потолка ставки нет (решение владельца 20.12.2026): бить можно на любую
 // сумму, сколько лежит в банке, если позволяет свой баланс (кратно минимуму).
 const startBalanceOf = room => room.settings.exit * 4;
+const canAfford = (player, amount) => !!player &&
+  Number.isSafeInteger(player.balance) && player.balance >= amount;
 // очки ранга: полный банк «Стука» = 30 очк. при любом выходе (шкала и
 // пороги владельца не меняются от размера выхода и минимума ставки)
 const rankUnitOf = room => stukOf(room) / 30;
@@ -1741,7 +1743,7 @@ function settleAfkRound(room) {
       let next = null;
       for (let i = 0; i < room.players.length; i++) {
         const cand = room.players[(bankerIdx + i) % room.players.length];
-        if (cand && !cand.ai) { next = cand; break; }
+        if (cand && !cand.ai && canAfford(cand, exitOf(room))) { next = cand; break; }
       }
       if (next) {
         next.role = 'banker'; next.waiting = false;
@@ -1968,8 +1970,16 @@ function newCycle(room, first, keepBanker) {
   // keepBanker — Банкир уже назначен (уход прежнего Банкира из-за стола)
   if (!first && !keepBanker) rotateBanker(room);
   const banker = bankerOf(room);
+  if (!banker || !canAfford(banker, exitOf(room))) {
+    room.bank = 0;
+    room.bankRescueOwn = 0; room.bankRescueOther = 0;
+    room.phase = 'lobby';
+    log(room, banker
+      ? `Банкир ${banker.nick} не может внести выход ${money(exitOf(room))}. Цикл не начат — подъёмных нет.`
+      : 'Нет Банкира, способного внести выход. Стол ждёт нового Банкира.', 'stuk');
+    return false;
+  }
   resetBankerCycleNet(room, banker);
-  if (banker.balance < exitOf(room)) grantRescue(room, banker);
   banker.balance -= exitOf(room);
   room.bank = exitOf(room);
   // выход подъёмными помечен в банке: выигрыш соперника из него — не рейтинговый
@@ -1984,12 +1994,17 @@ function newCycle(room, first, keepBanker) {
 
 function newRound(room) {
   if (!applyPendingBotRemovals(room)) return;
-  // наблюдатели, севшие посреди прошлого круга, вступают в игру с этого круга
+  // В круг входят только игроки, у которых хватает баланса на минимум.
+  // Недостаток средств означает пропуск круга, а не бесплатные подъёмные.
   for (const p of room.players) {
-    if (p.waiting) {
+    if (p.role === 'banker') continue;
+    if (!canAfford(p, minBetOf(room))) {
+      if (!p.waiting) log(room, `${p.nick} пропускает круг: на балансе меньше минимальной ставки ${money(minBetOf(room))}.`);
+      p.waiting = true;
+    } else if (p.waiting) {
       p.waiting = false;
-      if (p.role !== 'banker') p.role = 'opponent';
-      log(room, `${p.nick} вступает в игру с этого круга.`);
+      p.role = 'opponent';
+      log(room, `${p.nick} возвращается в игру: средств на минимальную ставку хватает.`);
     }
   }
   revealFair(room); // прошлый круг раскрываем: seed и порядок колоды — в проверку
@@ -2017,9 +2032,6 @@ function newRound(room) {
   // по одной закрытой карте: Банкир, затем соперники по часовой стрелке
   { const c = drawCard(room); if (c) bankerOf(room).hand.push(c); }
   for (const p of opponentsOf(room)) { const c = drawCard(room); if (c) p.hand.push(c); }
-  for (const p of opponentsOf(room)) {
-    if (p.balance < minBetOf(room)) grantRescue(room, p);
-  }
   // «Банкир недели»: круг засчитан тому, кто держит банк в этом круге
   { const bp = bankerOf(room);
     if (bp && bp.profile) {
@@ -2035,6 +2047,11 @@ function newRound(room) {
   room.currentBet = 0;
   room.phase = 'bet';
   const cur = currentOpponent(room);
+  if (!cur) {
+    room.phase = 'lobby';
+    log(room, 'В этом круге нет игроков с достаточным балансом. Стол ждёт, пока кто-нибудь пополнит счёт.', 'stuk');
+    return false;
+  }
   log(room, (room.stuk ? '«Стук»! Решающий круг за весь банк. ' : `Новый круг — ${room.round}. `) +
     `Банк: ${money(room.bank)}. Ход: ${cur.nick} (1-я рука) — смотрит свою карту и ставит.`);
 }
