@@ -77,26 +77,23 @@
   .seat.winner{animation:winGlow 1s ease-in-out infinite}
   @keyframes winGlow{0%,100%{box-shadow:0 0 8px #d4af5f55,inset 0 1px 0 #ffffff14}
     50%{box-shadow:0 0 26px #d4af5fcc,inset 0 1px 0 #ffffff22}}
-  /* ре/* пу/* пузырь верхнего места — вниз внутрь стола, чтобы не задевал верхнюю шапку */
-.seat.posTop .shoutBubble,.seat.posTop .reactBubble{
-  top:calc(100% + 4px)!important;bottom:auto!important}
-.seat.posTop .shoutBubble::before,.seat.posTop .reactBubble::before{
-  top:-5px!important;bottom:auto!important;border:none!important;
-  border-left:1px solid #d4af37!important;border-top:1px solid #d4af37!important;background:#1c140c!important}
-зыри боковых мест — вбок внутрь стола, а не вверх на карты соседа */
-.seat.posSideLeft .shoutBubble,.seat.posSideLeft .reactBubble{
-  left:calc(100% - 16px)!important;right:auto!important;top:14px!important;bottom:auto!important;transform:none!important;
-  max-width:min(126px,36vw)!important;text-align:left!important}
-.seat.posSideRight .shoutBubble,.seat.posSideRight .reactBubble{
-  right:calc(100% - 16px)!important;left:auto!important;top:14px!important;bottom:auto!important;transform:none!important;
-  max-width:min(126px,36vw)!important;text-align:right!important}
-.seat.posSideLeft .shoutBubble::before,.seat.posSideLeft .reactBubble::before{
-  left:-5px!important;right:auto!important;top:10px!important;bottom:auto!important;border:none!important;
-  border-left:1px solid #d4af37!important;border-bottom:1px solid #d4af37!important;background:#1c140c!important}
-.seat.posSideRight .shoutBubble::before,.seat.posSideRight .reactBubble::before{
-  right:-5px!important;left:auto!important;top:10px!important;bottom:auto!important;border:none!important;
-  border-right:1px solid #d4af37!important;border-top:1px solid #d4af37!important;background:#1c140c!important}
-чевой пузырь выкрика у места */
+  /* пузырь верхнего места — вниз внутрь стола, чтобы не задевал верхнюю шапку */
+  .seat.posTop .shoutBubble,.seat.posTop .reactBubble{top:calc(100% + 4px)!important;bottom:auto!important}
+  .seat.posTop .shoutBubble::before,.seat.posTop .reactBubble::before{top:-5px!important;bottom:auto!important;border:none!important;border-left:1px solid #d4af37!important;border-top:1px solid #d4af37!important;background:#1c140c!important}
+  /* пузыри боковых мест — вбок внутрь стола, а не вверх на карты соседа */
+  .seat.posSideLeft .shoutBubble,.seat.posSideLeft .reactBubble{
+    left:calc(100% - 16px)!important;right:auto!important;top:14px!important;bottom:auto!important;transform:none!important;
+    max-width:min(126px,36vw)!important;text-align:left!important}
+  .seat.posSideRight .shoutBubble,.seat.posSideRight .reactBubble{
+    right:calc(100% - 16px)!important;left:auto!important;top:14px!important;bottom:auto!important;transform:none!important;
+    max-width:min(126px,36vw)!important;text-align:right!important}
+  .seat.posSideLeft .shoutBubble::before,.seat.posSideLeft .reactBubble::before{
+    left:-5px!important;right:auto!important;top:10px!important;bottom:auto!important;border:none!important;
+    border-left:1px solid #d4af37!important;border-bottom:1px solid #d4af37!important;background:#1c140c!important}
+  .seat.posSideRight .shoutBubble::before,.seat.posSideRight .reactBubble::before{
+    right:-5px!important;left:auto!important;top:10px!important;bottom:auto!important;border:none!important;
+    border-right:1px solid #d4af37!important;border-top:1px solid #d4af37!important;background:#1c140c!important}
+  /* речевой пузырь выкрика у места */
   .shoutBubble{position:absolute;left:50%;top:calc(100% + 4px);transform:translateX(-50%);z-index:7;
     width:max-content;pointer-events:none;
     background:linear-gradient(180deg,#fbf6e8,#efe3c8);color:#241a08;
@@ -3544,6 +3541,16 @@
   .bankerMiniCard svg{width:100%;height:100%;display:block}
   .bankerCardsEmpty{font-size:11px;color:#c9c0a9;padding:5px}
 
+  /* ===== ПАТЧ УЛУЧШЕНИЙ: шапка карт Банкира, слои меню и отступы примаза ===== */
+  #drawerBackdrop{z-index:28!important}
+  #drawer{z-index:29!important}
+  .betTag,.primazTag{position:relative;z-index:4;margin:4px auto 2px!important;line-height:1.25}
+  #seats .seat .plate{margin-bottom:2px}
+  .bankerCardsBtn{flex:none;display:inline-flex;align-items:center;gap:5px;padding:0 10px;height:32px;border:1px solid #d4af37;border-radius:999px;background:linear-gradient(180deg,#2a1e11,#120c07);color:#f3d882;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 2px 8px #0008;white-space:nowrap}
+  .bankerCardsBtn:disabled{opacity:.42;cursor:default}
+  .bankerCardsBtn span{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:#d4af37;color:#17130a;font-size:11px;font-weight:900}
+  .bankerCardsPanel{pointer-events:auto;position:absolute;z-index:35;top:8px;left:50%;transform:translateX(-50%);width:min(290px,86vw);max-height:46vh;overflow-y:auto;padding:10px 12px;border:1.5px solid #d4af37;border-radius:16px;background:rgba(12,17,15,.98);box-shadow:0 12px 32px #000d;text-align:left;color:#f6e8c2}
+
 </style>
 </head>
 <body>
@@ -3662,6 +3669,7 @@
   <div id="game" class="hidden" style="display:flex;flex-direction:column;flex:1;min-height:0">
     <div id="topbar">
       <span id="topInfo"></span>
+      <button id="bankerCardsBtn" class="bankerCardsBtn hidden" type="button">♠ Карты <span id="bankerCardsCount">0</span></button>
       <button class="iconbtn" id="menuBtn" title="Меню и настройки" aria-label="Меню и настройки" aria-haspopup="true" aria-expanded="false">⋮</button>
     </div>
     <div id="statusLine"></div>
@@ -3679,12 +3687,11 @@
         <div id="centerMain"><div class="big" id="centerBig">21</div><div class="small" id="centerSmall"></div></div>
         <div id="bankCoins" aria-hidden="true"></div>
         <div id="bankHint"></div>
-        <button id="bankerCardsBtn" class="bankerCardsBtn hidden" type="button">♠ Карты круга <span id="bankerCardsCount">0</span></button>
-        <div id="bankerCardsPanel" class="bankerCardsPanel hidden"></div>
         <div id="bankBarWrap">
           <div id="bankBar"><div id="bankFill"></div><div class="mark" id="bankExitMark"></div></div>
         </div>
       </div>
+      <div id="bankerCardsPanel" class="bankerCardsPanel hidden"></div>
       <div id="mySeatRow"></div>
       <div id="roundBoard" class="hidden" aria-label="Табло отбоя прошлого круга"></div>
       <div id="cutOverlay" class="hidden"><div class="cutBox"><div class="cutDeck"></div><div class="cutLabel"></div></div></div>
@@ -4524,7 +4531,7 @@ document.querySelectorAll('#tournModes .mode').forEach(b => b.onclick = () => {
   sndCard();
 });
 $('botsMinus').onclick = () => { bots = Math.max(0, bots - 1); syncBotsSel(); };
-$('botsPlus').onclick = () => { bots = Math.min(5, bots + 1); syncBotsSel(); };
+$('botsPlus').onclick = () => { bots = bots + 1; syncBotsSel(); };
 syncBotsSel();
 
 /* ---------- сеть ---------- */
@@ -6403,7 +6410,7 @@ function render(prev) {
     const hasLocalPeek = !!(bankerPeekData && bankerPeekData.round === s.round);
     cardsBtn.disabled = bankerPeekPending || (!hasLocalPeek && !peekInfo.canPeek);
     cardsBtn.title = peekInfo.unlimited ? 'Ранг «Бриллиант»: неограниченное число просмотров' : 'Лимит: ' + peekInfo.quota + ' за последние 30 игр банкира';
-    cardsBtn.innerHTML = '♠ Подсмотреть карты <span id="bankerCardsCount">' + (peekInfo.unlimited ? '∞' : peekInfo.remaining) + '</span>';
+    cardsBtn.innerHTML = '♠ Карты <span id="bankerCardsCount">' + (peekInfo.unlimited ? '∞' : peekInfo.remaining) + '</span>';
     if (hasLocalPeek) {
       const groups = [];
       bankerPeekData.cards.forEach(c => {
