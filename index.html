@@ -3445,6 +3445,9 @@
   #topbar #menuBtn{flex:0 0 38px}
   #drawer .drawerBtns button{width:100%;text-align:left;justify-content:flex-start}
   #drawer #menuSoundBtn{display:flex;align-items:center;gap:5px}
+
+  /* Звук управляется из меню стола, плавающие дубли скрыты */
+  #game .soundCorner{display:none!important}
 </style>
 </head>
 <body>
@@ -3837,7 +3840,7 @@
     <button data-soc="friends">👥 Друзья</button>
     <button data-soc="profile">👤 Профиль</button>
     <button data-soc="rating">🏆 Рейтинг</button>
-    <button data-soc="history">🕘 История</button>
+    <button data-soc="history">🕘 Предыдущие игры</button>
     <button data-soc="collection">🎴 Коллекция</button>
     <button id="shareBtn">📤 Поделиться игрой</button>
     <button id="fairBtn">🔍 Проверить честность</button>
@@ -4851,9 +4854,11 @@ function closeDrawer() {
 $('menuBtn').onclick = () =>
   drawerOpen() ? closeDrawer() : openDrawer('drawerMenu');
 $('menuSoundBtn').onclick = () => {
-  const soundButton = document.querySelector('.soundBtn');
-  if (soundButton) soundButton.click();
+  soundOn = !soundOn;
+  localStorage.setItem('ochko-sound', soundOn ? '1' : '0');
+  syncSoundBtn();
   $('menuSoundState').textContent = soundOn ? 'включён' : 'выключен';
+  if (soundOn) { sndChip(); maybeStartMusic(); } else stopMusic();
 };
 $('statsBtn').onclick = () =>
   (drawerOpen() && drawerSection === 'drawerStats') ? closeDrawer() : openDrawer('drawerStats');
