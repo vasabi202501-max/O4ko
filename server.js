@@ -213,10 +213,25 @@ function initProfileDb() {
   try { ({ Pool } = require('pg')); }
   catch (e) { console.error('DATABASE_URL задан, но пакет pg не установлен — профили в файле:', e.message); return; }
   const local = /@(localhost|127\.0\.0\.1)[:/]/.test(DATABASE_URL);
+  // pg-connection-string предупреждает об устаревающих alias sslmode.
+  // Для удалённой БД явно требуем verify-full и проверку сертификата;
+  // локальные подключения остаются без TLS.
+  let connectionString = DATABASE_URL;
+  if (!local) {
+    try {
+      const dbUrl = new URL(DATABASE_URL);
+      if (['prefer', 'require', 'verify-ca'].includes((dbUrl.searchParams.get('sslmode') || '').toLowerCase()))
+        dbUrl.searchParams.set('sslmode', 'verify-full');
+      connectionString = dbUrl.toString();
+    } catch (e) {
+      console.error('DATABASE_URL не удалось разобрать как URL Postgres:', e.message);
+      return;
+    }
+  }
   pgPool = new Pool({
-    connectionString: DATABASE_URL, max: 3,
+    connectionString, max: 3,
     idleTimeoutMillis: 30000, connectionTimeoutMillis: 10000,
-    ssl: local ? false : { rejectUnauthorized: false }, // Neon/Supabase требуют SSL
+    ssl: local ? false : { rejectUnauthorized: true },
   });
   pgPool.on('error', e => console.error('Ошибка пула Postgres:', e.message));
   (async () => {
