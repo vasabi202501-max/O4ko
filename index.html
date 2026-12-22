@@ -3740,6 +3740,34 @@
     #centerInfo{top:49.5%!important}
     #seats .seat.me:has(.betTag){transform:translate(-50%,calc(-50% + 6px))!important}
   }
+
+  /* ===== ПАТЧ v4: чистый центр, тёмная светящаяся звезда, без фишек ===== */
+  #bankChips,#bankCoins{display:none!important}
+  #centerInfo::before{display:none!important}
+  #roseMark{
+    filter:drop-shadow(0 0 12px rgba(212,175,55,.48)) drop-shadow(0 6px 18px rgba(0,0,0,.85))!important;
+    opacity:.96!important;
+  }
+  body.lite #roseMark{
+    filter:drop-shadow(0 0 8px rgba(212,175,55,.42)) drop-shadow(0 4px 12px rgba(0,0,0,.8))!important;
+  }
+  #centerInfo.result{
+    background:linear-gradient(180deg,#1d150e 0%,#0b0806 100%)!important;
+    border:1.5px solid rgba(212,175,55,.78)!important;
+    box-shadow:0 14px 34px rgba(0,0,0,.94),0 0 22px rgba(212,175,55,.24)!important;
+    z-index:12!important;
+    isolation:isolate!important;
+    opacity:1!important;
+    backdrop-filter:none!important;
+    -webkit-backdrop-filter:none!important;
+  }
+  #centerInfo.result #roseMark{display:none!important}
+
+  /* Точность отрисовки: чёткие SVG, текст и границы интерфейса */
+  svg{shape-rendering:geometricPrecision;text-rendering:geometricPrecision}
+  img,svg,canvas{max-width:100%}
+  html{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+  button,.btn,.seat,.card{ -webkit-tap-highlight-color:transparent }
 </style>
 </head>
 <body>
@@ -7692,27 +7720,29 @@ syncLogDetailsBtn();
 function roseMarkSVG() {
   let rays = '';
   for (let i = 0; i < 8; i++) {
-    const a = i * Math.PI / 4, long = i % 2 === 0, r = long ? 39 : 27, w = long ? 6.2 : 4.8;
+    const a = i * Math.PI / 4, long = i % 2 === 0, r = long ? 42 : 29, w = long ? 6.8 : 5.0;
     const x = 50 + r * Math.cos(a), y = 50 + r * Math.sin(a);
     const px = 50 + w * Math.cos(a + Math.PI / 2), py = 50 + w * Math.sin(a + Math.PI / 2);
     const qx = 50 + w * Math.cos(a - Math.PI / 2), qy = 50 + w * Math.sin(a - Math.PI / 2);
     rays += '<polygon points="' + px.toFixed(1) + ',' + py.toFixed(1) + ' ' +
       x.toFixed(1) + ',' + y.toFixed(1) + ' ' + qx.toFixed(1) + ',' + qy.toFixed(1) +
-      '" fill="' + (long ? 'url(#roseGold)' : 'url(#roseDarkGold)') +
-      '" stroke="#fff0bd" stroke-width=".55" stroke-linejoin="round"/>';
+      '" fill="' + (long ? 'url(#darkStarMain)' : 'url(#darkStarSub)') +
+      '" stroke="' + (long ? '#e6c56e' : '#9c782a') +
+      '" stroke-width="' + (long ? '1.15' : '.8') + '" stroke-linejoin="round"/>';
   }
   return '<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
-    '<defs><linearGradient id="roseGold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff4c4"/><stop offset=".42" stop-color="#f2cf68"/><stop offset="1" stop-color="#a87519"/></linearGradient>' +
-    '<linearGradient id="roseDarkGold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f7df91"/><stop offset="1" stop-color="#9a6b1c"/></linearGradient>' +
-    '<radialGradient id="roseFace"><stop stop-color="#23364a"/><stop offset=".78" stop-color="#101b29"/><stop offset="1" stop-color="#080e17"/></radialGradient></defs>' +
-    '<circle cx="50" cy="50" r="48.2" fill="url(#roseFace)" stroke="#fff0bd" stroke-width="1.2"/>' +
-    '<circle cx="50" cy="50" r="45.2" fill="none" stroke="#d4af37" stroke-width="2.2"/>' +
-    '<circle cx="50" cy="50" r="41.5" fill="none" stroke="#f8e4a4" stroke-width=".85"/>' +
-    '<circle cx="50" cy="50" r="37.5" fill="none" stroke="#a97822" stroke-width=".7" opacity=".95"/>' +
+    '<defs>' +
+      '<radialGradient id="darkStarHalo"><stop offset="0%" stop-color="#d4af37" stop-opacity=".28"/><stop offset="68%" stop-color="#d4af37" stop-opacity=".08"/><stop offset="100%" stop-color="#000" stop-opacity="0"/></radialGradient>' +
+      '<radialGradient id="darkStarFace"><stop offset="0%" stop-color="#16221d"/><stop offset="72%" stop-color="#0b120f"/><stop offset="100%" stop-color="#050807"/></radialGradient>' +
+      '<linearGradient id="darkStarMain" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#26352e"/><stop offset="55%" stop-color="#111915"/><stop offset="100%" stop-color="#070b09"/></linearGradient>' +
+      '<linearGradient id="darkStarSub" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1b2621"/><stop offset="100%" stop-color="#080c0a"/></linearGradient>' +
+    '</defs>' +
+    '<circle cx="50" cy="50" r="49" fill="url(#darkStarHalo)"/>' +
+    '<circle cx="50" cy="50" r="45.5" fill="url(#darkStarFace)" stroke="#d4af37" stroke-width="1.35" stroke-opacity=".85"/>' +
+    '<circle cx="50" cy="50" r="41.8" fill="none" stroke="#f3d882" stroke-width=".6" stroke-opacity=".45"/>' +
     rays +
-    '<circle cx="50" cy="50" r="8.2" fill="#101a27" stroke="#fff0bd" stroke-width="1.6"/>' +
-    '<circle cx="50" cy="50" r="4.1" fill="url(#roseGold)" stroke="#9a6b1c" stroke-width=".7"/>' +
-    '<circle cx="50" cy="50" r="1.5" fill="#fff8d8"/></svg>';
+    '<circle cx="50" cy="50" r="7.5" fill="#0b120f" stroke="#d4af37" stroke-width="1.2"/>' +
+    '<circle cx="50" cy="50" r="2.6" fill="#e6c56e"/></svg>';
 }$('roseMark').innerHTML = roseMarkSVG();
 document.querySelector('.heroEmblem').innerHTML = roseMarkSVG();
 
