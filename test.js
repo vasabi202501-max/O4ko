@@ -191,7 +191,7 @@ test('banker sees each player’s signed total for the current banker cycle only
 });
 
 test('primaz offer starts with the player who lost the most net money to the bank', () => {
-  const banker = { id: 'banker' };
+  const banker = { id: 'banker', role: 'banker' };
   const lastHand = { id: 'last' };
   const room = {
     settings: { exit: 500 },
