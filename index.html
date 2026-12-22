@@ -2253,16 +2253,19 @@
      хаты, не казино. Лёгкие эффекты: transform/opacity/градиенты,
      в Telegram lite без анимаций, reduced-motion уважается.
      Прежний «Клубный катран» сохранён: decks/design-club-index.html ===== */
-  /* медальон с розой ветров: банк в центре розы */
-  #roseMark{position:absolute;left:50%;top:50%;width:92px;height:92px;aspect-ratio:1/1;
-    transform:translate(-50%,-50%);opacity:.96;pointer-events:none;z-index:0;
-    border-radius:50%;overflow:visible;filter:drop-shadow(0 0 5px rgba(243,216,130,.42))
-      drop-shadow(0 0 12px rgba(212,175,55,.24))}
+  /* крупная вращающаяся роза ветров — фирменный знак стола */
+  #roseMark{position:absolute;left:50%;top:50%;width:clamp(154px,44vw,190px);
+    height:clamp(154px,44vw,190px);aspect-ratio:1/1;
+    transform:translate(-50%,-50%);opacity:.78;pointer-events:none;z-index:4;
+    border-radius:50%;overflow:visible;
+    filter:drop-shadow(0 0 8px rgba(243,216,130,.62))
+      drop-shadow(0 0 20px rgba(212,175,55,.42))}
   #roseMark svg{width:100%;height:100%;display:block;overflow:visible;shape-rendering:geometricPrecision}
   body.power #roseMark svg{animation:roseSpin 90s linear infinite}
   @keyframes roseSpin{to{transform:rotate(360deg)}}
+  /* банк и цифры остаются поверх медальона, сама роза проходит под никами */
   #centerInfo #bankChips,#centerInfo #centerMain,#centerInfo #bankCoins,
-  #centerInfo #bankHint,#centerInfo #bankBarWrap{position:relative;z-index:1}
+  #centerInfo #bankHint,#centerInfo #bankBarWrap{position:relative;z-index:5}
   /* деньги банка монетами: ряд золотых монет растёт с банком */
   #bankCoins{display:flex;justify-content:center;align-items:center;height:15px;margin-top:1px}
   #bankCoins i{width:13px;height:13px;border-radius:50%;flex:none;margin:0 -2.5px;
