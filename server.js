@@ -680,8 +680,9 @@ const COLLECTION = {
 function collectionState(prof) {
   normalizeProfile(prof);
   const st = prof.stats;
+  const diamond = rankOfProfile(prof) === OWNER_RANK;
   const pack = list => list.map(x => ({ id: x.id, title: x.title, hint: x.hint,
-    unlocked: !!x.unlocked(st, prof) }));
+    unlocked: diamond || !!x.unlocked(st, prof) }));
   return { selected: { ...st.collection }, backs: pack(COLLECTION.backs), felts: pack(COLLECTION.felts) };
 }
 const onlineSockets = new Map(); // tgId -> Set<ws>: кто сейчас на связи
@@ -4214,7 +4215,7 @@ wss.on('connection', ws => {
           const list = kind === 'felt' ? COLLECTION.felts : COLLECTION.backs;
           const item = list.find(x => x.id === msg.id);
           if (!item) return sendError(ws, 'Такого оформления нет.');
-          if (!item.unlocked(prof.stats, prof))
+          if (rankOfProfile(prof) !== OWNER_RANK && !item.unlocked(prof.stats, prof))
             return sendError(ws, 'Ещё закрыто: ' + item.hint + '.');
           prof.stats.collection[kind] = item.id;
           prof.updatedAt = Date.now(); saveProfiles(prof);
@@ -4335,4 +4336,4 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
     markProfilesDirty, saveProfiles, flushProfiles, dirtyProfileIds,
     getProfiles: () => profiles },
   _admin: { maybeAutoRefill, adminPlayerAction },
-  _test: { resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek } };
+  _test: { resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek, collectionState } };
