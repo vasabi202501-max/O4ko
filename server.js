@@ -1598,6 +1598,7 @@ function stateFor(room, me) {
     log: logFor(room, me),
     you: me ? {
       id: me.id, nick: me.nick, role: me.role, balance: me.balance, waiting: !!me.waiting,
+      waitingReason: me.waitingReason || null,
       isOwner: isOwnerPlayer(me),
       profile: publicProfile(me.profile, true),
       hand: me.hand, handTotal: handTotal(me.hand),
@@ -1617,6 +1618,7 @@ function stateFor(room, me) {
     currentId: cur ? cur.id : null,
     players: room.players.map(p => ({
       id: p.id, nick: p.nick, role: p.role, balance: p.balance, waiting: !!p.waiting,
+      waitingReason: p.waitingReason || null,
       isOwner: isOwnerPlayer(p),
       honoraryRank: (honoraryTitleOfPlayer(p) || {}).rank || null,
       leagueRank: p.profile ? rankOfProfile(p.profile)
@@ -1971,10 +1973,13 @@ function newRound(room) {
   for (const p of room.players) {
     if (p.role === 'banker') continue;
     if (!canAfford(p, minBetOf(room))) {
-      if (!p.waiting) log(room, `${p.nick} пропускает круг: на балансе меньше минимальной ставки ${money(minBetOf(room))}.`);
+      if (!p.waiting || p.waitingReason !== 'insufficientFunds')
+        log(room, `${p.nick} пропускает круг: на балансе меньше минимальной ставки ${money(minBetOf(room))}.`);
       p.waiting = true;
+      p.waitingReason = 'insufficientFunds';
     } else if (p.waiting) {
       p.waiting = false;
+      p.waitingReason = null;
       p.role = 'opponent';
       log(room, `${p.nick} возвращается в игру: средств на минимальную ставку хватает.`);
     }
@@ -3177,6 +3182,7 @@ function publicRoom(room) {
     players: room.players.map(p => ({
       nick: p.nick, role: p.role, isBanker: p.role === 'banker',
       bot: !!p.bot, ai: !!p.ai, connected: !!p.connected, waiting: !!p.waiting,
+      waitingReason: p.waitingReason || null,
     })),
     duel: !!room.duel, maxPlayers: room.maxPlayers || MAX_PLAYERS,
     seatsTaken: room.players.length,
