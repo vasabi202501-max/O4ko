@@ -305,8 +305,14 @@ function verifyTelegramInitData(initData) {
   const a = Buffer.from(calc), b = Buffer.from(hash);
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b))
     return { ok: false, error: 'подпись Telegram не сошлась' };
+  // Telegram подписывает auth_date в каждом initData. Не принимаем
+  // payload без времени и с датой из будущего: это закрывает бессрочный
+  // replay старых/неполных подписанных данных.
   const authDate = Number(params.get('auth_date') || 0);
-  if (authDate && Date.now() / 1000 - authDate > 7 * 24 * 3600)
+  const nowSec = Date.now() / 1000;
+  if (!Number.isFinite(authDate) || authDate <= 0 || authDate > nowSec + 300)
+    return { ok: false, error: 'данные Telegram не разобрались — перезапусти игру из бота' };
+  if (nowSec - authDate > 7 * 24 * 3600)
     return { ok: false, error: 'данные Telegram устарели, перезапусти игру из бота' };
   return { ok: true, verified: true, user };
 }
