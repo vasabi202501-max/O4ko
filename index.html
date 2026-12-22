@@ -3438,6 +3438,13 @@
   #drawer #drawerBotControls .hostBotControls{justify-content:flex-start}
   #drawer #drawerBotControls .hostBotControls.hidden{display:none!important}
   #drawer #drawerBotControls #tableBotHint{white-space:normal}
+
+  /* Во время партии верхняя панель не отвлекает от стола */
+  #topbar{justify-content:flex-end;min-height:36px}
+  #topInfo{margin-right:auto}
+  #topbar #menuBtn{flex:0 0 38px}
+  #drawer .drawerBtns button{width:100%;text-align:left;justify-content:flex-start}
+  #drawer #menuSoundBtn{display:flex;align-items:center;gap:5px}
 </style>
 </head>
 <body>
@@ -3556,10 +3563,6 @@
   <div id="game" class="hidden" style="display:flex;flex-direction:column;flex:1;min-height:0">
     <div id="topbar">
       <span id="topInfo"></span>
-      <button class="iconbtn" id="inviteBtn" title="Пригласить друзей" aria-label="Пригласить друзей">👥</button>
-      <button class="iconbtn" id="emoteToggleBtn" title="Реплики" aria-label="Реплики" aria-haspopup="true" aria-expanded="false">💬</button>
-      <button class="iconbtn" id="leaveBtn" title="Выйти в меню" aria-label="Выйти в меню">←</button>
-      <button class="iconbtn soundBtn" id="soundBtn" title="Звук" aria-label="Звук">♪</button>
       <button class="iconbtn" id="menuBtn" title="Меню и настройки" aria-label="Меню и настройки" aria-haspopup="true" aria-expanded="false">⋮</button>
     </div>
     <div id="statusLine"></div>
@@ -3810,9 +3813,12 @@
   </div>
   <h3 id="drawerMenu">Меню стола · настройки</h3>
   <div class="drawerBtns">
+    <button id="inviteBtn" title="Пригласить друзей">👥 Пригласить друзей</button>
+    <button id="emoteToggleBtn" title="Реплики" aria-haspopup="true" aria-expanded="false">💬 Реплики за столом</button>
     <button id="menuSoundBtn">♪ Звук: <span id="menuSoundState">включён</span></button>
-    <button data-goto="drawerStats">📊 Статистика</button>
-    <button data-goto="drawerHistory">☰ История ходов</button>
+    <button data-goto="drawerStats">📊 Статистика вечера</button>
+    <button data-goto="drawerHistory">☰ Роспись ходов</button>
+    <button id="leaveBtn" title="Выйти в меню">← Выйти из-за стола</button>
   </div>
   <div id="drawerBotControls" style="margin:10px 0 14px;padding:12px;border:1px solid rgba(212,175,55,.38);border-radius:16px;background:rgba(10,7,5,.55)">
     <h3 style="margin:0 0 8px">Управление местами</h3>
