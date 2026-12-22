@@ -6934,7 +6934,7 @@ function render(prev) {
     cards.dataset.n = cards.children.length;
     const orderText = p.waiting ? ''
       : p.role === 'opponent' && p.handOrder
-        ? (p.isLastHand ? 'последняя рука' : p.handOrder + '-я рука') : '';
+        ? (p.isLastHand ? 'посл. рука' : p.handOrder + '-я рука') : '';
     seat.innerHTML = '<span class="plate"><span class="avatar">' +
       avatarHTML(p) + '</span><span class="plateText">' +
       (p.role === 'banker' ? '<span class="bankerTag">👑</span>' : '') +
