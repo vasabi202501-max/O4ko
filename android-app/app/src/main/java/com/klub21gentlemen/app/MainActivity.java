@@ -117,7 +117,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void haptic(String kind) {
-            Vibrator vibrator = (Vibrator) context.getSystemService(VIBRATOR_SERVICE);
+            Vibrator vibrator = (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
             if (vibrator == null || !vibrator.hasVibrator()) return;
             long[] pattern = "stuk".equals(kind) ? new long[]{0, 35, 45, 70}
                     : "win".equals(kind) ? new long[]{0, 24, 35, 24, 35, 55}
@@ -201,7 +201,6 @@ public class MainActivity extends Activity {
             p.setTextSize(dp(27));
             c.drawText("КЛУБ 21", cx, cy + dp(174), p);
             p.setTextSize(dp(15));
-            p.setLetterSpacingCompat(0);
             p.setColor(0xFFB99A60);
             c.drawText("ДЖЕНТЛЬМЕН", cx, cy + dp(201), p);
             p.setTextSize(dp(10));
