@@ -574,7 +574,7 @@ const ACHIEVEMENTS = [
   { id: 'first_duel', icon: '🃏', title: 'Первая дуэль', text: 'Сыграть первую дуэль', test: st => (st.ratedDuels || 0) >= 1 },
   { id: 'first_win', icon: '🏆', title: 'Первая победа', text: 'Выиграть первую дуэль', test: st => (st.ratedWins || 0) >= 1 },
   { id: 'wins10', icon: '🔥', title: 'Десятка побед', text: 'Выиграть 10 дуэлей', test: st => (st.ratedWins || 0) >= 10 },
-  { id: 'golden', icon: '✨', title: 'Золотой 21', text: 'Выиграть двумя тузами', test: st => (st.ratedGoldenWins || 0) >= 1 },
+  { id: 'golden', icon: '✨', title: 'Золотое 21', text: 'Выиграть двумя тузами', test: st => (st.ratedGoldenWins || 0) >= 1 },
   { id: 'allin', icon: '💀', title: 'Весь банк', text: 'Поставить ва-банк и выиграть', test: st => (st.ratedAllIns || 0) >= 1 },
   { id: 'stuk', icon: '👑', title: 'Стук взят', text: 'Выиграть дуэль на «Стуке»', test: st => (st.ratedStukWins || 0) >= 1 },
   { id: 'banker10', icon: '🎩', title: 'Свой Банкир', text: 'Сыграть Банкиром 10 дуэлей', test: st => (st.ratedBankerDuels || 0) >= 10 },
@@ -602,7 +602,7 @@ const COLLECTION = {
       unlocked: (st, prof) => (prof ? effectiveLeaguePoints(prof) : (st.leaguePoints || 0)) >= 100 || !!st.ivoryGrandfather },
     { id: 'stuk', title: '«Стук»', hint: 'выиграть дуэль на «Стуке»',
       unlocked: st => (st.ratedStukWins || 0) >= 1 },
-    { id: 'golden', title: 'Золотой 21', hint: 'выиграть двумя тузами',
+    { id: 'golden', title: 'Золотое 21', hint: 'выиграть двумя тузами',
       unlocked: st => (st.ratedGoldenWins || 0) >= 1 },
   ],
   felts: [
@@ -2401,8 +2401,9 @@ function refundPrimaz(room, why) {
   return refunded;
 }
 function primazQueue(room, opp) {
-  // предложение примаза идёт всем по часовой стрелке от последней руки:
-  // кто отказывается — тот отказывается, предложение дальше по кругу
+  // Первым предложение получает тот, кто больше всех проиграл в общий банк
+  // за текущий цикл этого Банкира. При равном чистом проигрыше сохраняется
+  // исходный порядок по часовой стрелке от последней руки.
   const banker = bankerOf(room);
   const idx = room.players.findIndex(x => x.id === opp.id);
   const queue = [];
@@ -2411,7 +2412,11 @@ function primazQueue(room, opp) {
     if (cand.id === opp.id || (banker && cand.id === banker.id) || cand.ai) continue;
     if (cand.balance >= minBetOf(room)) queue.push(cand.id);
   }
-  return queue;
+  const net = room.bankerCycleId === (banker && banker.id) ? (room.bankerCycleNet || {}) : {};
+  // Чем больше отрицательное net, тем больше игрок чистыми проиграл Банку.
+  // Игроки без чистого проигрыша идут после проигравших; между собой — по часовой.
+  return queue.sort((a, b) =>
+    Math.max(0, -(Number(net[b]) || 0)) - Math.max(0, -(Number(net[a]) || 0)));
 }
 function primazBotAllows(bot, bank, bet, random) {
   const rnd = typeof random === 'function' ? random : Math.random;
@@ -4171,4 +4176,4 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
     markProfilesDirty, saveProfiles, flushProfiles, dirtyProfileIds,
     getProfiles: () => profiles },
   _admin: { maybeAutoRefill, adminPlayerAction },
-  _test: { resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford } };
+  _test: { resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford } };
