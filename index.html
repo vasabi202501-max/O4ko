@@ -77,7 +77,13 @@
   .seat.winner{animation:winGlow 1s ease-in-out infinite}
   @keyframes winGlow{0%,100%{box-shadow:0 0 8px #d4af5f55,inset 0 1px 0 #ffffff14}
     50%{box-shadow:0 0 26px #d4af5fcc,inset 0 1px 0 #ffffff22}}
-  /* ре/* пузыри боковых мест — вбок внутрь стола, а не вверх на карты соседа */
+  /* ре/* пу/* пузырь верхнего места — вниз внутрь стола, чтобы не задевал верхнюю шапку */
+.seat.posTop .shoutBubble,.seat.posTop .reactBubble{
+  top:calc(100% + 4px)!important;bottom:auto!important}
+.seat.posTop .shoutBubble::before,.seat.posTop .reactBubble::before{
+  top:-5px!important;bottom:auto!important;border:none!important;
+  border-left:1px solid #d4af37!important;border-top:1px solid #d4af37!important;background:#1c140c!important}
+зыри боковых мест — вбок внутрь стола, а не вверх на карты соседа */
 .seat.posSideLeft .shoutBubble,.seat.posSideLeft .reactBubble{
   left:calc(100% - 16px)!important;right:auto!important;top:14px!important;bottom:auto!important;transform:none!important;
   max-width:min(126px,36vw)!important;text-align:left!important}
