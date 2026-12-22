@@ -5784,62 +5784,75 @@ const BOT_AVATARS = {
   'Молчун': '<svg viewBox="0 0 48 48"><defs><radialGradient id="avMolchun" cx="50%" cy="30%"><stop offset="0%" stop-color="#23404a"/><stop offset="100%" stop-color="#0c1a1f"/></radialGradient></defs><rect width="48" height="48" fill="url(#avMolchun)"/><circle cx="22" cy="21" r="9" fill="#d8b98a"/><path d="M13 17 Q15 9 22 9 Q29 9 31 17 L31 14 Q22 8 13 14 Z" fill="#1f1a14"/><circle cx="18.5" cy="21" r="1.6" fill="#241a08"/><circle cx="25.5" cy="21" r="1.6" fill="#241a08"/><path d="M18 27.5 L26 27.5" stroke="#7a5a38" stroke-width="2" stroke-linecap="round"/><path d="M6 47 Q9 34 22 34 Q35 34 38 47 Z" fill="#24404a"/><rect x="32" y="7" width="13" height="9" rx="4.5" fill="#efe6d5"/><path d="M35 16 L33 20 L39 16 Z" fill="#efe6d5"/><circle cx="36" cy="11.5" r="1.3" fill="#5a4a32"/><circle cx="39.5" cy="11.5" r="1.3" fill="#5a4a32"/><circle cx="43" cy="11.5" r="1.3" fill="#5a4a32"/></svg>',
   'Крепкий': '<svg viewBox="0 0 48 48"><defs><radialGradient id="avKrepkiy" cx="50%" cy="30%"><stop offset="0%" stop-color="#54402c"/><stop offset="100%" stop-color="#241708"/></radialGradient></defs><rect width="48" height="48" fill="url(#avKrepkiy)"/><path d="M15 44 L15 26 Q15 21 20 21 L20 15 Q20 11 24 11 Q28 11 28 15 L28 21 Q33 21 33 26 L33 44 Z" fill="#d8b98a" stroke="#a87f52" stroke-width="1.4"/><circle cx="19" cy="16" r="3.4" fill="#d8b98a" stroke="#a87f52" stroke-width="1.2"/><circle cx="24.5" cy="14.5" r="3.6" fill="#d8b98a" stroke="#a87f52" stroke-width="1.2"/><circle cx="30" cy="16" r="3.4" fill="#d8b98a" stroke="#a87f52" stroke-width="1.2"/><path d="M33 27 Q38 25 38.5 30 Q39 35 33 35" fill="#c9a06e" stroke="#a87f52" stroke-width="1.3"/><path d="M15 37 L33 37 L33 44 L15 44 Z" fill="#5e452c"/><rect x="15" y="35.5" width="18" height="3" fill="#e3c078"/></svg>',
 };
-/* Персональные портреты участников: клубный нуар, строгие костюмы и
-   разные лица/детали. Палитра и образ закреплены за ником, без фото и запросов. */
+/* Аватары клуба «21 Джентльмен»: индивидуальные портреты в эстетике
+   закрытого джентльменского клуба — смокинг, бабочка, золото и благородные фоны. */
 function avatarHTML(p) {
-  if (p.bot && BOT_AVATARS[p.nick]) return BOT_AVATARS[p.nick];
   const nick = String(p.nick || '?').trim();
   let hash = 2166136261;
   for (let i = 0; i < nick.length; i++) hash = Math.imul(hash ^ nick.charCodeAt(i), 16777619);
-  const n = hash >>> 0, id = 'av' + n.toString(36);
+  const n = hash >>> 0, id = 'gent' + n.toString(36);
   const palettes = [
-    ['#172b3b','#31516a','#b98b55','#e0c39a','#26313d'],
-    ['#30251e','#59402e','#c5a06c','#e5c7a0','#302a29'],
-    ['#182c2a','#31534a','#b58a54','#d9b48d','#202d2a'],
-    ['#252438','#48435e','#c69b62','#e2c29a','#302b3e'],
-    ['#35202a','#633746','#bd915a','#dfbd98','#34232d'],
-    ['#202b39','#40536b','#b88b54','#e4c49c','#26303b']
+    ['#102b2b','#1e5148','#c9a45f','#f0d8b7','#172b2a'],
+    ['#14243a','#304e70','#d0ad70','#e9c9a4','#172438'],
+    ['#30202b','#5b3545','#c6a064','#e5c4a0','#30202b'],
+    ['#28251d','#55452d','#d5b66e','#ead0aa','#25231d'],
+    ['#20243a','#45496b','#c4a06a','#e8c6a1','#202238'],
+    ['#18302f','#345b50','#d1ad70','#f0d2ae','#172b29'],
+    ['#30241d','#624632','#d0a15e','#e7c39b','#2d211b'],
+    ['#202a35','#3c5264','#c7a66d','#e9c8a4','#1d2732']
   ];
-  const c = palettes[n % palettes.length], hair = (n >>> 4) % 4, beard = (n >>> 7) % 4;
-  const hairShapes = [
-    '<path d="M12 23Q11 7 24 7Q38 7 36 24L33 18Q27 14 20 17L15 22Z" fill="#17191d"/>',
-    '<path d="M12 23Q12 8 24 8Q36 8 36 23L32 18Q25 16 17 20Z" fill="#39302a"/>',
-    '<path d="M12 22Q14 5 26 8Q36 9 36 22L31 17L17 17Z" fill="#171b20"/>',
-    '<path d="M12 22Q12 10 24 9Q37 9 36 22L32 16Q24 19 16 17Z" fill="#5a4634"/>'
+  const skins = ['#f0d2b0','#d8ae88','#c58d68','#edc6a0','#b97e5c'];
+  const c = palettes[n % palettes.length], skin = skins[(n >>> 3) % skins.length];
+  const hair = (n >>> 5) % 5, beard = (n >>> 8) % 4, hat = (n >>> 11) % 4;
+  const hairPaths = [
+    '<path d="M12 23Q10 7 24 7Q38 7 36 23L32 17Q25 13 17 18L14 23Z" fill="#211c19"/>',
+    '<path d="M12 22Q13 8 24 8Q36 8 36 22L32 17Q24 15 16 19Z" fill="#49382b"/>',
+    '<path d="M12 22Q12 10 20 8Q32 5 36 21L32 17L16 17Z" fill="#24252a"/>',
+    '<path d="M12 22Q13 7 25 8Q36 9 36 22L33 17Q25 18 16 17Z" fill="#74604a"/>',
+    '<path d="M12 22Q12 9 24 8Q36 9 36 22L32 18L16 18Z" fill="#17191d"/>'
   ];
-  const beardShapes = [
-    '<path d="M16 31Q24 36 32 31L30 37Q24 42 18 37Z" fill="#332820"/>',
-    '<path d="M17 31Q24 34 31 31L29 36Q24 39 19 36Z" fill="#4a3428"/>',
-    '<path d="M17 32Q24 35 31 32" stroke="#49352b" stroke-width="2.2" fill="none" stroke-linecap="round"/>',
+  const beardPaths = [
+    '<path d="M16 30Q24 35 32 30L30 37Q24 42 18 37Z" fill="#30251f"/>',
+    '<path d="M17 31Q24 34 31 31L29 36Q24 39 19 36Z" fill="#57402f"/>',
+    '<path d="M17 32Q24 35 31 32" stroke="#49352a" stroke-width="2.1" fill="none" stroke-linecap="round"/>',
     ''
   ];
-  const tie = (n >>> 10) % 3;
-  const tiePath = tie === 0
-    ? '<path d="M21 34L24 37L27 34L29 48H19Z" fill="#c6a05d"/>'
-    : tie === 1
-      ? '<path d="M21 34L24 37L27 34L27 48H21Z" fill="#7e3035"/>'
-      : '<path d="M21 34L24 37L27 34L29 48H19Z" fill="#526b79"/>';
-  const accessory = (n >>> 12) % 4;
-  const extra = accessory === 0
-    ? '<path d="M8 16L24 5L40 16L36 16L24 10L12 16Z" fill="#c6a05d"/><path d="M8 16H40L37 19H11Z" fill="#171a20"/>'
-    : accessory === 1
-      ? '<path d="M31 25L35 25" stroke="#d8bd83" stroke-width="2.2" stroke-linecap="round"/>'
-      : accessory === 2
-        ? '<circle cx="31.5" cy="25" r="3.2" fill="none" stroke="#d6b66e" stroke-width="1.2"/>'
-        : '';
-  return '<svg viewBox="0 0 48 48" role="img" aria-label="Портрет участника" xmlns="http://www.w3.org/2000/svg"><defs>' +
-    '<radialGradient id="' + id + 'g" cx="48%" cy="28%"><stop stop-color="' + c[1] + '"/><stop offset="1" stop-color="' + c[0] + '"/></radialGradient>' +
-    '<linearGradient id="' + id + 's" x2="0" y2="1"><stop stop-color="' + c[4] + '"/><stop offset="1" stop-color="#090d13"/></linearGradient></defs>' +
-    '<rect width="48" height="48" fill="url(#' + id + 'g)"/><circle cx="24" cy="23" r="21" fill="none" stroke="' + c[2] + '" stroke-opacity=".45" stroke-width=".7"/>' +
-    '<path d="M4 48Q6 34 17 33H31Q42 34 44 48Z" fill="url(#' + id + 's)"/>' +
-    '<path d="M17 34L24 40L31 34L35 48H13Z" fill="#e1d7c6"/>' + tiePath +
-    '<path d="M17 15Q24 10 31 15L33 27Q32 34 24 35Q16 34 15 27Z" fill="' + c[3] + '"/>' +
-    hairShapes[hair] + '<path d="M17 24Q20 22 22 24M26 24Q29 22 31 24" stroke="#28211d" stroke-width="1.4" fill="none" stroke-linecap="round"/>' +
-    '<circle cx="20" cy="25" r="1" fill="#17191d"/><circle cx="28" cy="25" r="1" fill="#17191d"/>' +
-    '<path d="M24 25L22.5 29L25 29.5" stroke="#9c7658" stroke-width="1" fill="none" stroke-linecap="round"/>' +
-    '<path d="M21 32Q24 33 27 32" stroke="#704b3b" stroke-width="1.2" fill="none" stroke-linecap="round"/>' +
-    beardShapes[beard] + extra +
-    '<path d="M5 47H43" stroke="' + c[2] + '" stroke-width="1.1" opacity=".8"/></svg>';
+  const hatPaths = [
+    '<path d="M12 15L15 7Q24 3 33 7L36 15Z" fill="#171b20" stroke="' + c[2] + '" stroke-width=".8"/><path d="M9 15H39L37 18H11Z" fill="#10151b" stroke="' + c[2] + '" stroke-width=".7"/>',
+    '<path d="M12 14Q24 5 36 14L34 17H14Z" fill="#22252a" stroke="' + c[2] + '" stroke-width=".7"/><path d="M9 17H39" stroke="' + c[2] + '" stroke-width="2"/>',
+    '<path d="M13 15L16 7H32L35 15Z" fill="#332b23" stroke="' + c[2] + '" stroke-width=".7"/><path d="M10 16H38" stroke="' + c[2] + '" stroke-width="2"/>',
+    ''
+  ];
+  const lapel = (n >>> 13) % 3;
+  const jacket = lapel === 0
+    ? '<path d="M5 48Q7 34 17 33L24 40L31 33Q41 34 43 48Z" fill="' + c[4] + '"/><path d="M17 33L24 40L19 48H12L16 37Z M31 33L24 40L29 48H36L32 37Z" fill="#e7dfd0"/><path d="M17 34L22 40L18 45L13 37Z M31 34L26 40L30 45L35 37Z" fill="' + c[2] + '"/>'
+    : '<path d="M5 48Q7 34 17 33L24 39L31 33Q41 34 43 48Z" fill="' + c[4] + '"/><path d="M17 33L24 40L31 33L34 48H14Z" fill="#eee5d5"/><path d="M17 34L24 39L21 48H12Z M31 34L24 39L27 48H36Z" fill="' + c[2] + '"/>';
+  const bow = (n >>> 15) % 3;
+  const bowPath = bow === 0
+    ? '<path d="M20 38L24 40L28 38L29 43L24 45L19 43Z" fill="#b68b49"/><circle cx="24" cy="41.5" r="1.5" fill="#f1d58d"/>'
+    : bow === 1
+      ? '<path d="M19 39L24 41L29 39L28 44L24 45L20 44Z" fill="#762f3b"/>'
+      : '<path d="M19 39L24 41L29 39L28 44L24 45L20 44Z" fill="#263e56"/>';
+  const monocle = (n >>> 17) % 5 === 0
+    ? '<circle cx="29" cy="25" r="4.1" fill="none" stroke="#e0c27b" stroke-width="1"/><path d="M31 29L34 35" stroke="#e0c27b" stroke-width=".7"/>'
+    : '';
+  const pin = (n >>> 19) % 3 === 0
+    ? '<circle cx="34" cy="40" r="1.5" fill="#e3c36f"/><path d="M34 38L34 42" stroke="#e3c36f" stroke-width=".6"/>'
+    : '<path d="M32 38L35 40L32 42L29 40Z" fill="' + c[2] + '"/>';
+  return '<svg viewBox="0 0 48 48" role="img" aria-label="Портрет участника клуба" xmlns="http://www.w3.org/2000/svg"><defs>' +
+    '<radialGradient id="' + id + 'bg" cx="48%" cy="28%"><stop stop-color="' + c[1] + '"/><stop offset="1" stop-color="' + c[0] + '"/></radialGradient>' +
+    '<linearGradient id="' + id + 'gold" x2="0" y2="1"><stop stop-color="#f5dfa0"/><stop offset="1" stop-color="' + c[2] + '"/></linearGradient></defs>' +
+    '<rect width="48" height="48" fill="url(#' + id + 'bg)"/><circle cx="24" cy="24" r="22.2" fill="none" stroke="url(#' + id + 'gold)" stroke-width="1.1"/>' +
+    '<path d="M6 48Q7 35 17 33H31Q41 35 42 48Z" fill="#10151b"/>' + jacket +
+    '<path d="M17 32L24 39L31 32L29 37L24 41L19 37Z" fill="#f1e8d8"/>' + bowPath +
+    '<path d="M17 15Q24 10 31 15L33 27Q32 34 24 35Q16 34 15 27Z" fill="' + skin + '"/>' +
+    (hat === 3 ? hairPaths[hair] : hatPaths[hat]) +
+    '<path d="M17 24Q20 22 22 24M26 24Q29 22 31 24" stroke="#30251f" stroke-width="1.3" fill="none" stroke-linecap="round"/>' +
+    '<circle cx="20" cy="25" r="1" fill="#191919"/><circle cx="28" cy="25" r="1" fill="#191919"/>' +
+    '<path d="M24 25L22.5 29L25 29.5" stroke="#a47b5d" stroke-width="1" fill="none" stroke-linecap="round"/>' +
+    '<path d="M21 32Q24 33 27 32" stroke="#865846" stroke-width="1.1" fill="none" stroke-linecap="round"/>' +
+    beardPaths[beard] + monocle + pin +
+    '<path d="M4 45H44" stroke="' + c[2] + '" stroke-width=".7" opacity=".8"/></svg>';
 }
 const fmt = n => Number(n || 0).toLocaleString('ru-RU');
 setInterval(() => {
