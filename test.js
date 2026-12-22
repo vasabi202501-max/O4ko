@@ -348,3 +348,30 @@ test('Telegram Mini App initData requires a fresh, non-future auth_date', () => 
   });
   assert.equal(verifyTelegramInitData(expiredDate).ok, false);
 });
+
+
+test('Telegram Login verification honors an explicitly supplied bot token', () => {
+  const script = `
+    const crypto = require('node:crypto');
+    const { verifyTelegramLogin } = require('./server');
+    const token = 'explicit-test-bot-token';
+    const data = {
+      id: 123456,
+      first_name: 'Тестер',
+      auth_date: Math.floor(Date.now() / 1000),
+    };
+    const fields = Object.keys(data).sort().map(key => key + '=' + data[key]).join('\\n');
+    const secret = crypto.createHash('sha256').update(token).digest();
+    data.hash = crypto.createHmac('sha256', secret).update(fields).digest('hex');
+    process.stdout.write(JSON.stringify(verifyTelegramLogin(data, token)));
+  `;
+  const run = spawnSync(process.execPath, ['-e', script], {
+    cwd: __dirname,
+    encoding: 'utf8',
+    env: { ...process.env, TELEGRAM_BOT_TOKEN: '', DATABASE_URL: '' },
+  });
+  assert.equal(run.status, 0, run.stderr || run.stdout);
+  const result = JSON.parse(run.stdout.slice(run.stdout.indexOf('{')));
+  assert.equal(result.ok, true);
+  assert.equal(result.verified, true);
+});
