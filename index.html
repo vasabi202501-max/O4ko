@@ -4825,7 +4825,7 @@ function renderTables(list) {
     const players = r.players.map(p =>
       (p.isBanker ? '👑 ' : '') + esc(p.nick) +
       (p.bot ? ' · бот' : p.ai ? ' · ИИ' : '') +
-      (p.waiting ? ' · наблюдатель' : '') +
+      (p.waiting ? (p.waitingReason === 'insufficientFunds' ? ' · пропуск: мало средств' : ' · наблюдатель') : '') +
       (!p.connected && !p.bot && !p.ai ? ' · нет связи' : '')).join(', ');
     card.innerHTML =
       '<div class="tTop"><span class="tTitle">Стол ' + esc(r.creatorNick) + '</span>' +
@@ -6140,7 +6140,7 @@ function render(prev) {
   $('statusLine').textContent =
     s.phase === 'ace' ? 'Определяем Банкира по тузу буби…'
     : isResult ? 'Дуэль окончена'
-    : s.you.waiting ? 'Ты наблюдатель — в игре со следующего круга'
+    : s.you.waiting ? (s.you.waitingReason === 'insufficientFunds' ? 'Не хватает на минимальную ставку — пропускаешь круг' : 'Ты наблюдатель — в игре со следующего круга')
     : (s.phase === 'bet' || s.phase === 'playerDraw') && s.you.isTurn ? 'Твой ход · против Банкира ' + (bankerP ? bankerP.nick : '')
     : s.phase === 'banker' && s.you.isBankerTurn ? 'Твой ход, Банкир' + (curP ? ' · против ' + curP.nick : '')
     : s.phase === 'banker' ? 'Банкир ' + (bankerP ? bankerP.nick : '') + ' добирает…'
@@ -6313,7 +6313,7 @@ function render(prev) {
       : (p.isTurn || p.isBankerTurn) ? ['turn', 'Ход']
       : p.role === 'banker' ? ['banker', 'Банкир']
       : played ? ['played', 'Отыграл']
-      : p.waiting ? ['wait', 'Наблюдатель'] : null;
+      : p.waiting ? ['wait', p.waitingReason === 'insufficientFunds' ? 'Нет ставки' : 'Наблюдатель'] : null;
     if (status) {
       const tag = document.createElement('span');
       tag.className = 'statusTag ' + status[0];
@@ -6750,7 +6750,9 @@ function render(prev) {
         ? 'Примаз предлагают по часовой стрелке: сейчас ' + s.primaz.offerNick + '.'
         : 'Идёт примаз к последней руке…';
   } else if (s.you.waiting) {
-    $('waitLine').textContent = 'Ты наблюдатель — в игре со следующего круга.';
+    $('waitLine').textContent = s.you.waitingReason === 'insufficientFunds'
+      ? 'Не хватает на минимальную ставку — пропускаешь круг.'
+      : 'Ты наблюдатель — в игре со следующего круга.';
   } else if (s.phase === 'ace') {
     $('waitLine').textContent = s.aceWinner
       ? 'Банкир делает выход ' + fmt(exitSum) + ' ₽…'
