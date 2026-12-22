@@ -3768,6 +3768,34 @@
   img,svg,canvas{max-width:100%}
   html{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
   button,.btn,.seat,.card{ -webkit-tap-highlight-color:transparent }
+  /* Комплексное обновление интерфейса v5 */
+  #centerInfo:not(.result) #roseMark{opacity:.22!important;z-index:-1!important;pointer-events:none!important}
+  #centerInfo:not(.result){top:45%!important;width:min(46%,176px)!important;padding:8px 11px 9px!important;border-radius:20px!important;background:rgba(10,14,12,.96)!important;border:1.5px solid rgba(212,175,55,.85)!important;box-shadow:0 12px 28px #000e,inset 0 1px 0 #fff0c028!important;z-index:6!important}
+  #centerInfo.stuk:not(.result){background:linear-gradient(180deg,#440e14f7,#120608fa)!important;border:2px solid #ff6b7a!important;box-shadow:0 0 28px #ff4b5f8c,0 12px 28px #000f!important}
+  #centerInfo .big{background:none!important;-webkit-background-clip:initial!important;background-clip:initial!important;color:#ffe999!important;font-size:20px!important;font-weight:800!important;letter-spacing:.02em!important;line-height:1.15!important;text-shadow:0 2px 4px #000!important}
+  #centerInfo .small{color:#fff!important;font-size:12px!important;font-weight:700!important;line-height:1.25!important;margin-top:2px!important;text-shadow:0 1px 3px #000!important}
+  #bankHint{color:#e6dcc2!important;font-size:11.5px!important;font-weight:600!important;line-height:1.3!important;margin-top:3px!important;white-space:normal!important}
+  #bankHint b{color:#ffd97a!important;font-weight:800!important} #bankBarWrap{margin-top:5px!important}
+  #bankBar{height:6px!important;background:#050606!important;border:1px solid #d4af3780!important}
+  #seats .seat{z-index:7!important;padding-top:22px!important}
+  #seats .seat .plate{width:auto!important;min-width:82px!important;max-width:138px!important;margin:0 auto 2px!important;padding:3px 8px 3px 4px!important;border-radius:12px!important;background:#14110d!important;border:1.5px solid #d4af37a6!important;box-shadow:0 4px 12px #000d!important}
+  #seats .seat.banker .plate{background:linear-gradient(180deg,#631821,#2e090e)!important;border-color:#ffe08a!important}
+  #seats .seat.active .plate{border-color:#70e898!important;box-shadow:0 0 14px #4fae7d8c,0 4px 12px #000d!important}
+  #seats .seat .plateText{flex:1 1 auto!important;min-width:0!important;max-width:none!important;align-items:center!important;text-align:center!important;gap:1px!important}
+  #seats .seat .nick{font-size:12px!important;font-weight:800!important;color:#fff!important;line-height:1.15!important;text-shadow:0 1px 2px #000!important;max-width:100px!important}
+  #seats .seat .order{font-size:10px!important;font-weight:700!important;color:#e8dbb8!important;opacity:1!important;line-height:1.15!important}
+  #seats .seat .diamondTag{font-size:9px!important;font-weight:900!important;padding:1px 6px!important;letter-spacing:.02em!important;max-width:none!important}
+  #seats .seat .bal{font-size:12.5px!important;font-weight:800!important;color:#ffe494!important;background:#0a0806eb!important;padding:1px 8px!important;border-radius:999px!important;border:1px solid #d4af3773!important;text-shadow:0 1px 2px #000!important}
+  .betTag,.primazTag{font-size:12.5px!important;font-weight:800!important;padding:2px 10px!important;margin:2px auto!important;border:1.5px solid #fff5d6!important;box-shadow:0 4px 12px #000e!important;z-index:9!important}
+  .cycleNetTag{font-size:11px!important;font-weight:800!important;padding:2px 8px!important;margin-top:3px!important;background:#0d100f!important;border-width:1.5px!important;box-shadow:0 3px 8px #000c!important}
+  .statusTag{top:0!important;font-size:10.5px!important;font-weight:800!important;padding:2px 10px!important;letter-spacing:.04em!important;box-shadow:0 3px 10px #000e!important;z-index:10!important}
+  .turnTimer{height:14px!important;margin-top:4px!important;border:1px solid #f3d57b!important;background:#080705!important}
+  .turnTimer span{font-size:10.5px!important;line-height:12px!important;font-weight:900!important}
+  #myTotal.zone-safe{color:#8de2a3!important;text-shadow:0 0 12px #4fae7d80!important} #myTotal.zone-risk{color:#ffb84d!important;text-shadow:0 0 12px #f59e0b80!important} #myTotal.zone-strong{color:#ffe89e!important;text-shadow:0 0 14px #d4af37b3!important} #myTotal.zone-bust{color:#ff6b7a!important;text-shadow:0 0 14px #ff4b5fb3!important}
+  #statusLine{font-size:13.5px!important;font-weight:800!important;color:#ffe8a3!important;padding:3px 10px!important;margin:0 6px 2px!important;background:#0c0906f0!important;border:1px solid #d4af3773!important}
+  #eventLine{font-size:13px!important;font-weight:700!important;color:#fff!important;line-height:1.35!important;min-height:28px!important;max-height:46px!important;padding:4px 12px!important;margin:2px 6px 4px!important;background:#0c0906f2!important;border:1px solid #d4af377a!important;box-shadow:0 4px 14px #000c!important}
+  @media(orientation:portrait){#seats .seat{width:112px!important;max-width:112px!important}#seats .seat.me .avatar{display:none!important}#seats .seat.me .plate{padding:3px 10px!important;min-width:96px!important;max-width:146px!important}#seats .seat.me,#seats .seat.me:has(.diamondTag),#seats .seat.me:has(.betTag){width:146px!important;max-width:146px!important;top:85.5%!important;transform:translate(-50%,-50%)!important;padding-top:22px!important}#panel{padding:9px 10px max(10px,env(safe-area-inset-bottom))!important;row-gap:6px!important}#betAmount{font-size:23px!important;color:#ffe89e!important}#betRow button.chip{min-height:42px!important;padding:7px 12px!important;font-size:15px!important;font-weight:800!important}#betFrac{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:4px!important}#betFrac button{min-height:34px!important;padding:5px 2px!important;font-size:12px!important;font-weight:800!important}#panel>.row button.act{min-height:48px!important;font-size:17.5px!important}#primazRow{grid-column:1/3!important;display:grid!important;grid-template-columns:auto 1fr auto!important;gap:6px!important}#primazRow button.act{grid-column:1/4!important;width:100%!important;min-height:44px!important}}
+  .shoutBubble,.reactBubble{background:#14100c!important;border:1.5px solid #f3d57b!important;color:#fff!important;font-size:11.5px!important;font-weight:700!important;padding:5px 9px!important;box-shadow:0 6px 18px #000e!important;z-index:16!important}
 </style>
 </head>
 <body>
@@ -3969,6 +3997,7 @@
         <button class="act hidden" id="primazDoneBtn">Играем</button>
       </div>
       <div id="betFrac" class="hidden">
+        <button data-frac="double" id="betDoubleBtn">×2</button>
         <button data-frac="0.3333">⅓ банка</button>
         <button data-frac="0.5">½ банка</button>
         <button data-frac="1">Весь банк</button>
@@ -5007,13 +5036,29 @@ function syncBetControls(s) {
   $('betAmount').textContent = bet.toLocaleString('ru-RU') + ' ₽';
   $('betMinus').disabled = bet <= step;
   $('betPlus').disabled = bet >= cap;
-  const allInBtn = document.querySelector('#betFrac button[data-frac="1"]');
-  if (allInBtn) {
-    allInBtn.textContent = s.you.balance < s.bank && cap > 0
-      ? 'Ва-банк (' + cap.toLocaleString('ru-RU') + ' ₽)' : 'Весь банк';
-    allInBtn.disabled = cap <= 0;
-  }
+  document.querySelectorAll('#betFrac button').forEach(btn => {
+    const f = btn.dataset.frac;
+    if (f === 'double') btn.disabled = bet * 2 > cap || bet >= cap;
+    else if (f === '1') {
+      btn.textContent = s.you.balance < s.bank && cap > 0
+        ? 'Ва-банк (' + cap.toLocaleString('ru-RU') + ' ₽)' : 'Весь банк';
+      btn.disabled = cap <= 0;
+    } else {
+      const val = Math.floor(s.bank * Number(f) / step) * step;
+      btn.disabled = val <= step || val >= cap;
+    }
+  });
 }
+document.querySelectorAll('#betFrac button').forEach(b => b.onclick = () => {
+  if (!state) return;
+  const step = state.minBet || 100;
+  const cap = maxBetNow();
+  if (b.dataset.frac === 'double') bet = Math.min(cap, bet * 2);
+  else bet = Math.max(step, Math.min(cap,
+    Math.floor(state.bank * Number(b.dataset.frac) / step) * step));
+  syncBetControls(state);
+  sndChip();
+});
 document.querySelectorAll('#betRow .chip[data-d]').forEach(b => b.onclick = () => {
   if (!state) return;
   const step = state.minBet || 100;
@@ -5126,6 +5171,12 @@ document.addEventListener('click', e => {
 document.addEventListener('click', e => {
   if (quickEmoteTargetId && !e.target.closest('.quickEmoteTray') &&
       !e.target.closest('#seats .seat:not(.freeSeat)')) closeQuickEmoteTray();
+});
+$('tableWrap').addEventListener('click', e => {
+  if (roundBoardOpen && !e.target.closest('#roundBoard')) {
+    roundBoardOpen = false;
+    if (state) renderRoundBoard(state);
+  }
 });
 window.addEventListener('resize', closeQuickEmoteTray);
 document.addEventListener('keydown', e => {
@@ -6686,10 +6737,9 @@ function render(prev) {
   }
   $('bankHint').innerHTML = s.phase === 'ace'
     ? 'выход <b>' + fmt(exitSum) + ' ₽</b>'
-    : s.stuk ? ''
-    : s.stukPending ? '<b>Стук со следующего круга!</b>'
-    : 'выход <b>' + fmt(exitSum) + ' ₽</b><br>до Стука <b>' + fmt(toStuk) + ' ₽' +
-      (toStuk <= 300 ? '!' : '') + '</b>';
+    : s.stuk ? '<b>ИГРА ЗА ВЕСЬ БАНК</b>'
+    : s.stukPending ? '<b>Стук со след. круга!</b>'
+    : 'до Стука: <b>' + fmt(toStuk) + ' ₽' + (toStuk <= 300 ? '!' : '') + '</b>';
   if (isResult) {
     // заголовок итога — в нижнюю панель (waitLine), а не широкой плашкой
     // в центре: она накрывала карты обеих рук дуэли. В центре остаётся
@@ -6993,8 +7043,8 @@ function render(prev) {
     // (rx 39.5, ry 37) — боковые соседи разнесены по высоте,
     // медальон банка по центру свободен;
     // портрет на шестерых шире (rx 37) — нижние места не касаются моего
-    const rx = isLandscape() ? 41 : (total >= 6 ? 40 : 38),
-      ry = isLandscape() ? 39 : 41; // расширенный овал: верхнее и нижнее места не наезжают на банк
+    const rx = isLandscape() ? 41.5 : (total >= 6 ? 42.5 : 40),
+      ry = isLandscape() ? 39 : 43.5; // расширенный овал: верхнее и нижнее места не наезжают на банк
     // верхнее держит padTop от заголовка, нижнее остаётся ниже медальона банка
     el.style.left = (50 + rx * Math.cos(ang)) + '%';
     el.style.top = (49 + ry * Math.sin(ang)) + '%';
@@ -7145,6 +7195,10 @@ function render(prev) {
       const t = document.createElement('div'); t.id = 'myTotal';
       const shownTotal = myCardsShown === s.you.hand ? s.you.handTotal : myVisibleTotal;
       t.textContent = shownTotal === null || shownTotal === undefined ? '' : '= ' + shownTotal;
+      if (shownTotal !== null && shownTotal !== undefined)
+        t.className = shownTotal > 21 ? 'zone-bust'
+          : shownTotal >= 19 ? 'zone-strong'
+          : shownTotal >= 15 ? 'zone-risk' : 'zone-safe';
       mh.appendChild(t);
       // красивый набор у себя на доборе: эффект прямо на табло очков
       if (myDraw || myBanker) {
