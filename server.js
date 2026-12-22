@@ -1960,10 +1960,9 @@ function aceCeremony(room) {
     }
     seat += 1;
     broadcast(room);
-    // темп ускоряется по ходу сдачи: 27 карт не должны тянуться полминуты.
-    // Порядок и тасовка те же — меняется только показ.
+    // Динамичный нарастающий ритм раскидки: первые карты читаются, затем темп разгоняется
     const n = room.aceDeal.length;
-    const delay = room.aceFast ? 45 : n < 6 ? 430 : n < 12 ? 260 : n < 20 ? 150 : 90;
+    const delay = room.aceFast ? 30 : n < 4 ? 260 : n < 9 ? 160 : n < 16 ? 95 : 55;
     room.aceTimer = setTimeout(step, BOT_DELAY !== null ? BOT_DELAY : delay);
   };
   room.aceStep = step;
@@ -3865,6 +3864,10 @@ wss.on('connection', ws => {
           log(r, `Комната создана. ${r.duel ? 'Формат «один на один» — дуэль на двоих. ' : ''}${r.open ? 'Открытый стол — виден в списке.' : 'Закрытый стол — вход только по коду.'} Код: ${r.code}. ${r.bankerMode === 'ai' ? 'Банкир — ИИ.' : r.bankerMode === 'ace' ? 'Банкир — по тузу буби.' : 'Создатель — Банкир.'}` +
             (r.bots ? ` За столом боты: ${r.players.filter(p => p.bot).map(p => p.nick).join(', ')}.` : ''));
           bind(r, player);
+          if (msg.autoStart && (r.bankerMode === 'ace' ? r.players.length >= 2 : opponentsOf(r).length > 0)) {
+            startGame(r);
+            broadcast(r);
+          }
           // своим, кто сам включил напоминания, — «за катраном собираются»
           notifyGatherFriends(r, auth && auth.profile);
           break;
