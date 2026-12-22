@@ -1325,9 +1325,9 @@ function applyPendingBotRemovals(room) {
   if (!human || room.players.length < 2) {
     const keeper = bankerOf(room) || human || room.players[0];
     if (keeper && room.bank > 0) {
-      keeper.balance += room.bank;
-      log(room, `Стол закрывается, банк ${money(room.bank)} остаётся у ${keeper.nick}.`);
-      room.bank = 0;
+      const kept = room.bank;
+      bankerTakesBank(room, keeper);
+      log(room, `Стол закрывается, банк ${money(kept)} остаётся у ${keeper.nick}.`);
     }
     toLobby(room);
     return false;
@@ -2669,6 +2669,8 @@ function bankerTakeExit(room, banker) {
   room.primaz.exitTaken = true;
   const ownTaint = Math.min(room.bankRescueOwn || 0, exit);
   room.bankRescueOwn = (room.bankRescueOwn || 0) - ownTaint;
+  const maxOtherTaint = Math.max(0, room.bank - room.bankRescueOwn);
+  room.bankRescueOther = Math.min(room.bankRescueOther || 0, maxOtherTaint);
   log(room, `Банкир ${banker.nick} забрал свой выход ${money(exit)}. В банке осталось ${money(room.bank)} — примаз дальше идёт за оставшийся банк.`, 'stuk');
   if (room.primaz.stage === 'banker' ||
       room.bank - room.currentBet - room.primaz.total < minBetOf(room)) {
@@ -3016,7 +3018,8 @@ function leavePlayer(room, me) {
   const oppIdx = opponentsOf(room).findIndex(x => x.id === me.id);
   const isCurrent = oppIdx >= 0 && oppIdx === room.turnSeat &&
     ['bet', 'primaz', 'playerDraw', 'banker', 'result'].includes(room.phase);
-  // ушедший вкладчик примаза получает вклад обратно, остальные играют дальше
+  // Ушедший вкладчик получает вклад обратно; адресата предложения и очередь удаляем.
+  let advancePrimazAfterLeave = false;
   if (room.primaz && room.primaz.oppId !== me.id && me.role !== 'banker') {
     const c = room.primaz.contributions.find(x => x.id === me.id);
     if (c) {
@@ -3024,6 +3027,11 @@ function leavePlayer(room, me) {
       room.primaz.contributions = room.primaz.contributions.filter(x => x.id !== me.id);
       log(room, `${me.nick} ушёл — его примаз ${money(c.amount)} возвращён.`);
     }
+    if (Array.isArray(room.primaz.queue))
+      room.primaz.queue = room.primaz.queue.filter(id => id !== me.id);
+    if (room.phase === 'primaz' && room.primaz.stage === 'offer' &&
+        room.primaz.offerId === me.id)
+      advancePrimazAfterLeave = true;
   }
   const bankerIdx = room.players.findIndex(p => p.role === 'banker');
   log(room, `${me.nick} вышел из-за стола.`);
@@ -3071,6 +3079,11 @@ function leavePlayer(room, me) {
     if (!humanPlayers(room).length) return closeRoom(room);
     if (wasCreator) { const h = humanPlayers(room)[0]; if (h) room.creatorId = h.id; }
     if (!opponentsOf(room).length) return toLobby(room);
+    if (advancePrimazAfterLeave && room.phase === 'primaz' && room.primaz) {
+      nextPrimazOffer(room);
+      broadcast(room);
+      return;
+    }
     room.turnSeat = Math.min(oppIdx, opponentsOf(room).length - 1);
     advance(room);
     return;
@@ -3126,6 +3139,11 @@ function leavePlayer(room, me) {
     return;
   }
   if (room.phase === 'ace') return; // церемония сама пропустит ушедшего
+  if (advancePrimazAfterLeave && room.phase === 'primaz' && room.primaz) {
+    nextPrimazOffer(room);
+    broadcast(room);
+    return;
+  }
   if (!opponentsOf(room).length) return toLobby(room);
   if (wasCurrentBet) {
     // соперник ушёл на ставке: карта Банкира не отыгрывалась — сохраняется
@@ -3863,10 +3881,15 @@ wss.on('connection', ws => {
           break;
         }
         case 'reconnect': {
+          const auth = resolveProfile(msg, ws);
+          if (auth && auth.error) return sendError(ws, auth.error, auth.code);
           const r = rooms.get(String(msg.code || '').toUpperCase().trim());
           if (!r) return sendError(ws, 'Комната не найдена.');
           const p = r.players.find(x => x.token && x.token === msg.token);
           if (!p) return sendError(ws, 'Не удалось вернуться в комнату.');
+          if (p.tgId && auth && auth.profile &&
+              String(p.tgId) !== String(auth.profile.tgId))
+            return sendError(ws, 'Это место закреплено за другим Telegram-профилем.');
           if (isBlockedProfile(p.profile))
             return sendError(ws, BLOCKED_TEXT, 'blocked');
           bind(r, p);
@@ -4239,4 +4262,4 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
     markProfilesDirty, saveProfiles, flushProfiles, dirtyProfileIds,
     getProfiles: () => profiles },
   _admin: { maybeAutoRefill, adminPlayerAction },
-  _test: { resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf, endRoundWithoutEligibleOpponents } };
+  _test: { resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit } };
