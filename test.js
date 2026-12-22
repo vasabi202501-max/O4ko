@@ -618,3 +618,23 @@ test('Diamond rank unlocks every collection item regardless of achievements', ()
   assert.equal(state.backs.every(x => x.unlocked), true);
   assert.equal(state.felts.every(x => x.unlocked), true);
 });
+
+
+test('golden 21 beats banker beton 20', () => {
+  const { handTotal, isGolden } = require('./server')._test;
+  const golden = [{ r: 'Т', s: '♠', v: 11 }, { r: 'Т', s: '♦', v: 11 }];
+  const beton = [{ r: '10', s: '♠', v: 10 }, { r: '10', s: '♥', v: 10 }];
+  assert.equal(isGolden(golden), true);
+  assert.equal(handTotal(golden), 21);
+  assert.equal(isGolden(beton), false);
+  assert.equal(handTotal(beton), 20);
+  assert.ok(handTotal(golden) > handTotal(beton));
+});
+
+test('banker petlya (15) and kazna (17) hand totals are exact', () => {
+  const { handTotal } = require('./server')._test;
+  const petlya = [{ r: '8', s: '♦', v: 8 }, { r: '7', s: '♣', v: 7 }];
+  const kazna = [{ r: 'К', s: '♠', v: 4 }, { r: 'Д', s: '♥', v: 3 }, { r: '10', s: '♦', v: 10 }];
+  assert.equal(handTotal(petlya), 15);
+  assert.equal(handTotal(kazna), 17);
+});
