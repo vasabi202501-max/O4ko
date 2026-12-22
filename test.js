@@ -384,3 +384,32 @@ test('minimum stake preserves 500→100 and scales larger exits by ten percent',
   assert.equal(minBetOf({ settings: { exit: 1500 } }), 150);
   assert.equal(minBetOf({ settings: { exit: 5000 } }), 500);
 });
+
+
+test('bank is returned to the banker when no opponent can afford the minimum', () => {
+  const banker = { id: 'banker-empty-round', nick: 'Банкир', role: 'banker',
+    balance: 1500, hand: [{ r: '7', s: '♠', v: 7 }], waiting: false };
+  const brokeOpponent = { id: 'broke-opponent', nick: 'Игрок', role: 'opponent',
+    balance: 0, hand: [{ r: '8', s: '♥', v: 8 }], waiting: true };
+  const room = {
+    players: [banker, brokeOpponent],
+    settings: { exit: 500 },
+    bank: 500, bankRescueOwn: 0, bankRescueOther: 0,
+    currentBet: 0, phase: 'bet', round: 1, stuk: true, stukPending: true,
+    bankerMode: 'me', creatorId: banker.id, bots: 0,
+    tournament: { minutes: 0, testSec: 0, endsAt: null, timeUp: false, finished: false },
+    log: [], discard: [], roundDuels: [], lastRoundBoard: null,
+    aceDeal: [], aceWinner: null,
+  };
+
+  assert.equal(_test.endRoundWithoutEligibleOpponents(room), false);
+  assert.equal(banker.balance, 2000, 'bank must be credited back to the banker');
+  assert.equal(room.bank, 0, 'no money may remain locked in the abandoned bank');
+  assert.equal(room.phase, 'lobby');
+  assert.equal(room.currentBet, 0);
+  assert.equal(room.stuk, false);
+  assert.deepEqual(banker.hand, []);
+  assert.deepEqual(brokeOpponent.hand, []);
+  assert.equal(room.discard.length, 2);
+  assert.ok(room.log.some(entry => entry.text.includes('Банк 500 ₽ возвращён Банкиру')));
+});
