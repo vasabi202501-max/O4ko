@@ -3134,7 +3134,7 @@ function leavePlayer(room, me) {
     room.players = room.players.filter(p => p.id !== me.id);
     if (!humanPlayers(room).length) return closeRoom(room);
     if (wasCreator) { const h = humanPlayers(room)[0]; if (h) room.creatorId = h.id; }
-    if (!opponentsOf(room).length) return toLobby(room);
+    if (!opponentsOf(room).length) return endRoundWithoutEligibleOpponents(room);
     if (advancePrimazAfterLeave && room.phase === 'primaz' && room.primaz) {
       nextPrimazOffer(room);
       broadcast(room);
@@ -3166,7 +3166,7 @@ function leavePlayer(room, me) {
     room.players = room.players.filter(p => p.id !== me.id);
     if (!humanPlayers(room).length) return closeRoom(room);
     if (wasCreator) { const h = humanPlayers(room)[0]; if (h) room.creatorId = h.id; }
-    if (!opponentsOf(room).length) return toLobby(room);
+    if (!opponentsOf(room).length) return endRoundWithoutEligibleOpponents(room);
     if (oppIdx >= opponentsOf(room).length) {
       room.turnSeat = oppIdx - 1;
       advance(room); // круг завершён / Стук / новый круг
@@ -3200,7 +3200,7 @@ function leavePlayer(room, me) {
     broadcast(room);
     return;
   }
-  if (!opponentsOf(room).length) return toLobby(room);
+  if (!opponentsOf(room).length) return endRoundWithoutEligibleOpponents(room);
   if (wasCurrentBet) {
     // соперник ушёл на ставке: карта Банкира не отыгрывалась — сохраняется
     const banker = bankerOf(room);
@@ -3416,7 +3416,9 @@ function adminPlayerAction(body) {
   const action = String(body.action || '');
   let note = '';
   if (action === 'setBalance') {
-    const v = Math.round((Number(body.value) || 0) / 100) * 100;
+    const rawBal = Number(body.value);
+    if (!Number.isFinite(rawBal)) return { code: 400, error: 'Укажи корректную сумму баланса.' };
+    const v = Math.round(rawBal / 100) * 100;
     if (!(v >= 0 && v <= 10000000)) return { code: 400, error: 'Баланс: от 0 до 10 000 000 ₽, круглыми сотнями.' };
     prof.balance = v; note = 'баланс ' + v + ' ₽';
   } else if (action === 'addBalance') {
@@ -3744,7 +3746,6 @@ const PUBLIC_FILES = new Map([
   ['/', 'index.html'],
   ['/index.html', 'index.html'],
   ['/voice.js', 'voice.js'],
-  ['/igra-21-deploy.html', 'igra-21-deploy.html'],
 ]);
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
