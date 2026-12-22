@@ -20,7 +20,7 @@ function signedInitData(fields) {
   const pairs = [...params.entries()].sort(([a], [b]) => a.localeCompare(b))
     .map(([key, value]) => key + '=' + value);
   const secret = crypto.createHmac('sha256', 'WebAppData').update(TEST_TG_TOKEN).digest();
-  const hash = crypto.createHmac('sha256', secret).update(pairs.join('\\n')).digest('hex');
+  const hash = crypto.createHmac('sha256', secret).update(pairs.join('\n')).digest('hex');
   params.set('hash', hash);
   return params.toString();
 }
