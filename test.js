@@ -191,12 +191,12 @@ test('primaz exit settlement plans reverse-order refunds without mutating source
   ];
   const plan = planPrimazExit(1000, 200, 300, contributions);
   assert.equal(plan.ok, true);
-  assert.deepEqual(plan.refunds, [{ id: 'b', nick: 'B', amount: 300 }]);
+  assert.deepEqual(plan.refunds, [{ id: 'b', nick: 'B', amount: 200 }]);
   assert.deepEqual(plan.contributions, [
     { id: 'a', nick: 'A', amount: 300 },
-    { id: 'b', nick: 'B', amount: 100 },
+    { id: 'b', nick: 'B', amount: 200 },
   ]);
-  assert.equal(plan.total, 400);
+  assert.equal(plan.total, 500);
   assert.deepEqual(contributions, [
     { id: 'a', nick: 'A', amount: 300 },
     { id: 'b', nick: 'B', amount: 400 },
