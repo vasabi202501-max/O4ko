@@ -2332,7 +2332,9 @@ function advance(room) {
 /* ---------- действия соперника ---------- */
 function placeBet(room, opp, amount) {
   if (room.flexId === opp.id) room.flexId = null;
-  amount = Math.floor(Number(amount) || 0);
+  amount = Number(amount);
+  if (!Number.isSafeInteger(amount) || amount <= 0)
+    return 'Сумма примаза должна быть целым положительным числом.';
   const minBet = minBetOf(room);
   if (amount < minBet || amount % minBet !== 0) return `Ставка — от ${minBet} ₽ и кратна ${minBet} ₽.`;
   if (amount > room.bank) return 'Ставка не может превышать банк.';
@@ -3811,41 +3813,41 @@ wss.on('connection', ws => {
           if (!room || room.phase !== 'bet') return;
           const cur = currentOpponent(room);
           if (!cur || cur.id !== me.id) return sendError(ws, 'Сейчас не твой ход.');
-          markAfkManual(room, me);
           const err = placeBet(room, me, msg.amount);
           if (err) sendError(ws, err);
+          else markAfkManual(room, me);
           broadcast(room);
           break;
         }
         case 'primazAnswer': {
           if (!room || !me) return;
-          markAfkManual(room, me);
           const err = primazAnswer(room, me, !!msg.allow);
           if (err) sendError(ws, err);
+          else markAfkManual(room, me);
           broadcast(room);
           break;
         }
         case 'primazAdd': {
           if (!room || !me) return;
-          markAfkManual(room, me);
           const err = primazAdd(room, me, msg.amount);
           if (err) sendError(ws, err);
+          else markAfkManual(room, me);
           broadcast(room);
           break;
         }
         case 'bankerTakeExit': {
           if (!room || !me) return;
-          markAfkManual(room, me);
           const err = bankerTakeExit(room, me);
           if (err) sendError(ws, err);
+          else markAfkManual(room, me);
           broadcast(room);
           break;
         }
         case 'primazPass': {
           if (!room || !me) return;
-          markAfkManual(room, me);
           const err = primazPass(room, me);
           if (err) sendError(ws, err);
+          else markAfkManual(room, me);
           broadcast(room);
           break;
         }
@@ -3856,10 +3858,11 @@ wss.on('connection', ws => {
               (room.primaz.oppId !== me.id &&
                !(room.primaz.stage === 'banker' && bankerOf(room) &&
                  bankerOf(room).id === me.id))) return;
+          if (room.primaz.stage === 'ask' && room.primaz.oppId === me.id) {
+            const err = primazAnswer(room, me, false);
+            if (err) return sendError(ws, err);
+          } else closePrimaz(room);
           markAfkManual(room, me);
-          if (room.primaz.stage === 'ask' && room.primaz.oppId === me.id)
-            primazAnswer(room, me, false);
-          else closePrimaz(room);
           broadcast(room);
           break;
         }
