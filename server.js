@@ -567,7 +567,7 @@ function bankerPeekStatus(player, room) {
 function consumeBankerPeek(player, room) {
   if (!player || !player.profile) return { error: 'Подсмотр доступен только игрокам с игровым рангом.' };
   const status = bankerPeekStatus(player, room);
-  if (!status.quota) return { error: 'Подсмотр открывается с ранга «Бывалый».' };
+  if (!status.unlimited && !status.quota) return { error: 'Подсмотр открывается с ранга «Бывалый».' };
   if (!status.hasCards) return { error: 'В этом круге пока нет отыгранных рук.' };
   if (!status.unlimited && status.remaining <= 0) return { error: 'Лимит подсмотров исчерпан. Новые возможности появятся после следующих 30 игр банкира.' };
   if (!status.unlimited) {
