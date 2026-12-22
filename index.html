@@ -3969,6 +3969,7 @@ let botReactIdSeen = 0, botReactUntil = 0, botReactTimer = null;
 let playerEmoteIdSeen = 0, playerEmoteUntil = 0, playerEmoteTimer = null;
 let lastRoundSeen = 0, lastStukSeen = false;
 let bankerPeekData = null; // одноразово полученный приватный журнал текущего круга
+let bankerPeekPending = false; // защита от двойного нажатия и случайной траты двух попыток
 let roundBoardOpen = false, roundBoardSeenRound = null; // табло свёрнуто по умолчанию
 const invitedFriends = new Set(); // кого уже позвали за этот стол: кнопка «Позвал ✓»
 let pendingInviteTg = null; // tgId друга, чей ответ сервера ждём
@@ -4595,6 +4596,7 @@ function connect(onOpen) {
       }
       renderProfile();
     } else if (msg.type === 'bankerPeek') {
+      bankerPeekPending = false;
       bankerPeekData = { round: msg.round, cards: Array.isArray(msg.cards) ? msg.cards : [],
         used: msg.used, remaining: msg.remaining, quota: msg.quota };
       if (state) render(state);
@@ -4606,6 +4608,7 @@ function connect(onOpen) {
       if (actionLock && actionSig(msg) !== actionLockSig) unlockActions();
       const prev = state; state = msg; render(prev);
     } else if (msg.type === 'error') {
+      bankerPeekPending = false;
       unlockActions(); // сервер отклонил действие — кнопки снова живые
       if (['tg_login_expired', 'tg_login_invalid',
            'session_expired', 'session_invalid'].includes(msg.code) &&
@@ -6398,7 +6401,7 @@ function render(prev) {
     bankerPeekData = null;
   } else {
     const hasLocalPeek = !!(bankerPeekData && bankerPeekData.round === s.round);
-    cardsBtn.disabled = !hasLocalPeek && !peekInfo.canPeek;
+    cardsBtn.disabled = bankerPeekPending || (!hasLocalPeek && !peekInfo.canPeek);
     cardsBtn.title = 'Лимит: ' + peekInfo.quota + ' за последние 30 игр банкира';
     cardsBtn.innerHTML = '♠ Подсмотреть карты <span id="bankerCardsCount">' + peekInfo.remaining + '</span>';
     if (hasLocalPeek) {
@@ -6428,7 +6431,9 @@ function render(prev) {
       if (bankerPeekData && bankerPeekData.round === s.round) {
         cardsPanel.classList.remove('hidden');
         cardsBtn.setAttribute('aria-expanded', 'true');
-      } else {
+      } else if (!bankerPeekPending && ws && ws.readyState === 1) {
+        bankerPeekPending = true;
+        cardsBtn.disabled = true;
         send({ type: 'bankerPeek' });
       }
     };
