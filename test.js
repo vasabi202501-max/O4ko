@@ -607,3 +607,15 @@ test('Diamond banker has unlimited card peeks and does not consume quota', () =>
   }
   assert.deepEqual(profile.stats.bankerPeekUses, []);
 });
+
+test('Diamond rank unlocks every collection item regardless of achievements', () => {
+  const { collectionState } = require('./server')._test;
+  // The actual owner predicate is exercised through the profile's isOwner rank.
+  const profile = { tgId: 'diamond-collection-test', nick: 'Серый',
+    balance: 10000, stats: { leaguePoints: 0, leagueStukV2: 1, leagueRankV3: 1,
+      ratedDuels: 0, ratedWins: 0, ratedStukWins: 0, ratedGoldenWins: 0,
+      collection: { back: 'carved', felt: 'green' } } };
+  const state = collectionState(profile);
+  assert.equal(state.backs.every(x => x.unlocked), true);
+  assert.equal(state.felts.every(x => x.unlocked), true);
+});
