@@ -3336,6 +3336,23 @@
     #startBtn,#lobbyLeaveBtn{min-height:46px;padding:11px 18px;font-size:17px}
     #lobbyHint{font-size:12.5px;line-height:1.4}
   }
+
+  /* Игроки без тяжёлых рамок: сукно заметнее, победа остаётся мягко отмечена. */
+  #seats .seat,
+  #seats .seat.active,
+  #seats .seat.banker,
+  #seats .seat.me,
+  body.lite #seats .seat,
+  body.power #seats .seat{
+    border:0!important;
+    background:transparent!important;
+    box-shadow:none!important;
+    animation:none!important;
+    backdrop-filter:none!important;
+    -webkit-backdrop-filter:none!important;
+  }
+  #seats .seat.active .plate{box-shadow:0 0 12px rgba(243,216,130,.24)}
+  #seats .seat.winner .plate{box-shadow:0 0 15px rgba(243,216,130,.34)}
 </style>
 </head>
 <body>

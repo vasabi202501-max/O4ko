@@ -3490,6 +3490,12 @@ function handleAdmin(req, res, urlObj) {
 }
 
 /* ---------- WebSocket протокол ---------- */
+const PUBLIC_FILES = new Map([
+  ['/', 'index.html'],
+  ['/index.html', 'index.html'],
+  ['/voice.js', 'voice.js'],
+  ['/igra-21-deploy.html', 'igra-21-deploy.html'],
+]);
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
   if (url === '/admin' || url.startsWith('/admin/')) {
@@ -3506,16 +3512,20 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end(JSON.stringify(APP_VERSION));
   }
-  const file = url === '/' ? '/index.html' : url;
+  const file = PUBLIC_FILES.get(url);
+  if (!file) { res.writeHead(404); return res.end('Not found'); }
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(405, { Allow: 'GET, HEAD' });
+    return res.end('Method not allowed');
+  }
   const root = fs.existsSync(path.join(__dirname, 'public')) ? path.join(__dirname, 'public') : __dirname;
-  const fp = path.join(root, path.normalize(file));
-  if (!fp.startsWith(root)) { res.writeHead(403); return res.end(); }
+  const fp = path.join(root, file);
   fs.readFile(fp, (err, data) => {
     if (err) { res.writeHead(404); return res.end('Not found'); }
     const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.mp3': 'audio/mpeg' };
     res.writeHead(200, { 'Content-Type': types[path.extname(fp)] || 'application/octet-stream',
       'Cache-Control': (path.extname(fp) === '.mp3' || path.basename(fp) === 'voice.js') ? 'public, max-age=86400' : 'no-cache' });
-    res.end(data);
+    res.end(req.method === 'HEAD' ? undefined : data);
   });
 });
 
