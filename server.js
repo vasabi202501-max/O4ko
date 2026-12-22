@@ -2571,18 +2571,20 @@ function primazAdd(room, p, amount) {
 }
 // Рассчитываем возвраты примаза до изменения балансов и банка.
 // Это делает снятие выхода атомарным: при нехватке банка ничего не меняется.
-function planPrimazExit(bank, currentBet, exit, contributions) {
-  const values = [bank, currentBet, exit];
+function planPrimazExit(bank, currentBet, exit, contributions, expectedTotal) {
+  const values = [bank, currentBet, exit, expectedTotal];
   if (!values.every(Number.isSafeInteger) || values.some(x => x < 0))
     return { ok: false, error: 'Некорректные суммы банка или выхода.' };
-  const source = Array.isArray(contributions) ? contributions : [];
+  if (!Array.isArray(contributions))
+    return { ok: false, error: 'Некорректный список вкладов примаза.' };
+  const source = contributions;
   if (source.some(c => !c || typeof c !== 'object' ||
     !Number.isSafeInteger(c.amount) || c.amount < 0 ||
     typeof c.id !== 'string' || !c.id))
     return { ok: false, error: 'Некорректный список вкладов примаза.' };
   const total = source.reduce((sum, c) => sum + c.amount, 0);
-  if (!Number.isSafeInteger(total))
-    return { ok: false, error: 'Некорректный список вкладов примаза.' };
+  if (!Number.isSafeInteger(total) || total !== expectedTotal)
+    return { ok: false, error: 'Сумма вкладов примаза не совпадает с общим итогом.' };
   const capacity = bank - currentBet - exit;
   if (capacity < 0)
     return { ok: false, error: 'В банке не хватает на выход поверх ставки.' };
@@ -2612,7 +2614,7 @@ function bankerTakeExit(room, banker) {
   if (room.primaz.exitTaken) return 'Выход уже забран.';
   if (room.primaz.total <= 0) return 'Пока никто не примазался — выход забирать рано.';
   const exit = exitOf(room);
-  const plan = planPrimazExit(room.bank, room.currentBet, exit, room.primaz.contributions);
+  const plan = planPrimazExit(room.bank, room.currentBet, exit, room.primaz.contributions, room.primaz.total);
   if (!plan.ok) return plan.error;
   for (const refund of plan.refunds) {
     const contributor = room.players.find(x => x.id === refund.id);
