@@ -242,6 +242,15 @@ test('primaz exit settlement rejects insufficient bank and malformed money atomi
   assert.match(missingList.error, /список вкладов/);
 });
 
+test('players below the minimum stake are ineligible without rescue funds', () => {
+  const { canAfford } = _test;
+  assert.equal(canAfford({ balance: 99 }, 100), false);
+  assert.equal(canAfford({ balance: 100 }, 100), true);
+  assert.equal(canAfford({ balance: 500 }, 100), true);
+  assert.equal(canAfford({ balance: 99.5 }, 100), false);
+  assert.equal(canAfford(null, 100), false);
+});
+
 test('32-card deck contains only the approved ranks and values', () => {
   const deck = require('./server').freshDeck();
   assert.equal(deck.length, 32);
