@@ -3718,6 +3718,19 @@
     #menuBtn,button.chip,button.act,.bankerCardsBtn{transition:none!important}
   }
 
+  /* ===== ОБНОВЛЕНИЕ v2: ник без переноса, быстрый старт, живая раскидка ===== */
+  #seats .seat .nick{white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;display:block!important;-webkit-line-clamp:unset!important}
+  .quickBar{display:flex;flex-direction:column;gap:7px;margin:2px 0}
+  .quickExits{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .quickExits button{padding:8px 4px;border-radius:12px;border:1px solid rgba(228,196,119,.28);background:rgba(21,29,38,.92);color:#e6dfd1;font-size:13.5px;font-weight:700;cursor:pointer}
+  .quickExits button.sel{border-color:#f0d48b;background:linear-gradient(145deg,rgba(91,69,32,.85),rgba(28,24,17,.96));color:#ffebba;box-shadow:0 2px 10px #0006}
+  .quickExits button.eliteQ{color:#f5d98b;border-color:rgba(217,182,92,.55)}
+  #fastStartBtn{width:100%;min-height:46px;border-radius:14px;border:1px solid rgba(228,196,119,.45);background:linear-gradient(180deg,#25332b,#121c17);color:#a8e6b8;font-size:15.5px;font-weight:800;cursor:pointer;box-shadow:0 4px 14px #0006}
+  #fastStartBtn:active{transform:translateY(1px) scale(.985)}
+  .aceSkipHint{pointer-events:auto!important;margin-top:6px!important;padding:6px 14px!important;font-size:12px!important;font-weight:800!important;color:#ffebba!important;background:linear-gradient(180deg,#3b2a12,#171008)!important;border:1px solid #d4af37!important;box-shadow:0 4px 12px #0009}
+  #aceStage .card.falseAce{outline:2px solid #e07880;box-shadow:0 0 22px rgba(224,120,128,.75);animation:falseAceShake .35s ease}
+  @keyframes falseAceShake{0%,100%{transform:none}25%{transform:rotate(-5deg) scale(1.06)}75%{transform:rotate(5deg) scale(1.06)}}
+
 </style>
 </head>
 <body>
@@ -3743,6 +3756,15 @@
     <div id="inviteBanner" class="hidden"></div>
     <div class="loginActions"><input id="nick" type="text" maxlength="20" placeholder="Твой ник">
     <button class="act gold" id="createBtn">Сесть за катран</button></div>
+    <div class="quickBar" id="quickBar">
+      <div class="quickExits" id="quickExits" aria-label="Быстрый выбор выхода Банкира">
+        <button type="button" data-qexit="200">200 ₽</button>
+        <button type="button" class="sel" data-qexit="500">500 ₽</button>
+        <button type="button" data-qexit="1000">1 000 ₽</button>
+        <button type="button" class="eliteQ" data-qexit="5000">♛ 5 000 ₽</button>
+      </div>
+      <button type="button" id="fastStartBtn">⚡ Быстрая игра · сразу за стол с ботами</button>
+    </div>
     <div id="profileBox"></div>
     <!-- обычный браузер: вход через Telegram (тот же профиль, что в боте);
          в Mini App блок скрыт — там профиль приходит из initData.
@@ -3884,7 +3906,7 @@
           <div id="aceCenter">
             <div id="aceDeck" aria-hidden="true"><i></i><i></i><i></i></div>
             <div id="aceStage"></div>
-            <div id="aceText"></div><div class="aceSkipHint">Нажми — быстрее</div>
+            <div id="aceText"></div><button type="button" class="aceSkipHint" id="aceSkipBtn">⚡ Сразу к делу</button>
           </div>
         </div>
       </div>
@@ -4687,11 +4709,20 @@ document.querySelectorAll('#openModes .mode').forEach(b => b.onclick = () => {
   document.querySelectorAll('#openModes .mode').forEach(x => x.classList.toggle('sel', x === b));
   sndCard();
 });
-document.querySelectorAll('#exitModes .mode').forEach(b => b.onclick = () => {
-  exitSumSel = Number(b.dataset.exit);
-  document.querySelectorAll('#exitModes .mode').forEach(x => x.classList.toggle('sel', x === b));
-  sndCard();
-});
+function syncExitSelection(val) {
+  exitSumSel = Number(val);
+  document.querySelectorAll('#exitModes .mode').forEach(x => x.classList.toggle('sel', Number(x.dataset.exit) === exitSumSel));
+  document.querySelectorAll('#quickExits button').forEach(x => x.classList.toggle('sel', Number(x.dataset.qexit) === exitSumSel));
+}
+document.querySelectorAll('#exitModes .mode').forEach(b => b.onclick = () => { syncExitSelection(b.dataset.exit); sndCard(); });
+document.querySelectorAll('#quickExits button').forEach(b => b.onclick = () => { syncExitSelection(b.dataset.qexit); sndCard(); });
+if ($('fastStartBtn')) $('fastStartBtn').onclick = () => {
+  sndChip();
+  const botsN = duelSel ? 0 : Math.max(1, bots || 3);
+  ensureSend({ type: 'create', nick: myNick(), bankerMode: mode,
+    bots: botsN, open: false, autoStart: true, ...authFields(),
+    settings: { exit: exitSumSel, tournamentMinutes: tournamentSel, duel: false } });
+};
 document.querySelectorAll('#tournModes .mode').forEach(b => b.onclick = () => {
   tournamentSel = Number(b.dataset.tourn);
   document.querySelectorAll('#tournModes .mode').forEach(x => x.classList.toggle('sel', x === b));
@@ -4774,6 +4805,8 @@ function connect(onOpen) {
       bankerPeekData = { round: msg.round, cards: Array.isArray(msg.cards) ? msg.cards : [],
         used: msg.used, remaining: msg.remaining, quota: msg.quota };
       if (state) render(state);
+      const cp = $('bankerCardsPanel'), cb = $('bankerCardsBtn');
+      if (cp) { cp.classList.remove('hidden'); if (cb) cb.setAttribute('aria-expanded', 'true'); }
     } else if (msg.type === 'state') {
       if (leaving) return; // уже выходим: стол без нас не перерисовывает меню и статистику
       if (bankerPeekData && (msg.round !== bankerPeekData.round ||
@@ -4820,8 +4853,9 @@ const myNick = () => {
 };
 $('createBtn').onclick = () => { sndChip();
   if (pendingInvite) { joinByCode(pendingInvite); return; }
+  const botsN = duelSel ? 0 : bots;
   ensureSend({ type: 'create', nick: myNick(), bankerMode: mode,
-  bots: duelSel ? 0 : bots, open: openTable,
+  bots: botsN, open: openTable, autoStart: !openTable && !duelSel && botsN > 0,
   ...authFields(),
   settings: { exit: exitSumSel, tournamentMinutes: tournamentSel, duel: duelSel } }); };
 function leaveToMenu() {
@@ -6720,15 +6754,24 @@ function render(prev) {
     });
     // подпись в две строки узкой плашкой: длинная строка одним рядом
     // вылезала за плашку и наезжала на боковые места и подсказку
+    const isFalseAce = !!(last && !last.isAce && last.card && last.card.r === 'Т');
+    if (isFalseAce && stage.firstChild) stage.firstChild.classList.add('falseAce');
     $('aceText').innerHTML = s.aceWinner
-      ? '<span class="aceTextMain">Банкир — ' + esc(s.aceWinner) + '</span>'
+      ? '<span class="aceTextMain">👑 Банкир — ' + esc(s.aceWinner) + '</span>'
       : last
         ? '<span class="aceTextMain">' + esc(last.nick) + ' · карта ' + deal.length + '</span>' +
-          '<span class="aceTextSub">Т♦ ещё в колоде</span>'
-        : '<span class="aceTextMain">Первая карта — по кругу</span>';
+          '<span class="aceTextSub">' + (isFalseAce ? 'Туз не бубновый — тянем дальше!' : 'Ищем туз буби (Т♦)…') + '</span>'
+        : '<span class="aceTextMain">Раскидка на Банкира</span>';
     if (prev && deal.length > (prev.aceDeal || []).length) {
-      if (s.aceWinner && !prev.aceWinner) sndGolden(); // один чистый аккорд, без второго звона
-      else sndCard();
+      if (s.aceWinner && !prev.aceWinner) {
+        sndGolden();
+        spawnSparks($('aceStage'));
+      } else if (isFalseAce) {
+        tone(520, 0.14, 0.04, 'triangle', 390);
+      } else {
+        const pitch = Math.min(920, 560 + deal.length * 14);
+        tone(pitch, 0.06, 0.025, 'triangle');
+      }
     }
     // летящей короны нет: корона стоит перед ником победителя (CSS .winAce)
   }
