@@ -552,3 +552,37 @@ test('primaz offer queue advances immediately when its current target leaves', (
   assert.equal(room.primaz.stage, 'offer');
   clearTimeout(room.primazTimer);
 });
+
+test('banker card peek quota follows rank and expires after 30 banker duels', () => {
+  const { bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek } = require('./server')._test;
+  assert.equal(bankerPeekQuotaForRank('Залётный'), 0);
+  assert.equal(bankerPeekQuotaForRank('Завсегдатай'), 0);
+  assert.equal(bankerPeekQuotaForRank('Бывалый'), 1);
+  assert.equal(bankerPeekQuotaForRank('Хозяин катрана'), 1);
+  assert.equal(bankerPeekQuotaForRank('Держатель банка'), 2);
+  assert.equal(bankerPeekQuotaForRank('Легенда хаты'), 2);
+  assert.equal(bankerPeekQuotaForRank('Бриллиант'), 2);
+
+  const profile = { tgId: 'peek-rank-test', nick: 'Тестер',
+    balance: 1000, stats: { leaguePoints: 100, bankerDuels: 0, bankerPeekUses: [] } };
+  const player = { profile };
+  const room = { roundDuels: [{}], round: 1 };
+  assert.equal(bankerPeekStatus(player, room).remaining, 1);
+  assert.equal(consumeBankerPeek(player, room).remaining, 0);
+  assert.equal(consumeBankerPeek(player, room).error !== undefined, true);
+  profile.stats.bankerDuels = 29;
+  assert.equal(bankerPeekStatus(player, room).remaining, 0);
+  profile.stats.bankerDuels = 30;
+  assert.equal(bankerPeekStatus(player, room).remaining, 1);
+});
+
+test('banker peek cannot be used without a profile or before a hand is played', () => {
+  const { bankerPeekStatus, consumeBankerPeek } = require('./server')._test;
+  assert.equal(bankerPeekStatus({}).quota, 0);
+  const profile = { tgId: 'peek-no-cards-test', nick: 'Тестер',
+    balance: 1000, stats: { leaguePoints: 100, bankerDuels: 0, bankerPeekUses: [] } };
+  const player = { profile };
+  const room = { roundDuels: [], round: 1 };
+  assert.equal(bankerPeekStatus(player, room).canPeek, false);
+  assert.match(consumeBankerPeek(player, room).error, /нет отыгранных рук/);
+});
