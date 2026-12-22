@@ -1,6 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const net = require('node:net');
 const os = require('node:os');
@@ -10,7 +11,19 @@ const { setTimeout: delay } = require('node:timers/promises');
 const { test } = require('node:test');
 const profileStore = path.join(os.tmpdir(), `o4ko-test-profiles-${process.pid}.json`);
 process.env.PROFILE_DB_PATH = profileStore;
-const { _admin, _profileDb, _test } = require('./server');
+const TEST_TG_TOKEN = 'o4ko-test-bot-token';
+process.env.TELEGRAM_BOT_TOKEN = TEST_TG_TOKEN;
+const { verifyTelegramInitData, _admin, _profileDb, _test } = require('./server');
+
+function signedInitData(fields) {
+  const params = new URLSearchParams(fields);
+  const pairs = [...params.entries()].sort(([a], [b]) => a.localeCompare(b))
+    .map(([key, value]) => key + '=' + value);
+  const secret = crypto.createHmac('sha256', 'WebAppData').update(TEST_TG_TOKEN).digest();
+  const hash = crypto.createHmac('sha256', secret).update(pairs.join('\\n')).digest('hex');
+  params.set('hash', hash);
+  return params.toString();
+}
 
 async function unusedPort() {
   const socket = net.createServer();
@@ -249,4 +262,25 @@ test('two aces are golden 21, but a third card makes the hand total normally', (
   const threeCards = [...twoAces, { r: '7', s: '♦', v: 7 }];
   assert.equal(isGolden(threeCards), false);
   assert.equal(handTotal(threeCards), 29);
+});
+
+
+test('Telegram Mini App initData requires a fresh, non-future auth_date', () => {
+  const now = Math.floor(Date.now() / 1000);
+  const user = JSON.stringify({ id: 123456, first_name: 'Тестер' });
+  const valid = signedInitData({ user, auth_date: String(now), query_id: 'test-query' });
+  assert.equal(verifyTelegramInitData(valid).ok, true);
+
+  const missingDate = signedInitData({ user, query_id: 'test-query' });
+  assert.equal(verifyTelegramInitData(missingDate).ok, false);
+
+  const futureDate = signedInitData({
+    user, auth_date: String(now + 600), query_id: 'test-query',
+  });
+  assert.equal(verifyTelegramInitData(futureDate).ok, false);
+
+  const expiredDate = signedInitData({
+    user, auth_date: String(now - 8 * 24 * 3600), query_id: 'test-query',
+  });
+  assert.equal(verifyTelegramInitData(expiredDate).ok, false);
 });
