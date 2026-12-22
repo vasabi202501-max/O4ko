@@ -645,3 +645,16 @@ test('portrait bet panel keeps ×2 unique and hidden controls hidden', () => {
   assert.match(html, /#betRow\.hidden\s*,\s*#betFrac\.hidden[\s\S]*?#primazRow\.hidden[\s\S]*?#primazInfo\.hidden\s*\{\s*display:\s*none\s*!important\s*\}/);
   assert.match(html, /id="betFrac" class="hidden"[\s\S]*?data-frac="double" id="betDoubleBtn">×2<\/button>/);
 });
+
+
+test('portrait bet controls are compact and table cards get clarity upgrades', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  assert.match(html, /id="betMinus"[^>]*>−<\/button>/);
+  assert.match(html, /id="betPlus"[^>]*>\+<\/button>/);
+  assert.match(html, /data-frac="0\.3333"[^>]*>⅓<\/button>/);
+  assert.match(html, /data-frac="0\.5"[^>]*>½<\/button>/);
+  assert.match(html, /data-frac="1"[^>]*>Весь<\/button>/);
+  assert.match(html, /#panel:has\(#betRow:not\(\.hidden\)\)[\s\S]*?#betFrac button[\s\S]*?flex:1 1 0/);
+  assert.match(html, /#seats \.seat \.cards \.card[\s\S]*?box-shadow:0 5px 12px/);
+  assert.match(html, /width:48px!important;height:68px!important/);
+});
