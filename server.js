@@ -67,6 +67,8 @@ const emptyStats = () => ({ duels: 0, wins: 0, losses: 0, net: 0, bankerDuels: 0
   notifyGather: 0, lastNotifyAt: 0,
   // кругов отбанковано (для «Банкира недели»: кто дольше держал банк)
   bankerRounds: 0,
+  // подсмотр отыгранных карт: отметки по числу завершённых дуэлей банкира
+  bankerPeekUses: [],
   // управление владельца из админки: блокировка, особый титул
   // (titleOverride null = титул по списку хаты, {rank:null} = снят,
   // {rank,points} = выдан владельцем), журнал действий админки
@@ -147,6 +149,8 @@ function normalizeProfile(prof) {
   if (!Array.isArray(st.adminLog)) st.adminLog = [];
   st.lastNotifyAt = Math.max(0, Number(st.lastNotifyAt) || 0);
   st.bankerRounds = Math.max(0, Number(st.bankerRounds) || 0);
+  if (!Array.isArray(st.bankerPeekUses)) st.bankerPeekUses = [];
+  st.bankerPeekUses = st.bankerPeekUses.map(Number).filter(n => Number.isSafeInteger(n) && n >= 0);
   st.autoRefillTarget = Math.round(Math.max(0, Number(st.autoRefillTarget) || 0) / 100) * 100;
   if (st.autoRefillTarget <= AUTO_REFILL_THRESHOLD) st.autoRefillTarget = 0;
   st.weekly = Object.assign({ key: '', net: 0, duels: 0, wins: 0, bankerRounds: 0 }, st.weekly || {});
@@ -529,6 +533,49 @@ function effectiveLeaguePoints(prof) {
 function rankOfProfile(prof) {
   return isOwnerProfile(prof) ? OWNER_RANK
     : leagueRank(effectiveLeaguePoints(prof));
+}
+/* Привилегия банкира: ограниченное число подсмотров за последние 30
+   завершённых дуэлей, с квотой по рангу. Только профильный банкир.
+   Отметки хранятся в stats JSON, поэтому лимит переживает перезапуск сервера. */
+const BANKER_PEEK_WINDOW = 30;
+const BANKER_PEEK_QUOTAS = Object.freeze({
+  'Залётный': 0, 'Гость': 0, 'Свой человек': 0, 'Завсегдатай': 0,
+  'Бывалый': 1, 'Уважаемый': 1, 'Хозяин катрана': 1,
+  'Держатель банка': 2, 'Легенда хаты': 2, 'Бриллиант': 2,
+});
+function bankerPeekQuotaForRank(rank) {
+  return BANKER_PEEK_QUOTAS[String(rank || '')] || 0;
+}
+function bankerPeekStatus(player, room) {
+  if (!player || !player.profile) return {
+    rank: 'Залётный', quota: 0, used: 0, remaining: 0,
+    gamesWindow: BANKER_PEEK_WINDOW, hasCards: false, canPeek: false,
+  };
+  const st = normalizeProfile(player.profile).stats;
+  const games = Math.max(0, Number(st.bankerDuels) || 0);
+  const uses = st.bankerPeekUses.filter(n => n <= games && games - n < BANKER_PEEK_WINDOW);
+  const rank = rankOfProfile(player.profile);
+  const quota = bankerPeekQuotaForRank(rank);
+  const used = uses.length;
+  const hasCards = !!(room && room.roundDuels && room.roundDuels.length);
+  return { rank, quota, used, remaining: Math.max(0, quota - used),
+    gamesWindow: BANKER_PEEK_WINDOW, hasCards,
+    canPeek: quota > used && hasCards };
+}
+function consumeBankerPeek(player, room) {
+  if (!player || !player.profile) return { error: 'Подсмотр доступен только игрокам с игровым рангом.' };
+  const status = bankerPeekStatus(player, room);
+  if (!status.quota) return { error: 'Подсмотр открывается с ранга «Бывалый».' };
+  if (!status.hasCards) return { error: 'В этом круге пока нет отыгранных рук.' };
+  if (status.remaining <= 0) return { error: 'Лимит подсмотров исчерпан. Новые возможности появятся после следующих 30 игр банкира.' };
+  const st = normalizeProfile(player.profile).stats;
+  const games = Math.max(0, Number(st.bankerDuels) || 0);
+  st.bankerPeekUses = st.bankerPeekUses.filter(n =>
+    n <= games && games - n < BANKER_PEEK_WINDOW);
+  st.bankerPeekUses.push(games);
+  player.profile.updatedAt = Date.now();
+  saveProfiles(player.profile);
+  return bankerPeekStatus(player, room);
 }
 /* деньги создателя всегда есть: тихий подъём до порога и списание долга
    подъёмных, без записей в роспись и без rescueDebt */
@@ -1605,10 +1652,10 @@ function stateFor(room, me) {
     lastEvent: canSee(room.lastEventSee, me) ? room.lastEvent : redactCards(room.lastEvent),
     lastShowdown: showdownFor(room, me),
     roundBoard: room.lastRoundBoard || null,
-    // Карты уже отыгранных рук текущего круга доступны только Банкиру.
-    bankerRoundCards: me && banker && me.id === banker.id
-      ? (room.roundDuels || []).flatMap(e => (e.oppHand || []).map(c => ({ r: c.r, s: c.s, nick: e.oppNick })))
-      : null,
+    // Квота подсмотра видна только Банкиру; сами карты выдаются отдельным
+    // приватным ответом после серверной проверки ранга и лимита.
+    bankerPeekInfo: me && banker && me.id === banker.id
+      ? bankerPeekStatus(me, room) : null,
     shout: room.shout,
     flexId: room.flexId || null,
     botReact: room.botReact || null,
@@ -3928,6 +3975,24 @@ wss.on('connection', ws => {
           broadcast(room);
           break;
         }
+        case 'bankerPeek': {
+          if (!room || !me || bankerOf(room)?.id !== me.id)
+            return sendError(ws, 'Подсмотреть карты может только действующий Банкир.');
+          if (room.phase === 'lobby' || room.phase === 'ace' || room.phase === 'finished')
+            return sendError(ws, 'Сейчас подсмотр недоступен.');
+          const access = consumeBankerPeek(me, room);
+          if (access.error) return sendError(ws, access.error);
+          // Банкир видит только фактически отыгранные карты обеих сторон.
+          // Неотыгранная сохранённая карта Банкира в roundDuels не записывается.
+          const cards = (room.roundDuels || []).flatMap(e => [
+            ...(e.oppHand || []).map(c => ({ r: c.r, s: c.s, nick: e.oppNick, side: 'Соперник' })),
+            ...(e.bankerHand || []).map(c => ({ r: c.r, s: c.s, nick: e.bankerNick, side: 'Банкир' })),
+          ]);
+          ws.send(JSON.stringify({ type: 'bankerPeek', round: room.round,
+            cards, used: access.used, remaining: access.remaining, quota: access.quota }));
+          broadcast(room); // обновить только счётчик квоты в обычном состоянии
+          break;
+        }
         case 'bet': {
           if (!room || room.phase !== 'bet') return;
           const cur = currentOpponent(room);
@@ -4266,4 +4331,4 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
     markProfilesDirty, saveProfiles, flushProfiles, dirtyProfileIds,
     getProfiles: () => profiles },
   _admin: { maybeAutoRefill, adminPlayerAction },
-  _test: { resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit } };
+  _test: { resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek } };
