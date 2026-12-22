@@ -3396,6 +3396,22 @@
   }
   #seats .seat.active .plate{box-shadow:0 0 12px rgba(243,216,130,.24)}
   #seats .seat.winner .plate{box-shadow:0 0 15px rgba(243,216,130,.34)}
+  /* Графика +15%: чуть выразительнее свет, контраст и детализация без тяжёлого рендера.
+     Canvas-пыль и тяжёлые размытия остаются выключены в Telegram lite. */
+  body.lite #feltLayer{filter:contrast(1.04) saturate(1.08)}
+  body.lite #lampLayer{
+    background:
+      radial-gradient(ellipse 62% 46% at 50% 40%,rgba(255,236,190,.20),rgba(255,236,190,.06) 46%,transparent 69%),
+      radial-gradient(ellipse 105% 90% at 50% 46%,transparent 52%,rgba(0,0,0,.40) 100%)}
+  body.lite #lampLayer::before{display:block;opacity:.58;filter:blur(6px)}
+  body.lite #roseMark{filter:drop-shadow(0 0 10px rgba(243,216,130,.72))
+    drop-shadow(0 0 24px rgba(212,175,55,.48))}
+  body.lite #roseMark svg{animation:roseSpin 90s linear infinite}
+  body.lite .card{filter:drop-shadow(0 1px 2px rgba(0,0,0,.34))}
+  body.lite .seat .plate{box-shadow:inset 0 1px 0 rgba(255,240,200,.10),0 3px 8px rgba(0,0,0,.22)}
+  @media (prefers-reduced-motion:reduce){
+    body.lite #roseMark svg{animation:none!important}
+  }
 </style>
 </head>
 <body>
