@@ -2576,9 +2576,12 @@ function planPrimazExit(bank, currentBet, exit, contributions) {
   if (!values.every(Number.isSafeInteger) || values.some(x => x < 0))
     return { ok: false, error: 'Некорректные суммы банка или выхода.' };
   const source = Array.isArray(contributions) ? contributions : [];
+  if (source.some(c => !c || typeof c !== 'object' ||
+    !Number.isSafeInteger(c.amount) || c.amount < 0 ||
+    typeof c.id !== 'string' || !c.id))
+    return { ok: false, error: 'Некорректный список вкладов примаза.' };
   const total = source.reduce((sum, c) => sum + c.amount, 0);
-  if (!Number.isSafeInteger(total) || source.some(c =>
-    !Number.isSafeInteger(c.amount) || c.amount < 0 || !c.id))
+  if (!Number.isSafeInteger(total))
     return { ok: false, error: 'Некорректный список вкладов примаза.' };
   const capacity = bank - currentBet - exit;
   if (capacity < 0)
