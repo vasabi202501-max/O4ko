@@ -3873,28 +3873,28 @@ wss.on('connection', ws => {
         }
         case 'hit': {
           if (!room) return;
-          if ((room.phase === 'playerDraw' && currentOpponent(room)?.id === me.id) ||
-              (room.phase === 'banker' && bankerOf(room)?.id === me.id))
-            markAfkManual(room, me);
           if (room.phase === 'playerDraw' && currentOpponent(room)?.id === me.id) {
-            playerHit(room, me);
-          } else if (room.phase === 'banker' && bankerOf(room).id === me.id && !me.ai) {
+            const err = playerHit(room, me);
+            if (err) sendError(ws, err);
+            else markAfkManual(room, me);
+          } else if (room.phase === 'banker' && bankerOf(room)?.id === me.id && !me.ai) {
             const err = bankerHit(room);
             if (err) sendError(ws, err);
+            else markAfkManual(room, me);
           } else return sendError(ws, 'Сейчас нельзя брать карту.');
           broadcast(room);
           break;
         }
         case 'stand': {
           if (!room) return;
-          if ((room.phase === 'playerDraw' && currentOpponent(room)?.id === me.id) ||
-              (room.phase === 'banker' && bankerOf(room)?.id === me.id))
-            markAfkManual(room, me);
           if (room.phase === 'playerDraw' && currentOpponent(room)?.id === me.id) {
-            playerStand(room, me);
-          } else if (room.phase === 'banker' && bankerOf(room).id === me.id && !me.ai) {
+            const err = playerStand(room, me);
+            if (err) sendError(ws, err);
+            else markAfkManual(room, me);
+          } else if (room.phase === 'banker' && bankerOf(room)?.id === me.id && !me.ai) {
             const err = bankerStand(room);
             if (err) sendError(ws, err);
+            else markAfkManual(room, me);
           } else return sendError(ws, 'Сейчас нельзя встать.');
           broadcast(room);
           break;
