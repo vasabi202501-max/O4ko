@@ -10,6 +10,7 @@ const vm = require('node:vm');
 const { spawn, spawnSync } = require('node:child_process');
 const { setTimeout: delay } = require('node:timers/promises');
 const { test } = require('node:test');
+const WebSocket = require('ws');
 const profileStore = path.join(os.tmpdir(), `o4ko-test-profiles-${process.pid}.json`);
 process.env.PROFILE_DB_PATH = profileStore;
 const TEST_TG_TOKEN = 'o4ko-test-bot-token';
@@ -431,4 +432,72 @@ test('browser JavaScript in both HTML entry points and voice bundle parses', () 
   }
   const voice = fs.readFileSync(path.join(__dirname, 'voice.js'), 'utf8');
   assert.doesNotThrow(() => new vm.Script(voice, { filename: 'voice.js' }));
+});
+
+
+test('WebSocket rejects foreign origins and enforces payload and message limits', async t => {
+  const port = await unusedPort();
+  const child = spawn(process.execPath, [path.join(__dirname, 'server.js')], {
+    cwd: __dirname,
+    env: { ...process.env, PORT: String(port), PUBLIC_BASE_URL: 'https://allowed.example',
+      WS_ALLOWED_ORIGINS: 'https://extra.example', DATABASE_URL: '',
+      PROFILE_DB_PATH: profileStore },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let output = '';
+  child.stdout.on('data', data => { output += data; });
+  child.stderr.on('data', data => { output += data; });
+  t.after(async () => {
+    if (child.exitCode === null) {
+      child.kill('SIGTERM');
+      await new Promise(resolve => child.once('exit', resolve));
+    }
+  });
+
+  let ready = false;
+  for (let attempt = 0; attempt < 50; attempt++) {
+    if (child.exitCode !== null) throw new Error('server exited early: ' + output);
+    try {
+      const response = await fetch('http://127.0.0.1:' + port + '/');
+      if (response.status === 200) { ready = true; break; }
+    } catch {}
+    await delay(100);
+  }
+  assert.equal(ready, true, 'server must start before WebSocket checks');
+
+  const rejected = new WebSocket('ws://127.0.0.1:' + port, {
+    headers: { Origin: 'https://evil.example' },
+  });
+  const rejectedError = await new Promise(resolve => {
+    rejected.once('error', resolve);
+    rejected.once('open', () => resolve(null));
+  });
+  assert.ok(rejectedError, 'foreign browser origin must not connect');
+  assert.match(rejectedError.message, /403/);
+
+  const noisy = new WebSocket('ws://127.0.0.1:' + port, {
+    headers: { Origin: 'https://allowed.example' },
+  });
+  await new Promise((resolve, reject) => {
+    noisy.once('open', resolve);
+    noisy.once('error', reject);
+  });
+  const rateClose = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('message-rate limit did not close the socket')), 3000);
+    noisy.once('close', code => { clearTimeout(timer); resolve(code); });
+  });
+  for (let i = 0; i < 81; i++) noisy.send(JSON.stringify({ type: 'noop' }));
+  assert.equal(await rateClose, 1008);
+
+  const oversized = new WebSocket('ws://127.0.0.1:' + port);
+  await new Promise((resolve, reject) => {
+    oversized.once('open', resolve);
+    oversized.once('error', reject);
+  });
+  const payloadClose = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('payload limit did not close the socket')), 3000);
+    oversized.once('close', code => { clearTimeout(timer); resolve(code); });
+  });
+  oversized.send('x'.repeat(65 * 1024));
+  assert.equal(await payloadClose, 1009);
 });
