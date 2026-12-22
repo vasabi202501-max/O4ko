@@ -103,7 +103,10 @@
     border:2px solid var(--gold);border-radius:14px;font-weight:700;line-height:1.3;text-align:center;}
   .shoutBubble::before{content:'';position:absolute;left:50%;top:-8px;transform:translateX(-50%) rotate(45deg);
     width:12px;height:12px;background:#fbf6e8;border-left:2px solid var(--gold);border-top:2px solid var(--gold)}
-  .seat.me .shoutBubble{top:auto;bottom:calc(100% + 6px);left:40%}
+  .seat.me .shoutBubble,.seat.me .reactBubble{
+    top:auto;bottom:calc(100% + 4px);left:12%;transform:translateX(-25%);
+    max-width:min(148px,44vw);
+  }
   .seat.me .shoutBubble::before{top:auto;bottom:-8px;border:none;
     border-right:2px solid var(--gold);border-bottom:2px solid var(--gold);background:#efe3c8}
   @keyframes shoutPop{from{transform:translateX(-50%) scale(.6);opacity:0}}
@@ -3506,16 +3509,24 @@
   /* Один и тот же круглый медальон во всех игровых сценах и режимах */
   #centerInfo #roseMark{position:absolute!important;left:50%!important;top:50%!important;
     transform:translate(-50%,-50%)!important;border-radius:50%!important}
-  /* Текст поверх розы — светлое золото, чтобы читался на фоне вращения */
+  /* Текст поверх розы — тёмная центральная подложка и светлое золото для чёткой читаемости */
+  #centerInfo::before{
+    content:'';position:absolute;left:50%;top:50%;width:146px;height:146px;
+    transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;z-index:4;
+    background:radial-gradient(circle,rgba(8,10,9,.86) 0%,rgba(8,10,9,.62) 56%,transparent 76%);
+  }
   #centerInfo .big{
     color:#fff0bd!important;
-    text-shadow:0 1px 3px #000,0 0 9px rgba(243,216,130,.55)!important;
+    text-shadow:0 2px 4px #000,0 0 10px rgba(0,0,0,.95)!important;
   }
   #centerInfo .small{
     color:#f3e5bd!important;
-    text-shadow:0 1px 3px rgba(0,0,0,.98),0 0 6px rgba(243,216,130,.32)!important;
+    text-shadow:0 1px 3px #000,0 0 6px #000!important;
   }
-  #centerInfo #bankHint{color:#f3e5bd!important;text-shadow:0 1px 3px #000!important}
+  #centerInfo #bankHint{
+    color:#f3e5bd!important;
+    text-shadow:0 1px 3px #000,0 0 6px #000!important;
+  }
    /* Роза всегда круглая; системное снижение движения важнее анимации темы. */
    #roseMark,#roseMark svg{border-radius:50%!important;}
    @media (prefers-reduced-motion:reduce){
@@ -5061,9 +5072,11 @@ function showToast(text, actions, ms) {
       row.appendChild(b); });
     t.appendChild(row);
   }
-  // за столом тост — над нижней панелью, кнопки ставки не накрывает
+  // за столом тост — выше всей нижней панели и строки события, кнопки не накрывает
+  const panelH = $('panel') ? $('panel').offsetHeight : 0;
+  const eventH = $('eventLine') ? $('eventLine').offsetHeight : 0;
   t.style.bottom = !$('game').classList.contains('hidden')
-    ? (($('panel') ? $('panel').offsetHeight : 0) + 26) + 'px' : '86px';
+    ? (panelH + eventH + 34) + 'px' : '86px';
   t.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => hideToast(), ms || 3200);
@@ -5596,7 +5609,15 @@ function bindSocial() {
    полоса считается от абсолютного turnDeadline, поэтому после сворачивания
    Mini App в плавающее окно сразу пересчитываем экран, без визуального скачка. */
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && state) render(state);
+  if (document.hidden) return;
+  if (!ws || ws.readyState > 1) {
+    const saved = JSON.parse(localStorage.getItem('ochko-room') || 'null');
+    if (saved) connect(() => ws.send(JSON.stringify({
+      type: 'reconnect', code: saved.code, token: saved.token, ...authFields()
+    })));
+  } else if (state) {
+    render(state);
+  }
 });
 let lastTickSec = null;
 setInterval(() => {
