@@ -24,6 +24,7 @@ const ALLOW_TEST_DECK = process.env.ALLOW_TEST_DECK === '1'; // только д�
 const TG_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
 const PROFILE_DB_PATH = process.env.PROFILE_DB_PATH || path.join(__dirname, 'profiles.json');
 const DATABASE_URL = process.env.DATABASE_URL || '';
+const AUTO_REFILL_THRESHOLD = 1000;
 if (!TG_BOT_TOKEN) console.log('TELEGRAM_BOT_TOKEN не задан: вход через Telegram работает БЕЗ проверки подписи (тестовый режим). Задайте переменную в Render для боевой проверки.');
 let profiles = {};
 try { profiles = JSON.parse(fs.readFileSync(PROFILE_DB_PATH, 'utf8')) || {}; }
@@ -56,6 +57,7 @@ const emptyStats = () => ({ duels: 0, wins: 0, losses: 0, net: 0, bankerDuels: 0
   // и «При деньгах» считаются без них — слить подъёмные другу и накрутить
   // рейтинг/баланс нельзя, бесплатные фишки помечены долгом до отыгрыша.
   rescueDebt: 0, rescueTotal: 0, rescueCount: 0, lastRescueAt: 0, balanceRounded100: 0,
+  autoRefillTarget: 0,
   ratedDuels: 0, ratedWins: 0, ratedBankerDuels: 0, ratedStukWins: 0,
   ratedGoldenWins: 0, ratedAllIns: 0,
   friends: [], history: [], achievements: {},
@@ -145,6 +147,8 @@ function normalizeProfile(prof) {
   if (!Array.isArray(st.adminLog)) st.adminLog = [];
   st.lastNotifyAt = Math.max(0, Number(st.lastNotifyAt) || 0);
   st.bankerRounds = Math.max(0, Number(st.bankerRounds) || 0);
+  st.autoRefillTarget = Math.round(Math.max(0, Number(st.autoRefillTarget) || 0) / 100) * 100;
+  if (st.autoRefillTarget <= AUTO_REFILL_THRESHOLD) st.autoRefillTarget = 0;
   st.weekly = Object.assign({ key: '', net: 0, duels: 0, wins: 0, bankerRounds: 0 }, st.weekly || {});
   st.weekly.bankerRounds = Math.max(0, Number(st.weekly.bankerRounds) || 0);
   return prof;
@@ -516,6 +520,18 @@ function ensureOwnerMoney(prof) {
   if (changed) { prof.updatedAt = Date.now(); saveProfiles(prof); }
   return changed;
 }
+function maybeAutoRefill(player) {
+  const prof = player && player.profile;
+  if (!prof || player.tournament || isOwnerPlayer(player)) return false;
+  const room = [...rooms.values()].find(r => r.players.includes(player));
+  if (room && room.currentBet > 0 && room.phase !== 'result') return false;
+  const target = normalizeProfile(prof).stats.autoRefillTarget;
+  if (!(target > AUTO_REFILL_THRESHOLD) || player.balance > AUTO_REFILL_THRESHOLD) return false;
+  player.balance = target;
+  prof.balance = target;
+  prof.updatedAt = Date.now();
+  return true;
+}
 const publicProfile = (prof, verified) => prof ? {
   tgId: prof.tgId, nick: prof.nick,
   balance: (ensureOwnerMoney(prof), prof.balance),
@@ -530,6 +546,7 @@ const publicProfile = (prof, verified) => prof ? {
 function syncProfile(player) {
   const prof = player && player.profile;
   if (!prof) return;
+  if (maybeAutoRefill(player)) saveProfiles(prof);
   if (!player.tournament && isOwnerProfile(prof) &&
       player.balance < OWNER_BALANCE_FLOOR) {
     player.balance = OWNER_BALANCE_FLOOR; // деньги создателя всегда есть, тихо
@@ -3157,6 +3174,7 @@ function adminPlayersData(query, sort) {
     stukWins: (p.stats && p.stats.stukWins) || 0,
     leaguePoints: effectiveLeaguePoints(p), leagueRank: rankOfProfile(p),
     honoraryRank: (honoraryTitleOf(p) || {}).rank || null,
+    autoRefillTarget: p.stats && p.stats.autoRefillTarget || 0,
     actualPoints: (p.stats && p.stats.leaguePoints) || 0,
     blocked: !!((p.stats || {}).blocked), isOwner: isOwnerProfile(p),
     titleOverride: !p.stats || !p.stats.titleOverride ? ''
@@ -3209,6 +3227,22 @@ function adminPlayerAction(body) {
     if (next > 10000000) return { code: 400, error: 'Баланс не может превысить 10 000 000 ₽.' };
     prof.balance = next;
     note = '+' + v.toLocaleString('ru-RU') + ' ₽, баланс ' + next.toLocaleString('ru-RU') + ' ₽';
+  } else if (action === 'setAutoRefill') {
+    if (isOwnerProfile(prof)) return { code: 400, error: 'Автопополнение для создателя не требуется.' };
+    const raw = Number(body.value);
+    if (!Number.isFinite(raw)) return { code: 400, error: 'Укажи цель автопополнения.' };
+    if (raw === 0) {
+      st.autoRefillTarget = 0;
+      note = 'автопополнение выключено';
+    } else {
+      const v = Math.round(raw / 100) * 100;
+      if (!(v > AUTO_REFILL_THRESHOLD && v <= 10000000))
+        return { code: 400, error: 'Цель автопополнения: от 1 100 до 10 000 000 ₽, круглыми сотнями.' };
+      st.autoRefillTarget = v;
+      if (prof.balance <= AUTO_REFILL_THRESHOLD) prof.balance = v;
+      note = 'автопополнение до ' + v.toLocaleString('ru-RU') +
+        ' ₽ при остатке ' + AUTO_REFILL_THRESHOLD.toLocaleString('ru-RU') + ' ₽ или меньше';
+    }
   } else if (action === 'setPoints') {
     const v = Math.floor(Number(body.value));
     if (!(v >= 0 && v <= 100000)) return { code: 400, error: 'Очки ранга: от 0 до 100 000.' };
@@ -3228,6 +3262,11 @@ function adminPlayerAction(body) {
     st.blocked = body.value ? 1 : 0;
     note = st.blocked ? 'заблокирован' : 'разблокирован';
   } else return { code: 400, error: 'Неизвестное действие.' };
+  if (st.autoRefillTarget > AUTO_REFILL_THRESHOLD && prof.balance <= AUTO_REFILL_THRESHOLD) {
+    prof.balance = st.autoRefillTarget;
+    if (action !== 'setAutoRefill')
+      note += '; автопополнение до ' + st.autoRefillTarget.toLocaleString('ru-RU') + ' ₽';
+  }
   st.adminLog = [...(st.adminLog || []),
     { at: Date.now(), action, note }].slice(-20);
   prof.updatedAt = Date.now();
@@ -3238,7 +3277,8 @@ function adminPlayerAction(body) {
       String(x.tgId) === String(prof.tgId));
     if (!seated.length) continue;
     for (const pl of seated) {
-      if ((action === 'setBalance' || action === 'addBalance') && !room.tournament.minutes)
+      if ((action === 'setBalance' || action === 'addBalance' || action === 'setAutoRefill') &&
+          !room.tournament.minutes)
         pl.balance = prof.balance;
       if (action === 'setBlocked' && st.blocked) {
         if (pl.ws && pl.ws.readyState === 1)
@@ -3359,6 +3399,11 @@ async function load(){const r=await api('/admin/api/players?sort='+sort+'&q='+en
   '<span class="lbl">Или задать итог вручную</span>'+
   '<div class="ctl"><input id="bal-'+id+'" type="number" min="0" step="100" inputmode="numeric" value="'+p.balance+'">'+
   '<button class="ghost" data-act="setBalance" data-id="'+id+'" data-nick="'+esc(p.nick)+'">Задать итог</button></div>'+
+  '<span class="lbl">Автопополнение · только выбранный игрок</span>'+
+  '<div class="ctl"><input id="refill-'+id+'" type="number" min="1100" max="10000000" step="100" inputmode="numeric" value="'+(p.autoRefillTarget||15000)+'"'+(p.isOwner?' disabled':'')+'>'+
+  '<button class="ghost" data-act="setAutoRefill" data-val="set" data-id="'+id+'" data-nick="'+esc(p.nick)+'"'+(p.isOwner?' disabled':'')+'>'+(p.autoRefillTarget?'Сохранить цель':'Включить')+'</button></div>'+
+  (p.autoRefillTarget?'<button class="ghost blockbtn" data-act="setAutoRefill" data-val="0" data-id="'+id+'" data-nick="'+esc(p.nick)+'">Выключить автопополнение</button>':'')+
+  '<div class="muted" style="font-size:12px;line-height:1.45;margin-top:6px">Если баланс упадёт до 1 000 ₽ или ниже — восстановится до указанной суммы. Выигрыш выше цели не списывается.</div>'+
   '<span class="lbl">Очки ранга</span>'+
   '<div class="ctl"><input id="pts-'+id+'" type="number" min="0" step="1" inputmode="numeric" value="'+(p.actualPoints||0)+'">'+
   '<button class="ghost" data-act="setPoints" data-id="'+id+'" data-nick="'+esc(p.nick)+'">Задать</button></div>'+
@@ -3407,6 +3452,11 @@ async function load(){const r=await api('/admin/api/players?sort='+sort+'&q='+en
   else if(b.dataset.act==='setBalance'){const v=document.getElementById('bal-'+id).value;
    act(id,'setBalance',Number(v),'Задать итог баланса '+nick+': ровно '+
     Number(v).toLocaleString('ru-RU')+' ₽? Это не прибавка, а новая сумма целиком.');}
+  else if(b.dataset.act==='setAutoRefill'){
+   const v=b.dataset.val==='0'?0:Number(document.getElementById('refill-'+id).value);
+   const msg=v>0?('Включить для '+nick+' автопополнение до '+v.toLocaleString('ru-RU')+
+    ' ₽, когда баланс упадёт до 1 000 ₽ или ниже?'):('Выключить автопополнение для '+nick+'?');
+   act(id,'setAutoRefill',v,msg);}
   else if(b.dataset.act==='setPoints'){const v=document.getElementById('pts-'+id).value;
    act(id,'setPoints',Number(v),'Задать очки ранга '+nick+': '+v+'?');}
   else if(b.dataset.act==='setBlocked'){const v=b.dataset.val==='1';
@@ -4014,4 +4064,5 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
   _profileDb: { ensureProfileTable, loadProfilesFromDb, upsertProfilesToDb,
     profileFromRow, emptyStats, PROFILE_TABLE_SQL, PROFILE_UPSERT_SQL,
     markProfilesDirty, saveProfiles, flushProfiles, dirtyProfileIds,
-    getProfiles: () => profiles } };
+    getProfiles: () => profiles },
+  _admin: { maybeAutoRefill, adminPlayerAction } };

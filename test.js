@@ -3,10 +3,14 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const net = require('node:net');
+const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { setTimeout: delay } = require('node:timers/promises');
 const { test } = require('node:test');
+const profileStore = path.join(os.tmpdir(), `o4ko-test-profiles-${process.pid}.json`);
+process.env.PROFILE_DB_PATH = profileStore;
+const { _admin, _profileDb } = require('./server');
 
 async function unusedPort() {
   const socket = net.createServer();
@@ -62,4 +66,87 @@ test('only explicit public files are served', async t => {
     assert.equal((await fetch(`http://127.0.0.1:${port}/${file}`)).status, 404, file);
   }
   assert.equal((await fetch(`http://127.0.0.1:${port}/`, { method: 'POST' })).status, 405);
+});
+
+test('auto-refill restores selected players to their target at the threshold', () => {
+  const profile = {
+    tgId: 'refill-test',
+    nick: 'Тестер',
+    balance: 1000,
+    stats: { autoRefillTarget: 15000 },
+  };
+  const player = { profile, balance: 1000, tournament: false };
+
+  assert.equal(_admin.maybeAutoRefill(player), true);
+  assert.equal(player.balance, 15000);
+  assert.equal(profile.balance, 15000);
+});
+
+test('auto-refill leaves higher balances, disabled players, and tournaments unchanged', () => {
+  const aboveThreshold = {
+    profile: { tgId: 'above', nick: 'Игрок', balance: 1001, stats: { autoRefillTarget: 15000 } },
+    balance: 1001,
+    tournament: false,
+  };
+  const disabled = {
+    profile: { tgId: 'disabled', nick: 'Игрок', balance: 500, stats: { autoRefillTarget: 0 } },
+    balance: 500,
+    tournament: false,
+  };
+  const tournament = {
+    profile: { tgId: 'tournament', nick: 'Игрок', balance: 500, stats: { autoRefillTarget: 15000 } },
+    balance: 500,
+    tournament: true,
+  };
+
+  assert.equal(_admin.maybeAutoRefill(aboveThreshold), false);
+  assert.equal(aboveThreshold.balance, 1001);
+  assert.equal(_admin.maybeAutoRefill(disabled), false);
+  assert.equal(disabled.balance, 500);
+  assert.equal(_admin.maybeAutoRefill(tournament), false);
+  assert.equal(tournament.balance, 500);
+});
+
+test('admin enables auto-refill only for the selected profile', async t => {
+  const profiles = _profileDb.getProfiles();
+  const selected = {
+    tgId: 'auto-refill-selected',
+    nick: 'Выбранный',
+    username: '',
+    balance: 900,
+    stats: _profileDb.emptyStats(),
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  };
+  const untouched = {
+    tgId: 'auto-refill-untouched',
+    nick: 'Обычный',
+    username: '',
+    balance: 900,
+    stats: _profileDb.emptyStats(),
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  };
+  profiles[selected.tgId] = selected;
+  profiles[untouched.tgId] = untouched;
+
+  t.after(async () => {
+    await _profileDb.flushProfiles();
+    delete profiles[selected.tgId];
+    delete profiles[untouched.tgId];
+    fs.rmSync(profileStore, { force: true });
+    fs.rmSync(profileStore + '.tmp', { force: true });
+  });
+
+  const result = _admin.adminPlayerAction({
+    tgId: selected.tgId,
+    action: 'setAutoRefill',
+    value: 15000,
+  });
+
+  assert.equal(result.code, 200);
+  assert.equal(selected.stats.autoRefillTarget, 15000);
+  assert.equal(selected.balance, 15000);
+  assert.equal(untouched.stats.autoRefillTarget, 0);
+  assert.equal(untouched.balance, 900);
 });
