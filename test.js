@@ -221,3 +221,25 @@ test('primaz exit settlement rejects insufficient bank and malformed money atomi
   assert.equal(malformedEntry.ok, false);
   assert.match(malformedEntry.error, /список вкладов/);
 });
+
+test('32-card deck contains only the approved ranks and values', () => {
+  const deck = require('./server').freshDeck();
+  assert.equal(deck.length, 32);
+  assert.equal(new Set(deck.map(card => card.r + card.s)).size, 32);
+  assert.equal(deck.some(card => card.r === '6'), false);
+  const values = Object.fromEntries([...new Set(deck.map(card => card.r))]
+    .map(rank => [rank, deck.find(card => card.r === rank).v]));
+  assert.deepEqual(values, {
+    '7': 7, '8': 8, '9': 9, '10': 10, 'В': 2, 'Д': 3, 'К': 4, 'Т': 11,
+  });
+});
+
+test('two aces are golden 21, but a third card makes the hand total normally', () => {
+  const { handTotal, isGolden } = _test;
+  const twoAces = [{ r: 'Т', s: '♠', v: 11 }, { r: 'Т', s: '♥', v: 11 }];
+  assert.equal(isGolden(twoAces), true);
+  assert.equal(handTotal(twoAces), 21);
+  const threeCards = [...twoAces, { r: '7', s: '♦', v: 7 }];
+  assert.equal(isGolden(threeCards), false);
+  assert.equal(handTotal(threeCards), 29);
+});
