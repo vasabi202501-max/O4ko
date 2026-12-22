@@ -590,7 +590,7 @@ test('banker peek cannot be used without a profile or before a hand is played', 
 test('Diamond banker has unlimited card peeks and does not consume quota', () => {
   const { bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek } = require('./server')._test;
   assert.equal(bankerPeekQuotaForRank('Бриллиант'), Infinity);
-  const profile = { tgId: 'peek-diamond-test', nick: 'Бриллиант',
+  const profile = { tgId: 'peek-diamond-test', nick: 'Серый',
     balance: 1000, stats: { leaguePoints: 999999999, leagueStukV2: 999999999,
       leagueRankV3: 999999999, bankerDuels: 0, bankerPeekUses: [] } };
   const player = { profile };
