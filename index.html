@@ -3412,6 +3412,24 @@
   @media (prefers-reduced-motion:reduce){
     body.lite #roseMark svg{animation:none!important}
   }
+
+  /* Читаемость карт: увеличенный формат и чёткая типографика на столе и в руке */
+  .card{width:38px;height:54px;border-radius:7px}
+  .seat .cards .card + .card{margin-left:-10px}
+  .seat.me .cards .card{width:44px;height:62px;font-size:25px}
+  .seat.me .cards .card + .card{margin-left:-13px}
+  .card.big{width:64px;height:90px;border-radius:9px}
+  #myHand{min-height:94px;gap:8px}
+  #myHand .card.big{margin-left:-8px;margin-right:-8px}
+  body.lite .card{box-shadow:0 2px 6px rgba(0,0,0,.62),0 0 0 1px rgba(255,255,255,.55)}
+  @media(max-width:600px){
+    .seat .cards .card{width:34px;height:48px}
+    .seat .cards .card + .card{margin-left:-9px}
+    .seat.me .cards .card{width:39px;height:55px}
+    .seat.me .cards .card + .card{margin-left:-11px}
+    .card.big{width:61px;height:86px}
+    #myHand{min-height:90px;gap:7px}
+  }
 </style>
 </head>
 <body>
@@ -5577,17 +5595,18 @@ function cardSVGRaw(rank,suit,big){
       <text y="32" text-anchor="middle" font-size="28" fill="${c}">${suit}</text>
       <circle r="3.5" fill="${gold}"/></g>`;
   }
-  const rankSize=rank==='10'?27:34;
+  /* Контрастный индекс: системный жирный шрифт вместо тонкого декоративного.
+     Буква/цифра занимает больше места, масть отделена и читается отдельно. */
+  const rankSize=rank==='10'?43:54;
   const cornerIndex=`<g>
-      <text x="24" y="42" text-anchor="middle" font-family="'Oswald',sans-serif" font-weight="700" font-size="${rankSize}" fill="${c}">${rank}</text>
-      <circle cx="24" cy="51" r="1.8" fill="${gold}"/>
-      <text x="24" y="78" text-anchor="middle" font-size="26" fill="${c}">${suit}</text></g>`;
-  /* маленькая карта за столом: крупный индекс на бумажной подложке слева
-     сверху — номинал и масть читаются мгновенно, веер его не закрывает */
+      <rect x="7" y="8" width="54" height="88" rx="9" fill="#fffdf7" stroke="#d8ccb4" stroke-width="1.5"/>
+      <text x="34" y="58" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="900" font-size="${rankSize}" fill="${c}" stroke="#fffdf7" stroke-width="1.2" paint-order="stroke">${rank}</text>
+      <text x="34" y="88" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="800" font-size="31" fill="${c}">${suit}</text></g>`;
+  /* Для небольших карт индекс остаётся крупным и контрастным. */
   const idxSmall=`<g transform="translate(31 48)">
-    <rect x="-28" y="-44" width="56" height="90" rx="12" fill="#f6f0e2" opacity=".94"/>
-    <text x="0" y="4" font-family="'Oswald',sans-serif" font-size="${rank==='10'?38:47}" font-weight="700" fill="${c}" text-anchor="middle">${rank}</text>
-    <text x="0" y="40" text-anchor="middle" font-size="34" fill="${c}">${suit}</text></g>`;
+    <rect x="-30" y="-45" width="60" height="92" rx="10" fill="#fffdf7" stroke="#d8ccb4" stroke-width="1.5"/>
+    <text x="0" y="5" font-family="Arial,Helvetica,sans-serif" font-size="${rank==='10'?48:58}" font-weight="900" fill="${c}" text-anchor="middle" stroke="#fffdf7" stroke-width="1.2" paint-order="stroke">${rank}</text>
+    <text x="0" y="39" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="34" font-weight="800" fill="${c}">${suit}</text></g>`;
   return `<svg viewBox="0 0 200 280">
     <rect width="200" height="280" rx="14" fill="#f6f0e2"/>
     <rect x="6" y="6" width="188" height="268" rx="11" fill="none" stroke="#d8ccb4" stroke-width="1"/>
