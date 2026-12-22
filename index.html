@@ -2178,7 +2178,7 @@
     padding:8px;border-radius:10px;font-size:13px;color:#d4af37;
     border:1px dashed rgba(212,175,55,.4);background:rgba(212,175,55,.05)}
   .histMore>summary::-webkit-details-marker{display:none}
-  /* создатель игры: ранг «Бриллиант» — высший, выше «Легенды хаты» */
+  /* Ранг «Бриллиант» — высший, выше «Легенды хаты» */
   .diamondTag{display:inline-block;padding:1px 8px;border-radius:999px;
     font-size:11px;font-weight:800;letter-spacing:.06em;color:#0b2b33;
     background:linear-gradient(180deg,#e8fbff,#9be7f5 55%,#5fc6dd);
@@ -3960,7 +3960,7 @@ function showPlayerCard(card) {
       '<div class="pcSub">Баланс за столом: <b>' + fmt(card.balance) + ' ₽</b></div>';
   } else {
     $('pcSub').innerHTML = (card.username ? '@' + esc(card.username) + ' · ' : '') +
-      (card.isOwner ? '💎 Бриллиант · создатель игры'
+      (card.isOwner ? '💎 Бриллиант'
         : esc(card.leagueRank || 'Залётный') + ' · ' + (card.leaguePoints || 0) + ' очк. за «Стуки»');
     $('pcBody').innerHTML = '<div class="pcStats">' +
       '<div><b>' + (card.duels || 0) + '</b><span>дуэлей</span></div>' +
@@ -3993,7 +3993,7 @@ function renderProfile() {
     (tgProfile && tgProfile.nick) || 'Игрок';
   const prof = (state && state.you && state.you.profile) || tgProfile;
   const rank = prof && prof.isOwner
-    ? '💎 Бриллиант · создатель игры'
+    ? '💎 Бриллиант'
     : prof && prof.leagueRank
     ? prof.leagueRank + ' · ' + (prof.leaguePoints || 0) + ' очк. за «Стуки»'
     : counters ? counters.leagueRank + ' · ' + counters.leaguePoints + ' очк. за «Стуки» за этим столом'
@@ -4004,7 +4004,7 @@ function renderProfile() {
       ' · итог: ' + ((prof.isOwner ? Math.max(0, prof.stats.net) : prof.stats.net) >= 0 ? '+' : '') +
       (prof.isOwner ? Math.max(0, prof.stats.net) : prof.stats.net).toLocaleString('ru-RU') + ' ₽' : '') +
     (prof && prof.isOwner
-      ? '<br><b>💎 Бриллиант · создатель игры</b>'
+      ? '<br><b>💎 Бриллиант</b>'
       : '<br>Ранг за «Стуки»: <b>' + esc(rank) + '</b>') +
     (counters ? '<br>Игроком: ' + counters.playerWins + '/' + counters.playerDuels +
       ' · Банкиром: ' + counters.bankerWins + '/' + counters.bankerDuels +
@@ -5118,7 +5118,7 @@ function renderProfileTab(d) {
     esc((me.nick || '?').charAt(0).toUpperCase()) + '</div>' +
     '<h3 style="font-size:21px;margin-top:8px">' + esc(me.nick) + '</h3>' +
     (me.isOwner ? '<p style="margin-top:4px"><span class="diamondTag">' +
-      '💎 БРИЛЛИАНТ · СОЗДАТЕЛЬ ИГРЫ</span></p>'
+      '💎 БРИЛЛИАНТ</span></p>'
       : me.honoraryRank ? '<p style="margin-top:4px"><span class="diamondTag legendTag">' +
       '👑 ' + esc(me.honoraryRank.toUpperCase()) + '</span></p>' : '') +
     '<p>' + (me.username ? '@' + esc(me.username) + ' · ' : '') +
@@ -5278,7 +5278,7 @@ function renderRatingTab(d) {
     '<div class="friendMain"><b>' + (r.isOwner ? '💎 ' : '') + esc(r.nick) +
     (r.me ? ' (ты)' : '') + '</b>' +
     '<span' + (r.isOwner ? ' class="diamondRank"' : '') + '>' + esc(r.leagueRank) +
-    (r.isOwner ? ' · создатель игры' : ' · побед ' + r.wins + '/' + r.duels) + '</span></div>' +
+    (r.isOwner ? '' : ' · побед ' + r.wins + '/' + r.duels) + '</span></div>' +
     '<div class="histNet ' + (r.net >= 0 ? 'pos' : 'neg') + '">' + moneyFmt(r.net) + '</div></div>'
   ).join('');
   if (lb.me && lb.me.place > lb.rows.length)
