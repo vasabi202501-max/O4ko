@@ -14,8 +14,8 @@ const ALLOW_TEST_DECK = process.env.ALLOW_TEST_DECK === '1'; // только д�
    Внутри Telegram Mini App клиент присылает initData, в обычном браузере —
    данные Telegram Login Widget (tgLogin); сервер проверяет подпись по токену
    бота из TELEGRAM_BOT_TOKEN (алгоритмы разные, см. verify-функции ниже).
-   Профиль один на оба входа. Без переменной — честный тестовый
-   режим без проверки подписи (игра не падает, в логе пометка).
+   Профиль один на оба входа. Без токена Telegram-вход закрыт fail-closed:
+   неподписанные данные никогда не принимаются даже в тестовом окружении.
    Профили: если задан DATABASE_URL — внешняя база Postgres (Neon/Supabase,
    бесплатного тарифа хватает), профили и балансы переживают пересборку Render.
    Без DATABASE_URL — JSON-файл рядом с сервером (PROFILE_DB_PATH); на Render
@@ -417,7 +417,7 @@ function profileFromTelegramLogin(data) {
 const SESSION_TTL_MS = 7 * 24 * 3600 * 1000;
 const SESSION_SECRET = TG_BOT_TOKEN
   ? crypto.createHash('sha256').update('ochko-session:' + TG_BOT_TOKEN).digest()
-  : crypto.randomBytes(32); // тестовый режим без токена: сессии живут до рестарта
+  : crypto.randomBytes(32); // аварийный ключ для локальных неавторизованных тестов; Telegram-вход закрыт
 function issueSessionToken(prof, verified) {
   const payload = Buffer.from(JSON.stringify({
     tgId: String(prof.tgId), exp: Date.now() + SESSION_TTL_MS, verified: !!verified,
@@ -3692,9 +3692,28 @@ const server = http.createServer((req, res) => {
   });
 });
 
-// Ограничиваем размер входящих кадров и отключаем сжатие: это снижает
-// риск исчерпания памяти при больших/частых сообщениях.
-const wss = new WebSocketServer({ server, maxPayload: 64 * 1024, perMessageDeflate: false });
+// Разрешаем браузерные WebSocket только с домена приложения или из
+// явно заданного списка. Клиенты без Origin (нативные приложения) допускаются.
+const WS_ALLOWED_ORIGINS = new Set();
+try { WS_ALLOWED_ORIGINS.add(new URL(PUBLIC_BASE_URL).origin); } catch (e) {}
+for (const value of String(process.env.WS_ALLOWED_ORIGINS || '').split(',')) {
+  const origin = value.trim();
+  if (!origin) continue;
+  try { WS_ALLOWED_ORIGINS.add(new URL(origin).origin); } catch (e) {
+    console.error('Пропущен некорректный WS_ALLOWED_ORIGINS origin:', origin);
+  }
+}
+// Ограничиваем размер кадров, отключаем сжатие и проверяем Origin браузера.
+const wss = new WebSocketServer({
+  server,
+  maxPayload: 64 * 1024,
+  perMessageDeflate: false,
+  verifyClient: (info, done) => {
+    const origin = info.origin;
+    if (!origin || WS_ALLOWED_ORIGINS.has(origin)) return done(true);
+    return done(false, 403, 'Origin is not allowed');
+  },
+});
 
 wss.on('connection', ws => {
   let room = null, me = null;
