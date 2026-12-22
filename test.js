@@ -637,3 +637,11 @@ test('banker petlya (15) and kazna (17) hand totals are exact', () => {
   assert.equal(handTotal(petlya), 15);
   assert.equal(handTotal(kazna), 17);
 });
+
+
+test('portrait bet panel keeps ×2 unique and hidden controls hidden', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  assert.equal((html.match(/id="betDoubleBtn"/g) || []).length, 1);
+  assert.match(html, /#betRow\.hidden\s*,\s*#betFrac\.hidden[\s\S]*?#primazRow\.hidden[\s\S]*?#primazInfo\.hidden\s*\{\s*display:\s*none\s*!important\s*\}/);
+  assert.match(html, /id="betFrac" class="hidden"[\s\S]*?data-frac="double" id="betDoubleBtn">×2<\/button>/);
+});
