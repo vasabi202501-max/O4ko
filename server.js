@@ -1191,7 +1191,7 @@ function newRoom(creatorNick, aiBanker, testDeck, bots, bankerMode, open, settin
       timeUp: false, finished: false, winnerNick: null, standings: null },
     stats: { biggestBank: 0, stukCount: 0, cycles: 0, players: {} },
     emoteAt: {},
-    playerEmote: null,
+    playerEmote: null,    // адресная реакция не сбрасывается на границе круга
     bankerCycleId: null,
     bankerCycleNet: {},
     lastSummary: null,

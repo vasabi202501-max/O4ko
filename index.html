@@ -1819,8 +1819,8 @@
   .cycleNetTag.pos{color:#8de2a3;border-color:#70d88a55}
   .cycleNetTag.neg{color:#ff9b91;border-color:#ff817855}
   .cycleNetTag.zero{color:#d9ceae}
-  .quickEmoteTray{position:absolute;left:50%;bottom:calc(100% + 7px);transform:translateX(-50%);
-    z-index:28;display:flex;align-items:center;gap:4px;width:min(310px,80vw);padding:6px;
+  .quickEmoteTray{position:fixed;left:0;top:0;z-index:50;display:flex;align-items:center;gap:4px;
+    width:min(310px,calc(100vw - 20px));padding:6px;visibility:hidden;
     border-radius:12px;background:#141716f5;border:1px solid rgba(212,175,55,.65);
     box-shadow:0 12px 28px rgba(0,0,0,.85)}
   .quickEmoteTray button{flex:1;min-width:0;min-height:34px;padding:3px 4px;border-radius:8px;
@@ -4564,7 +4564,7 @@ document.querySelectorAll('#betRow .chip[data-d]').forEach(b => b.onclick = () =
 const emotePopup = $('emotePopup'), emoteToggleBtn = $('emoteToggleBtn');
 function setEmotePopup(open) {
   if (open) {
-    quickEmoteTargetId = null;
+    closeQuickEmoteTray();
     closeOverlays('emote');
     // меню всплывает над нижней панелью, справа
     const panel = $('panel');
@@ -4577,12 +4577,71 @@ function setEmotePopup(open) {
 function closeQuickEmoteTray() {
   if (!quickEmoteTargetId) return;
   quickEmoteTargetId = null;
-  if (state) render(state);
+  document.querySelectorAll('.quickEmoteTray').forEach(tray => tray.remove());
 }
-function openQuickEmoteTray(playerId) {
+function positionQuickEmoteTray(tray, seat) {
+  const anchor = seat.getBoundingClientRect();
+  const menu = tray.getBoundingClientRect();
+  const margin = 10, gap = 8;
+  const left = Math.max(margin, Math.min(
+    anchor.left + (anchor.width - menu.width) / 2,
+    window.innerWidth - menu.width - margin));
+  const headerBottom = $('topbar').getBoundingClientRect().bottom + gap;
+  const bottomLimit = window.innerHeight - menu.height - margin;
+  const above = anchor.top - menu.height - gap;
+  const below = anchor.bottom + gap;
+  const top = above >= headerBottom ? above
+    : below <= bottomLimit ? below
+    : Math.max(headerBottom, Math.min(anchor.top + (anchor.height - menu.height) / 2, bottomLimit));
+  tray.style.left = left + 'px';
+  tray.style.top = top + 'px';
+  tray.style.visibility = 'visible';
+}
+function openQuickEmoteTray(playerId, seat) {
+  if (quickEmoteTargetId === playerId) {
+    closeQuickEmoteTray();
+    return;
+  }
+  closeQuickEmoteTray();
   setEmotePopup(false);
-  quickEmoteTargetId = quickEmoteTargetId === playerId ? null : playerId;
-  if (state) render(state);
+  quickEmoteTargetId = playerId;
+  const tray = document.createElement('div');
+  tray.className = 'quickEmoteTray';
+  tray.setAttribute('role', 'group');
+  const player = state && state.players.find(p => p.id === playerId);
+  tray.setAttribute('aria-label', 'Отправить реакцию игроку ' + (player ? player.nick : ''));
+  ['😏', '🔥', '💀', 'Голубчик..', 'Эээ Вася...'].forEach(text => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.emote = text;
+    button.textContent = text;
+    button.title = 'Отправить ' + text;
+    button.disabled = Date.now() < emoteCooldownUntil;
+    button.onclick = e => {
+      e.stopPropagation();
+      const targetId = quickEmoteTargetId;
+      closeQuickEmoteTray();
+      sendEmote(text, targetId);
+    };
+    tray.appendChild(button);
+  });
+  const profileButton = document.createElement('button');
+  profileButton.type = 'button';
+  profileButton.className = 'quickProfile';
+  profileButton.textContent = '👤';
+  profileButton.title = 'Карточка игрока';
+  profileButton.setAttribute('aria-label', 'Карточка игрока ' + (player ? player.nick : ''));
+  profileButton.onclick = e => {
+    e.stopPropagation();
+    closeQuickEmoteTray();
+    ensureSend({ type: 'playerCard', playerId });
+  };
+  tray.appendChild(profileButton);
+  tray.onclick = e => e.stopPropagation();
+  document.body.appendChild(tray);
+  requestAnimationFrame(() => {
+    if (tray.isConnected && seat.isConnected) positionQuickEmoteTray(tray, seat);
+  });
 }
 function sendEmote(text, targetPlayerId = null) {
   if (Date.now() < emoteCooldownUntil) return false;
@@ -4608,7 +4667,10 @@ document.addEventListener('click', e => {
   if (quickEmoteTargetId && !e.target.closest('.quickEmoteTray') &&
       !e.target.closest('#seats .seat')) closeQuickEmoteTray();
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') setEmotePopup(false); });
+window.addEventListener('resize', closeQuickEmoteTray);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeQuickEmoteTray(); setEmotePopup(false); }
+});
 document.querySelectorAll('#emotePopup button').forEach(b => b.onclick = () => {
   setEmotePopup(false);
   sendEmote(b.dataset.emote);
@@ -5851,7 +5913,7 @@ function prettyHand(cards, total) {
 function render(prev) {
   const s = state;
   if (quickEmoteTargetId && !s.players.some(p => p.id === quickEmoteTargetId))
-    quickEmoteTargetId = null;
+    closeQuickEmoteTray();
   // открытый соцраздел апдейты сервера не выдёргивают из-под игрока:
   // стол под ним обновляется молча, возврат — кнопкой или в свой ход
   const socOpen = socialOpen();
@@ -5927,10 +5989,10 @@ function render(prev) {
     const firstState = !prev;
     playerEmoteIdSeen = s.playerEmote.id;
     if (!firstState) {
-      playerEmoteUntil = Date.now() + 3000;
+      playerEmoteUntil = Date.now() + 4000;
       tone(740, 0.07, 0.016, 'triangle');
       clearTimeout(playerEmoteTimer);
-      playerEmoteTimer = setTimeout(() => { if (state) render(state); }, 3050);
+      playerEmoteTimer = setTimeout(() => { if (state) render(state); }, 4050);
     }
   }
   // банк — единый источник истины: шапка, центр и результат читают
@@ -6302,46 +6364,9 @@ function render(prev) {
       bubble.textContent = s.playerEmote.fromNick + ': ' + s.playerEmote.text;
       seat.appendChild(bubble);
     }
-    if (quickEmoteTargetId === p.id) {
-      const tray = document.createElement('div');
-      tray.className = 'quickEmoteTray';
-      tray.setAttribute('role', 'group');
-      tray.setAttribute('aria-label', 'Отправить реакцию игроку ' + p.nick);
-      ['😏', '🔥', '💀', 'Голубчик..', 'Эээ Вася...'].forEach(text => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.dataset.emote = text;
-        button.textContent = text;
-        button.title = 'Отправить ' + text;
-        button.disabled = Date.now() < emoteCooldownUntil;
-        button.onclick = e => {
-          e.stopPropagation();
-          const targetId = quickEmoteTargetId;
-          quickEmoteTargetId = null;
-          sendEmote(text, targetId);
-          if (state) render(state);
-        };
-        tray.appendChild(button);
-      });
-      const profileButton = document.createElement('button');
-      profileButton.type = 'button';
-      profileButton.className = 'quickProfile';
-      profileButton.textContent = '👤';
-      profileButton.title = 'Карточка игрока';
-      profileButton.setAttribute('aria-label', 'Карточка игрока ' + p.nick);
-      profileButton.onclick = e => {
-        e.stopPropagation();
-        quickEmoteTargetId = null;
-        ensureSend({ type: 'playerCard', playerId: p.id });
-        if (state) render(state);
-      };
-      tray.appendChild(profileButton);
-      tray.onclick = e => e.stopPropagation();
-      seat.appendChild(tray);
-    }
     if (!isMe) seat.onclick = e => {
       e.stopPropagation();
-      openQuickEmoteTray(p.id);
+      openQuickEmoteTray(p.id, seat);
     };
     return seat;
   };
