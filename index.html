@@ -3430,6 +3430,14 @@
     .card.big{width:61px;height:86px}
     #myHand{min-height:90px;gap:7px}
   }
+
+  /* Верхняя кнопка меню и компактная панель функций */
+  #menuBtn{font-size:22px!important;font-weight:900}
+  #drawer .drawerNav button{min-width:0;padding:9px 10px}
+  #drawer .drawerNav button[data-goto="drawerMenu"]{color:#f3d882}
+  #drawer #drawerBotControls .hostBotControls{justify-content:flex-start}
+  #drawer #drawerBotControls .hostBotControls.hidden{display:none!important}
+  #drawer #drawerBotControls #tableBotHint{white-space:normal}
 </style>
 </head>
 <body>
@@ -3552,8 +3560,7 @@
       <button class="iconbtn" id="emoteToggleBtn" title="Реплики" aria-label="Реплики" aria-haspopup="true" aria-expanded="false">💬</button>
       <button class="iconbtn" id="leaveBtn" title="Выйти в меню" aria-label="Выйти в меню">←</button>
       <button class="iconbtn soundBtn" id="soundBtn" title="Звук" aria-label="Звук">♪</button>
-      <button class="iconbtn" id="statsBtn" title="Статистика" aria-label="Статистика">📊</button>
-      <button class="iconbtn" id="histBtn" title="История ходов" aria-label="История ходов">☰</button>
+      <button class="iconbtn" id="menuBtn" title="Меню и настройки" aria-label="Меню и настройки" aria-haspopup="true" aria-expanded="false">⋮</button>
     </div>
     <div id="statusLine"></div>
     <div id="tableWrap">
@@ -3605,12 +3612,6 @@
       </div>
     </div>
     <div id="eventLine"></div>
-    <div id="hostBotBar" class="hostBotControls hidden" aria-label="Управление ботами">
-      <span class="hostBotTitle">Хозяин:</span>
-      <button id="tableAddBotBtn" type="button">+ Бот</button>
-      <button id="tableRemoveBotBtn" type="button">− Бот</button>
-      <span id="tableBotHint"></span>
-    </div>
     <div id="panel">
       <div id="myHand"></div>
       <div id="betRow" class="row hidden">
@@ -3801,10 +3802,27 @@
 <div id="drawerBackdrop" class="hidden"></div>
 <div id="drawer" class="hidden">
   <div class="drawerNav">
+    <button data-goto="drawerMenu" class="sel">Меню</button>
     <button data-goto="drawerProfile">Профиль</button>
-    <button data-goto="drawerStats">Статистика</button>
-    <button data-goto="drawerHistory">Роспись ходов</button>
+    <button id="statsBtn" data-goto="drawerStats" title="Статистика" aria-label="Статистика">📊</button>
+    <button id="histBtn" data-goto="drawerHistory" title="Роспись ходов" aria-label="Роспись ходов">☰</button>
     <button id="drawerClose" title="Закрыть" aria-label="Закрыть панель">✕</button>
+  </div>
+  <h3 id="drawerMenu">Меню стола · настройки</h3>
+  <div class="drawerBtns">
+    <button id="menuSoundBtn">♪ Звук: <span id="menuSoundState">включён</span></button>
+    <button data-goto="drawerStats">📊 Статистика</button>
+    <button data-goto="drawerHistory">☰ История ходов</button>
+  </div>
+  <div id="drawerBotControls" style="margin:10px 0 14px;padding:12px;border:1px solid rgba(212,175,55,.38);border-radius:16px;background:rgba(10,7,5,.55)">
+    <h3 style="margin:0 0 8px">Управление местами</h3>
+    <div id="hostBotBar" class="hostBotControls hidden" aria-label="Управление ботами">
+      <span class="hostBotTitle">Хозяин стола:</span>
+      <button id="tableAddBotBtn" type="button">+ Бот</button>
+      <button id="tableRemoveBotBtn" type="button">− Бот</button>
+      <span id="tableBotHint"></span>
+    </div>
+    <div id="botMenuHint" style="font-size:12px;opacity:.72;margin-top:6px">Добавление и удаление ботов доступно хозяину стола.</div>
   </div>
   <h3 id="drawerProfile">Профиль и задания дня</h3>
   <div id="profileDrawer"></div>
@@ -4809,6 +4827,7 @@ function openDrawer(id) {
   $('drawer').classList.remove('hidden');
   $('statsBtn').setAttribute('aria-expanded', 'true');
   $('histBtn').setAttribute('aria-expanded', 'true');
+  $('menuBtn').setAttribute('aria-expanded', 'true');
   requestAnimationFrame(() => scrollDrawerTo(id, false));
 }
 function closeDrawer() {
@@ -4819,8 +4838,18 @@ function closeDrawer() {
   $('drawerBackdrop').classList.remove('myTurn');
   $('statsBtn').setAttribute('aria-expanded', 'false');
   $('histBtn').setAttribute('aria-expanded', 'false');
+  $('menuBtn').setAttribute('aria-expanded', 'false');
   if (was) flushToast();
 }
+$('menuBtn').onclick = () =>
+  drawerOpen() ? closeDrawer() : openDrawer('drawerMenu');
+$('menuSoundBtn').onclick = () => {
+  soundOn = !soundOn;
+  localStorage.setItem('ochko-sound', soundOn ? '1' : '0');
+  document.querySelectorAll('.soundBtn').forEach(b => b.classList.toggle('muted', !soundOn));
+  $('menuSoundState').textContent = soundOn ? 'включён' : 'выключен';
+  sndClick();
+};
 $('statsBtn').onclick = () =>
   (drawerOpen() && drawerSection === 'drawerStats') ? closeDrawer() : openDrawer('drawerStats');
 $('histBtn').onclick = () =>
