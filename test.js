@@ -419,10 +419,10 @@ test('bank is returned to the banker when no opponent can afford the minimum', (
 test('browser JavaScript in both HTML entry points and voice bundle parses', () => {
   for (const file of ['index.html', 'igra-21-deploy.html']) {
     const html = fs.readFileSync(path.join(__dirname, file), 'utf8');
-    const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script\\s*>/gi)];
+    const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
     assert.ok(scripts.length > 0, file + ' must contain an inline application script');
     scripts.forEach(([tag, attrs, body], index) => {
-      if (/\\bsrc\\s*=/.test(attrs) || !body.trim()) return;
+      if (/\bsrc\s*=/.test(attrs) || !body.trim()) return;
       assert.doesNotThrow(
         () => new vm.Script(body, { filename: file + '#inline-' + index }),
         file + ' inline script ' + index + ' must parse',
