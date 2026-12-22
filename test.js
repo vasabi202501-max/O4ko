@@ -411,7 +411,7 @@ test('bank is returned to the banker when no opponent can afford the minimum', (
   assert.equal(room.stuk, false);
   assert.deepEqual(banker.hand, []);
   assert.deepEqual(brokeOpponent.hand, []);
-  assert.equal(room.discard.length, 2);
+  assert.equal(room.discard.length, 0, 'lobby cleanup clears dealt cards instead of keeping a discard pile');
   assert.ok(room.log.some(entry => entry.text.includes('Банк 500 ₽ возвращён Банкиру')));
 });
 
