@@ -3448,6 +3448,33 @@
 
   /* Звук управляется из меню стола, плавающие дубли скрыты */
   #game .soundCorner{display:none!important}
+
+  /* ===== свободная компоновка после переноса служебных кнопок в меню ===== */
+  #tableWrap{padding:7px 9px;gap:4px}
+  #centerInfo{z-index:2}
+  #seats .seat{z-index:3}
+  #seats .seat .plate{max-width:100%}
+  @media (orientation:portrait){
+    #tableWrap{padding:6px 8px}
+    #seats .seat{width:94px;max-width:94px}
+    #seats .seat.me{width:118px;max-width:118px}
+    #seats .seat .cards{justify-content:center}
+    #centerInfo{top:49%;width:min(44%,164px)}
+    #eventLine{margin-top:2px}
+    #panel{margin-top:2px}
+  }
+  @media (orientation:portrait) and (max-height:760px){
+    #seats .seat{width:88px;max-width:88px}
+    #seats .seat.me{width:104px;max-width:104px}
+    #centerInfo{width:min(42%,150px)}
+  }
+  @media (orientation:landscape) and (max-height:540px){
+    #tableWrap{padding:5px 8px}
+    #seats .seat{width:98px;max-width:98px}
+    #seats .seat.me{width:118px;max-width:118px}
+    #centerInfo{top:47%;width:min(30%,122px)}
+    #panel{gap:5px}
+  }
 </style>
 </head>
 <body>
@@ -6487,8 +6514,8 @@ function render(prev) {
     // (rx 39.5, ry 37) — боковые соседи разнесены по высоте,
     // медальон банка по центру свободен;
     // портрет на шестерых шире (rx 37) — нижние места не касаются моего
-    const rx = isLandscape() ? 39.5 : (total >= 6 ? 37 : 36),
-      ry = isLandscape() ? 37 : 35; // верхнее и нижнее места не касаются центра:
+    const rx = isLandscape() ? 41 : (total >= 6 ? 40 : 38),
+      ry = isLandscape() ? 39 : 38; // расширенный овал: места дальше от медальона, центр свободнее:
     // верхнее держит padTop от заголовка, нижнее остаётся ниже медальона банка
     el.style.left = (50 + rx * Math.cos(ang)) + '%';
     el.style.top = (49 + ry * Math.sin(ang)) + '%';
@@ -6513,7 +6540,7 @@ function render(prev) {
     // портрет: -4, а не 6 из патча — при 6 своё место со ставкой
     // упиралось в зазор и бейдж «Ход» всё ещё касался медальона банка;
     // до строки события при этом остаётся ~9px
-    const padBottom = isLandscape() ? 3 : -4;
+    const padBottom = isLandscape() ? 5 : 2;
     let dx = 0, dy = 0;
     if (r.top < wrap.top + padTop) dy = wrap.top + padTop - r.top;
     else if (r.bottom > wrap.bottom - padBottom) dy = wrap.bottom - padBottom - r.bottom;
