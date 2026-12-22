@@ -3491,7 +3491,36 @@
     height:clamp(172px,52vw,210px)!important;
     overflow:visible!important;
   }
-  #roseMark svg{width:100%!important;height:100%!important;overflow:visible!important}
+  #roseMark{
+    width:clamp(172px,52vw,210px)!important;
+    height:clamp(172px,52vw,210px)!important;
+    min-width:clamp(172px,52vw,210px)!important;
+    min-height:clamp(172px,52vw,210px)!important;
+    flex:none!important;
+    aspect-ratio:1/1!important;
+    overflow:visible!important;
+    opacity:1!important;
+  }
+  #roseMark svg{
+    display:block!important;
+    width:100%!important;height:100%!important;
+    overflow:visible!important;
+    animation:roseSpin 90s linear infinite!important;
+    transform-origin:50% 50%!important;
+  }
+  /* Один и тот же круглый медальон во всех игровых сценах и режимах */
+  #centerInfo #roseMark{position:absolute!important;left:50%!important;top:50%!important;
+    transform:translate(-50%,-50%)!important;border-radius:50%!important}
+  /* Текст поверх розы — светлое золото, чтобы читался на фоне вращения */
+  #centerInfo .big{
+    color:#fff0bd!important;
+    text-shadow:0 1px 3px #000,0 0 9px rgba(243,216,130,.55)!important;
+  }
+  #centerInfo .small{
+    color:#f3e5bd!important;
+    text-shadow:0 1px 3px rgba(0,0,0,.98),0 0 6px rgba(243,216,130,.32)!important;
+  }
+  #centerInfo #bankHint{color:#f3e5bd!important;text-shadow:0 1px 3px #000!important}
 </style>
 </head>
 <body>
