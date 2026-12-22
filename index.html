@@ -6786,8 +6786,11 @@ function render(prev) {
   $('topInfo').innerHTML = '<b>Банк ' + fmt(bank) + ' ₽' +
     (s.stuk || bank >= stukSum ? ' • СТУК!' : ' / ' + fmt(stukSum) + ' ₽') + '</b>' +
     ' · Ты ' + fmt(s.you.balance) + tournText;
-  $('betMinus').textContent = '−' + fmt(s.minBet || 100);
-  $('betPlus').textContent = '+' + fmt(s.minBet || 100);
+  const betStepLabel = fmt(s.minBet || 100) + ' ₽';
+  $('betMinus').textContent = '−';
+  $('betPlus').textContent = '+';
+  $('betMinus').title = $('betMinus').ariaLabel = 'Уменьшить ставку на ' + betStepLabel;
+  $('betPlus').title = $('betPlus').ariaLabel = 'Увеличить ставку на ' + betStepLabel;
   // финальная таблица турнира
   const finished = s.phase === 'finished' && s.tournament && s.tournament.standings;
   $('finishOverlay').classList.toggle('hidden', !finished);
