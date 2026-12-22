@@ -561,7 +561,7 @@ test('banker card peek quota follows rank and expires after 30 banker duels', ()
   assert.equal(bankerPeekQuotaForRank('Хозяин катрана'), 1);
   assert.equal(bankerPeekQuotaForRank('Держатель банка'), 2);
   assert.equal(bankerPeekQuotaForRank('Легенда хаты'), 2);
-  assert.equal(bankerPeekQuotaForRank('Бриллиант'), 2);
+  assert.equal(bankerPeekQuotaForRank('Бриллиант'), Infinity);
 
   const profile = { tgId: 'peek-rank-test', nick: 'Тестер',
     balance: 1000, stats: { leaguePoints: 100, leagueStukV2: 1, leagueRankV3: 1, bankerDuels: 0, bankerPeekUses: [] } };
@@ -585,4 +585,25 @@ test('banker peek cannot be used without a profile or before a hand is played', 
   const room = { roundDuels: [], round: 1 };
   assert.equal(bankerPeekStatus(player, room).canPeek, false);
   assert.match(consumeBankerPeek(player, room).error, /нет отыгранных рук/);
+});
+
+test('Diamond banker has unlimited card peeks and does not consume quota', () => {
+  const { bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek } = require('./server')._test;
+  assert.equal(bankerPeekQuotaForRank('Бриллиант'), Infinity);
+  const profile = { tgId: 'peek-diamond-test', nick: 'Бриллиант',
+    balance: 1000, stats: { leaguePoints: 999999999, leagueStukV2: 999999999,
+      leagueRankV3: 999999999, bankerDuels: 0, bankerPeekUses: [] } };
+  const player = { profile };
+  const room = { roundDuels: [{}], round: 1 };
+  const status = bankerPeekStatus(player, room);
+  assert.equal(status.rank, 'Бриллиант');
+  assert.equal(status.unlimited, true);
+  assert.equal(status.canPeek, true);
+  for (let i = 0; i < 7; i++) {
+    const result = consumeBankerPeek(player, room);
+    assert.equal(result.error, undefined);
+    assert.equal(result.unlimited, true);
+    assert.equal(result.canPeek, true);
+  }
+  assert.deepEqual(profile.stats.bankerPeekUses, []);
 });
