@@ -1605,6 +1605,10 @@ function stateFor(room, me) {
     lastEvent: canSee(room.lastEventSee, me) ? room.lastEvent : redactCards(room.lastEvent),
     lastShowdown: showdownFor(room, me),
     roundBoard: room.lastRoundBoard || null,
+    // Карты уже отыгранных рук текущего круга доступны только Банкиру.
+    bankerRoundCards: me && banker && me.id === banker.id
+      ? (room.roundDuels || []).flatMap(e => (e.oppHand || []).map(c => ({ r: c.r, s: c.s, nick: e.oppNick })))
+      : null,
     shout: room.shout,
     flexId: room.flexId || null,
     botReact: room.botReact || null,
