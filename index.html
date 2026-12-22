@@ -77,7 +77,20 @@
   .seat.winner{animation:winGlow 1s ease-in-out infinite}
   @keyframes winGlow{0%,100%{box-shadow:0 0 8px #d4af5f55,inset 0 1px 0 #ffffff14}
     50%{box-shadow:0 0 26px #d4af5fcc,inset 0 1px 0 #ffffff22}}
-  /* речевой пузырь выкрика у места */
+  /* ре/* пузыри боковых мест — вбок внутрь стола, а не вверх на карты соседа */
+.seat.posSideLeft .shoutBubble,.seat.posSideLeft .reactBubble{
+  left:calc(100% - 16px)!important;right:auto!important;top:14px!important;bottom:auto!important;transform:none!important;
+  max-width:min(126px,36vw)!important;text-align:left!important}
+.seat.posSideRight .shoutBubble,.seat.posSideRight .reactBubble{
+  right:calc(100% - 16px)!important;left:auto!important;top:14px!important;bottom:auto!important;transform:none!important;
+  max-width:min(126px,36vw)!important;text-align:right!important}
+.seat.posSideLeft .shoutBubble::before,.seat.posSideLeft .reactBubble::before{
+  left:-5px!important;right:auto!important;top:10px!important;bottom:auto!important;border:none!important;
+  border-left:1px solid #d4af37!important;border-bottom:1px solid #d4af37!important;background:#1c140c!important}
+.seat.posSideRight .shoutBubble::before,.seat.posSideRight .reactBubble::before{
+  right:-5px!important;left:auto!important;top:10px!important;bottom:auto!important;border:none!important;
+  border-right:1px solid #d4af37!important;border-top:1px solid #d4af37!important;background:#1c140c!important}
+чевой пузырь выкрика у места */
   .shoutBubble{position:absolute;left:50%;top:calc(100% + 4px);transform:translateX(-50%);z-index:7;
     width:max-content;pointer-events:none;
     background:linear-gradient(180deg,#fbf6e8,#efe3c8);color:#241a08;
