@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
-const { spawn } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const { setTimeout: delay } = require('node:timers/promises');
 const { test } = require('node:test');
 const profileStore = path.join(os.tmpdir(), `o4ko-test-profiles-${process.pid}.json`);
@@ -308,6 +308,26 @@ test('two aces are golden 21, but a third card makes the hand total normally', (
   assert.equal(handTotal(threeCards), 29);
 });
 
+
+
+test('Telegram authentication fails closed when the bot token is missing', () => {
+  const script = `
+    const { verifyTelegramInitData, verifyTelegramLogin } = require('./server');
+    const init = verifyTelegramInitData('user=' + encodeURIComponent(JSON.stringify({id: 123})));
+    const login = verifyTelegramLogin({id: 123, first_name: 'Тестер'});
+    process.stdout.write(JSON.stringify({init, login}));
+  `;
+  const run = spawnSync(process.execPath, ['-e', script], {
+    cwd: __dirname,
+    encoding: 'utf8',
+    env: { ...process.env, TELEGRAM_BOT_TOKEN: '', DATABASE_URL: '' },
+  });
+  assert.equal(run.status, 0, run.stderr || run.stdout);
+  const result = JSON.parse(run.stdout.slice(run.stdout.indexOf('{')));
+  assert.equal(result.init.ok, false);
+  assert.equal(result.login.ok, false);
+  assert.equal(result.login.code, 'tg_auth_unavailable');
+});
 
 test('Telegram Mini App initData requires a fresh, non-future auth_date', () => {
   const now = Math.floor(Date.now() / 1000);
