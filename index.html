@@ -3804,8 +3804,8 @@
   <div class="drawerNav">
     <button data-goto="drawerMenu" class="sel">Меню</button>
     <button data-goto="drawerProfile">Профиль</button>
-    <button id="statsBtn" data-goto="drawerStats" title="Статистика" aria-label="Статистика">📊</button>
-    <button id="histBtn" data-goto="drawerHistory" title="Роспись ходов" aria-label="Роспись ходов">☰</button>
+    <button id="statsBtn" title="Статистика" aria-label="Статистика">📊</button>
+    <button id="histBtn" title="Роспись ходов" aria-label="Роспись ходов">☰</button>
     <button id="drawerClose" title="Закрыть" aria-label="Закрыть панель">✕</button>
   </div>
   <h3 id="drawerMenu">Меню стола · настройки</h3>
@@ -4828,6 +4828,7 @@ function openDrawer(id) {
   $('statsBtn').setAttribute('aria-expanded', 'true');
   $('histBtn').setAttribute('aria-expanded', 'true');
   $('menuBtn').setAttribute('aria-expanded', 'true');
+  $('menuSoundState').textContent = soundOn ? 'включён' : 'выключен';
   requestAnimationFrame(() => scrollDrawerTo(id, false));
 }
 function closeDrawer() {
@@ -4844,11 +4845,9 @@ function closeDrawer() {
 $('menuBtn').onclick = () =>
   drawerOpen() ? closeDrawer() : openDrawer('drawerMenu');
 $('menuSoundBtn').onclick = () => {
-  soundOn = !soundOn;
-  localStorage.setItem('ochko-sound', soundOn ? '1' : '0');
-  document.querySelectorAll('.soundBtn').forEach(b => b.classList.toggle('muted', !soundOn));
+  const soundButton = document.querySelector('.soundBtn');
+  if (soundButton) soundButton.click();
   $('menuSoundState').textContent = soundOn ? 'включён' : 'выключен';
-  sndClick();
 };
 $('statsBtn').onclick = () =>
   (drawerOpen() && drawerSection === 'drawerStats') ? closeDrawer() : openDrawer('drawerStats');
