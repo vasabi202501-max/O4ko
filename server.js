@@ -2565,25 +2565,59 @@ function primazAdd(room, p, amount) {
   } else nextPrimazOffer(room);
   return null;
 }
+// Рассчитываем возвраты примаза до изменения балансов и банка.
+// Это делает снятие выхода атомарным: при нехватке банка ничего не меняется.
+function planPrimazExit(bank, currentBet, exit, contributions) {
+  const values = [bank, currentBet, exit];
+  if (!values.every(Number.isSafeInteger) || values.some(x => x < 0))
+    return { ok: false, error: 'Некорректные суммы банка или выхода.' };
+  const source = Array.isArray(contributions) ? contributions : [];
+  const total = source.reduce((sum, c) => sum + c.amount, 0);
+  if (!Number.isSafeInteger(total) || source.some(c =>
+    !Number.isSafeInteger(c.amount) || c.amount < 0 || !c.id))
+    return { ok: false, error: 'Некорректный список вкладов примаза.' };
+  const capacity = bank - currentBet - exit;
+  if (capacity < 0)
+    return { ok: false, error: 'В банке не хватает на выход поверх ставки.' };
+  let excess = Math.max(0, total - capacity);
+  const remaining = source.map(c => ({ ...c }));
+  const refunds = [];
+  while (excess > 0 && remaining.length) {
+    const c = remaining[remaining.length - 1];
+    const back = Math.min(c.amount, excess);
+    if (back > 0) refunds.push({ id: c.id, nick: c.nick, amount: back });
+    c.amount -= back;
+    excess -= back;
+    if (c.amount === 0) remaining.pop();
+  }
+  if (excess > 0)
+    return { ok: false, error: 'Вклады примаза не покрывают требуемый возврат.' };
+  return {
+    ok: true,
+    refunds,
+    contributions: remaining,
+    total: remaining.reduce((sum, c) => sum + c.amount, 0),
+  };
+}
 function bankerTakeExit(room, banker) {
   if (room.phase !== 'primaz' || !room.primaz) return 'Сейчас примаза нет.';
   if (!banker || banker.id !== (bankerOf(room) || {}).id) return 'Выход забирает только Банкир.';
   if (room.primaz.exitTaken) return 'Выход уже забран.';
   if (room.primaz.total <= 0) return 'Пока никто не примазался — выход забирать рано.';
   const exit = exitOf(room);
-  // банк после выхода обязан накрывать ставку руки и примаз: лишнее
-  // примазавшимся возвращаем с последних вкладов
-  let excess = room.currentBet + room.primaz.total + exit - room.bank;
-  while (excess > 0 && room.primaz.contributions.length) {
-    const c = room.primaz.contributions[room.primaz.contributions.length - 1];
-    const back = Math.min(c.amount, excess);
-    const p = room.players.find(x => x.id === c.id);
-    if (p) p.balance += back;
-    c.amount -= back; room.primaz.total -= back; excess -= back;
-    log(room, `Банкир забирает выход — ${c.nick} получает обратно ${money(back)} из примаза.`);
-    if (c.amount <= 0) room.primaz.contributions.pop();
+  const plan = planPrimazExit(room.bank, room.currentBet, exit, room.primaz.contributions);
+  if (!plan.ok) return plan.error;
+  for (const refund of plan.refunds) {
+    const contributor = room.players.find(x => x.id === refund.id);
+    if (!contributor) return 'Участник примаза покинул стол — обнови состояние и повтори действие.';
   }
-  if (excess > 0) return 'В банке не хватает на выход поверх ставки.';
+  for (const refund of plan.refunds) {
+    const contributor = room.players.find(x => x.id === refund.id);
+    contributor.balance += refund.amount;
+    log(room, `Банкир забирает выход — ${refund.nick} получает обратно ${money(refund.amount)} из примаза.`);
+  }
+  room.primaz.contributions = plan.contributions;
+  room.primaz.total = plan.total;
   room.bank -= exit;
   banker.balance += exit;
   room.primaz.exitTaken = true;
@@ -4110,4 +4144,4 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
     markProfilesDirty, saveProfiles, flushProfiles, dirtyProfileIds,
     getProfiles: () => profiles },
   _admin: { maybeAutoRefill, adminPlayerAction },
-  _test: { resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, isAllowedPlayerEmote } };
+  _test: { resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, isAllowedPlayerEmote, planPrimazExit } };
