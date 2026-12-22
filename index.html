@@ -3728,7 +3728,7 @@
     <h4>Особые правила</h4>
     <ul>
       <li><b>21 у игрока — мгновенная победа</b> с выплатой 1 к 1, Банкир против такой руки не играет.</li>
-      <li><b>«Золотое очко»</b> — два туза первыми двумя картами = 21: у игрока автоматическая победа 1 к 1, у Банкира — его мгновенная победа, ставка в банк. Золотое очко игрока не бьёт даже «Бетон».</li>
+      <li><b>«Золотой 21»</b> — два туза первыми двумя картами = 21: у игрока автоматическая победа 1 к 1, у Банкира — его мгновенная победа, ставка в банк. Золотой 21 игрока не бьёт даже «Бетон».</li>
       <li><b>«Петля»</b>: у Банкира ровно 15 — он обязан брать ещё карту. Если после взятия стало 18–19, дальше решает сам.</li>
       <li><b>«Казна»</b>: у Банкира ровно 17 с любого числа карт — брать больше нельзя: «У меня казна, я больше не могу» — он встаёт, показывает карты и вскрывается.</li>
       <li><b>«Бетон»</b>: 20 у Банкира — как 21: мгновенная победа Банкира, ставка в банк. 21 у Банкира — тоже мгновенная победа.</li>
@@ -5750,7 +5750,7 @@ function animateTableFx(prev) {
   const noMotion = reducedMotion();
   // золотое очко: тузы победителя вспыхивают золотом (искры — ниже в render)
   if (s.phase === 'result' && s.lastShowdown &&
-      /^Золотое очко/.test(s.lastShowdown.headline || '')) {
+      /^Золотой 21/.test(s.lastShowdown.headline || '')) {
     document.querySelectorAll('#seats .seat.winner .card[data-r="Т"], #myHand .card[data-r="Т"]')
       .forEach(el => el.classList.add('goldenAce'));
   }
@@ -5918,7 +5918,7 @@ function prettyHand(cards, total) {
   if (!cards || cards.length < 2 || total === null || total === undefined) return null;
   const ranks = cards.map(c => c.r).sort().join(',');
   if (cards.length === 2 && cards.every(c => c.r === 'Т'))
-    return { cls: 'fx-golden', label: '✨ Золотое очко!' };
+    return { cls: 'fx-golden', label: '✨ Золотой 21!' };
   if (total === 21 && cards.length === 3 && cards.every(c => c.r === '7'))
     return { cls: 'fx-777', label: 'ТРИ СЕМЁРКИ — 21!' };
   if (total === 21) {
@@ -6531,7 +6531,7 @@ function render(prev) {
     // комбинация победителя — всем за столом, чтобы было видно,
     // на что он выиграл; про неотработанную карту Банкира уже
     // говорит строка события — внизу её не дублируем
-    const combo = { golden: 'Золотое очко — два туза', '21': '21',
+    const combo = { golden: 'Золотой 21 — два туза', '21': '21',
       beton: 'Бетон — 20 у Банкира', banker21: '21 у Банкира',
       kazna: 'Казна — 17 у Банкира' }[sdWin.tag];
     if (prettyInfo && winCards.length) notes.push(prettyInfo.label.replace(/^✨ /, ''));
@@ -6802,9 +6802,9 @@ function render(prev) {
   if (prev && prev !== s && prev.phase !== 'primaz' && s.phase === 'primaz') {
     sndPrimaz(); buzz(40);
   }
-  // «Золотое очко»: вспышка золотых искр, встряска стола, торжественный звон
+  // «Золотой 21»: вспышка золотых искр, встряска стола, торжественный звон
   if (prev && prev.phase !== 'result' && s.phase === 'result' && s.lastShowdown &&
-      /^Золотое очко/.test(s.lastShowdown.headline || '')) {
+      /^Золотой 21/.test(s.lastShowdown.headline || '')) {
     const oppP2 = s.players.find(x => x.id === s.lastShowdown.oppId);
     spawnSparks((oppP2 && seatByPid(oppP2.id)) || $('centerInfo'));
     spawnSparks($('centerInfo'));
@@ -6819,7 +6819,7 @@ function render(prev) {
   // перебор: последняя карта падает с глухим стуком и сереет (класс bustGrey)
   if (prev && prev.phase !== 'result' && s.phase === 'result' && s.lastShowdown &&
       (s.lastShowdown.oppTotal > 21 || s.lastShowdown.bankerTotal > 21) &&
-      !/^Золотое очко/.test(s.lastShowdown.headline || '')) {
+      !/^Золотой 21/.test(s.lastShowdown.headline || '')) {
     sndBust();
     const myBust = (s.lastShowdown.oppId === myId && s.lastShowdown.oppTotal > 21) ||
       (s.lastShowdown.bankerId === myId && s.lastShowdown.bankerTotal > 21);
@@ -6904,7 +6904,7 @@ const TUT_STEPS = [
     text: 'Особые правила Банкира: ровно 15 — «Петля», обязан брать ещё. Ровно 17 — «Казна», брать больше нельзя, он встаёт и вскрывается.' },
   { title: '«Бетон» и 21', cards: [['10','♠',''],['10','♥','red']],
     text: '20 у Банкира — «Бетон», как 21: его мгновенная победа. А вот 21 у тебя — твоя мгновенная победа с выплатой 1 к 1, Банкир против такой руки не играет.' },
-  { title: 'Золотое очко', cards: [['Т','♥','red'],['Т','♠','']],
+  { title: 'Золотой 21', cards: [['Т','♥','red'],['Т','♠','']],
     text: 'Два туза первыми двумя картами — «золотое очко» = 21. У тебя — автоматическая победа 1 к 1, её не бьёт даже «Бетон». У Банкира два туза — тоже золотое очко и его мгновенная победа.' },
   { title: '«Стук»', cards: [['badge','Банк 1 500 ₽']],
     text: 'Банк вырос до трёх выходов Банкира (1 500 ₽ при выходе 500 ₽) — со следующего круга «Стук»: решающий круг за весь банк. На «Стуке» Банкир показывает свою первую карту текущему сопернику, а к последней руке с её разрешения можно примазаться своими деньгами — выигрыш по вкладам. Банкир в момент примаза может забрать свой выход. Устоял Банкир до последней руки — банк его.' },
