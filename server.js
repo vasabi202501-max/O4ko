@@ -1191,6 +1191,9 @@ function newRoom(creatorNick, aiBanker, testDeck, bots, bankerMode, open, settin
       timeUp: false, finished: false, winnerNick: null, standings: null },
     stats: { biggestBank: 0, stukCount: 0, cycles: 0, players: {} },
     emoteAt: {},
+    playerEmote: null,
+    bankerCycleId: null,
+    bankerCycleNet: {},
     lastSummary: null,
     duel, maxPlayers: duel ? 2 : MAX_PLAYERS,
     open: duel ? false : open !== false, // дуэль 1х1 — только свои по ссылке; открытый стол виден в списке
@@ -1499,6 +1502,14 @@ function cycleSummary(room, title) {
 
 /* ---------- выкрики по комбинациям (пузырь у места + роспись) ---------- */
 let shoutSeq = 0;
+let playerEmoteSeq = 0;
+const PLAYER_EMOTES = new Set(['😏', '🔥', '💀', 'Банкуй!', 'Красиво!', 'Ещё круг!', 'В банке…',
+  'Иду на…', 'На сколько бьёшь?', '✨ Гляньте!', 'Не газуй', 'Покубаторь', 'Фильтруй базар',
+  'Не мороси 😏', 'По-свойски', 'Чифир будешь?', 'Красиво ушёл', 'Сам знаю', 'Фраерок',
+  'Голубчик..', 'Эээ Вася...']);
+function isAllowedPlayerEmote(text) {
+  return PLAYER_EMOTES.has(String(text || ''));
+}
 function shout(room, player, text) {
   if (!player || !text) return;
   room.shout = { id: ++shoutSeq, playerId: player.id, nick: player.nick, text };
@@ -1602,6 +1613,8 @@ function stateFor(room, me) {
     shout: room.shout,
     flexId: room.flexId || null,
     botReact: room.botReact || null,
+    playerEmote: room.playerEmote || null,
+    bankerCycleNet: bankerCycleNetFor(room, me, banker),
     log: logFor(room, me),
     you: me ? {
       id: me.id, nick: me.nick, role: me.role, balance: me.balance, waiting: !!me.waiting,
@@ -1926,11 +1939,30 @@ function rotateBanker(room) {
   log(room, `Право банковать переходит по часовой стрелке: ${prev.nick} → ${next.nick}.`, 'stuk');
 }
 
+function resetBankerCycleNet(room, banker) {
+  room.bankerCycleId = banker.id;
+  room.bankerCycleNet = {};
+}
+
+function bankerCycleNetFor(room, me, banker) {
+  return me && banker && me.id === banker.id
+    ? { ...(room.bankerCycleNet || {}) } : null;
+}
+
+function recordBankerCycleNet(room, banker, stakes, result) {
+  if (room.bankerCycleId !== banker.id) resetBankerCycleNet(room, banker);
+  const direction = result === 'opp' ? 1 : -1;
+  for (const { p, amount } of stakes) {
+    room.bankerCycleNet[p.id] = (room.bankerCycleNet[p.id] || 0) + direction * amount;
+  }
+}
+
 function newCycle(room, first, keepBanker) {
   // закрытие цикла (банк опустел / «Стук» разобран или отбит) — Банкир меняется;
   // keepBanker — Банкир уже назначен (уход прежнего Банкира из-за стола)
   if (!first && !keepBanker) rotateBanker(room);
   const banker = bankerOf(room);
+  resetBankerCycleNet(room, banker);
   if (banker.balance < exitOf(room)) grantRescue(room, banker);
   banker.balance -= exitOf(room);
   room.bank = exitOf(room);
@@ -2074,6 +2106,7 @@ function settleDuel(room, opp, result, reason, tag) {
     : [];
   const stakes = [{ p: opp, amount: room.currentBet, hand: true }, ...primazStakes];
   const bet = stakes.reduce((a, x) => a + x.amount, 0);
+  recordBankerCycleNet(room, banker, stakes, result);
   const primazTotal = bet - room.currentBet;
   clearPrimazTimers(room); room.primaz = null;
   const oppTotal = handTotal(opp.hand);
@@ -3826,10 +3859,14 @@ wss.on('connection', ws => {
         }
         case 'emote': {
           if (!room || !me) return;
-          const allowed = ['😏', '🔥', '💀', 'Банкуй!', 'Красиво!', 'Ещё круг!', 'В банке…', 'Иду на…', 'На сколько бьёшь?', '✨ Гляньте!',
-            'Не газуй', 'Покубаторь', 'Фильтруй базар', 'Не мороси 😏', 'По-свойски', 'Чифир будешь?', 'Красиво ушёл', 'Сам знаю', 'Фраерок'];
           const text = String(msg.text || '');
-          if (!allowed.includes(text)) return sendError(ws, 'Такая эмоция недоступна.');
+          if (!isAllowedPlayerEmote(text)) return sendError(ws, 'Такая эмоция недоступна.');
+          const targetId = String(msg.targetPlayerId || '');
+          const target = targetId ? room.players.find(p => p.id === targetId) : null;
+          if (targetId && (!target || target.id === me.id))
+            return sendError(ws, 'Выбери другого игрока за столом.');
+          if (target && text === '✨ Гляньте!')
+            return sendError(ws, 'Эту эмоцию можно отправить только себе.');
           const now = Date.now();
           if (now - (room.emoteAt[me.id] || 0) < 2000) return; // антиспам: кулдаун 2 с
           if (text === '✨ Гляньте!') {
@@ -3857,8 +3894,15 @@ wss.on('connection', ws => {
             break;
           }
           room.emoteAt[me.id] = now;
-          shout(room, me, text);
-          botReact(room, 'emote', me);
+          if (target) {
+            room.playerEmote = {
+              id: ++playerEmoteSeq, playerId: target.id, fromNick: me.nick, text,
+            };
+            log(room, `💬 ${me.nick} → ${target.nick}: «${text}»`, 'shout');
+          } else {
+            shout(room, me, text);
+            botReact(room, 'emote', me);
+          }
           broadcast(room);
           break;
         }
@@ -4065,4 +4109,5 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
     profileFromRow, emptyStats, PROFILE_TABLE_SQL, PROFILE_UPSERT_SQL,
     markProfilesDirty, saveProfiles, flushProfiles, dirtyProfileIds,
     getProfiles: () => profiles },
-  _admin: { maybeAutoRefill, adminPlayerAction } };
+  _admin: { maybeAutoRefill, adminPlayerAction },
+  _test: { resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, isAllowedPlayerEmote } };

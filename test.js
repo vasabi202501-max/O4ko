@@ -10,7 +10,7 @@ const { setTimeout: delay } = require('node:timers/promises');
 const { test } = require('node:test');
 const profileStore = path.join(os.tmpdir(), `o4ko-test-profiles-${process.pid}.json`);
 process.env.PROFILE_DB_PATH = profileStore;
-const { _admin, _profileDb } = require('./server');
+const { _admin, _profileDb, _test } = require('./server');
 
 async function unusedPort() {
   const socket = net.createServer();
@@ -149,4 +149,36 @@ test('admin enables auto-refill only for the selected profile', async t => {
   assert.equal(selected.balance, 15000);
   assert.equal(untouched.stats.autoRefillTarget, 0);
   assert.equal(untouched.balance, 900);
+});
+
+test('banker sees each player’s signed total for the current banker cycle only', () => {
+  const banker = { id: 'banker-1' };
+  const opponent = { id: 'opponent-1' };
+  const primaz = { id: 'primaz-1' };
+  const room = { bankerCycleId: banker.id, bankerCycleNet: { [opponent.id]: 300 } };
+
+  _test.recordBankerCycleNet(room, banker, [
+    { p: opponent, amount: 500 },
+    { p: primaz, amount: 200 },
+  ], 'opp');
+  _test.recordBankerCycleNet(room, banker, [
+    { p: opponent, amount: 700 },
+  ], 'banker');
+
+  assert.deepEqual(room.bankerCycleNet, {
+    [opponent.id]: 100,
+    [primaz.id]: 200,
+  });
+  assert.deepEqual(_test.bankerCycleNetFor(room, banker, banker), room.bankerCycleNet);
+  assert.equal(_test.bankerCycleNetFor(room, opponent, banker), null);
+
+  const nextBanker = { id: 'banker-2' };
+  _test.resetBankerCycleNet(room, nextBanker);
+  assert.deepEqual(room.bankerCycleNet, {});
+});
+
+test('new targeted reaction phrases are allow-listed', () => {
+  assert.equal(_test.isAllowedPlayerEmote('Голубчик..'), true);
+  assert.equal(_test.isAllowedPlayerEmote('Эээ Вася...'), true);
+  assert.equal(_test.isAllowedPlayerEmote('неизвестная реплика'), false);
 });

@@ -1813,6 +1813,24 @@
   #emotePopup button.wide2{grid-column:span 2}
   #emotePopup button.wide3{grid-column:1/4}
   #emotePopup #flexBtn.on{background:rgba(212,175,55,.22)}
+  .cycleNetTag{display:inline-block;margin-top:2px;padding:2px 6px;border-radius:8px;
+    font-size:9.5px;font-weight:800;line-height:1.15;background:#101312dd;
+    border:1px solid rgba(255,255,255,.12);font-variant-numeric:tabular-nums}
+  .cycleNetTag.pos{color:#8de2a3;border-color:#70d88a55}
+  .cycleNetTag.neg{color:#ff9b91;border-color:#ff817855}
+  .cycleNetTag.zero{color:#d9ceae}
+  .quickEmoteTray{position:absolute;left:50%;bottom:calc(100% + 7px);transform:translateX(-50%);
+    z-index:28;display:flex;align-items:center;gap:4px;width:min(310px,80vw);padding:6px;
+    border-radius:12px;background:#141716f5;border:1px solid rgba(212,175,55,.65);
+    box-shadow:0 12px 28px rgba(0,0,0,.85)}
+  .quickEmoteTray button{flex:1;min-width:0;min-height:34px;padding:3px 4px;border-radius:8px;
+    cursor:pointer;font-family:inherit;font-size:12px;font-weight:700;line-height:1.1;
+    white-space:normal;background:#1c201e;border:1px solid rgba(212,175,55,.32);color:#e6dfd1}
+  .quickEmoteTray button:first-child,.quickEmoteTray button:nth-child(2),
+  .quickEmoteTray button:nth-child(3),.quickEmoteTray button:last-child{flex:0 0 34px;font-size:16px}
+  .quickEmoteTray button:active{background:#262b29}
+  .quickEmoteTray button:disabled{opacity:.4}
+  .quickEmoteTray .quickProfile{flex:0 0 30px;font-size:15px}
   /* освобождённое строкой эмоций место — картам и ставкам */
   @media (orientation:portrait){
     #topbar .iconbtn{width:32px;height:31px;line-height:31px;font-size:13.5px}
@@ -3581,6 +3599,8 @@
       <button data-emote="Чифир будешь?" class="wide2">Чифир будешь?</button>
       <button data-emote="Красиво ушёл" class="wide2">Красиво ушёл</button>
       <button data-emote="Фраерок">Фраерок</button>
+      <button data-emote="Голубчик.." class="wide2">Голубчик..</button>
+      <button data-emote="Эээ Вася..." class="wide2">Эээ Вася...</button>
       <button data-emote="✨ Гляньте!" id="flexBtn" class="hidden" title="Повыпендриваться на 19–20">✨ Гляньте! (19–20)</button>
     </div>
   </div>
@@ -3756,11 +3776,12 @@
 'use strict';
 const $ = id => document.getElementById(id);
 let ws = null, state = null, myId = null, bet = 100, primazAmt = 100, bots = 3, mode = 'ace', openTable = true, duelSel = false;
-let exitSumSel = 500, tournamentSel = 0, emoteCooldownUntil = 0;
+let exitSumSel = 500, tournamentSel = 0, emoteCooldownUntil = 0, quickEmoteTargetId = null;
 let soundOn = localStorage.getItem('ochko-sound') !== '0', audioCtx = null;
 let tgProfile = null; // профиль Telegram с сервера: ник, баланс, статистика
 let shoutIdSeen = 0, shoutUntil = 0, shoutTimer = null;
 let botReactIdSeen = 0, botReactUntil = 0, botReactTimer = null;
+let playerEmoteIdSeen = 0, playerEmoteUntil = 0, playerEmoteTimer = null;
 let lastRoundSeen = 0, lastStukSeen = false;
 let roundBoardOpen = false, roundBoardSeenRound = null; // табло свёрнуто по умолчанию
 const invitedFriends = new Set(); // кого уже позвали за этот стол: кнопка «Позвал ✓»
@@ -4543,6 +4564,7 @@ document.querySelectorAll('#betRow .chip[data-d]').forEach(b => b.onclick = () =
 const emotePopup = $('emotePopup'), emoteToggleBtn = $('emoteToggleBtn');
 function setEmotePopup(open) {
   if (open) {
+    quickEmoteTargetId = null;
     closeOverlays('emote');
     // меню всплывает над нижней панелью, справа
     const panel = $('panel');
@@ -4552,24 +4574,44 @@ function setEmotePopup(open) {
   emoteToggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
   if (!open) flushToast();
 }
+function closeQuickEmoteTray() {
+  if (!quickEmoteTargetId) return;
+  quickEmoteTargetId = null;
+  if (state) render(state);
+}
+function openQuickEmoteTray(playerId) {
+  setEmotePopup(false);
+  quickEmoteTargetId = quickEmoteTargetId === playerId ? null : playerId;
+  if (state) render(state);
+}
+function sendEmote(text, targetPlayerId = null) {
+  if (Date.now() < emoteCooldownUntil) return false;
+  emoteCooldownUntil = Date.now() + 2000;
+  document.querySelectorAll('#emotePopup button, .quickEmoteTray button[data-emote]')
+    .forEach(x => x.disabled = true);
+  setTimeout(() => document.querySelectorAll('#emotePopup button, .quickEmoteTray button[data-emote]')
+    .forEach(x => x.disabled = false), 2000);
+  sndMug();
+  send({ type: 'emote', text, ...(targetPlayerId ? { targetPlayerId } : {}) });
+  return true;
+}
 emoteToggleBtn.onclick = e => {
   e.stopPropagation();
+  closeQuickEmoteTray();
   setEmotePopup(emotePopup.classList.contains('hidden'));
 };
 document.addEventListener('click', e => {
   if (!emotePopup.classList.contains('hidden') && !emotePopup.contains(e.target))
     setEmotePopup(false);
 });
+document.addEventListener('click', e => {
+  if (quickEmoteTargetId && !e.target.closest('.quickEmoteTray') &&
+      !e.target.closest('#seats .seat')) closeQuickEmoteTray();
+});
 document.addEventListener('keydown', e => { if (e.key === 'Escape') setEmotePopup(false); });
 document.querySelectorAll('#emotePopup button').forEach(b => b.onclick = () => {
   setEmotePopup(false);
-  if (Date.now() < emoteCooldownUntil) return;
-  emoteCooldownUntil = Date.now() + 2000;
-  document.querySelectorAll('#emotePopup button').forEach(x => x.disabled = true);
-  setTimeout(() => document.querySelectorAll('#emotePopup button')
-    .forEach(x => x.disabled = false), 2000);
-  sndMug();
-  send({ type: 'emote', text: b.dataset.emote });
+  sendEmote(b.dataset.emote);
 });
 $('rematchBtn').onclick = () => { sndChip(); send({ type: 'rematch' }); };
 $('finishLeaveBtn').onclick = leaveToMenu;
@@ -5808,6 +5850,8 @@ function prettyHand(cards, total) {
 }
 function render(prev) {
   const s = state;
+  if (quickEmoteTargetId && !s.players.some(p => p.id === quickEmoteTargetId))
+    quickEmoteTargetId = null;
   // открытый соцраздел апдейты сервера не выдёргивают из-под игрока:
   // стол под ним обновляется молча, возврат — кнопкой или в свой ход
   const socOpen = socialOpen();
@@ -5877,6 +5921,16 @@ function render(prev) {
       tone(740, 0.07, 0.016, 'triangle');
       clearTimeout(botReactTimer);
       botReactTimer = setTimeout(() => { if (state) render(state); }, 2850);
+    }
+  }
+  if (s.playerEmote && s.playerEmote.id !== playerEmoteIdSeen) {
+    const firstState = !prev;
+    playerEmoteIdSeen = s.playerEmote.id;
+    if (!firstState) {
+      playerEmoteUntil = Date.now() + 3000;
+      tone(740, 0.07, 0.016, 'triangle');
+      clearTimeout(playerEmoteTimer);
+      playerEmoteTimer = setTimeout(() => { if (state) render(state); }, 3050);
     }
   }
   // банк — единый источник истины: шапка, центр и результат читают
@@ -6209,6 +6263,18 @@ function render(prev) {
     seat.innerHTML += '<div class="balRow"><span class="chipStack" aria-hidden="true">' +
       '<i></i>'.repeat(chipN) + '</span><span class="bal">' +
       p.balance.toLocaleString('ru-RU') + ' ₽</span></div>';
+    if (s.you.role === 'banker' && p.role !== 'banker' && s.bankerCycleNet &&
+        Number.isFinite(s.bankerCycleNet[p.id])) {
+      const net = s.bankerCycleNet[p.id];
+      const netTag = document.createElement('span');
+      netTag.className = 'cycleNetTag ' + (net < 0 ? 'neg' : net > 0 ? 'pos' : 'zero');
+      netTag.title = 'Итог игрока против тебя за текущий цикл';
+      netTag.setAttribute('aria-label', p.nick + ' за цикл ' +
+        (net > 0 ? 'выиграл у банка ' : net < 0 ? 'проиграл банку ' : 'в нуле ') +
+        fmt(Math.abs(net)) + ' ₽');
+      netTag.textContent = (net < 0 ? '−' : net > 0 ? '+' : '') + fmt(Math.abs(net)) + ' ₽';
+      seat.appendChild(netTag);
+    }
     if (s.turnActorId && p.id === s.turnActorId && s.turnDeadline) {
       const tt = document.createElement('div');
       tt.className = 'turnTimer'; tt.dataset.deadline = s.turnDeadline;
@@ -6222,14 +6288,61 @@ function render(prev) {
       bubble.textContent = s.shout.text;
       seat.appendChild(bubble);
     }
-    if (s.botReact && s.botReact.playerId === p.id && Date.now() < botReactUntil) {
+    const hasPlayerEmote = s.playerEmote && s.playerEmote.playerId === p.id &&
+      Date.now() < playerEmoteUntil;
+    if (!hasPlayerEmote && s.botReact && s.botReact.playerId === p.id && Date.now() < botReactUntil) {
       const bubble = document.createElement('div');
       bubble.className = 'reactBubble';
       bubble.textContent = s.botReact.text;
       seat.appendChild(bubble);
     }
-    if (!isMe) seat.onclick = () =>
-      ensureSend({ type: 'playerCard', playerId: p.id });
+    if (hasPlayerEmote) {
+      const bubble = document.createElement('div');
+      bubble.className = 'reactBubble';
+      bubble.textContent = s.playerEmote.fromNick + ': ' + s.playerEmote.text;
+      seat.appendChild(bubble);
+    }
+    if (quickEmoteTargetId === p.id) {
+      const tray = document.createElement('div');
+      tray.className = 'quickEmoteTray';
+      tray.setAttribute('role', 'group');
+      tray.setAttribute('aria-label', 'Отправить реакцию игроку ' + p.nick);
+      ['😏', '🔥', '💀', 'Голубчик..', 'Эээ Вася...'].forEach(text => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.emote = text;
+        button.textContent = text;
+        button.title = 'Отправить ' + text;
+        button.disabled = Date.now() < emoteCooldownUntil;
+        button.onclick = e => {
+          e.stopPropagation();
+          const targetId = quickEmoteTargetId;
+          quickEmoteTargetId = null;
+          sendEmote(text, targetId);
+          if (state) render(state);
+        };
+        tray.appendChild(button);
+      });
+      const profileButton = document.createElement('button');
+      profileButton.type = 'button';
+      profileButton.className = 'quickProfile';
+      profileButton.textContent = '👤';
+      profileButton.title = 'Карточка игрока';
+      profileButton.setAttribute('aria-label', 'Карточка игрока ' + p.nick);
+      profileButton.onclick = e => {
+        e.stopPropagation();
+        quickEmoteTargetId = null;
+        ensureSend({ type: 'playerCard', playerId: p.id });
+        if (state) render(state);
+      };
+      tray.appendChild(profileButton);
+      tray.onclick = e => e.stopPropagation();
+      seat.appendChild(tray);
+    }
+    if (!isMe) seat.onclick = e => {
+      e.stopPropagation();
+      openQuickEmoteTray(p.id);
+    };
     return seat;
   };
   // места по овалу круглого стола: я снизу по центру, остальные по часовой
