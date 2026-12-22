@@ -6391,7 +6391,7 @@ function render(prev) {
   // Сами карты никогда не входят в общий state: приходят только по bankerPeek.
   const peekInfo = s.bankerPeekInfo;
   const cardsBtn = $('bankerCardsBtn'), cardsPanel = $('bankerCardsPanel');
-  const bankerCanUsePeek = !!(s.you && s.you.id === s.bankerId && peekInfo && peekInfo.quota > 0);
+  const bankerCanUsePeek = !!(s.you && s.you.id === s.bankerId && peekInfo && (peekInfo.unlimited || peekInfo.quota > 0));
   if (bankerPeekData && bankerPeekData.round !== s.round) bankerPeekData = null;
   cardsBtn.classList.toggle('hidden', !bankerCanUsePeek);
   if (!bankerCanUsePeek) {
@@ -6402,8 +6402,8 @@ function render(prev) {
   } else {
     const hasLocalPeek = !!(bankerPeekData && bankerPeekData.round === s.round);
     cardsBtn.disabled = bankerPeekPending || (!hasLocalPeek && !peekInfo.canPeek);
-    cardsBtn.title = 'Лимит: ' + peekInfo.quota + ' за последние 30 игр банкира';
-    cardsBtn.innerHTML = '♠ Подсмотреть карты <span id="bankerCardsCount">' + peekInfo.remaining + '</span>';
+    cardsBtn.title = peekInfo.unlimited ? 'Ранг «Бриллиант»: неограниченное число просмотров' : 'Лимит: ' + peekInfo.quota + ' за последние 30 игр банкира';
+    cardsBtn.innerHTML = '♠ Подсмотреть карты <span id="bankerCardsCount">' + (peekInfo.unlimited ? '∞' : peekInfo.remaining) + '</span>';
     if (hasLocalPeek) {
       const groups = [];
       bankerPeekData.cards.forEach(c => {
