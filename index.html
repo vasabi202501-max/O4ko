@@ -3931,6 +3931,19 @@ if (tg) { try { tg.ready(); tg.expand();
     localStorage.setItem('ochko-nick', (u.first_name || u.username || 'Игрок').slice(0, 20));
 } catch (e) {} }
 const tgInitData = () => (tg && tg.initData) ? tg.initData : undefined;
+/* В Telegram нельзя незаметно продолжать как гость: иначе создаётся
+   отдельная пустая личность вместо сохранённого Telegram-профиля. */
+const isTelegramWebView = () =>
+  !!(tg && tg.platform && tg.platform !== 'unknown') ||
+  /Telegram/i.test(navigator.userAgent);
+function requireTelegramAuth() {
+  if (!isTelegramWebView() || hasTelegramAuth()) return false;
+  const message = 'Telegram не передал данные входа. Закрой игру и запусти её кнопкой «Играть» в боте ещё раз. Гостевой профиль не создаём.';
+  const err = $('err');
+  if (err) err.textContent = message;
+  if (typeof showToast === 'function') showToast(message);
+  return true;
+}
 /* режим графики: в Telegram Mini App — лёгкий (меньше теней, blur и анимаций,
    чтобы не глючило), в обычном браузере — мощный неон */
 const isMiniApp = !!(tg && (tg.initData || (tg.platform && tg.platform !== 'unknown')));
@@ -4452,6 +4465,7 @@ function connect(onOpen) {
     // initData/tgLogin или сессионный токен и привяжет профиль к сокету
     if (hasTelegramAuth())
       ws.send(JSON.stringify({ type: 'auth', ...initialAuthFields() }));
+    else if (isTelegramWebView()) requireTelegramAuth();
     if (onOpen) onOpen();
   };
   ws.onmessage = ev => {
@@ -4541,7 +4555,7 @@ function connect(onOpen) {
   };
 }
 const send = obj => ws && ws.readyState === 1 && ws.send(JSON.stringify(obj));
-const ensureSend = obj => { if (ws && ws.readyState === 1) send(obj); else connect(() => send(obj)); };
+const ensureSend = obj => { if (requireTelegramAuth()) return; if (ws && ws.readyState === 1) send(obj); else connect(() => send(obj)); };
 const myNick = () => {
   // пустое поле не должно стирать ник Telegram-профиля на «Игрок»
   const fallback = (tgProfile && tgProfile.nick) || 'Игрок';
