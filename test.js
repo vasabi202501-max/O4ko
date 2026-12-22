@@ -520,3 +520,35 @@ test('browser and server WebSocket message contracts stay in sync', () => {
   for (const type of emitted)
     assert.ok(handled.has(type), 'client does not handle server event: ' + type);
 });
+
+
+test('primaz offer queue advances immediately when its current target leaves', () => {
+  const banker = { id: 'b1', nick: 'Банкир', role: 'banker', balance: 2000,
+    hand: [], connected: true, ws: {} };
+  const opp = { id: 'o1', nick: 'Рука', role: 'opponent', balance: 500,
+    hand: [], connected: true, ws: {} };
+  const leaving = { id: 'p1', nick: 'Первый', role: 'opponent', balance: 1000,
+    hand: [], connected: true, ws: {} };
+  const next = { id: 'p2', nick: 'Второй', role: 'opponent', balance: 1000,
+    hand: [], connected: true, ws: {} };
+  const room = {
+    code: 'TEST-PRIMAZ-LEAVE', phase: 'primaz', bank: 1500, currentBet: 500,
+    turnSeat: 0, settings: { exit: 500 }, players: [banker, opp, leaving, next],
+    creatorId: banker.id, discard: [], log: [],
+    stats: { biggestBank: 1500, stukCount: 1, cycles: 0, players: {} },
+    primaz: { oppId: opp.id, contributions: [], total: 0, exitTaken: false,
+      stage: 'offer', allowed: true, queue: [next.id], offerId: leaving.id,
+      passed: [], deadline: Date.now() + 25000 },
+    primazTimer: null, primazBotTimers: [], bankRescueOwn: 0, bankRescueOther: 0,
+    tournament: { minutes: 0, testSec: 0, endsAt: null, timeUp: false, finished: false },
+  };
+
+  _test.leavePlayer(room, leaving);
+
+  assert.equal(room.players.includes(leaving), false);
+  assert.deepEqual(room.primaz.queue, []);
+  assert.equal(room.primaz.offerId, next.id,
+    'the next player must receive the offer immediately, without waiting for timeout');
+  assert.equal(room.primaz.stage, 'offer');
+  clearTimeout(room.primazTimer);
+});
