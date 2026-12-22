@@ -217,4 +217,7 @@ test('primaz exit settlement rejects insufficient bank and malformed money atomi
   ]);
   assert.equal(missingContributor.ok, false);
   assert.match(missingContributor.error, /список вкладов/);
+  const malformedEntry = planPrimazExit(1000, 200, 300, [null]);
+  assert.equal(malformedEntry.ok, false);
+  assert.match(malformedEntry.error, /список вкладов/);
 });
