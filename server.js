@@ -2755,7 +2755,10 @@ function bankerHit(room) {
   if (room.flexId === banker.id) room.flexId = null;
   if (isGolden(banker.hand)) { bankerCheck(room); return null; }
   const t = handTotal(banker.hand);
-  if (banker.hand.length >= 2 && t === 17) return '«Казна»: на 17 добор заблокирован.';
+  if (banker.hand.length >= 2 && t === 17) {
+    showdown(room, 'kazna');
+    return null;
+  }
   if (t === 15 && banker.hand.length >= 2 &&
       !(room.shout && room.shout.playerId === banker.id && room.shout.text.startsWith('Петля'))) {
     petlyaShout(room, banker);
@@ -2779,7 +2782,7 @@ function bankerStand(room) {
   const t = handTotal(banker.hand);
   if (banker.hand.length < 2) return 'Банкир сначала берёт вторую карту.';
   if (t === 15) return '«Петля»: на 15 встать нельзя, обязан брать.';
-  if (t === 17) return '«Казна»: вскрытие уже идёт.';
+  if (t === 17) { showdown(room, 'kazna'); return null; }
   log(room, `Банкир встаёт на ${t}.`, '', [banker.id, ...(currentOpponent(room) ? [currentOpponent(room).id] : [])]);
   if (banker.bot) botPhrase(room, banker, 'stand', 0.25);
   showdown(room);
