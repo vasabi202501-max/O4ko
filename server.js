@@ -310,7 +310,7 @@ function verifyTelegramInitData(initData) {
   let user = null;
   try { user = JSON.parse(params.get('user') || 'null'); } catch (e) {}
   if (!user || !user.id) return { ok: false, error: 'в initData нет пользователя' };
-  if (!TG_BOT_TOKEN) return { ok: true, verified: false, user };
+  if (!TG_BOT_TOKEN) return { ok: false, error: 'вход через Telegram временно недоступен: сервер не настроен' };
   const hash = params.get('hash') || '';
   const pairs = [];
   for (const [k, v] of params.entries()) if (k !== 'hash') pairs.push(k + '=' + v);
@@ -360,7 +360,7 @@ function verifyTelegramLogin(data, botToken) {
   const user = { id: clean.id, first_name: clean.first_name || '',
     last_name: clean.last_name || '', username: clean.username || '',
     photo_url: clean.photo_url || '' };
-  if (!token) return { ok: true, verified: false, user }; // тестовый режим, как у initData
+  if (!TG_BOT_TOKEN) return { ok: false, code: 'tg_auth_unavailable', error: 'вход через Telegram временно недоступен: сервер не настроен' };
   const hash = String(data.hash || '').toLowerCase();
   const dcs = Object.keys(clean).sort().map(k => k + '=' + clean[k]).join('\n');
   const secret = crypto.createHash('sha256').update(token).digest();
@@ -3692,10 +3692,16 @@ const server = http.createServer((req, res) => {
   });
 });
 
-const wss = new WebSocketServer({ server });
+// Ограничиваем размер входящих кадров и отключаем сжатие: это снижает
+// риск исчерпания памяти при больших/частых сообщениях.
+const wss = new WebSocketServer({ server, maxPayload: 64 * 1024, perMessageDeflate: false });
 
 wss.on('connection', ws => {
   let room = null, me = null;
+  // Защита от спама сообщениями на уровне соединения.
+  // Игровые ходы остаются быстрыми; при превышении лимита соединение закрывается.
+  let messageWindowStartedAt = Date.now();
+  let messageWindowCount = 0;
 
   function bind(r, p) {
     room = r; me = p;
@@ -3707,6 +3713,16 @@ wss.on('connection', ws => {
   }
 
   ws.on('message', raw => {
+    const now = Date.now();
+    if (now - messageWindowStartedAt >= 10000) {
+      messageWindowStartedAt = now;
+      messageWindowCount = 0;
+    }
+    messageWindowCount += 1;
+    if (messageWindowCount > 80) {
+      ws.close(1008, 'Слишком много сообщений');
+      return;
+    }
     let msg;
     try { msg = JSON.parse(raw); } catch { return; }
     try {
