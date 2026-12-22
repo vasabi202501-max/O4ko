@@ -189,7 +189,7 @@ test('primaz exit settlement plans reverse-order refunds without mutating source
     { id: 'a', nick: 'A', amount: 300 },
     { id: 'b', nick: 'B', amount: 400 },
   ];
-  const plan = planPrimazExit(1000, 200, 300, contributions);
+  const plan = planPrimazExit(1000, 200, 300, contributions, 700);
   assert.equal(plan.ok, true);
   assert.deepEqual(plan.refunds, [{ id: 'b', nick: 'B', amount: 200 }]);
   assert.deepEqual(plan.contributions, [
@@ -206,20 +206,27 @@ test('primaz exit settlement plans reverse-order refunds without mutating source
 test('primaz exit settlement rejects insufficient bank and malformed money atomically', () => {
   const { planPrimazExit } = _test;
   const contributions = [{ id: 'a', nick: 'A', amount: 500 }];
-  const insufficient = planPrimazExit(700, 300, 500, contributions);
+  const insufficient = planPrimazExit(700, 300, 500, contributions, 500);
   assert.equal(insufficient.ok, false);
   assert.match(insufficient.error, /не хватает/);
-  const malformed = planPrimazExit(1000.5, 200, 100, contributions);
+  const malformed = planPrimazExit(1000.5, 200, 100, contributions, 500);
   assert.equal(malformed.ok, false);
   assert.match(malformed.error, /Некорректные суммы/);
   const missingContributor = planPrimazExit(1000, 200, 300, [
     { id: '', nick: 'Без ID', amount: 100 },
-  ]);
+  ], 100);
   assert.equal(missingContributor.ok, false);
   assert.match(missingContributor.error, /список вкладов/);
-  const malformedEntry = planPrimazExit(1000, 200, 300, [null]);
+  const malformedEntry = planPrimazExit(1000, 200, 300, [null], 0);
   assert.equal(malformedEntry.ok, false);
   assert.match(malformedEntry.error, /список вкладов/);
+
+  const inconsistentTotal = planPrimazExit(1000, 200, 300, contributions, 400);
+  assert.equal(inconsistentTotal.ok, false);
+  assert.match(inconsistentTotal.error, /не совпадает/);
+  const missingList = planPrimazExit(1000, 200, 300, null, 0);
+  assert.equal(missingList.ok, false);
+  assert.match(missingList.error, /список вкладов/);
 });
 
 test('32-card deck contains only the approved ranks and values', () => {
