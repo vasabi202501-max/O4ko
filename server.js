@@ -1823,7 +1823,8 @@ function armTurnTimer(room) {
     room.turnTimer = null;
     if (!rooms.has(room.code) || room.turnKey !== key) return;
     const a = turnActor(room);
-    if (!a || a.id !== actor.id) return;
+    if (!a || a.id !== actor.id || !room.players.includes(a)) return;
+    if (!a.bot && !a.ai && !a.connected) return;
     room.turnKey = ''; room.turnDeadline = null; room.turnActorId = null;
     markAfkAuto(room, a);
     if (room.phase === 'bet') {
@@ -4299,6 +4300,10 @@ wss.on('connection', ws => {
       room.lastLiveAt = Date.now();
       me.connected = false;
       me.ws = null;
+      if (!humanPlayers(room).some(p => p.connected)) {
+        clearTimeout(room.botTimer); room.botTimer = null;
+        clearTimeout(room.aiTimer); room.aiTimer = null;
+      }
       broadcast(room);
     }
   });
