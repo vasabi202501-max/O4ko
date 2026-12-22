@@ -574,7 +574,7 @@ const ACHIEVEMENTS = [
   { id: 'first_duel', icon: '🃏', title: 'Первая дуэль', text: 'Сыграть первую дуэль', test: st => (st.ratedDuels || 0) >= 1 },
   { id: 'first_win', icon: '🏆', title: 'Первая победа', text: 'Выиграть первую дуэль', test: st => (st.ratedWins || 0) >= 1 },
   { id: 'wins10', icon: '🔥', title: 'Десятка побед', text: 'Выиграть 10 дуэлей', test: st => (st.ratedWins || 0) >= 10 },
-  { id: 'golden', icon: '✨', title: 'Золотой 21', text: 'Выиграть двумя тузами', test: st => (st.ratedGoldenWins || 0) >= 1 },
+  { id: 'golden', icon: '✨', title: 'Золотое 21', text: 'Выиграть двумя тузами', test: st => (st.ratedGoldenWins || 0) >= 1 },
   { id: 'allin', icon: '💀', title: 'Весь банк', text: 'Поставить ва-банк и выиграть', test: st => (st.ratedAllIns || 0) >= 1 },
   { id: 'stuk', icon: '👑', title: 'Стук взят', text: 'Выиграть дуэль на «Стуке»', test: st => (st.ratedStukWins || 0) >= 1 },
   { id: 'banker10', icon: '🎩', title: 'Свой Банкир', text: 'Сыграть Банкиром 10 дуэлей', test: st => (st.ratedBankerDuels || 0) >= 10 },
@@ -602,7 +602,7 @@ const COLLECTION = {
       unlocked: (st, prof) => (prof ? effectiveLeaguePoints(prof) : (st.leaguePoints || 0)) >= 100 || !!st.ivoryGrandfather },
     { id: 'stuk', title: '«Стук»', hint: 'выиграть дуэль на «Стуке»',
       unlocked: st => (st.ratedStukWins || 0) >= 1 },
-    { id: 'golden', title: 'Золотой 21', hint: 'выиграть двумя тузами',
+    { id: 'golden', title: 'Золотое 21', hint: 'выиграть двумя тузами',
       unlocked: st => (st.ratedGoldenWins || 0) >= 1 },
   ],
   felts: [
@@ -994,7 +994,7 @@ const BOT_REACTIONS = {
   'Дед': { flex: ['Эх, красуется…', 'Дед прищурился.'],
     emote: ['😏', 'По-свойски, по-свойски.', 'Чифир будешь?'],
     allin: ['Весь банк?! Дед, держись.', 'Редко так ходят. Уважаю.', 'Покубаторил крепко, однако.'],
-    golden: ['Золотой 21… Дед снял шляпу.', 'Два туза. Бывает же.'] },
+    golden: ['Золотое 21… Дед снял шляпу.', 'Два туза. Бывает же.'] },
   'Старший': { flex: ['Светится… посмотрим по порядку.', '😏 Девятнадцать, говоришь?'],
     emote: ['😏', 'Порядок за столом.'],
     allin: ['Весь банк — по-взрослому!', 'Старший присвистнул.', 'Иду на весь банк! Держись, Банкир.'],
@@ -1010,7 +1010,7 @@ const BOT_REACTIONS = {
   'Крепкий': { flex: ['Светится, как бивень.', 'Крепкий фыркнул. 😏'],
     emote: ['😏', 'Земля дрогнула.'],
     allin: ['ВЕСЬ БАНК! Вот это поступь!', 'Крепкий уважает тяжёлый ход.', 'Гулять так гулять — на всю котлету!'],
-    golden: ['Два туза! Крепкий аж сел.', 'Золотой 21. Сильно.', 'Два туза. Золото само пришло.'] },
+    golden: ['Два туза! Крепкий аж сел.', 'Золотое 21. Сильно.', 'Два туза. Золото само пришло.'] },
 };
 let botReactSeq = 0;
 /* kind: flex|emote|allin|golden; actor — живой игрок. Не чаще раза в дуэль
@@ -1389,7 +1389,7 @@ function showdownFor(room, me) {
   // метка исхода третьим — только комбинация победителя, не проигравшего
   const winTag = ['golden', '21', 'beton', 'banker21', 'kazna'].includes(sd.tag)
     ? sd.tag : null;
-  const prefix = winTag === 'golden' ? 'Золотой 21! '
+  const prefix = winTag === 'golden' ? 'Золотое 21! '
     : winTag === '21' || winTag === 'banker21' ? '21! '
     : winTag === 'beton' ? 'Бетон 20 · '
     : winTag === 'kazna' ? 'Казна 17 · ' : '';
@@ -1500,7 +1500,7 @@ function shoutFor(hand, role, tag) {
   if (!hand || hand.length < 2) return null;
   const ranks = hand.map(c => c.r).sort().join(',');
   const t = handTotal(hand);
-  if (isGolden(hand)) return 'Золотой 21! Два туза!';
+  if (isGolden(hand)) return 'Золотое 21! Два туза!';
   // «Бетон» и «Казна» — правила только Банкира: соперник их не выкрикивает,
   // даже если выиграл дуэль у Банкира с «Казной»
   if (role === 'banker' && tag === 'beton') return 'Бетон! Двадцать — банкирское очко!';
@@ -2117,13 +2117,13 @@ function settleDuel(room, opp, result, reason, tag) {
   let headline;
   if (result === 'opp') {
     const win = `${opp.nick} +${money(bet)}`;
-    headline = tag === 'golden' ? `Золотой 21! ${win}`
+    headline = tag === 'golden' ? `Золотое 21! ${win}`
       : tag === '21' ? `21! ${win}`
       : tag === 'bustBanker' ? `Перебор Банкира · ${win}`
       : tag === 'kazna' ? `Казна 17 · ${win}`
       : `${win} (${score})`;
   } else {
-    headline = tag === 'golden' ? `Золотой 21 Банкира · +${money(bet)}`
+    headline = tag === 'golden' ? `Золотое 21 Банкира · +${money(bet)}`
       : tag === 'beton' ? `Бетон 20 · Банкир +${money(bet)}`
       : tag === 'banker21' ? `21 у Банкира · +${money(bet)}`
       : tag === 'bustOpp' ? `Перебор (${oppTotal}) · Банкир +${money(bet)}`
@@ -2219,7 +2219,7 @@ function settleDuel(room, opp, result, reason, tag) {
     for (const x of stakes) awardStukRankPoints(room, x.p, x.rated, 'opp');
   const winEntry = statEntry(room, result === 'opp' ? opp : banker);
   const winHand = result === 'opp' ? opp.hand : banker.hand;
-  if (isGolden(winHand)) winEntry.bestCombo = 'Золотой 21 (два туза)';
+  if (isGolden(winHand)) winEntry.bestCombo = 'Золотое 21 (два туза)';
   else if (handTotal(winHand) === 21 && !winEntry.bestCombo) winEntry.bestCombo = '21: ' + handStr(winHand);
   if (result === 'opp') {
     room.bank -= bet;
@@ -2401,8 +2401,9 @@ function refundPrimaz(room, why) {
   return refunded;
 }
 function primazQueue(room, opp) {
-  // предложение примаза идёт всем по часовой стрелке от последней руки:
-  // кто отказывается — тот отказывается, предложение дальше по кругу
+  // Первым предложение получает тот, кто больше всех проиграл в общий банк
+  // за текущий цикл этого Банкира. При равном чистом проигрыше сохраняется
+  // исходный порядок по часовой стрелке от последней руки.
   const banker = bankerOf(room);
   const idx = room.players.findIndex(x => x.id === opp.id);
   const queue = [];
@@ -2411,7 +2412,11 @@ function primazQueue(room, opp) {
     if (cand.id === opp.id || (banker && cand.id === banker.id) || cand.ai) continue;
     if (cand.balance >= minBetOf(room)) queue.push(cand.id);
   }
-  return queue;
+  const net = room.bankerCycleId === (banker && banker.id) ? (room.bankerCycleNet || {}) : {};
+  // Чем больше отрицательное net, тем больше игрок чистыми проиграл Банку.
+  // Игроки без чистого проигрыша идут после проигравших; между собой — по часовой.
+  return queue.sort((a, b) =>
+    Math.max(0, -(Number(net[b]) || 0)) - Math.max(0, -(Number(net[a]) || 0)));
 }
 function primazBotAllows(bot, bank, bet, random) {
   const rnd = typeof random === 'function' ? random : Math.random;
@@ -2662,8 +2667,8 @@ function proceedAfterBet(room, opp) {
   const second = drawCard(room);
   if (second) opp.hand.push(second);
   if (isGolden(opp.hand)) {
-    log(room, `«Золотой 21» у ${opp.nick}: ${handStr(opp.hand)} — мгновенная победа, Банкир не играет.`, 'win', [opp.id, bankerOf(room).id]);
-    settleDuel(room, opp, 'opp', '«Золотой 21» из двух тузов.', 'golden');
+    log(room, `«Золотое 21» у ${opp.nick}: ${handStr(opp.hand)} — мгновенная победа, Банкир не играет.`, 'win', [opp.id, bankerOf(room).id]);
+    settleDuel(room, opp, 'opp', '«Золотое 21» из двух тузов.', 'golden');
     return null;
   }
   if (handTotal(opp.hand) === 21) {
@@ -2715,8 +2720,8 @@ function bankerCheck(room) {
   const opp = currentOpponent(room);
   const t = handTotal(banker.hand);
   if (isGolden(banker.hand)) {
-    log(room, `«Золотой 21» у Банкира: ${handStr(banker.hand)} = 21 — мгновенная победа Банкира.`, 'win', [opp.id, banker.id]);
-    settleDuel(room, opp, 'banker', '«Золотой 21» Банкира из двух тузов.', 'golden');
+    log(room, `«Золотое 21» у Банкира: ${handStr(banker.hand)} = 21 — мгновенная победа Банкира.`, 'win', [opp.id, banker.id]);
+    settleDuel(room, opp, 'banker', '«Золотое 21» Банкира из двух тузов.', 'golden');
     return true;
   }
   if (banker.hand.length >= 2 && t === 20) {
@@ -4171,4 +4176,4 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
     markProfilesDirty, saveProfiles, flushProfiles, dirtyProfileIds,
     getProfiles: () => profiles },
   _admin: { maybeAutoRefill, adminPlayerAction },
-  _test: { resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford } };
+  _test: { resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford } };

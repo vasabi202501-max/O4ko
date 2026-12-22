@@ -190,6 +190,41 @@ test('banker sees each player’s signed total for the current banker cycle only
   assert.deepEqual(room.bankerCycleNet, {});
 });
 
+test('primaz offer starts with the player who lost the most net money to the bank', () => {
+  const banker = { id: 'banker', role: 'banker' };
+  const lastHand = { id: 'last' };
+  const room = {
+    settings: { exit: 500 },
+    players: [lastHand, { id: 'clockwise-first', balance: 1000 },
+      { id: 'biggest-loser', balance: 1000 }, banker,
+      { id: 'smaller-loser', balance: 1000 }, { id: 'winner', balance: 1000 }],
+    bankerCycleId: banker.id,
+    bankerCycleNet: {
+      'clockwise-first': -100,
+      'biggest-loser': -500,
+      'smaller-loser': -200,
+      winner: 300,
+    },
+  };
+  assert.deepEqual(_test.primazQueue(room, lastHand),
+    ['biggest-loser', 'smaller-loser', 'clockwise-first', 'winner']);
+});
+
+test('primaz offer keeps clockwise order when net losses are tied or absent', () => {
+  const banker = { id: 'banker' };
+  const lastHand = { id: 'last' };
+  const room = {
+    settings: { exit: 500 },
+    players: [lastHand, { id: 'first', balance: 1000 },
+      { id: 'second', balance: 1000 }, banker],
+    bankerCycleId: banker.id,
+    bankerCycleNet: { first: -100, second: -100 },
+  };
+  assert.deepEqual(_test.primazQueue(room, lastHand), ['first', 'second']);
+  room.bankerCycleNet = {};
+  assert.deepEqual(_test.primazQueue(room, lastHand), ['first', 'second']);
+});
+
 test('new targeted reaction phrases are allow-listed', () => {
   assert.equal(_test.isAllowedPlayerEmote('Голубчик..'), true);
   assert.equal(_test.isAllowedPlayerEmote('Эээ Вася...'), true);
