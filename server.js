@@ -2488,6 +2488,10 @@ function armPrimazTimer(room) {
 }
 function nextPrimazOffer(room) {
   if (!room.primaz) return;
+  // Если после выхода/вкладов свободного места меньше минимальной ставки,
+  // новые предложения бессмысленны — сразу завершаем очередь.
+  if (room.bank - room.currentBet - room.primaz.total < minBetOf(room))
+    room.primaz.queue = [];
   while (room.primaz.queue.length) {
     const id = room.primaz.queue.shift();
     const p = room.players.find(x => x.id === id);
@@ -2633,7 +2637,11 @@ function bankerTakeExit(room, banker) {
   const ownTaint = Math.min(room.bankRescueOwn || 0, exit);
   room.bankRescueOwn = (room.bankRescueOwn || 0) - ownTaint;
   log(room, `Банкир ${banker.nick} забрал свой выход ${money(exit)}. В банке осталось ${money(room.bank)} — примаз дальше идёт за оставшийся банк.`, 'stuk');
-  if (room.primaz.stage === 'banker') closePrimaz(room);
+  if (room.primaz.stage === 'banker' ||
+      room.bank - room.currentBet - room.primaz.total < minBetOf(room)) {
+    room.primaz.queue = [];
+    nextPrimazOffer(room);
+  }
   return null;
 }
 function closePrimaz(room) {
