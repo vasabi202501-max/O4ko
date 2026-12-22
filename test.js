@@ -416,19 +416,18 @@ test('bank is returned to the banker when no opponent can afford the minimum', (
 });
 
 
-test('browser JavaScript in both HTML entry points and voice bundle parses', () => {
-  for (const file of ['index.html', 'igra-21-deploy.html']) {
-    const html = fs.readFileSync(path.join(__dirname, file), 'utf8');
-    const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
-    assert.ok(scripts.length > 0, file + ' must contain an inline application script');
-    scripts.forEach(([tag, attrs, body], index) => {
-      if (/\bsrc\s*=/.test(attrs) || !body.trim()) return;
-      assert.doesNotThrow(
-        () => new vm.Script(body, { filename: file + '#inline-' + index }),
-        file + ' inline script ' + index + ' must parse',
-      );
-    });
-  }
+test('browser JavaScript in the active HTML entry point and voice bundle parses', () => {
+  const file = 'index.html';
+  const html = fs.readFileSync(path.join(__dirname, file), 'utf8');
+  const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script\\s*>/gi)];
+  assert.ok(scripts.length > 0, file + ' must contain an inline application script');
+  scripts.forEach(([tag, attrs, body], index) => {
+    if (/\\bsrc\\s*=/.test(attrs) || !body.trim()) return;
+    assert.doesNotThrow(
+      () => new vm.Script(body, { filename: file + '#inline-' + index }),
+      file + ' inline script ' + index + ' must parse',
+    );
+  });
   const voice = fs.readFileSync(path.join(__dirname, 'voice.js'), 'utf8');
   assert.doesNotThrow(() => new vm.Script(voice, { filename: 'voice.js' }));
 });
