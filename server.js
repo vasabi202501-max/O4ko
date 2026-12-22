@@ -863,6 +863,7 @@ const stukOf = room => room.settings.exit * 3;
 // сумму, сколько лежит в банке, если позволяет свой баланс (кратно минимуму).
 const startBalanceOf = room => room.settings.exit * 4;
 const canAfford = (player, amount) => !!player &&
+  Number.isSafeInteger(amount) && amount >= 0 &&
   Number.isSafeInteger(player.balance) && player.balance >= amount;
 // очки ранга: полный банк «Стука» = 30 очк. при любом выходе (шкала и
 // пороги владельца не меняются от размера выхода и минимума ставки)
