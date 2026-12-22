@@ -196,6 +196,10 @@
   .tableCard{background:#ffffff08;border:1px solid #d4af5f33;border-radius:16px;padding:13px 14px;text-align:left}
   .tableCard .tTop{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
   .tableCard .tTitle{font-size:16.5px;font-weight:700}
+  .tableCard.eliteTable{border:1px solid #d9b65c;background:linear-gradient(135deg,#21170d 0%,#10100d 48%,#33220d 100%);box-shadow:inset 0 0 0 1px #d9b65c33,0 8px 24px #0008}
+  .tableCard.eliteTable .tTitle{color:#f5d98b;letter-spacing:.04em}
+  .tableCard.eliteTable .tPhase{color:#f5d98b}
+  #exitModes .eliteChoice{border-color:#d9b65c;color:#f5d98b;background:linear-gradient(135deg,#3b2a12,#171008);font-weight:800}
   .tableCard .tPhase{color:var(--gold);font-size:13.5px;font-weight:700;white-space:nowrap}
   .tableCard .tMeta{font-size:13.5px;opacity:.88;line-height:1.55;margin-top:4px}
   .tableCard .tPlayers{font-size:14px;line-height:1.55;margin-top:4px}
@@ -3453,8 +3457,9 @@
         <button class="mode" data-exit="1000">1 000 ₽</button>
         <button class="mode" data-exit="1500">1 500 ₽</button>
         <button class="mode" data-exit="2000">2 000 ₽</button>
+        <button class="mode eliteChoice" data-exit="5000">♛ Элитный · 5 000 ₽</button>
       </div>
-      <div class="sub" id="exitHint" style="font-size:13px;opacity:.85;margin-top:6px">Минимум ставки — 100 ₽; при выходе больше 500 ₽ — 10% выхода (1 500 → 150 ₽, 2 000 → 200 ₽). Все суммы круглые, шаг ставки равен минимуму.</div>
+      <div class="sub" id="exitHint" style="font-size:13px;opacity:.85;margin-top:6px">Минимум ставки — 100 ₽; при выходе больше 500 ₽ — 10% выхода (1 500 → 150 ₽, 2 000 → 200 ₽, 5 000 → 500 ₽). Элитный стол: стартовый баланс 20 000 ₽, «Стук» на 15 000 ₽.</div>
       <div class="setLabel" style="margin-top:10px">Турнир</div>
       <div class="chipRow" id="tournModes">
         <button class="mode sel" data-tourn="0">Без турнира</button>
@@ -3710,8 +3715,8 @@
     </ul>
     <h4>Банк и ставки</h4>
     <ul>
-      <li>Банкир выходит с <b>выходом</b> — это начальный банк. Выход выбирается при создании стола: <b>200 / 500 / 1 000 / 1 500 / 2 000 ₽</b> (обычно 500 ₽). Баланс соперника на старте — четыре выхода (при выходе 500 ₽ — 2 000 ₽). Банкир платит выигрыши только из банка, из кармана не докладывает.</li>
-      <li>Минимальная ставка: при выходе Банкира до 500 ₽ включительно — <b>100 ₽</b>, при выходе больше 500 ₽ — <b>10% выхода</b> (выход 1 500 ₽ → минимум 150 ₽, выход 2 000 ₽ → 200 ₽). Все суммы круглые, ставки кратны минимуму, шаг ставки равен минимуму. Бить можно <b>вплоть до всего банка</b>, если позволяет баланс.</li>
+      <li>Банкир выходит с <b>выходом</b> — это начальный банк. Выход выбирается при создании стола: <b>200 / 500 / 1 000 / 1 500 / 2 000 / 5 000 ₽</b> (обычно 500 ₽). Баланс соперника на старте — четыре выхода (при выходе 500 ₽ — 2 000 ₽; на элитном столе с выходом 5 000 ₽ — 20 000 ₽). Банкир платит выигрыши только из банка, из кармана не докладывает.</li>
+      <li>Минимальная ставка: при выходе Банкира до 500 ₽ включительно — <b>100 ₽</b>, при выходе больше 500 ₽ — <b>10% выхода</b> (выход 1 500 ₽ → минимум 150 ₽, выход 2 000 ₽ → 200 ₽, 5 000 ₽ → 500 ₽). Все суммы круглые, ставки кратны минимуму, шаг ставки равен минимуму. Бить можно <b>вплоть до всего банка</b>, если позволяет баланс.</li>
       <li>Первый Банкир определяется <b>по тузу буби</b>: сдача по одной карте по кругу, кому выпал Т♦ — тот Банкир. Дальше право банковать переходит <b>по часовой стрелке через всех</b> после каждого закрытого цикла. Банкир ушёл посреди незакрытого банка — банк целиком переходит следующему Банкиру. Севший посреди круга — наблюдатель до конца круга, в игре со следующего.</li>
     </ul>
     <h4>Как идёт круг</h4>
@@ -4821,14 +4826,14 @@ function renderTables(list) {
   box.innerHTML = '';
   list.forEach(r => {
     const card = document.createElement('div');
-    card.className = 'tableCard';
+    card.className = 'tableCard' + (r.bankerExit === 5000 ? ' eliteTable' : '');
     const players = r.players.map(p =>
       (p.isBanker ? '👑 ' : '') + esc(p.nick) +
       (p.bot ? ' · бот' : p.ai ? ' · ИИ' : '') +
       (p.waiting ? (p.waitingReason === 'insufficientFunds' ? ' · пропуск: мало средств' : ' · наблюдатель') : '') +
       (!p.connected && !p.bot && !p.ai ? ' · нет связи' : '')).join(', ');
     card.innerHTML =
-      '<div class="tTop"><span class="tTitle">Стол ' + esc(r.creatorNick) + '</span>' +
+      '<div class="tTop"><span class="tTitle">' + (r.bankerExit === 5000 ? '♛ ЭЛИТНЫЙ КАТРАН · ' : 'Стол ') + esc(r.creatorNick) + '</span>' +
       '<span class="tPhase">' + esc(r.phaseLabel) + '</span></div>' +
       '<div class="tMeta">' + (r.duel ? '⚔ один на один · ' : '') + esc(r.modeLabel) +
       ' · мест ' + r.seatsTaken + '/' + (r.maxPlayers || 6) +
