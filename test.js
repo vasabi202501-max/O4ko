@@ -1313,3 +1313,29 @@ test('i18n: dictionaries complete, autodetect, switcher, mic permission UX', () 
   assert.match(html, /Микрофон разрешён\. Зажми аватарку и говори/);
   assert.match(html, /if \(!voice\.micPromise\) voice\.startToken\+\+/);
 });
+
+test('tidy menu, clean table, bank medallion (owner video 23.12.2026)', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  // почта владельца в меню не светится, контакт одной строкой
+  assert.doesNotMatch(html, /mailto:vasabi202501@gmail\.com/);
+  assert.match(html, /Связь с владельцем<\/span><a href="https:\/\/t\.me\/WhiteEscobars"/);
+  // порядок меню: профиль -> сесть -> быстрая игра -> задания -> языки -> установка
+  const order = ['id="profileBox"', 'id="createBtn"', 'id="quickBar"',
+                 'id="tasksBtn"', 'class="langSwitcher"', 'id="pwaInstallCard"']
+    .map(x => html.indexOf(x));
+  assert.ok(order.every((v, i) => v > 0 && (i === 0 || v > order[i - 1])),
+    'menu order tidy: ' + order.join(','));
+  // одна карточка профиля, без дублей между кнопками
+  assert.match(html, /class="profMain"/);
+  assert.match(html, /class="profSub"/);
+  // дубли на столе убраны: событие не повторяет статус/результат/пузырь,
+  // «Ходит X» только в статусе сверху
+  assert.match(html, /const evDup =/);
+  assert.match(html, /classList\.toggle\('evEmpty', evDup\)/);
+  assert.doesNotMatch(html, /waitLine'\)\.textContent = botTurnShown \? '' : activeStatus/);
+  // своё добавление: медальон банка, свечение на Стуке без надписи в центре
+  assert.match(html, /медальон банка/);
+  assert.match(html, /classList\.toggle\('stuk', !!s\.stuk && !isResult\)/);
+  assert.match(html, /#centerInfo\.stuk\{/);
+  assert.match(html, /#seats \.seat\.active \.plate\{/);
+});

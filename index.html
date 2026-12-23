@@ -6077,6 +6077,109 @@ body{
 #seats .seat.posSideRight .shoutBubble::before,#seats .seat.posSideRight .reactBubble::before,
 #seats .seat.posSideLeft .shoutBubble::before,#seats .seat.posSideLeft .reactBubble::before{
   display:none!important}
+
+/* ===== аккуратное меню и приятный стол (23.12.2026, видео владельца) =====
+   Меню было разбросано: шапка на пол-экрана, профиль дублировался между
+   кнопками, установка вклинивалась, задания и языки уезжали под навигацию.
+   Теперь одна ровная колонка: шапка, карточка профиля, «Сесть за катран»,
+   быстрая игра, задания, языки — всё на одном экране 360×740. */
+@media (orientation:portrait) and (max-width:640px){
+  #login{gap:8px!important;padding:8px 10px 14px!important}
+  #login .hero{padding:8px 10px 9px!important;border-radius:20px!important}
+  #login .heroEmblem{width:32px!important;height:32px!important;margin:0 auto 0!important}
+  #login .heroKicker{font-size:10px!important;letter-spacing:.42em!important;margin:2px 0 0!important}
+  #login .hero h1{font-size:38px!important;line-height:1.02!important;padding:0!important}
+  #login .heroFan{height:70px!important;margin:4px 0 0!important}
+  #login .heroCard{width:44px!important;height:62px!important;margin:0 -11px!important;border-radius:7px!important}
+  #login .heroFan::before{width:min(240px,92%)!important;height:64px!important;top:2px!important}
+  #login .heroFan::after{width:min(216px,84%)!important;height:56px!important;top:8px!important}
+  #login .hero .heroWord{font-size:17px!important;letter-spacing:.3em!important;margin:3px 0 0 5px!important}
+  #login .heroEdition{font-size:8.5px!important;letter-spacing:.3em!important;margin-top:2px!important}
+  #login .heroChips{display:none!important}
+  #login .heroTag{font-size:12px!important;margin:5px 0 0!important;line-height:1.25!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #login .ownerContacts{margin:4px auto 0!important;font-size:11px!important;gap:0 8px!important;flex-wrap:nowrap!important;white-space:nowrap}
+  #login .ownerContacts span{flex-basis:auto!important;letter-spacing:.04em!important;text-transform:none!important;font-size:11px!important}
+  /* одна карточка профиля: ник и ранг строкой, баланс и статистика второй */
+  #login #profileBox{display:flex!important;flex-direction:column!important;gap:1px!important;
+    text-align:center!important;padding:7px 12px!important;margin:0!important;border-radius:14px!important;
+    border:1px solid rgba(212,175,55,.4)!important;
+    background:linear-gradient(180deg,rgba(43,32,18,.92),rgba(16,12,7,.94))!important;
+    font-size:13px!important;line-height:1.3!important}
+  #login #profileBox:empty{display:none!important}
+  #login #profileBox .profMain{font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #login #profileBox .profSub{font-size:12px;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* ник и главная кнопка одним рядом, ровные высоты */
+  #login .loginActions{display:flex!important;flex-direction:row!important;gap:8px!important}
+  #login #nick{flex:1 1 0!important;min-width:0!important;min-height:52px!important;height:52px!important;
+    font-size:15px!important;text-align:center!important;border-radius:13px!important;padding:0 8px!important}
+  #login #createBtn{flex:1.25 1 0!important;width:auto!important;min-height:52px!important;height:52px!important;
+    font-size:17.5px!important;border-radius:13px!important;white-space:nowrap!important}
+  #login .quickBar{padding:8px!important;gap:7px!important;margin:0!important;border-radius:14px!important}
+  #login .quickExits{display:flex!important;gap:7px!important}
+  #login .quickExits button{flex:1 1 0!important;min-height:42px!important;height:42px!important;
+    font-size:14.5px!important;border-radius:10px!important;padding:0 2px!important;white-space:nowrap!important}
+  #login #fastStartBtn{min-height:46px!important;height:46px!important;font-size:15px!important;
+    border-radius:10px!important;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis;padding:0 8px!important}
+  #login #tasksBtn{min-height:48px!important;height:48px!important;margin:0!important;
+    font-size:15.5px!important;border-radius:13px!important}
+  #login .langSwitcher{flex-wrap:nowrap!important;overflow-x:auto!important;margin:0!important;
+    padding:1px 0!important;scrollbar-width:none}
+  #login .langSwitcher::-webkit-scrollbar{display:none}
+  #login .langSwitcher .langLabel{flex:none!important}
+  #login .langSwitcher{gap:4px!important}
+  #login .langSwitcher .langLabel{font-size:12px!important;margin-right:0!important}
+  #login .langSwitcher .langBtn{flex:1 1 0!important;min-width:0!important;min-height:38px!important;height:38px!important;padding:0 2px!important;font-size:12.5px!important}
+  #login #nick{font-size:13.5px!important}
+  #login #fastStartBtn{font-size:14px!important}
+  /* навигация закреплена внизу, меню листается внутри себя */
+  #app{height:100dvh!important;max-height:100dvh!important}
+  #login{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important}
+  #login .loginLeft,#login .loginRight,#login .hero,#login .loginRight>*{flex:none!important}
+  #mainNav{flex:none!important}
+  /* установка — компактной строкой ниже, игре не мешает */
+  #login .pwaInstallCard{padding:8px 10px!important;margin:0!important;border-radius:14px!important}
+  #login .pwaInstallMark{width:34px!important;height:34px!important}
+  #mainNav{padding:3px 2px max(3px,env(safe-area-inset-bottom))!important}
+  #mainNav button{min-height:48px!important;font-size:10.5px!important;padding:3px 0!important}
+  #mainNav button .navIco{font-size:17px!important}
+}
+/* стол: пустая строка события место не занимает, дубли убраны в JS */
+#eventLine.evEmpty{display:none!important}
+/* ставка и примаз — плашкой под картами места, карты их не накрывают */
+#seats .seat .plate{position:relative!important;z-index:5!important}
+#seats .seat .balRow{position:relative!important;z-index:5!important;width:max-content!important;
+  max-width:100%!important;margin:1px auto 0!important;padding:0 7px!important;border-radius:999px!important;
+  background:rgba(8,12,9,.72)!important}
+#seats .seat .cards{position:relative!important;z-index:2!important;margin-top:2px!important}
+#seats .seat .betTag{position:relative!important;z-index:4!important;
+  width:max-content!important;max-width:100%!important;margin:2px auto 0!important;
+  white-space:nowrap!important}
+/* ===== от себя: медальон банка =====
+   Банк в центре — гравированный золотой медальон с двойным кольцом;
+   на «Стуке» кольцо тепло светится (надписи в центре нет, Стук — в
+   верхней строке). Активное место подсвечено мягким золотым ореолом,
+   чтобы глаз сразу находил, чей ход. Без анимаций в lite-режиме. */
+#centerInfo{border:1.5px solid rgba(212,175,55,.55)!important;border-radius:50%!important;
+  background:radial-gradient(circle at 50% 38%,rgba(24,44,32,.88),rgba(8,16,11,.92) 72%)!important;
+  box-shadow:0 0 0 3px rgba(10,14,10,.55),0 0 0 4.5px rgba(212,175,55,.28),
+    inset 0 0 22px rgba(0,0,0,.55),0 8px 20px rgba(0,0,0,.45)!important}
+#centerInfo.stuk{color:#ffe9a8!important;border-color:rgba(255,217,119,.95)!important;
+  box-shadow:0 0 0 3px rgba(10,14,10,.55),0 0 0 4.5px rgba(255,205,90,.55),
+    0 0 26px 4px rgba(255,190,70,.38),inset 0 0 22px rgba(0,0,0,.5)!important}
+#centerInfo.stuk .big{color:#ffe9a8!important}
+#seats .seat.active .plate{border-color:rgba(255,217,119,.9)!important;
+  box-shadow:0 0 0 1.5px rgba(255,205,90,.45),0 0 16px 2px rgba(255,190,70,.32),
+    0 4px 10px rgba(0,0,0,.5)!important}
+body.lite #centerInfo{box-shadow:0 0 0 3px rgba(10,14,10,.55),
+  0 0 0 4.5px rgba(212,175,55,.28),inset 0 0 16px rgba(0,0,0,.55)!important}
+body.lite #centerInfo.stuk{box-shadow:0 0 0 3px rgba(10,14,10,.55),
+  0 0 0 4.5px rgba(255,205,90,.55),0 0 18px 3px rgba(255,190,70,.3)!important}
+@media (orientation:portrait){
+  #panel:not(:has(#betRow:not(.hidden))):not(:has(#drawActions button.act:not(.hidden))){
+    padding:6px 9px max(6px,env(safe-area-inset-bottom))!important}
+  #panel:not(:has(#betRow:not(.hidden))):not(:has(#drawActions button.act:not(.hidden))) #myHand{
+    min-height:52px!important}
+}
 </style>
 </head>
 <body>
@@ -6099,17 +6202,13 @@ body{
       <div class="heroEdition">ОЧКО <i>•</i> ИГРА С ХАРАКТЕРОМ</div>
       <div class="heroChips" aria-hidden="true"><span></span><span></span><span></span></div>
       <p class="heroTag">Чифир, пайка и баланда встретили ребят</p>
-     <div class="ownerContacts"><span>Связь с владельцем</span><a href="https://t.me/WhiteEscobars" target="_blank" rel="noopener">@WhiteEscobars</a><a href="mailto:vasabi202501@gmail.com">vasabi202501@gmail.com</a></div>
+     <div class="ownerContacts"><span>Связь с владельцем</span><a href="https://t.me/WhiteEscobars" target="_blank" rel="noopener">@WhiteEscobars</a></div>
     </div></div>
     <div class="loginRight">
     <div id="inviteBanner" class="hidden"></div>
+    <div id="profileBox"></div>
     <div class="loginActions"><input id="nick" type="text" maxlength="20" placeholder="Твой ник">
     <button class="act gold" id="createBtn">Сесть за катран</button></div>
-    <div class="pwaInstallCard" id="pwaInstallCard">
-      <div class="pwaInstallMark" aria-hidden="true">21</div>
-      <div class="pwaInstallCopy"><b>Клуб всегда под рукой</b><span>Установи приложение на экран телефона</span></div>
-      <button type="button" class="pwaInstallBtn" id="pwaInstallBtn">Установить</button>
-    </div>
     <div class="quickBar" id="quickBar">
       <div class="quickExits" id="quickExits" aria-label="Быстрый выбор выхода Банкира">
         <button type="button" data-qexit="200">200 ₽</button>
@@ -6119,10 +6218,14 @@ body{
       </div>
       <button type="button" id="fastStartBtn">⚡ Быстрая игра · сразу за стол с ботами</button>
     </div>
-    <div id="profileBox"></div>
     <div id="lowBalanceNote" class="hidden">🛟 Баланс на исходе — фишки можно заработать заданиями, бесплатного докидывания нет.</div>
     <button class="socBtn gold" id="tasksBtn" type="button">🎯 Задания · фишки за дело</button>
     <div class="langSwitcher" data-no-i18n></div>
+    <div class="pwaInstallCard" id="pwaInstallCard">
+      <div class="pwaInstallMark" aria-hidden="true">21</div>
+      <div class="pwaInstallCopy"><b>Клуб всегда под рукой</b><span>Установи приложение на экран телефона</span></div>
+      <button type="button" class="pwaInstallBtn" id="pwaInstallBtn">Установить</button>
+    </div>
     <!-- обычный браузер: вход через Telegram (тот же профиль, что в боте);
          в Mini App блок скрыт — там профиль приходит из initData.
          Без входа игра гостевая, как раньше. -->
@@ -6998,14 +7101,14 @@ function renderProfile() {
     ? prof.leagueRank + ' · ' + (prof.leaguePoints || 0) + ' очк. за «Стуки»'
     : counters ? counters.leagueRank + ' · ' + counters.leaguePoints + ' очк. за «Стуки» за этим столом'
     : 'Залётный · 0 очк. за «Стуки»';
-  const html = '<b>' + esc(nick) + '</b>' + (q.title ? ' · 🏅 ' + esc(q.title) : '') +
-    (prof ? '<br>✈️ Telegram-профиль · баланс: <b>' + prof.balance.toLocaleString('ru-RU') + ' ₽</b>' +
-      '<br>Дуэлей: ' + prof.stats.duels + ' · побед: ' + prof.stats.wins +
+  const html = '<span class="profMain"><b>' + esc(nick) + '</b>' +
+    (prof && prof.isOwner ? ' · <b>💎 Бриллиант</b>'
+      : ' · <b>' + esc(rank.split(' · ')[0]) + '</b>') +
+    (q.title ? ' · 🏅 ' + esc(q.title) : '') + '</span>' +
+    (prof ? '<span class="profSub">✈️ Баланс: <b>' + prof.balance.toLocaleString('ru-RU') + ' ₽</b>' +
+      ' · дуэлей: ' + prof.stats.duels + ' · побед: ' + prof.stats.wins +
       ' · итог: ' + ((prof.isOwner ? Math.max(0, prof.stats.net) : prof.stats.net) >= 0 ? '+' : '') +
-      (prof.isOwner ? Math.max(0, prof.stats.net) : prof.stats.net).toLocaleString('ru-RU') + ' ₽' : '') +
-    (prof && prof.isOwner
-      ? '<br><b>💎 Бриллиант</b>'
-      : '<br>Ранг за «Стуки»: <b>' + esc(rank) + '</b>') +
+      (prof.isOwner ? Math.max(0, prof.stats.net) : prof.stats.net).toLocaleString('ru-RU') + ' ₽</span>' : '') +
     (counters ? '<br>Игроком: ' + counters.playerWins + '/' + counters.playerDuels +
       ' · Банкиром: ' + counters.bankerWins + '/' + counters.bankerDuels +
       (counters.bestCombo ? '<br>Лучшая комбинация: ' + esc(counters.bestCombo) : '') : '');
@@ -9843,7 +9946,7 @@ function render(prev) {
   const toStuk = Math.max(0, stukSum - bank);
   const nearStuk = !s.stuk && s.phase !== 'ace' && (s.stukPending || toStuk <= 300);
   $('centerInfo').classList.toggle('near', !!nearStuk && !isResult);
-  $('centerInfo').classList.remove('stuk'); // надпись «СТУК! за весь банк» убрана по слову владельца: Стук виден в верхней строке
+  $('centerInfo').classList.toggle('stuk', !!s.stuk && !isResult); // только свечение медальона, надписи «СТУК!» в центре нет
   $('bankBarWrap').classList.toggle('hidden', s.phase === 'ace');
   // деньги банка видно монетами: чем больше банк к «Стуку», тем длиннее ряд
   const coinN = s.phase === 'ace' ? 0
@@ -9952,7 +10055,14 @@ function render(prev) {
     : '';
   // строка события коротко и понятно: длинный текст росписи целиком
   // остаётся в истории, на столе — суть одной строкой
-  $('eventLine').textContent = shortEvent(s.lastEvent || '', s);
+  // строка события не дублирует то, что уже видно: статус сверху,
+  // центр с банком/кругом, результат в панели и пузырь реплики
+  const evText = shortEvent(s.lastEvent || '', s);
+  const evDup = !evText || s.phase === 'result' ||
+    /^Новый круг/.test(evText) || /Ход:/.test(evText) ||
+    (s.shout && evText.includes(s.shout.text));
+  $('eventLine').textContent = evDup ? '' : evText;
+  $('eventLine').classList.toggle('evEmpty', evDup);
   // чистая роспись для игрока: технические цифры расчёта Банкира (kind ai)
   // и хэш колоды (kind fair) — только под кнопкой «Подробно»
   $('history').innerHTML = s.log
@@ -10711,7 +10821,7 @@ function render(prev) {
     $('hitBtn').disabled = false; $('standBtn').disabled = false;
     $('waitLine').textContent = 'Ещё или хватит?';
   } else {
-    $('waitLine').textContent = botTurnShown ? '' : activeStatus;
+    $('waitLine').textContent = ''; // «Ходит X» уже в статусе сверху, не дублируем
   }
   // ждём ответ сервера на наше действие — кнопки хода остаются заблокированы
   if (actionLock) {
