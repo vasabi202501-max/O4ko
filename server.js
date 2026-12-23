@@ -3636,6 +3636,14 @@ async function load(){const r=await api('/admin/api/players?sort='+sort+'&q='+en
  if(r.status!==200)return showLogin();
  document.getElementById('logout').style.display='';
  const d=r.data;
+ const guests=d.visitors||[];
+ const guestBlock='<section class="card" style="margin:14px 0"><h2>Гости и посетители · '+((d.visitorTotals||{}).total||0)+'</h2>'+
+ '<div class="muted">Сегодня: '+((d.visitorTotals||{}).visitedToday||0)+' · Пробовали играть: '+((d.visitorTotals||{}).triedPlaying||0)+'</div>'+
+ '<div class="cards" style="margin-top:12px">'+guests.map(g=>'<div class="pcard"><div class="nick">'+esc(g.nick)+'</div>'+
+ '<div class="meta">Впервые: '+new Date(g.firstSeen).toLocaleString()+'<br>Последний визит: '+new Date(g.lastSeen).toLocaleString()+
+ '<br>Заходов: '+g.visits+' · Столов создано: '+g.createdTables+' · Входов за стол: '+g.joinedTables+
+ '<br>Последнее действие: '+esc(g.lastAction)+'</div></div>').join('')+'</div></section>';
+ const guestMount=document.getElementById('guest-list');if(guestMount)guestMount.innerHTML=guestBlock;
  const RANKS=['Залётный','Гость','Свой человек','Завсегдатай','Бывалый','Уважаемый','Хозяин катрана','Держатель банка','Легенда хаты'];
  const cards=d.players.map(p=>{
   const id=esc(p.tgId);
@@ -3726,15 +3734,7 @@ async function load(){const r=await api('/admin/api/players?sort='+sort+'&q='+en
  let t;const inp=document.getElementById('q');
  inp.oninput=()=>{clearTimeout(t);t=setTimeout(()=>{query=inp.value;load().then(()=>{
    const n=document.getElementById('q');n.focus();n.setSelectionRange(n.value.length,n.value.length);});},350);};}
-const guests=d.visitors||[];
- const guestBlock='<section class="card" style="margin:14px 0"><h2>Гости и посетители · '+((d.visitorTotals||{}).total||0)+'</h2>'+
- '<div class="muted">Сегодня: '+((d.visitorTotals||{}).visitedToday||0)+' · Пробовали играть: '+((d.visitorTotals||{}).triedPlaying||0)+'</div>'+
- '<div class="cards" style="margin-top:12px">'+guests.map(g=>'<div class="pcard"><div class="nick">'+esc(g.nick)+'</div>'+
- '<div class="meta">Впервые: '+new Date(g.firstSeen).toLocaleString()+'<br>Последний визит: '+new Date(g.lastSeen).toLocaleString()+
- '<br>Заходов: '+g.visits+' · Столов создано: '+g.createdTables+' · Входов за стол: '+g.joinedTables+
- '<br>Последнее действие: '+esc(g.lastAction)+'</div></div>').join('')+'</div></section>';
- const guestMount=document.getElementById('guest-list');if(guestMount)guestMount.innerHTML=guestBlock;
- document.getElementById('logout').onclick=async()=>{
+document.getElementById('logout').onclick=async()=>{
  await api('/admin/logout',{method:'POST'});showLogin('Вышел из админки.');};
 load();
 </script></body></html>`;
