@@ -2943,8 +2943,6 @@ function playerDark(room, opp, finish = false) {
     const allInTarget = Math.min(opp.balance, room.bank);
     if (allInTarget < minBetOf(room))
       return 'Для игры в тёмную не хватает минимальной ставки.';
-    if (allInTarget % minBetOf(room) !== 0)
-      return 'Доступный ва-банк должен быть кратен минимальной ставке.';
     if (allInTarget >= room.bank) statEntry(room, opp).allIns += 1;
     opp.balance -= allInTarget;
     room.currentBet = allInTarget;
