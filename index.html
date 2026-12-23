@@ -5517,6 +5517,71 @@ body{
 
 /* Конец комплексного патча: существующая CSS-структура файла сохранена. */
 
+
+/* STABLE LAYOUT HOTFIX 2026-12-23
+   Устраняет последние конфликтующие координаты: верхнее место больше
+   не прижимается к верхней кромке, своё место не фиксируется поверх панели. */
+#ownerStrip{
+  flex:0 0 auto!important;min-height:30px!important;
+  display:flex;align-items:center;justify-content:center;gap:9px;
+  margin:0 0 3px;padding:4px 10px;
+  border:1px solid rgba(212,175,55,.42);border-radius:12px;
+  background:linear-gradient(100deg,rgba(18,16,12,.96),rgba(40,29,14,.92),rgba(18,16,12,.96));
+  box-shadow:inset 0 1px 0 rgba(255,240,200,.10),0 4px 12px rgba(0,0,0,.32);
+  color:#f3efe6;line-height:1.2;
+}
+#ownerStrip.hidden{display:none!important}
+#ownerStrip .ownerStripName{min-width:0;max-width:65%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:800}
+#ownerStrip .ownerStripRank{flex:none;padding:3px 9px;border-radius:999px;
+  border:1px solid rgba(155,231,245,.75);color:#08242c;
+  background:linear-gradient(180deg,#effcff,#a8e8f4 58%,#62c6db);
+  box-shadow:0 0 12px rgba(155,231,245,.28);font-size:10px;font-weight:900;letter-spacing:.04em}
+#ownerStrip:not(.ownerDiamond) .ownerStripRank{border-color:rgba(212,175,55,.45);color:#f3d882;background:#20180d;box-shadow:none}
+#topbar{flex:0 0 auto!important;min-height:34px;min-width:0}
+#statusLine{flex:0 0 auto!important;min-height:20px;height:auto;line-height:1.25;padding:3px 6px;margin:0 0 3px}
+#tableWrap{flex:1 1 0!important;min-height:210px!important;position:relative}
+#seats{position:absolute!important;inset:0!important;display:block!important;z-index:14!important;pointer-events:none}
+#seats .seat{position:absolute!important;pointer-events:auto;transform:translate(-50%,-50%)!important}
+#seats .seat.posTop{top:8%!important;bottom:auto!important}
+#seats .seat.me,#seats .seat.me:has(.diamondTag),#seats .seat.me:has(.betTag){
+  left:50%!important;top:84%!important;right:auto!important;bottom:auto!important;
+  transform:translate(-50%,-50%)!important;
+  width:min(146px,42vw)!important;max-width:min(146px,42vw)!important;
+  display:flex!important;flex-direction:column!important;align-items:center!important;
+  justify-content:flex-start!important;gap:2px!important;padding:5px 5px 3px!important;
+}
+#seats .seat.me .diamondTag{display:none!important}
+#seats .seat.me .plate{width:auto!important;max-width:100%!important;margin:0 auto!important}
+#seats .seat.me .plateText{min-width:0!important;max-width:100%!important}
+#seats .seat.me .cards{justify-content:center!important;min-height:46px!important;margin:1px 0!important}
+#seats .seat.me .cards .card{width:34px!important;height:47px!important}
+#seats .seat.me .cards .card+.card{margin-left:-12px!important}
+#seats .seat.me .balRow{margin-top:0!important}
+#centerInfo:not(.result){z-index:4!important}
+#centerInfo:not(.result) #roseMark{z-index:0!important;pointer-events:none!important}
+#centerMain,#bankHint,#bankBarWrap{position:relative;z-index:2}
+#seats .seat .cards{position:relative;z-index:2}
+#eventLine{flex:0 0 auto!important;max-height:38px;position:relative;z-index:15}
+#panel{flex:0 0 auto!important;position:relative;z-index:15}
+@media (orientation:portrait) and (max-height:760px){
+  #ownerStrip{min-height:27px;padding:3px 8px}
+  #ownerStrip .ownerStripName{font-size:12px}
+  #ownerStrip .ownerStripRank{font-size:9px;padding:2px 7px}
+  #statusLine{font-size:12px}
+  #seats .seat.posTop{top:8%!important}
+  #seats .seat.me,#seats .seat.me:has(.diamondTag),#seats .seat.me:has(.betTag){top:83%!important}
+}
+@media (orientation:landscape) and (max-height:540px){
+  #ownerStrip{min-height:24px;padding:2px 8px;margin-bottom:1px}
+  #ownerStrip .ownerStripName{font-size:11px}
+  #ownerStrip .ownerStripRank{font-size:9px;padding:2px 7px}
+  #statusLine{min-height:17px;font-size:11px}
+  #seats .seat.posTop{top:8%!important}
+  #seats .seat.me,#seats .seat.me:has(.diamondTag),#seats .seat.me:has(.betTag){
+    top:82%!important;width:130px!important;max-width:130px!important;
+  }
+}
+
 </style>
 </head>
 <body>
@@ -5655,6 +5720,10 @@ body{
       <button id="bankerCardsBtn" class="bankerCardsBtn hidden" type="button">♠ Карты <span id="bankerCardsCount">0</span></button>
       <button class="iconbtn" id="chatToggleBtn" type="button" title="Чат игрового стола" aria-label="Открыть чат">💬<span id="chatUnread" class="hidden">0</span></button>
       <button class="iconbtn" id="menuBtn" title="Меню и настройки" aria-label="Меню и настройки" aria-haspopup="true" aria-expanded="false">⋮</button>
+    </div>
+    <div id="ownerStrip" class="hidden" aria-label="Профиль владельца">
+      <span class="ownerStripName" id="ownerName"></span>
+      <span class="ownerStripRank" id="ownerRank">💎 БРИЛЛИАНТ</span>
     </div>
 
     <section id="chatPanel" class="hidden" aria-label="Чат игрового стола">
@@ -8474,6 +8543,18 @@ function render(prev) {
   $('topInfo').innerHTML = '<b>Банк ' + fmt(bank) + ' ₽' +
     (s.stuk || bank >= stukSum ? ' • СТУК!' : ' / ' + fmt(stukSum) + ' ₽') + '</b>' +
     ' · ' + fmt(s.you.balance) + ' ₽' + tournText;
+  // Идентификация игрока вынесена в отдельную верхнюю строку;
+  // бейдж больше не конкурирует с картами и нижним местом.
+  const ownerStrip = $('ownerStrip');
+  if (ownerStrip) {
+    const ownerProfile = s.you.profile || tgProfile || {};
+    const isDiamondOwner = !!(ownerProfile.isOwner || s.you.isOwner);
+    $('ownerName').textContent = s.you.nick || localStorage.getItem('ochko-nick') || 'Игрок';
+    $('ownerRank').textContent = isDiamondOwner ? '💎 БРИЛЛИАНТ' :
+      (ownerProfile.leagueRank || 'УЧАСТНИК');
+    ownerStrip.classList.toggle('ownerDiamond', isDiamondOwner);
+    ownerStrip.classList.remove('hidden');
+  }
   const betStepLabel = fmt(s.minBet || 100) + ' ₽';
   $('betMinus').textContent = '−';
   $('betPlus').textContent = '+';
@@ -8795,9 +8876,9 @@ function render(prev) {
     seat.innerHTML = '<span class="plate"><span class="avatar">' +
       avatarHTML(p) + '</span><span class="plateText">' +
       (p.role === 'banker' ? '<span class="bankerTag">👑</span>' : '') +
-      (p.isOwner ? '<span class="diamondTag">💎 БРИЛЛИАНТ</span>'
-        : p.honoraryRank ? '<span class="diamondTag legendTag">👑 ' +
-          esc(p.honoraryRank.toUpperCase()) + '</span>' : '') +
+      (p.isOwner && !isMe ? '<span class="diamondTag">💎 БРИЛЛИАНТ</span>'
+        : (!isMe && p.honoraryRank ? '<span class="diamondTag legendTag">👑 ' +
+          esc(p.honoraryRank.toUpperCase()) + '</span>' : '')) +
       (isMe ? '' : '<span class="nick' + (p.connected ? '' : ' off') + '">' +
       esc(p.nick) + '</span>') +
       (orderText ? '<span class="order">' + orderText + '</span>' : '') + '</span></span>';
