@@ -27,12 +27,13 @@ const DATABASE_URL = process.env.DATABASE_URL || '';
 // Анонимные посетители: постоянный случайный ID в подписанной cookie.
 const VISITOR_COOKIE = 'ochko_visitor';
 const VISITOR_SECRET = process.env.TELEGRAM_BOT_TOKEN || process.env.ADMIN_PASSWORD || 'visitor-fallback-secret';
+const IP_HASH_SECRET = process.env.VISITOR_IP_SECRET || VISITOR_SECRET;
 const visitors = new Map();
 const VISITOR_TABLE_SQL = `CREATE TABLE IF NOT EXISTS visitors (
   visitor_id TEXT PRIMARY KEY, first_seen BIGINT NOT NULL, last_seen BIGINT NOT NULL,
   visits INTEGER NOT NULL DEFAULT 0, nickname TEXT NOT NULL DEFAULT '',
   created_tables INTEGER NOT NULL DEFAULT 0, joined_tables INTEGER NOT NULL DEFAULT 0,
-  last_action TEXT NOT NULL DEFAULT 'visit'
+  last_action TEXT NOT NULL DEFAULT 'visit', ip_hash TEXT NOT NULL DEFAULT '', linked_tg_id TEXT NOT NULL DEFAULT ''
 )`;
 const AUTO_REFILL_THRESHOLD = 1000;
 if (!TG_BOT_TOKEN) console.log('TELEGRAM_BOT_TOKEN не задан: вход через Telegram отключён до настройки секрета.');
@@ -48,12 +49,14 @@ const PROFILE_TABLE_SQL = `CREATE TABLE IF NOT EXISTS profiles (
   balance INTEGER NOT NULL DEFAULT 2000,
   stats JSONB NOT NULL DEFAULT '{}'::jsonb,
   created_at BIGINT NOT NULL DEFAULT 0,
-  updated_at BIGINT NOT NULL DEFAULT 0
+  updated_at BIGINT NOT NULL DEFAULT 0,
+  is_guest BOOLEAN NOT NULL DEFAULT FALSE, visitor_id TEXT NOT NULL DEFAULT '', linked_tg_id TEXT NOT NULL DEFAULT ''
 )`;
-const PROFILE_UPSERT_SQL = `INSERT INTO profiles (tg_id, nick, username, balance, stats, created_at, updated_at)
-  VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7)
+const PROFILE_UPSERT_SQL = `INSERT INTO profiles (tg_id, nick, username, balance, stats, created_at, updated_at, is_guest, visitor_id, linked_tg_id)
+  VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, $10)
   ON CONFLICT (tg_id) DO UPDATE SET nick = EXCLUDED.nick, username = EXCLUDED.username,
-    balance = EXCLUDED.balance, stats = EXCLUDED.stats, updated_at = EXCLUDED.updated_at`;
+    balance = EXCLUDED.balance, stats = EXCLUDED.stats, updated_at = EXCLUDED.updated_at,
+    is_guest = EXCLUDED.is_guest, visitor_id = EXCLUDED.visitor_id, linked_tg_id = EXCLUDED.linked_tg_id`;
 const emptyStats = () => ({ duels: 0, wins: 0, losses: 0, net: 0, bankerDuels: 0,
   bankerWins: 0, playerDuels: 0, playerWins: 0, stukWins: 0,
   goldenWins: 0, allIns: 0, bestWin: 0, leaguePoints: 0,
@@ -67,7 +70,7 @@ const emptyStats = () => ({ duels: 0, wins: 0, losses: 0, net: 0, bankerDuels: 0
   // и «При деньгах» считаются без них — слить подъёмные другу и накрутить
   // рейтинг/баланс нельзя, бесплатные фишки помечены долгом до отыгрыша.
   rescueDebt: 0, rescueTotal: 0, rescueCount: 0, lastRescueAt: 0, balanceRounded100: 0,
-  autoRefillTarget: 0,
+  autoRefillTarget: 0, registrationBonusGranted: 0,
   ratedDuels: 0, ratedWins: 0, ratedBankerDuels: 0, ratedStukWins: 0,
   ratedGoldenWins: 0, ratedAllIns: 0,
   friends: [], history: [], achievements: {},
@@ -181,17 +184,27 @@ function profileFromRow(row) {
     tgId: String(row.tg_id), nick: row.nick || 'Игрок', username: row.username || '',
     // stats не сливаем с emptyStats до normalizeProfile: иначе дефолтный
     // leagueStukV2=1 замаскирует старый профиль и пересчёт ранга не сработает
-    balance: Number(row.balance), stats: row.stats || {},
+    balance: Number(row.balance), stats: row.stats || {}, isGuest: !!row.is_guest,
+    visitorId: row.visitor_id || '', linkedTgId: row.linked_tg_id || '',
     createdAt: Number(row.created_at) || Date.now(), updatedAt: Number(row.updated_at) || Date.now(),
   });
 }
-async function ensureProfileTable(pool) { await pool.query(PROFILE_TABLE_SQL); await pool.query(VISITOR_TABLE_SQL); }
+async function ensureProfileTable(pool) {
+  await pool.query(PROFILE_TABLE_SQL);
+  await pool.query('ALTER TABLE profiles ADD COLUMN IF NOT EXISTS is_guest BOOLEAN NOT NULL DEFAULT FALSE');
+  await pool.query("ALTER TABLE profiles ADD COLUMN IF NOT EXISTS visitor_id TEXT NOT NULL DEFAULT ''");
+  await pool.query("ALTER TABLE profiles ADD COLUMN IF NOT EXISTS linked_tg_id TEXT NOT NULL DEFAULT ''");
+  await pool.query(VISITOR_TABLE_SQL);
+  await pool.query("ALTER TABLE visitors ADD COLUMN IF NOT EXISTS ip_hash TEXT NOT NULL DEFAULT ''");
+  await pool.query("ALTER TABLE visitors ADD COLUMN IF NOT EXISTS linked_tg_id TEXT NOT NULL DEFAULT ''");
+}
 async function loadVisitorsFromDb(pool) {
   const r = await pool.query('SELECT * FROM visitors ORDER BY last_seen DESC LIMIT 5000');
   for (const x of r.rows) visitors.set(x.visitor_id, {
     id:x.visitor_id, firstSeen:Number(x.first_seen), lastSeen:Number(x.last_seen),
     visits:Number(x.visits)||1, nick:x.nickname||'', createdTables:Number(x.created_tables)||0,
-    joinedTables:Number(x.joined_tables)||0, lastAction:x.last_action||'visit'
+    joinedTables:Number(x.joined_tables)||0, lastAction:x.last_action||'visit',
+    ipHash:x.ip_hash||'', linkedTgId:x.linked_tg_id||''
   });
 }
 function visitorToken(id) {
@@ -209,7 +222,12 @@ function visitorFromRequest(req) {
   const m=/(?:^|;\s*)ochko_visitor=([^;]+)/.exec(req.headers.cookie||'');
   return m ? readVisitorToken(decodeURIComponent(m[1])) : '';
 }
-function trackVisitor(id, action, nick) {
+function ipHashFromRequest(req) {
+  const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  const ip = forwarded || (req.socket && req.socket.remoteAddress) || '';
+  return ip ? crypto.createHmac('sha256', IP_HASH_SECRET).update(ip).digest('hex').slice(0, 16) : '';
+}
+function trackVisitor(id, action, nick, ipHash) {
   if (!id) return;
   const now=Date.now();
   let v=visitors.get(id);
@@ -218,18 +236,21 @@ function trackVisitor(id, action, nick) {
   if (action==='create') v.createdTables++;
   if (action==='join') v.joinedTables++;
   if (nick && !v.nick) v.nick=String(nick).slice(0,20);
+  if (ipHash) v.ipHash=ipHash;
   v.lastSeen=now; v.lastAction=action;
   visitors.set(id,v);
   if (pgPool && pgReady) pgPool.query(`INSERT INTO visitors
-    (visitor_id,first_seen,last_seen,visits,nickname,created_tables,joined_tables,last_action)
-    VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(visitor_id) DO UPDATE SET
+    (visitor_id,first_seen,last_seen,visits,nickname,created_tables,joined_tables,last_action,ip_hash,linked_tg_id)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT(visitor_id) DO UPDATE SET
     last_seen=EXCLUDED.last_seen,visits=EXCLUDED.visits,nickname=CASE WHEN visitors.nickname='' THEN EXCLUDED.nickname ELSE visitors.nickname END,
-    created_tables=EXCLUDED.created_tables,joined_tables=EXCLUDED.joined_tables,last_action=EXCLUDED.last_action`,
-    [v.id,v.firstSeen,v.lastSeen,v.visits,v.nick,v.createdTables,v.joinedTables,v.lastAction])
+    created_tables=EXCLUDED.created_tables,joined_tables=EXCLUDED.joined_tables,last_action=EXCLUDED.last_action,
+    ip_hash=CASE WHEN EXCLUDED.ip_hash='' THEN visitors.ip_hash ELSE EXCLUDED.ip_hash END,
+    linked_tg_id=EXCLUDED.linked_tg_id`,
+    [v.id,v.firstSeen,v.lastSeen,v.visits,v.nick,v.createdTables,v.joinedTables,v.lastAction,v.ipHash||'',v.linkedTgId||''])
     .catch(e=>console.error('Не удалось сохранить гостя:',e.message));
 }
 async function loadProfilesFromDb(pool) {
-  const res = await pool.query('SELECT tg_id, nick, username, balance, stats, created_at, updated_at FROM profiles');
+  const res = await pool.query('SELECT tg_id, nick, username, balance, stats, created_at, updated_at, is_guest, visitor_id, linked_tg_id FROM profiles');
   const out = {};
   for (const row of res.rows) out[String(row.tg_id)] = profileFromRow(row);
   return out;
@@ -245,7 +266,7 @@ async function upsertProfilesToDb(pool, profs) {
   for (const prof of profileList(profs)) {
     await pool.query(PROFILE_UPSERT_SQL, [String(prof.tgId), prof.nick || 'Игрок',
       prof.username || '', Math.round(prof.balance) || 0, JSON.stringify(prof.stats || {}),
-      prof.createdAt || Date.now(), prof.updatedAt || Date.now()]);
+      prof.createdAt || Date.now(), prof.updatedAt || Date.now(), !!prof.isGuest, prof.visitorId || '', prof.linkedTgId || '']);
   }
 }
 let pgPool = null, pgReady = false, pgSavePending = false;
@@ -436,15 +457,66 @@ function verifyTelegramLogin(data, botToken) {
 }
 /* один профиль на оба входа: Mini App (initData) и веб-виджет дают один и тот
    же объект profiles[tgId] — баланс, ник и статистика общие везде */
+function mergeGuestProfileIntoTelegram(visitorId, telegramProfile) {
+  if (!visitorId || !telegramProfile) return false;
+  const guestKey = 'guest:' + String(visitorId);
+  const guest = normalizeProfile(profiles[guestKey]);
+  if (!guest || !guest.isGuest || guest.linkedTgId) return false;
+  const target = normalizeProfile(telegramProfile), gs = guest.stats, ts = target.stats;
+  const additive = Object.keys(emptyStats()).filter(k => typeof gs[k] === 'number' && typeof ts[k] === 'number' &&
+    !['balanceRounded100','leagueStukV2','leagueRankV3','autoRefillTarget','notifyGather','lastNotifyAt','blocked','registrationBonusGranted'].includes(k));
+  for (const k of additive) ts[k] = (Number(ts[k]) || 0) + (Number(gs[k]) || 0);
+  ts.history = [...(Array.isArray(ts.history) ? ts.history : []), ...(Array.isArray(gs.history) ? gs.history : [])]
+    .sort((a,b) => (Number(b.at)||0) - (Number(a.at)||0)).slice(0,100);
+  ts.friends = [...new Set([...(ts.friends||[]), ...(gs.friends||[])])];
+  ts.achievements = Object.assign({}, gs.achievements || {}, ts.achievements || {});
+  ts.collection = Object.assign({}, gs.collection || {}, ts.collection || {});
+  if (gs.weekly && gs.weekly.key) {
+    if (ts.weekly && ts.weekly.key === gs.weekly.key) {
+      for (const k of ['net','duels','wins','bankerRounds'])
+        ts.weekly[k] = (Number(ts.weekly[k]) || 0) + (Number(gs.weekly[k]) || 0);
+    } else if (!ts.weekly || !ts.weekly.key || String(gs.weekly.key) > String(ts.weekly.key)) {
+      ts.weekly = Object.assign({}, gs.weekly);
+    }
+  }
+  // Бонус начисляется при создании Telegram-профиля, а не при каждом
+  // переносе гостевого профиля. Старые аккаунты не получают его задним числом.
+  if (!ts.registrationBonusGranted) ts.registrationBonusGranted = 1;
+  target.balance += Math.max(0, Math.round(Number(guest.balance)||0));
+  target.updatedAt = Date.now();
+  refreshAchievements(target);
+  guest.linkedTgId = String(target.tgId); guest.updatedAt = Date.now();
+  const visitor = visitors.get(String(visitorId));
+  if (visitor) { visitor.linkedTgId = String(target.tgId); visitor.lastSeen = Date.now(); }
+  saveProfiles(target, guest);
+  if (visitor) trackVisitor(visitorId, 'registered', target.nick, visitor.ipHash);
+  return true;
+}
+function ensureGuestProfile(visitorId, nick, initialBalance) {
+  if (!visitorId) return null;
+  const key = 'guest:' + String(visitorId);
+  let prof = normalizeProfile(profiles[key]);
+  if (prof && prof.linkedTgId) return null;
+  if (!prof) {
+    const now = Date.now();
+    prof = profiles[key] = { tgId:key, nick:String(nick || 'Гость').slice(0,20), username:'',
+      balance:Math.max(0, Math.round(Number(initialBalance) || 2000)), stats:emptyStats(), isGuest:true, visitorId:String(visitorId),
+      linkedTgId:'', createdAt:now, updatedAt:now };
+    saveProfiles(prof);
+  }
+  return prof;
+}
 function profileFromTelegramUser(user, verified) {
   const tgId = String(user.id);
   let prof = normalizeProfile(profiles[tgId]);
   if (!prof) {
     const fullName = [user.first_name, user.last_name].filter(Boolean).join(' ').trim();
+    const stats = emptyStats();
+    stats.registrationBonusGranted = 1;
     prof = profiles[tgId] = {
       tgId, nick: String(fullName || user.username || 'Игрок').slice(0, 20),
-      username: user.username || '', balance: 2000,
-      stats: emptyStats(),
+      username: user.username || '', balance: 12000,
+      stats,
       createdAt: Date.now(), updatedAt: Date.now(),
     };
   }
@@ -518,6 +590,7 @@ function resolveProfile(msg, ws) {
   else if (msg && msg.tgLogin) auth = profileFromTelegramLogin(msg.tgLogin);
   else if (ws && ws._prof) auth = { profile: ws._prof, verified: !!ws._profVerified };
   if (auth && auth.profile && ws) {
+    if (ws._visitorId) mergeGuestProfileIntoTelegram(ws._visitorId, auth.profile);
     ws._prof = auth.profile;
     ws._profVerified = !!auth.verified;
   }
@@ -658,7 +731,7 @@ const publicProfile = (prof, verified) => prof ? {
   honoraryRank: (honoraryTitleOf(prof) || {}).rank || null,
   leaguePoints: effectiveLeaguePoints(prof),
   leagueRank: rankOfProfile(prof),
-  verified: !!verified,
+  verified: !!verified && !prof.isGuest,
 } : null;
 function syncProfile(player) {
   const prof = player && player.profile;
@@ -3414,7 +3487,7 @@ setInterval(() => {
 }, 10 * 60 * 1000).unref();
 function adminPlayersData(query, sort) {
   const q = String(query || '').trim().toLowerCase();
-  let list = Object.values(profiles).map(p => ({
+  let list = Object.values(profiles).filter(p => !p.isGuest).map(p => ({
     tgId: p.tgId, nick: p.nick || 'Игрок', username: p.username || '',
     balance: Math.round(p.balance) || 0,
     duels: (p.stats && p.stats.duels) || 0,
@@ -3443,18 +3516,23 @@ function adminPlayersData(query, sort) {
   const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
   const all = Object.values(profiles);
   return {
-    total: all.length,
+    total: all.filter(p => !p.isGuest).length,
     shown: list.length,
-    totalBalance: all.reduce((s, p) => s + (Math.round(p.balance) || 0), 0),
-    totalDuels: all.reduce((s, p) => s + ((p.stats && p.stats.duels) || 0), 0),
-    registeredToday: all.filter(p => (p.createdAt || 0) >= dayStart.getTime()).length,
-    activeToday: all.filter(p => (p.updatedAt || 0) >= dayStart.getTime()).length,
+    totalBalance: all.filter(p => !p.isGuest).reduce((s, p) => s + (Math.round(p.balance) || 0), 0),
+    totalDuels: all.filter(p => !p.isGuest).reduce((s, p) => s + ((p.stats && p.stats.duels) || 0), 0),
+    registeredToday: all.filter(p => !p.isGuest && (p.createdAt || 0) >= dayStart.getTime()).length,
+    activeToday: all.filter(p => !p.isGuest && (p.updatedAt || 0) >= dayStart.getTime()).length,
     source: pgPool && pgReady ? 'postgres' : 'file',
     players: list,
-    visitors: [...visitors.values()].sort((a,b)=>b.lastSeen-a.lastSeen).slice(0,500).map(v=>({
-      id:v.id.slice(0,8)+'…', nick:v.nick||'Гость', firstSeen:v.firstSeen,lastSeen:v.lastSeen,
-      visits:v.visits, createdTables:v.createdTables, joinedTables:v.joinedTables,lastAction:v.lastAction
-    })),
+    visitors: [...visitors.values()].sort((a,b)=>b.lastSeen-a.lastSeen).slice(0,500).map(v=>{
+      const gp = profiles['guest:' + v.id];
+      return { id:v.id.slice(0,8)+'…', nick:v.nick||'Гость', firstSeen:v.firstSeen,lastSeen:v.lastSeen,
+        visits:v.visits, createdTables:v.createdTables, joinedTables:v.joinedTables,lastAction:v.lastAction,
+        ipTag:v.ipHash ? v.ipHash.slice(0,8) : '', linked:!!v.linkedTgId,
+        balance:gp ? Math.round(gp.balance)||0 : null,
+        rank:gp ? rankOfProfile(gp) : (v.linkedTgId ? 'Зарегистрирован' : 'Залётный'),
+        duels:gp ? gp.stats.duels||0 : 0, leaguePoints:gp ? gp.stats.leaguePoints||0 : 0 };
+    }),
     visitorTotals: { total:visitors.size, visitedToday:[...visitors.values()].filter(v=>v.lastSeen>=dayStart.getTime()).length,
       triedPlaying:[...visitors.values()].filter(v=>v.createdTables||v.joinedTables).length },
   };
@@ -3827,9 +3905,10 @@ const server = http.createServer((req, res) => {
     return res.end(JSON.stringify(APP_VERSION));
   }
   let visitorId = visitorFromRequest(req);
+  const visitorIpHash = ipHashFromRequest(req);
   if ((url === '/' || url === '/index.html') && req.method === 'GET') {
     if (!visitorId) visitorId = crypto.randomBytes(18).toString('hex');
-    trackVisitor(visitorId,'visit');
+    trackVisitor(visitorId,'visit','',visitorIpHash);
     const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
     res.setHeader('Set-Cookie', VISITOR_COOKIE+'='+encodeURIComponent(visitorToken(visitorId))+
       '; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000'+secure);
@@ -3877,6 +3956,9 @@ const wss = new WebSocketServer({
 let voiceIceCache = null, voiceIceCacheUntil = 0;
 wss.on('connection', (ws, req) => {
   const visitorId = visitorFromRequest(req);
+  const visitorIpHash = ipHashFromRequest(req);
+  ws._visitorId = visitorId;
+  if (visitorId) { const known = visitors.get(visitorId); if (known) known.ipHash = visitorIpHash; }
   let room = null, me = null;
   // Защита от спама сообщениями на уровне соединения.
   // Игровые ходы остаются быстрыми; при превышении лимита соединение закрывается.
@@ -3932,8 +4014,12 @@ wss.on('connection', (ws, req) => {
           if (auth && isBlockedProfile(auth.profile))
             return sendError(ws, BLOCKED_TEXT, 'blocked');
           const testDeck = ALLOW_TEST_DECK && Array.isArray(msg.testDeck) ? msg.testDeck : null;
-          const { room: r, player } = newRoom(msg.nick, msg.aiBanker, testDeck, msg.bots, msg.bankerMode, msg.open, msg.settings, auth && auth.profile);
-          if (!auth || !auth.profile) trackVisitor(visitorId,'create',player.nick);
+          const guestExit = Number(msg.settings && msg.settings.exit);
+          const guest = auth && auth.profile ? null : ensureGuestProfile(visitorId, msg.nick,
+            [200,500,1000,1500,2000,5000].includes(guestExit) ? guestExit * 4 : 2000);
+          if ((!auth || !auth.profile) && !guest) return sendError(ws, 'Не удалось восстановить гостевой профиль. Обнови страницу.');
+          const { room: r, player } = newRoom(msg.nick, msg.aiBanker, testDeck, msg.bots, msg.bankerMode, msg.open, msg.settings, (auth && auth.profile) || guest);
+          if (!auth || !auth.profile) trackVisitor(visitorId,'create',player.nick,visitorIpHash);
           log(r, `Стол: выход Банкира ${money(exitOf(r))}, минимум ${money(minBetOf(r))}, «Стук» на ${money(stukOf(r))}` +
             (r.tournament.minutes ? `, турнир ${r.tournament.minutes} мин` : '') + '.');
           log(r, `Комната создана. ${r.duel ? 'Формат «один на один» — дуэль на двоих. ' : ''}${r.open ? 'Открытый стол — виден в списке.' : 'Закрытый стол — вход только по коду.'} Код: ${r.code}. ${r.bankerMode === 'ai' ? 'Банкир — ИИ.' : r.bankerMode === 'ace' ? 'Банкир — по тузу буби.' : 'Создатель — Банкир.'}` +
@@ -3961,7 +4047,9 @@ wss.on('connection', (ws, req) => {
           // Переданный клиентом msg.nick не может переименовать Telegram-профиль.
           const nick = String((auth && auth.profile && auth.profile.nick) || msg.nick || 'Игрок').slice(0, 20);
           const authTgId = auth && auth.profile ? String(auth.profile.tgId) : null;
-          if (!auth || !auth.profile) trackVisitor(visitorId,'join',nick);
+          const guest = auth && auth.profile ? null : ensureGuestProfile(visitorId, nick, startBalanceOf(r));
+          if ((!auth || !auth.profile) && !guest) return sendError(ws, 'Гостевой профиль уже привязан к Telegram. Войди через Telegram.');
+          if (!auth || !auth.profile) trackVisitor(visitorId,'join',nick,visitorIpHash);
           const existing = r.players.find(x => !x.bot && !x.ai && (
             (msg.token && x.token === msg.token) ||
             (authTgId && x.tgId && String(x.tgId) === authTgId)
@@ -3982,12 +4070,12 @@ wss.on('connection', (ws, req) => {
             saveProfiles(auth.profile, creatorP.profile);
           }
           if (r.phase === 'lobby') {
-            const p = addPlayer(r, nick, 'opponent', false, auth && auth.profile);
+            const p = addPlayer(r, nick, 'opponent', false, (auth && auth.profile) || guest);
             log(r, `${p.nick} сел за стол.`);
             bind(r, p);
           } else {
             // круг уже идёт: садится наблюдателем, играет со следующего круга
-            const p = addPlayer(r, nick, 'opponent', true, auth && auth.profile);
+            const p = addPlayer(r, nick, 'opponent', true, (auth && auth.profile) || guest);
             log(r, `${p.nick} сел за стол, ждёт следующего круга.`);
             bind(r, p);
           }
@@ -4448,6 +4536,7 @@ wss.on('connection', (ws, req) => {
     unregisterSocket(ws);
     if (room && me && me.ws === ws) {
       room.lastLiveAt = Date.now();
+      syncProfile(me); // фиксируем текущий остаток и гостя, и Telegram-игрока при обрыве связи
       me.connected = false;
       me.ws = null;
       if (!humanPlayers(room).some(p => p.connected)) {
@@ -4494,5 +4583,6 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
     profileFromRow, emptyStats, PROFILE_TABLE_SQL, PROFILE_UPSERT_SQL,
     markProfilesDirty, saveProfiles, flushProfiles, dirtyProfileIds,
     getProfiles: () => profiles },
+  _guest: { ensureGuestProfile, mergeGuestProfileIntoTelegram },
   _admin: { maybeAutoRefill, adminPlayerAction },
   _test: { resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek, collectionState } };

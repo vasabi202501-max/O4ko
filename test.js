@@ -15,6 +15,7 @@ const profileStore = path.join(os.tmpdir(), `o4ko-test-profiles-${process.pid}.j
 process.env.PROFILE_DB_PATH = profileStore;
 const TEST_TG_TOKEN = 'o4ko-test-bot-token';
 process.env.TELEGRAM_BOT_TOKEN = TEST_TG_TOKEN;
+process.env.OWNER_TG_ID = 'peek-diamond-test,diamond-collection-test';
 const { verifyTelegramInitData, _admin, _profileDb, _test } = require('./server');
 
 function signedInitData(fields) {
@@ -658,4 +659,44 @@ test('portrait bet controls are compact and table cards get clarity upgrades', (
   assert.match(html, /\$\('betMinus'\)\.textContent = '−'[\s\S]*?\$\('betPlus'\)\.textContent = '\+'/);
   assert.match(html, /#seats \.seat \.cards \.card[\s\S]*?box-shadow:0 5px 12px/);
   assert.match(html, /width:48px!important;height:68px!important/);
+});
+
+
+test('guest profile persists and transfers balance, rank points, stats and history once', async t => {
+  const { _guest, _profileDb } = require('./server');
+  const profiles = _profileDb.getProfiles();
+  const visitorId = 'guest-transfer-regression-' + process.pid;
+  const tgId = 'tg-transfer-regression-' + process.pid;
+  const guest = _guest.ensureGuestProfile(visitorId, 'Гость-тестер', 3000);
+  assert.ok(guest);
+  guest.balance = 2700;
+  guest.stats.wins = 3;
+  guest.stats.duels = 5;
+  guest.stats.leaguePoints = 40;
+  guest.stats.history.push({ at: Date.now(), result: 'win', stuk: true, role: 'opponent' });
+  _profileDb.saveProfiles(guest);
+  assert.equal(_guest.ensureGuestProfile(visitorId, 'Другой ник', 9000).balance, 2700);
+
+  const telegramAuth = require('./server').profileFromInitData(signedInitData({
+    user: JSON.stringify({ id: tgId, first_name: 'Telegram-тестер' }),
+    auth_date: String(Math.floor(Date.now() / 1000)),
+  }));
+  assert.ok(telegramAuth && telegramAuth.profile);
+  const telegram = telegramAuth.profile;
+  assert.equal(_guest.mergeGuestProfileIntoTelegram(visitorId, telegram), true);
+  assert.equal(telegram.balance, 14700); // 2 000 existing + 2 700 guest + 10 000 signup bonus
+  assert.equal(telegram.stats.wins, 3);
+  assert.equal(telegram.stats.duels, 5);
+  assert.equal(telegram.stats.leaguePoints, 40);
+  assert.equal(telegram.stats.history.length, 1);
+  assert.equal(_guest.mergeGuestProfileIntoTelegram(visitorId, telegram), false);
+  assert.equal(telegram.balance, 14700, 'repeat auth must not duplicate guest funds or bonus');
+
+  t.after(async () => {
+    delete profiles['guest:' + visitorId];
+    delete profiles[tgId];
+    await _profileDb.flushProfiles();
+    fs.rmSync(profileStore, { force: true });
+    fs.rmSync(profileStore + '.tmp', { force: true });
+  });
 });
