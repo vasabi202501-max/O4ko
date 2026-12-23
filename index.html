@@ -4168,8 +4168,8 @@
 @media (orientation:portrait){
  #seats .seat.me .avatar{display:flex!important;width:22px!important;height:22px!important;flex:none!important}
  #seats .seat.me .plate{padding:2px 9px 2px 3px!important;gap:5px!important}
- .seat.posTop .shoutBubble,.seat.posTop .reactBubble{left:auto!important;right:-18px!important;top:calc(100% + 4px)!important;transform:none!important;max-width:min(142px,42vw)!important;text-align:right!important}
- .seat.posTop .shoutBubble::before,.seat.posTop .reactBubble::before{left:auto!important;right:26px!important}
+ .seat.posTop .shoutBubble,.seat.posTop .reactBubble{left:50%!important;right:auto!important;top:calc(100% + 4px)!important;transform:translateX(-50%)!important;max-width:min(142px,42vw)!important;text-align:center!important}
+ .seat.posTop .shoutBubble::before,.seat.posTop .reactBubble::before{left:50%!important;right:auto!important;transform:translateX(-50%) rotate(45deg)!important}
 }
 .outcomeBadge{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;font:800 11px 'Oswald',sans-serif;letter-spacing:.05em;vertical-align:middle;text-transform:uppercase}
 .outcomeBadge.gold{background:linear-gradient(180deg,#ffe9a8,#d4af37);color:#211605;border:1px solid #fff5d6}
@@ -5010,8 +5010,8 @@ const sndBust = () => { // глухой стук упавшей карты пр�
   tone(64, 0.36, 0.15, 'sine', 44);
   noise(0.13, 0.055, 230);
 };
-const EMOTE_TEXTS = ['😏', '🔥', '💀', 'Банкуй!', 'Красиво!', 'Ещё круг!',
-  'В банке…', 'Иду на…', 'На сколько бьёшь?', '✨ Гляньте!'];
+const EMOTE_TEXTS = [...document.querySelectorAll('#emotePopup button')]
+  .map(b => b.dataset.emote).filter(Boolean);
 /* звук ставки зависит от размера: мелкая — монеты, средняя — купюры,
    весь банк — тяжёлый стук пачки о стол */
 const sndCoins = () => { // пара монет на сукно
@@ -7240,7 +7240,7 @@ function render(prev) {
       : s.stuk ? 'СТУК!' : 'Банк ' + fmt(bank) + ' ₽';
     // ставка теперь под аватаром поставившего, в медальоне её не дублируем
     $('centerSmall').innerHTML = s.phase === 'ace' ? 'сдача на Банкира'
-      : s.stuk ? 'банк ' + fmt(bank) + ' ₽<br>круг ' + s.round
+      : s.stuk ? 'банк ' + fmt(bank) + ' ₽'
       : 'круг ' + s.round;
   }
   $('statusLine').textContent =
@@ -7381,8 +7381,8 @@ function render(prev) {
       // уже видимые лица (своя рука) не переигрываем
       prevCount = (prevP.hand && prevP.hand.length) || 0;
     else if (prev.phase === 'result' && s.phase !== 'result' &&
-        (p.role === 'banker' || prevShowdownMine))
-      prevCount = 0; // Банкир взял новую первую карту / отыгравший очищен
+        ((p.role === 'banker' && !(prev.lastShowdown && prev.lastShowdown.bankerCardKept)) || prevShowdownMine))
+      prevCount = 0; // сохранённая карта Банкира остаётся на месте, не проигрывает deal повторно
     else if (p.hand && p.hand.length && prevP.hand && prevP.hand.length) {
       // видимые лица: анимируем с первой карты, которая не совпала
       prevCount = Math.min(p.hand.length, prevP.hand.length);
