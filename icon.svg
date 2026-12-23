@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+  <radialGradient id="bg"><stop stop-color="#26382c"/><stop offset="1" stop-color="#080e0b"/></radialGradient>
+  <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f6df9a"/><stop offset=".52" stop-color="#d4af5f"/><stop offset="1" stop-color="#8f6426"/></linearGradient>
+  <filter id="glow"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<rect x="18" y="18" width="476" height="476" rx="100" fill="none" stroke="url(#gold)" stroke-width="5"/>
+<circle cx="256" cy="256" r="177" fill="#0b120f" stroke="url(#gold)" stroke-width="5"/>
+<circle cx="256" cy="256" r="157" fill="none" stroke="#d4af5f" stroke-opacity=".45" stroke-width="2"/>
+<g fill="url(#gold)" stroke="#f6df9a" stroke-width="2" filter="url(#glow)">
+ <path d="M256 83 277 224 256 256 235 224Z"/>
+ <path d="M429 256 288 277 256 256 288 235Z"/>
+ <path d="M256 429 235 288 256 256 277 288Z"/>
+ <path d="M83 256 224 235 256 256 224 277Z"/>
+ <path d="m134 134 107 93- - -"/>
+</g>
+<g fill="none" stroke="url(#gold)" stroke-width="8" stroke-linecap="round">
+ <path d="M145 145 367 367M367 145 145 367" opacity=".8"/>
+</g>
+<circle cx="256" cy="256" r="24" fill="#101812" stroke="url(#gold)" stroke-width="7"/>
+<text x="256" y="326" text-anchor="middle" fill="#f3d882" font-family="Georgia,serif" font-size="94" font-weight="bold">21</text>
+</svg>
