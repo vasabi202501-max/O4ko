@@ -4079,6 +4079,9 @@ const PUBLIC_FILES = new Map([
   ['/', 'index.html'],
   ['/index.html', 'index.html'],
   ['/voice.js', 'voice.js'],
+  ['/manifest.webmanifest', 'manifest.webmanifest'],
+  ['/sw.js', 'sw.js'],
+  ['/icon.svg', 'icon.svg'],
 ]);
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
@@ -4115,7 +4118,7 @@ const server = http.createServer((req, res) => {
   const fp = path.join(root, file);
   fs.readFile(fp, (err, data) => {
     if (err) { res.writeHead(404); return res.end('Not found'); }
-    const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.mp3': 'audio/mpeg' };
+    const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.mp3': 'audio/mpeg', '.webmanifest': 'application/manifest+json; charset=utf-8', '.svg': 'image/svg+xml; charset=utf-8' };
     res.writeHead(200, { 'Content-Type': types[path.extname(fp)] || 'application/octet-stream',
       'Cache-Control': (path.extname(fp) === '.mp3' || path.basename(fp) === 'voice.js') ? 'public, max-age=86400' : 'no-cache' });
     res.end(req.method === 'HEAD' ? undefined : data);
