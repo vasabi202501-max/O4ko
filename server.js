@@ -3765,6 +3765,13 @@ button:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:640px){.member-panel{padding:13px}.section-head h2{font-size:18px}.guest-fold summary{padding:15px;font-size:15px}}
 .rooms-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px}.room-card{background:rgba(20,14,10,.72);border:1px solid rgba(201,162,89,.35);border-radius:14px;padding:14px}.room-card h3{margin:0 0 7px;color:#e8c97a}.room-card .meta{font-size:13px;color:#b9ac8f;line-height:1.55}.room-card button{margin-top:10px}.room-detail pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#100d09;padding:12px;border-radius:10px;color:#efe6d5;font-size:13px}
 #msg{min-height:22px;color:#8fe3a8;font-size:14px;margin:4px 0 10px}
+.registration-toast{position:fixed;right:18px;top:18px;z-index:99999;max-width:min(420px,calc(100vw - 36px));padding:15px 18px;border:1px solid rgba(232,201,122,.65);border-radius:14px;background:linear-gradient(145deg,#203126,#17130d);color:#f5e7c4;box-shadow:0 16px 42px rgba(0,0,0,.48);font-weight:700;animation:toastIn .25s ease-out}
+.registration-toast small{display:block;color:#c5b58f;font-weight:500;margin-top:4px}
+.notify-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}
+.notify-tools button{padding:10px 14px}
+.notify-state{font-size:12px;color:#c5b58f}
+@keyframes toastIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:640px){.registration-toast{left:12px;right:12px;top:12px;max-width:none}}
 code{background:#140e0a;padding:2px 7px;border-radius:6px;color:#e8c97a}
 </style></head><body><div class="wrap">
 <div class="top"><div><h1>♠ Админка «21 — Очко»</h1>
@@ -3773,6 +3780,45 @@ code{background:#140e0a;padding:2px 7px;border-radius:6px;color:#e8c97a}
 <div id="view"></div><div id="roomsMount"></div></div>
 <script>
 const view=document.getElementById('view');
+let registrationKnownIds=null, registrationPoll=null;
+const REGISTRATION_SEEN_KEY='o4ko_admin_seen_registered_v1';
+function saveRegistrationIds(){
+ try{localStorage.setItem(REGISTRATION_SEEN_KEY,JSON.stringify([...registrationKnownIds].slice(-12000)));}catch(e){}
+}
+function announceNewRegistration(p){
+ const nick=String(p.nick||'Новый игрок');
+ const handle=p.username?' (@'+String(p.username).replace(/^@/,'')+')':'';
+ const message='♟ Новый игрок зарегистрировался: '+nick+handle;
+ const toast=document.createElement('div');toast.className='registration-toast';toast.textContent=message;
+ document.body.appendChild(toast);setTimeout(()=>{if(toast.parentNode)toast.parentNode.removeChild(toast);},9000);
+ if('Notification' in window&&Notification.permission==='granted'){
+  try{const n=new Notification('Новый участник клуба 21',{body:nick+handle});n.onclick=()=>{window.focus();n.close();};}catch(e){}
+ }
+}
+function startRegistrationWatcher(players){
+ const ids=(players||[]).map(p=>String(p.tgId));
+ if(registrationKnownIds===null){
+  let saved=null;try{saved=JSON.parse(localStorage.getItem(REGISTRATION_SEEN_KEY)||'null');}catch(e){}
+  registrationKnownIds=new Set(Array.isArray(saved)?saved.map(String):ids);
+  if(Array.isArray(saved)){
+   const fresh=(players||[]).filter(p=>!registrationKnownIds.has(String(p.tgId))).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+   fresh.forEach(announceNewRegistration);
+  }
+  ids.forEach(id=>registrationKnownIds.add(id));saveRegistrationIds();
+ }
+ if(registrationPoll)return;
+ registrationPoll=setInterval(async()=>{
+  try{
+   const r=await api('/admin/api/players?sort=date');
+   if(r.status===401){clearInterval(registrationPoll);registrationPoll=null;return;}
+   if(r.status!==200||!r.data||!Array.isArray(r.data.players))return;
+   const current=r.data.players;
+   const fresh=current.filter(p=>!registrationKnownIds.has(String(p.tgId))).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+   fresh.forEach(p=>{registrationKnownIds.add(String(p.tgId));announceNewRegistration(p);});
+   current.forEach(p=>registrationKnownIds.add(String(p.tgId)));saveRegistrationIds();
+  }catch(e){}
+ },15000);
+}
 function showFatal(err){
  const msg=err&&err.message?err.message:String(err||'Неизвестная ошибка');
  view.innerHTML='<div class="card"><b style="color:#ff9d8a">Не удалось загрузить админку</b><p class="muted">Ошибка интерфейса или соединения с сервером:</p><pre>'+String(msg).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))+'</pre><button onclick="location.reload()">Повторить загрузку</button></div>';
@@ -3827,6 +3873,7 @@ async function load(){try{
  if(r.status!==200)throw new Error('Сервер ответил статусом '+r.status);
  const d=r.data;
  if(!d||!Array.isArray(d.players))throw new Error('Ответ сервера не содержит список игроков.');
+ startRegistrationWatcher(d.players);
  document.getElementById('logout').style.display='';
  startRooms();
  const guests=d.visitors||[];
@@ -3875,7 +3922,7 @@ async function load(){try{
   '<div class="meta">Дуэлей: '+p.duels+' · побед: '+p.wins+' · итог: <span class="'+
   (p.net>=0?'pos':'neg')+'">'+(p.net>0?'+':'')+money(p.net)+'</span><br>'+
   'Регистрация: '+date(p.createdAt)+' · активность: '+date(p.updatedAt)+'</div></div>';}).join('');
- view.innerHTML='<div class="admin-intro"><strong>♠ Панель управления клубом</strong><span>Сначала зарегистрированные участники и управление их профилями. Гостевая база — отдельно, внизу страницы.</span></div>'+
+ view.innerHTML='<div class="admin-intro"><strong>♠ Панель управления клубом</strong><span>Сначала зарегистрированные участники и управление их профилями. Гостевая база — отдельно, внизу страницы.</span><div class="notify-tools"><button type="button" class="ghost" id="notifyEnable">🔔 Включить уведомления</button><span class="notify-state" id="notifyState">Оповещения в панели активны · проверка каждые 15 секунд</span></div></div>'+
   '<div class="stats">'+
   '<div class="stat"><b>'+d.total+'</b><span>игроков всего</span></div>'+
   '<div class="stat"><b>'+d.registeredToday+'</b><span>новых сегодня</span></div>'+
@@ -3896,6 +3943,18 @@ async function load(){try{
   'Заблокированный высаживается из-за стола и больше не садится, пока не разблокируешь.</div>';
  const guestSection=view.querySelector('.guest-fold');
  if(guestSection) view.insertBefore(roomsMount,guestSection);
+ const notifyBtn=document.getElementById('notifyEnable');
+ const notifyState=document.getElementById('notifyState');
+ if(notifyBtn){
+  if('Notification' in window&&Notification.permission==='granted'){notifyBtn.textContent='🔔 Уведомления включены';if(notifyState)notifyState.textContent='Браузер будет показывать уведомления, даже если вкладка свернута.';}
+  notifyBtn.onclick=async()=>{
+   if(!('Notification' in window)){if(notifyState)notifyState.textContent='Этот браузер не поддерживает системные уведомления.';return;}
+   try{const permission=await Notification.requestPermission();
+    if(permission==='granted'){notifyBtn.textContent='🔔 Уведомления включены';if(notifyState)notifyState.textContent='Системные уведомления разрешены.';announceNewRegistration({nick:'Проверка уведомлений',username:''});}
+    else if(notifyState)notifyState.textContent='Разрешение не выдано. Оповещения внутри админки всё равно работают.';
+   }catch(e){if(notifyState)notifyState.textContent='Не удалось включить системные уведомления.';}
+  };
+ }
  const sel=document.getElementById('sort');sel.value=sort;
  sel.onchange=()=>{sort=sel.value;load();};
  const act=async(id,action,value,confirmText)=>{
