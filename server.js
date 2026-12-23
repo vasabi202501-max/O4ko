@@ -1867,13 +1867,16 @@ const AFK_LIMIT = 3;
 const AFK_TEXT = 'Тебя подняли из-за стола: три круга подряд ход делался сам по таймеру. ' +
   'Место освободили для живых игроков. Заходи снова, когда будешь за столом.';
 function markAfkAuto(room, a) {
-  if (!a || a.bot || a.ai) return;
+  if (!a || a.bot || a.ai) return false;
   a.afkAutoRound = room.round;
+  a.afkMisses = (a.afkMisses || 0) + 1;
+  return a.afkMisses >= 2;
 }
 function markAfkManual(room, a) {
   if (!a || a.bot || a.ai) return;
   a.afkManualRound = room.round;
   a.afkStreak = 0;
+  a.afkMisses = 0;
 }
 // конец круга: обновить счётчики, поднять пропустивших три круга подряд.
 // true — стол больше не играбелен (лобби/закрыт/турнир финишировал),
@@ -1948,7 +1951,12 @@ function armTurnTimer(room) {
     if (!a || a.id !== actor.id || !room.players.includes(a)) return;
     if (!a.bot && !a.ai && !a.connected) return;
     room.turnKey = ''; room.turnDeadline = null; room.turnActorId = null;
-    markAfkAuto(room, a);
+    if (markAfkAuto(room, a)) {
+      log(room, `${a.nick} дважды не ответил вовремя — автоматически убран из-за стола.`, 'stuk');
+      leavePlayer(room, a);
+      broadcast(room);
+      return;
+    }
     if (room.phase === 'bet') {
       const minBet = minBetOf(room);
       log(room, `Время вышло: ${a.nick} не успел поставить — автоматическая минимальная ставка ${money(minBet)}.`, 'stuk');
@@ -4678,4 +4686,4 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
     getProfiles: () => profiles },
   _guest: { ensureGuestProfile, mergeGuestProfileIntoTelegram },
   _admin: { maybeAutoRefill, adminPlayerAction },
-  _test: { resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek, collectionState, playerPass } };
+  _test: { resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek, collectionState, playerPass, markAfkAuto, markAfkManual } };
