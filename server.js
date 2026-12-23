@@ -1793,6 +1793,7 @@ function stateFor(room, me) {
       ? (room.darkHand.cards || (room.darkHand.card ? [room.darkHand.card] : [])).length : 0,
     darkLookAvailable: !!(me && banker && banker.id === me.id &&
       room.phase === 'darkReveal' && room.darkHand && !room.darkRevealRequested),
+    darkRevealRequested: !!room.darkRevealRequested,
     shout: room.shout,
     flexId: room.flexId || null,
     botReact: room.botReact || null,
