@@ -1865,78 +1865,20 @@ function turnLimitOf(room) {
   return room.stuk ? Math.round(base * 25 / 20) : base;
 }
 /* ---------- AFK: два последовательных ответа по таймеру — подъём из-за стола ----------
-   Считаем каждый истёкший ход без ручного ответа (включая ход отключившегося
-   игрока). Ручное действие сбрасывает счётчик. Ботов и ИИ не касается. */
-const AFK_LIMIT = 3;
-const AFK_TEXT = 'Тебя подняли из-за стола: три круга подряд ход делался сам по таймеру. ' +
-  'Место освободили для живых игроков. Заходи снова, когда будешь за столом.';
+   Считаем именно два подряд истёкших ответа игрока. Любое его ручное
+   действие сбрасывает счётчик. Удаление касается только текущего стола:
+   профиль, баланс, рейтинг и другие игровые данные не блокируются.
+   Ботов и ИИ правило не касается. */
+const AFK_TEXT = 'Тебя подняли из-за стола: дважды подряд не ответил в отведённое время. ' +
+  'Место освобождено для живых игроков. Заходи снова, когда будешь готов играть.';
 function markAfkAuto(room, a) {
   if (!a || a.bot || a.ai) return false;
-  a.afkAutoRound = room.round;
   a.afkMisses = (a.afkMisses || 0) + 1;
   return a.afkMisses >= 2;
 }
 function markAfkManual(room, a) {
   if (!a || a.bot || a.ai) return;
-  a.afkManualRound = room.round;
-  a.afkStreak = 0;
   a.afkMisses = 0;
-}
-// конец круга: обновить счётчики, поднять пропустивших три круга подряд.
-// true — стол больше не играбелен (лобби/закрыт/турнир финишировал),
-// вызывающий advance() дальше круг не заводит.
-function settleAfkRound(room) {
-  const lifted = [];
-  for (const p of room.players) {
-    if (p.bot || p.ai || p.waiting) continue;
-    if (p.afkAutoRound === room.round && p.afkManualRound !== room.round) {
-      p.afkStreak = (p.afkStreak || 0) + 1;
-      if (p.afkStreak >= AFK_LIMIT) lifted.push(p);
-      else log(room, `${p.nick}: круг без ручного хода (${p.afkStreak}/${AFK_LIMIT}) — ` +
-        `ещё ${AFK_LIMIT - p.afkStreak} подряд, и поднимем из-за стола, место для живых.`, 'stuk');
-    } else if (p.afkManualRound === room.round) p.afkStreak = 0;
-  }
-  if (!lifted.length) return false;
-  for (const p of lifted) {
-    const wasBanker = p.role === 'banker';
-    const bankerIdx = room.players.findIndex(x => x.id === p.id);
-    log(room, `${p.nick} поднят из-за стола: три круга подряд без ручного хода, ` +
-      'место освобождено.', 'stuk');
-    if (p.ws && p.ws.readyState === 1)
-      p.ws.send(JSON.stringify({ type: 'left', afk: true, text: AFK_TEXT,
-        profile: publicProfile(p.profile, true) }));
-    p.connected = false; p.ws = null; p.hand = [];
-    room.players = room.players.filter(x => x.id !== p.id);
-    if (p.id === room.creatorId) {
-      const h = humanPlayers(room)[0];
-      if (h) room.creatorId = h.id;
-    }
-    if (wasBanker && room.players.length) {
-      // банк целиком переходит следующему по часовой; ротацию в newCycle
-      // пропускаем один раз — преемник уже назначен здесь
-      let next = null;
-      for (let i = 0; i < room.players.length; i++) {
-        const cand = room.players[(bankerIdx + i) % room.players.length];
-        if (cand && !cand.ai && canAfford(cand, exitOf(room))) { next = cand; break; }
-      }
-      if (next) {
-        next.role = 'banker'; next.waiting = false;
-        room.skipRotateOnce = true;
-        room.bankRescueOther = (room.bankRescueOther || 0) + (room.bankRescueOwn || 0);
-        room.bankRescueOwn = 0;
-        if (room.bank > 0)
-          log(room, `Банк ${money(room.bank)} переходит следующему Банкиру — ${next.nick}.`, 'stuk');
-      }
-    }
-  }
-  if (!humanPlayers(room).length) { closeRoom(room); return true; }
-  if (room.players.length < 2 || !opponentsOf(room).length || !bankerOf(room)) {
-    if ((room.tournament.minutes || room.tournament.testSec) && !room.tournament.finished)
-      finishTournament(room);
-    else toLobby(room);
-    return true;
-  }
-  return false;
 }
 function armTurnTimer(room) {
   const actor = turnActor(room);
@@ -2503,7 +2445,6 @@ function advance(room) {
     cycleSummary(room, 'Цикл закрыт.');
     finalizeRoundBoard(room);
     if (room.tournament.timeUp) return finishTournament(room);
-    if (settleAfkRound(room)) return;
     return newCycle(room, false);
   }
   if (!room.stuk && room.bank >= stukOf(room)) room.stukPending = true;
@@ -2533,7 +2474,6 @@ function advance(room) {
     room.stats.cycles += 1;
     cycleSummary(room, '«Стук» отбит, цикл закрыт.');
     if (room.tournament.timeUp) return finishTournament(room);
-    if (settleAfkRound(room)) return;
     return newCycle(room, false);
   }
   if (room.stukPending && room.bank >= stukOf(room)) {
@@ -2548,7 +2488,6 @@ function advance(room) {
   }
   // банк мог упасть ниже порога после взведения флага — «Стука» нет, флаг сброшен
   room.stukPending = false;
-  if (settleAfkRound(room)) return;
   newRound(room);
 }
 
