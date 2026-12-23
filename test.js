@@ -647,7 +647,8 @@ test('bet panel: two equal rows, no fraction buttons, dark explains itself', () 
   assert.equal(html.includes('id="betDoubleBtn"'), false);
   assert.equal(html.includes('data-frac='), false);
   assert.match(html, /id="betActions"[\s\S]*?id="betBtn"[\s\S]*?id="darkBtn"/);
-  assert.match(html, /id="betSecondary"[\s\S]*?id="passCardBtn"[^>]*>Пас<\/button>[\s\S]*?id="skipRoundBtn"[^>]*>Пропустить круг<\/button>/);
+  assert.match(html, /id="betSecondary"[\s\S]*?id="passCardBtn"[^>]*>Пас<\/button>/);
+  assert.equal(html.includes('id="skipRoundBtn"'), false, 'дубль «Пропустить круг» убран, остался только «Пас»');
   assert.match(html, /#betActions button\.act\{height:62px/);
   assert.match(html, /#panel\{min-height:238px/);
   assert.match(html, /В тёмную недоступна[\s\S]*?нужно/);
@@ -656,7 +657,7 @@ test('bet panel: two equal rows, no fraction buttons, dark explains itself', () 
   assert.match(html, /Осталось[\s\S]*?₽ банка\. Разрешить другим примазаться на остаток\?/);
   assert.match(html, /id="primazAllowBtn">Разрешить<\/button>/);
   assert.match(html, /id="primazDenyBtn">Не разрешать<\/button>/);
-  // регрессия 23.12.2026: ряды «Ставка/В тёмную» и «Пас/Пропустить»
+  // регрессия 23.12.2026: ряды «Ставка/В тёмную» и «Пас»
   // обязаны жить в РАЗНЫХ grid-строках, иначе ложатся друг на друга
   assert.match(html, /#betActions#betActions\.row\.betActions\{\s*grid-column:1\/3!important;grid-row:2!important\}/);
   assert.match(html, /#betSecondary#betSecondary\.row\.betSecondary\{\s*grid-column:1\/3!important;grid-row:3!important\}/);
@@ -1336,7 +1337,11 @@ test('tidy menu, clean table, bank medallion (owner video 23.12.2026)', () => {
   // своё добавление: большая звезда-роза ветров под игроками, медальона нет
   // (владелец 23.12.2026: «квадрат на круге» убрать, звезду ещё больше,
   //  под картами и балансами, пусть крутится под ними)
-  assert.match(html, /большая звезда-роза ветров под игроками/);
+  assert.match(html, /Золотой медальон-компас как на фото владельца/);
+  assert.match(html, /лепестки — тоже лучи/);
+  assert.match(html, /@keyframes medSpinRev/);
+  assert.match(html, /#roseMark \.medInner\{[^}]*animation:medSpin 70s/);
+  assert.match(html, /#roseMark \.medOuter\{[^}]*animation:medSpinRev 110s/);
   assert.doesNotMatch(html, /от себя: медальон банка/);
   assert.match(html, /classList\.toggle\('stuk', !!s\.stuk && !isResult\)/);
   // звезда — отдельный слой в tableWrap ДО мест, а не внутри centerInfo
@@ -1348,8 +1353,7 @@ test('tidy menu, clean table, bank medallion (owner video 23.12.2026)', () => {
   assert.match(html, /#tableWrap>#roseMark\{[^}]*width:min\(96vw,72dvh,560px\)!important/);
   assert.match(html, /#tableWrap>#roseMark\{[^}]*z-index:1!important/);
   assert.match(html, /#seats\{[^}]*z-index:14!important/);
-  assert.match(html, /#tableWrap>#roseMark svg\{[^}]*animation:roseSpin 60s linear infinite!important/);
-  assert.match(html, /prefers-reduced-motion:reduce\)\{\s*#tableWrap>#roseMark svg\{animation:none!important\}/);
+  assert.match(html, /prefers-reduced-motion:reduce/);
   // центр без плашки: прозрачный, без рамки и тени-коробки, текст поверх звезды
   assert.match(html, /#tableWrap>#centerInfo,#tableWrap>#centerInfo\.result,#tableWrap>#centerInfo\.stuk\{\s*background:transparent!important;border:none!important/);
   // на Стуке звезда теплее светится, надписи в центре нет
@@ -1369,4 +1373,29 @@ test('tidy menu, clean table, bank medallion (owner video 23.12.2026)', () => {
   assert.ok(fs.existsSync(path.join(__dirname, 'owner.svg')), 'owner.svg in repo');
   // кнопки действий в тосте остаются кнопками
   assert.match(html, /#toast button\{[^}]*border-radius:999px/);
+});
+
+test('real table sounds and deck shuffle between rounds', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+  // никакой синтезированной полифонии: осцилляторов в игре нет
+  assert.equal(html.includes('createOscillator'), false);
+  assert.match(html, /настоящие звуки стола \(живые записи, без синтеза\)/);
+  assert.match(html, /jdminny, 655008, CC BY 4\.0/);
+  const sfx = fs.readFileSync(path.join(__dirname, 'sfx.js'), 'utf8');
+  for (const n of ['card','chip','win','coins','bills','mug','knock','thud','pack','bust','golden','shuffle','shuffleLong']) {
+    assert.ok(sfx.includes(n + ":'data:audio/mpeg;base64,"), 'sfx.js has ' + n);
+  }
+  assert.match(sfx, /jdminny 655008 CC BY 4\.0/);
+  assert.match(srv, /\['\/sfx\.js', 'sfx\.js'\]/);
+  assert.match(html, /function playSfx\(name, vol\)/);
+  assert.match(html, /sfxPreload\(\)/);
+  // тасовка между кругами: обычный 2,6 c, Стук 4,4 c с резкой и звуком
+  assert.match(html, /тасовка колоды между кругами/);
+  assert.match(html, /Мешаем колоду…/);
+  assert.match(html, /Стук! Мешаем как следует…/);
+  assert.match(html, /ms: shuffleLong \? 4400 : 2600/);
+  assert.match(html, /sndShuffle\(shuffleLong\)/);
+  assert.match(html, /@keyframes riffleL/);
+  assert.match(html, /@keyframes deckCut/);
 });

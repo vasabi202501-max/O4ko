@@ -5859,7 +5859,7 @@ body{
     box-shadow:0 5px 14px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.55)!important}
   #darkBtn{background:linear-gradient(180deg,#2a1d0a,#171006)!important;
     box-shadow:0 5px 14px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,217,119,.22)!important}
-  #passCardBtn,#skipRoundBtn,#hitBtn,#standBtn{
+  #passCardBtn,#hitBtn,#standBtn{
     background:linear-gradient(180deg,#22352a,#131f18)!important;
     border:1px solid rgba(212,175,55,.35)!important;color:#f3e5c3!important;
     box-shadow:0 4px 10px rgba(0,0,0,.45)!important}
@@ -6247,6 +6247,30 @@ body.lite #tableWrap>#roseMark svg{animation:roseSpin 90s linear infinite!import
   #panel:not(:has(#betRow:not(.hidden))):not(:has(#drawActions button.act:not(.hidden))) #myHand{
     min-height:52px!important}
 }
+
+/* тасовка колоды между кругами: рифл в центре, на Стуке дольше и с резкой */
+#cutOverlay{align-items:center!important;justify-content:center!important;padding-top:0!important;pointer-events:none}
+#cutOverlay .cutBox{gap:14px!important}
+#cutOverlay .cutDeck{display:block!important;width:150px!important;height:104px!important;overflow:visible!important;background:transparent!important;box-shadow:none!important}
+#cutOverlay .shuffleCard{position:absolute;left:50%;top:50%;width:56px;height:78px;margin:-39px 0 0 -28px;border-radius:8px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.65);will-change:transform}
+#cutOverlay .shuffleCard svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+#cutOverlay.shuffling .shuffleCard{animation:riffleL .62s ease-in-out infinite alternate}
+#cutOverlay.shuffling .shuffleCard:nth-child(even){animation-name:riffleR}
+#cutOverlay.shuffling .shuffleCard:nth-child(1){animation-delay:0s}
+#cutOverlay.shuffling .shuffleCard:nth-child(2){animation-delay:.07s}
+#cutOverlay.shuffling .shuffleCard:nth-child(3){animation-delay:.14s}
+#cutOverlay.shuffling .shuffleCard:nth-child(4){animation-delay:.21s}
+#cutOverlay.shuffling .shuffleCard:nth-child(5){animation-delay:.28s}
+#cutOverlay.shuffling .shuffleCard:nth-child(6){animation-delay:.35s}
+@keyframes riffleL{from{transform:translate(-34px,4px) rotate(-13deg)}to{transform:translate(-3px,-3px) rotate(-2deg)}}
+@keyframes riffleR{from{transform:translate(34px,4px) rotate(13deg)}to{transform:translate(3px,-3px) rotate(2deg)}}
+#cutOverlay.shuffling.long .shuffleCard{animation-duration:.78s}
+#cutOverlay.shuffling.long .cutDeck{animation:deckCut 4.4s ease-in-out 1}
+@keyframes deckCut{0%,55%{transform:translateX(0)}68%{transform:translateX(-16px) rotate(-3deg)}82%{transform:translateX(14px) rotate(2deg)}100%{transform:translateX(0)}}
+#cutOverlay .cutLabel{font-size:17px!important;max-width:88vw}
+@media (prefers-reduced-motion:reduce){#cutOverlay .shuffleCard,#cutOverlay .cutDeck{animation:none!important}}
+
+#betSecondary #passCardBtn{grid-column:1/-1!important}
 </style>
 </head>
 <body>
@@ -6471,7 +6495,6 @@ body.lite #tableWrap>#roseMark svg{animation:roseSpin 90s linear infinite!import
       </div>
       <div class="row betSecondary" id="betSecondary">
         <button class="act hidden" id="passCardBtn">Пас</button>
-        <button class="act skipRound hidden" id="skipRoundBtn">Пропустить круг</button>
       </div>
       <div class="row" id="drawActions">
         <button class="act hidden" id="hitBtn">Ещё</button>
@@ -6939,7 +6962,6 @@ function unlockActions() {
   $('betBtn').textContent = 'Ставка';
   $('hitBtn').textContent = 'Ещё';
   $('standBtn').textContent = 'Хватит';
-  $('skipRoundBtn').textContent = 'Пропустить круг';
   $('darkDoneBtn').textContent = 'Банкиру играть';
   $('darkLookBtn').textContent = '👁 Смотри';
 }
@@ -7232,112 +7254,82 @@ async function verifyFair() {
   box.innerHTML = html;
 }
 
-/* ---------- скромные звуки (WebAudio, без файлов) ---------- */
+/* ---------- настоящие звуки стола (живые записи, без синтеза) ----------
+   Источники (freesound.org):
+   - фишки: jdminny, 655008, CC BY 4.0
+   - раздача карты: el_boss, 571576, CC0
+   - тасовка: CaptainYulef, 638698, CC0
+   - стук костяшками: 543247, CC0
+   - монеты на стол: Breviceps, 458399, CC0
+   - шелест купюр: fieldtapes, 271341, CC0
+   - кружки: FOSSarts, 669927, CC0
+   - тяжёлый стук: Breviceps, 449955, CC0
+   Клипы обрезаны, выровнены по громкости и вложены в sfx.js. */
 function ac() {
   audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
   if (audioCtx.state === 'suspended') audioCtx.resume();
   return audioCtx;
 }
-function tone(freq, dur, gain, type, slideTo) {
+const sfxCache = {};
+let sfxLoading = false;
+function sfxPreload() {
+  if (window.__SFX_DATA__) { sfxWarm(); return; }
+  if (sfxLoading) return;
+  sfxLoading = true;
+  const sc = document.createElement('script');
+  sc.src = 'sfx.js?v=1';
+  sc.onload = () => { sfxLoading = false; sfxWarm(); };
+  sc.onerror = () => { sfxLoading = false; };
+  document.head.appendChild(sc);
+}
+function sfxWarm() {
+  for (const [name, url] of Object.entries(window.__SFX_DATA__ || {})) {
+    if (sfxCache[name]) continue;
+    try {
+      const a = new Audio(url);
+      a.preload = 'auto';
+      sfxCache[name] = a;
+    } catch (e) {}
+  }
+}
+function playSfx(name, vol) {
   if (!soundOn) return;
   try {
-    const ctx = ac(), o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = type || 'sine'; o.frequency.setValueAtTime(freq, ctx.currentTime);
-    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, ctx.currentTime + dur);
-    g.gain.setValueAtTime(gain, ctx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
-    o.connect(g).connect(ctx.destination);
-    o.start(); o.stop(ctx.currentTime + dur);
+    sfxPreload();
+    const base = sfxCache[name];
+    if (!base) return;
+    const a = base.cloneNode();
+    a.volume = Math.max(0, Math.min(1, vol == null ? 0.9 : vol));
+    const p = a.play();
+    if (p && p.catch) p.catch(() => {}); // нет звука — тишина, игра не зависает
   } catch (e) {}
 }
-function noise(dur, gain, freq, freqEnd) { // шорох карты, с пролётом частоты
-  if (!soundOn) return;
-  try {
-    const ctx = ac(), len = ctx.sampleRate * dur;
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
-    const src = ctx.createBufferSource(); src.buffer = buf;
-    const f = ctx.createBiquadFilter(); f.type = 'bandpass';
-    f.frequency.setValueAtTime(freq || 1800, ctx.currentTime);
-    if (freqEnd) f.frequency.exponentialRampToValueAtTime(freqEnd, ctx.currentTime + dur);
-    const g = ctx.createGain(); g.gain.value = gain;
-    src.connect(f).connect(g).connect(ctx.destination); src.start();
-  } catch (e) {}
-}
-const sndCard = () => { noise(0.17, 0.055, 650, 2900); // карта вылетает из колоды
-  setTimeout(() => tone(215, 0.05, 0.028, 'triangle', 145), 125); }; // и ложится на сукно
-const sndChip = () => { tone(1500, 0.05, 0.025, 'square'); setTimeout(() => tone(1150, 0.05, 0.02, 'square'), 45); };
-const sndWin = () => { tone(523, 0.16, 0.04); setTimeout(() => tone(659, 0.16, 0.04), 100); setTimeout(() => tone(784, 0.24, 0.045), 200); };
-const sndLose = () => tone(190, 0.3, 0.045, 'sine', 120);
-const sndThud = () => { tone(72, 0.25, 0.1); noise(0.08, 0.03, 300); };
-const sndClank = () => { // лязг решётки на «Стуке» — в меру
-  tone(620, 0.35, 0.02, 'square', 590); tone(930, 0.28, 0.015, 'square', 880);
-  setTimeout(() => tone(540, 0.3, 0.018, 'square', 515), 90);
-};
-const sndAce = () => { sndThud(); setTimeout(sndWin, 160); };
-const sndYourTurn = () => { // сигнал твоего хода: две мягкие ноты вверх
-  tone(660, 0.09, 0.035); setTimeout(() => tone(880, 0.12, 0.035), 90);
-};
-/* тактильные звуки хаты: короткие эффекты, не музыка */
-const sndKnock = () => { // стук костяшками по дереву на «Хватит»
-  const knock = () => { tone(138, 0.09, 0.13, 'sine', 88); noise(0.045, 0.05, 420); };
-  knock(); setTimeout(knock, 115);
-};
-const sndBills = () => { // шелест купюр при ставке
-  noise(0.13, 0.045, 4200, 2600);
-  setTimeout(() => noise(0.11, 0.04, 3400, 4800), 70);
-  setTimeout(() => noise(0.09, 0.032, 4600, 3000), 145);
-};
-const sndMug = () => { // стук кружки о стол — акцент быстрого чата
-  tone(318, 0.13, 0.085, 'triangle', 205);
-  tone(1240, 0.07, 0.02, 'sine', 980);
-  noise(0.05, 0.035, 520);
-};
-const sndPrimaz = () => { // акцент открытия примаза: очередь не пропустить
-  tone(740, 0.12, 0.04, 'triangle'); setTimeout(() => tone(988, 0.16, 0.04, 'triangle'), 110);
-};
-const sndGolden = () => { // торжественный звон золотого очка
-  [1568, 2093, 2637, 3136].forEach((f, i) =>
-    setTimeout(() => tone(f, 0.34, 0.038, 'triangle'), i * 85));
-  noise(0.3, 0.018, 6200, 8800);
-};
-const sndTripleSeven = () => { // фирменный торжественный сигнал трёх семёрок
-  tone(196, 0.24, 0.075, 'sine', 392);
-  [784, 1175, 1568, 2093].forEach((f, i) =>
-    setTimeout(() => tone(f, 0.42, 0.045, 'triangle'), 150 + i * 105));
-  setTimeout(() => noise(0.34, 0.025, 5200, 9800), 180);
-};
-const sndMetal = () => { // металлический значок Банкира / часы на сукно
-  tone(742, 0.3, 0.035, 'square', 715);
-  tone(1187, 0.24, 0.026, 'square', 1140);
-  tone(1763, 0.18, 0.018, 'square', 1700);
-  noise(0.06, 0.03, 2400);
-};
-const sndBust = () => { // глухой стук упавшей карты при переборе
-  tone(64, 0.36, 0.15, 'sine', 44);
-  noise(0.13, 0.055, 230);
-};
+const sndCard = () => playSfx('card', 0.85);
+const sndChip = () => playSfx('chip', 0.8);
+const sndWin = () => playSfx('win', 0.95);
+const sndLose = () => playSfx('thud', 0.7);
+const sndThud = () => playSfx('thud', 0.95);
+const sndClank = () => { playSfx('knock', 0.9); setTimeout(() => playSfx('chip', 0.6), 160); };
+const sndAce = () => { playSfx('thud', 0.9); setTimeout(() => playSfx('win', 0.95), 180); };
+const sndYourTurn = () => playSfx('mug', 0.75);
+const sndKnock = () => playSfx('knock', 0.95);
+const sndBills = () => playSfx('bills', 0.9);
+const sndMug = () => playSfx('mug', 0.85);
+const sndPrimaz = () => { playSfx('coins', 0.8); setTimeout(() => playSfx('chip', 0.7), 180); };
+const sndGolden = () => playSfx('golden', 1);
+const sndTripleSeven = () => { playSfx('pack', 0.95); setTimeout(() => playSfx('golden', 1), 260); };
+const sndMetal = () => playSfx('coins', 0.7);
+const sndBust = () => playSfx('bust', 1);
+const sndShuffle = (long) => playSfx(long ? 'shuffleLong' : 'shuffle', 0.95);
 const EMOTE_TEXTS = [...document.querySelectorAll('#emotePopup button')]
   .map(b => b.dataset.emote).filter(Boolean);
-/* звук ставки зависит от размера: мелкая — монеты, средняя — купюры,
-   весь банк — тяжёлый стук пачки о стол */
-const sndCoins = () => { // пара монет на сукно
-  tone(2637, 0.09, 0.030, 'triangle');
-  setTimeout(() => tone(3520, 0.08, 0.024, 'triangle'), 55);
-  setTimeout(() => tone(2093, 0.10, 0.020, 'triangle'), 115);
-};
-const sndPack = () => { // пачка денег: глухой удар, шелест, звон фишек следом
-  tone(56, 0.34, 0.17, 'sine', 38);
-  noise(0.17, 0.075, 460);
-  setTimeout(() => noise(0.20, 0.05, 3600, 2200), 60);
-  [1318, 1568, 1175, 1760].forEach((f, i) =>
-    setTimeout(() => tone(f, 0.06, 0.022, 'square'), 130 + i * 55));
-};
+const sndCoins = () => playSfx('coins', 0.85);
+const sndPack = () => playSfx('pack', 1);
 function sndBet(amount, bank) {
   const min = (state && state.minBet) || 100;
-  if (bank > 0 && amount >= bank) sndPack();               // весь банк
-  else if (bank > 0 && amount >= bank * 0.3) { sndBills(); setTimeout(sndChip, 150); } // ⅓–½ банка
-  else if (amount <= min * 2) sndCoins();                  // мелкая ставка
+  if (bank > 0 && amount >= bank) sndPack();
+  else if (bank > 0 && amount >= bank * 0.3) { sndBills(); setTimeout(sndChip, 180); }
+  else if (amount <= min * 2) sndCoins();
   else sndBills();
 }
 /* виброотклик: привязан к кнопке звука ♪ (отключил звук — нет и вибрации);
@@ -7355,7 +7347,7 @@ document.querySelectorAll('.soundBtn').forEach(b => b.onclick = () => {
   if (soundOn) { sndChip(); maybeStartMusic(); } else stopMusic();
 });
 syncSoundBtn();
-document.addEventListener('pointerdown', () => { if (soundOn) try { ac(); } catch (e) {} }, { once: true });
+document.addEventListener('pointerdown', () => { if (soundOn) try { ac(); sfxPreload(); } catch (e) {} }, { once: true });
 
 /* ---------- фоновая музыка в меню: классика по очереди ----------
    Никакого синтеза и полифонии: только настоящие записи из
@@ -8041,13 +8033,6 @@ $('lobbyAddBotBtn').onclick = () => { sndChip(); send({ type: 'addBot' }); };
 $('lobbyRemoveBotBtn').onclick = () => { sndCard(); send({ type: 'removeBot' }); };
 $('tableAddBotBtn').onclick = () => { sndChip(); send({ type: 'addBot' }); };
 $('tableRemoveBotBtn').onclick = () => { sndCard(); send({ type: 'removeBot' }); };
-$('skipRoundBtn').onclick = () => {
-  if (actionLock) return;
-  lockActions();
-  $('skipRoundBtn').textContent = 'Пропускаю…';
-  sndKnock(); buzz(24);
-  if (!send({ type: 'skipRound' })) unlockActions();
-};
 $('darkBtn').onclick = () => {
   if (actionLock) return;
   lockActions();
@@ -10779,7 +10764,12 @@ function render(prev) {
       const prevBanker = prev.players && prev.players.find(p => p.role === 'banker');
       const bankerChanged = !!(prevBanker && bankerP && prevBanker.nick !== bankerP.nick);
       const cut = $('cutOverlay');
-      cut.querySelector('.cutDeck').innerHTML = backSVG(); // рубашка как на столе
+      // тасовка колоды между кругами: обычный круг 2–3 c, на Стуке
+      // подольше и с резкой — видно, что раскладка новая
+      const shuffleLong = !!s.stuk || prev.bank <= 0;
+      cut.querySelector('.cutDeck').innerHTML =
+        Array.from({ length: 6 }, () =>
+          '<span class="shuffleCard">' + backSVG() + '</span>').join('');
       // «Банк забран» — только если банк реально обнулился в прошлом
       // состоянии; смена Банкира после отбитого «Стука» или ухода прежнего
       // Банкира банком не забиралась, там честная подпись про цикл/круг
@@ -10794,15 +10784,21 @@ function render(prev) {
             : 'Новый круг ' + (s.bankerRound ?? s.round) + ' — карты пересданы всем';
       // баннер пересдачи — через очередь уведомлений: банк забран/новый
       // Банкир — важное, обычный «новый круг» — второстепенное
-      const cutText = cut.querySelector('.cutLabel').textContent;
+      const cutBase = cut.querySelector('.cutLabel').textContent;
+      const cutText = (shuffleLong
+        ? 'Стук! Мешаем как следует… '
+        : 'Мешаем колоду… ') + cutBase;
       const cutPrio = prev.bank <= 0 ? NOTIFY_PRIO.bank
         : bankerChanged ? 35 : NOTIFY_PRIO.newRound;
       enqueueNotify({ key: 'cut:' + s.round, kind: 'cut', prio: cutPrio,
-        ms: cutPrio >= 35 ? 2200 : 1500, ttl: 6000,
+        ms: shuffleLong ? 4400 : 2600, ttl: 9000,
         show: () => { cut.querySelector('.cutLabel').textContent = cutText;
-          cut.classList.remove('hidden'); },
-        hide: () => cut.classList.add('hidden') });
-      sndCard();
+          cut.classList.toggle('long', shuffleLong);
+          cut.classList.add('shuffling');
+          cut.classList.remove('hidden');
+          sndShuffle(shuffleLong); },
+        hide: () => { cut.classList.add('hidden');
+          cut.classList.remove('shuffling', 'long'); } });
     }
   }
   if (s.stuk && !lastStukSeen) buzz([90, 60, 140], true);
@@ -10816,7 +10812,6 @@ function render(prev) {
   $('flexBtn').textContent = flexMine ? '✨ Светится' : '✨ Гляньте!';
   $('betBtn').classList.toggle('hidden', !myBet);
   $('passCardBtn').classList.toggle('hidden', !(myBet && (s.bankerRound ?? s.round) >= 2));
-  $('skipRoundBtn').classList.toggle('hidden', !(myBet && (s.bankerRound ?? s.round) >= 2));
   const myDarkPending = !!s.darkPending;
   $('darkBtn').classList.toggle('hidden', !myBet);
   $('darkDoneBtn').classList.add('hidden');
@@ -10899,7 +10894,6 @@ function render(prev) {
   if (actionLock) {
     $('betBtn').disabled = true;
     $('passCardBtn').disabled = true;
-    $('skipRoundBtn').disabled = true;
     $('darkBtn').disabled = true;
     $('darkDoneBtn').disabled = true;
     $('darkLookBtn').disabled = true;
@@ -10908,10 +10902,8 @@ function render(prev) {
   } else if (myBet) {
     $('betBtn').disabled = false;
     $('passCardBtn').disabled = !((s.bankerRound ?? s.round) >= 2);
-    $('skipRoundBtn').disabled = !((s.bankerRound ?? s.round) >= 2);
   } else {
     $('passCardBtn').disabled = true;
-    $('skipRoundBtn').disabled = true;
   }
   if (!myBet) $('darkBtn').disabled = true;
   $('darkDoneBtn').disabled = true;
@@ -11261,36 +11253,84 @@ $('logDetailsBtn').onclick = () => {
 };
 syncLogDetailsBtn();
 
-/* фирменная восьмиконечная звезда «Клуб 21 Джентльмен»: бриллиантовая огранка */
+
+/* Золотой медальон-компас как на фото владельца.
+   Восьмиконечная гранёная звезда + широкое гравированное кольцо
+   (второй круг от верха — чуть шире, чем на фото).
+   Встречное вращение: внутренний круг со звездой — в одну сторону,
+   наружный круг-кольцо — в другую. */
 function roseMarkSVG() {
-  let rays = '';
+  let rays = '', petals = '', orn = '', ticks = '';
+  // лепестки — тоже лучи: такие же острые гранёные, только короче
+  for (let i = 0; i < 8; i++) {
+    const a = -Math.PI / 2 + (i + .5) * Math.PI / 4;
+    const r = 26, w = 2.4;
+    const bx = 50 + w * Math.cos(a + Math.PI / 2), by = 50 + w * Math.sin(a + Math.PI / 2);
+    const cx = 50 + w * Math.cos(a - Math.PI / 2), cy = 50 + w * Math.sin(a - Math.PI / 2);
+    const tx = 50 + r * Math.cos(a), ty = 50 + r * Math.sin(a);
+    petals += '<polygon points="50,50 ' + bx.toFixed(2)+','+by.toFixed(2)+' '+tx.toFixed(2)+','+ty.toFixed(2)+'" fill="url(#gMedLight)" stroke="#ffe9a8" stroke-opacity=".65" stroke-width=".3" stroke-linejoin="miter"/>' +
+              '<polygon points="50,50 ' + tx.toFixed(2)+','+ty.toFixed(2)+' '+cx.toFixed(2)+','+cy.toFixed(2)+'" fill="url(#gMedDark)" stroke="#6e4510" stroke-opacity=".8" stroke-width=".3" stroke-linejoin="miter"/>';
+  }
+  // восемь гранёных лучей: кардинальные длиннее
   for (let i = 0; i < 8; i++) {
     const a = -Math.PI / 2 + i * Math.PI / 4;
-    const r = i % 2 === 0 ? 47.5 : 36;
-    const w = i % 2 === 0 ? 5.2 : 4.0;
-    const bx = 50 + w * Math.cos(a + Math.PI / 2);
-    const by = 50 + w * Math.sin(a + Math.PI / 2);
-    const cx = 50 + w * Math.cos(a - Math.PI / 2);
-    const cy = 50 + w * Math.sin(a - Math.PI / 2);
+    const card = i % 2 === 0;
+    const r = card ? 37.5 : 30.5;
+    const w = card ? 3.7 : 3.0;
+    const bx = 50 + w * Math.cos(a + Math.PI / 2), by = 50 + w * Math.sin(a + Math.PI / 2);
+    const cx = 50 + w * Math.cos(a - Math.PI / 2), cy = 50 + w * Math.sin(a - Math.PI / 2);
     const tx = 50 + r * Math.cos(a), ty = 50 + r * Math.sin(a);
-    const mx = 50 + (r * .48) * Math.cos(a), my = 50 + (r * .48) * Math.sin(a);
-    rays += '<polygon points="' + bx.toFixed(2)+','+by.toFixed(2)+' '+tx.toFixed(2)+','+ty.toFixed(2)+' '+cx.toFixed(2)+','+cy.toFixed(2)+'" fill="url(#gStarGold)" stroke="#fff0b8" stroke-width=".8" stroke-linejoin="round"/>' +
-      '<polygon points="50,50 '+bx.toFixed(2)+','+by.toFixed(2)+' '+mx.toFixed(2)+','+my.toFixed(2)+' '+cx.toFixed(2)+','+cy.toFixed(2)+'" fill="url(#gStarLight)" opacity=".92"/>';
+    rays += '<polygon points="50,50 ' + bx.toFixed(2)+','+by.toFixed(2)+' '+tx.toFixed(2)+','+ty.toFixed(2)+'" fill="url(#gMedLight)" stroke="#ffe9a8" stroke-opacity=".6" stroke-width=".3" stroke-linejoin="miter"/>' +
+            '<polygon points="50,50 ' + tx.toFixed(2)+','+ty.toFixed(2)+' '+cx.toFixed(2)+','+cy.toFixed(2)+'" fill="url(#gMedDark)" stroke="#7a4d12" stroke-opacity=".7" stroke-width=".3" stroke-linejoin="miter"/>';
   }
-  return '<svg viewBox="0 0 100 100" role="img" aria-label="Восьмиконечная бриллиантовая звезда">' +
+  // орнамент широкого кольца: завитки-дуги, бусины, насечка по краям
+  for (let i = 0; i < 24; i++) {
+    const a = i * Math.PI / 12;
+    const x = 50 + 43.9 * Math.cos(a), y = 50 + 43.9 * Math.sin(a);
+    const d1=2.1, d2=.8;
+    orn += '<polygon points="'+x.toFixed(2)+','+(y-d1).toFixed(2)+' '+(x+d1*.62).toFixed(2)+','+y.toFixed(2)+' '+x.toFixed(2)+','+(y+d1).toFixed(2)+' '+(x-d1*.62).toFixed(2)+','+y.toFixed(2)+'" fill="none" stroke="#e0b45c" stroke-opacity=".85" stroke-width=".45" stroke-linejoin="miter"/>' +
+           '<polygon points="'+x.toFixed(2)+','+(y-d2).toFixed(2)+' '+(x+d2*.62).toFixed(2)+','+y.toFixed(2)+' '+x.toFixed(2)+','+(y+d2).toFixed(2)+' '+(x-d2*.62).toFixed(2)+','+y.toFixed(2)+'" fill="#f4d67e" opacity=".95"/>';
+    const a2 = a + Math.PI / 24;
+    const x2 = 50 + 43.9 * Math.cos(a2), y2 = 50 + 43.9 * Math.sin(a2);
+    orn += '<polygon points="'+x2.toFixed(2)+','+(y2-.75).toFixed(2)+' '+(x2+.45).toFixed(2)+','+y2.toFixed(2)+' '+x2.toFixed(2)+','+(y2+.75).toFixed(2)+' '+(x2-.45).toFixed(2)+','+y2.toFixed(2)+'" fill="#e0b45c" opacity=".85"/>';
+  }
+  for (let i = 0; i < 96; i++) {
+    const a = i * Math.PI / 48;
+    const r1 = i % 4 === 0 ? 46.9 : 47.4;
+    ticks += '<line x1="'+(50+r1*Math.cos(a)).toFixed(2)+'" y1="'+(50+r1*Math.sin(a)).toFixed(2)+'" x2="'+(50+48.3*Math.cos(a)).toFixed(2)+'" y2="'+(50+48.3*Math.sin(a)).toFixed(2)+'" stroke="#d9ab4a" stroke-opacity=".6" stroke-width=".3"/>';
+    const r2 = i % 4 === 0 ? 40.4 : 39.9;
+    ticks += '<line x1="'+(50+39.2*Math.cos(a)).toFixed(2)+'" y1="'+(50+39.2*Math.sin(a)).toFixed(2)+'" x2="'+(50+r2*Math.cos(a)).toFixed(2)+'" y2="'+(50+r2*Math.sin(a)).toFixed(2)+'" stroke="#d9ab4a" stroke-opacity=".6" stroke-width=".3"/>';
+  }
+  // маленькая роза в круге посередине
+  let mini = '';
+  for (let i = 0; i < 8; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 4, r = i % 2 ? 5.0 : 7.6;
+    mini += '<polygon points="50,50 '+(50+1.5*Math.cos(a+Math.PI/2)).toFixed(2)+','+(50+1.5*Math.sin(a+Math.PI/2)).toFixed(2)+' '+(50+r*Math.cos(a)).toFixed(2)+','+(50+r*Math.sin(a)).toFixed(2)+' '+(50+1.5*Math.cos(a-Math.PI/2)).toFixed(2)+','+(50+1.5*Math.sin(a-Math.PI/2)).toFixed(2)+'" fill="url(#gMedLight)"/>';
+  }
+  return '<svg viewBox="0 0 100 100" role="img" aria-label="Золотой медальон-компас">' +
     '<defs>' +
-      '<radialGradient id="gStarHalo"><stop stop-color="#fff3bd" stop-opacity=".42"/><stop offset=".42" stop-color="#e4bd5b" stop-opacity=".16"/><stop offset="1" stop-color="#d4af37" stop-opacity="0"/></radialGradient>' +
-      '<linearGradient id="gStarGold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff9dc"/><stop offset=".24" stop-color="#f2d783"/><stop offset=".58" stop-color="#b98932"/><stop offset="1" stop-color="#fff0b5"/></linearGradient>' +
-      '<linearGradient id="gStarLight" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffffff"/><stop offset=".48" stop-color="#f8e6a5"/><stop offset="1" stop-color="#9c7027"/></linearGradient>' +
-      '<radialGradient id="gStarCore"><stop stop-color="#fff"/><stop offset=".35" stop-color="#f9e9b0"/><stop offset="1" stop-color="#a97828"/></radialGradient>' +
+      '<linearGradient id="gMedLight" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff6cf"/><stop offset=".35" stop-color="#f2cd6d"/><stop offset=".72" stop-color="#c08a26"/><stop offset="1" stop-color="#7c4f10"/></linearGradient>' +
+      '<linearGradient id="gMedDark" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b98a30"/><stop offset=".55" stop-color="#6e4510"/><stop offset="1" stop-color="#241503"/></linearGradient>' +
+      '<radialGradient id="gMedDisc"><stop stop-color="#1a2019"/><stop offset=".7" stop-color="#0c110d"/><stop offset="1" stop-color="#050807"/></radialGradient>' +
+      '<radialGradient id="gMedBand"><stop offset=".72" stop-color="#2b1d0a"/><stop offset=".88" stop-color="#57400f"/><stop offset=".96" stop-color="#3a2808"/><stop offset="1" stop-color="#1c1104"/></radialGradient>' +
     '</defs>' +
-    '<circle cx="50" cy="50" r="49" fill="url(#gStarHalo)"/>' +
-    '<circle cx="50" cy="50" r="48.5" fill="none" stroke="#d7b45f" stroke-opacity=".8" stroke-width=".9"/>' +
-    '<circle cx="50" cy="50" r="45" fill="none" stroke="#f8e5a0" stroke-opacity=".45" stroke-width=".5"/>' +
-    '<g>' + rays + '</g>' +
-    '<path d="M50 38 62 50 50 62 38 50Z" fill="url(#gStarCore)" stroke="#fff4c8" stroke-width="1"/>' +
-    '<path d="M50 41 50 59M41 50 59 50" stroke="#fff" stroke-opacity=".75" stroke-width=".7"/>' +
-    '<path d="M50 1.5V8M50 92V98.5M1.5 50H8M92 50H98.5" stroke="#fff0b8" stroke-width="1.1" stroke-linecap="round" opacity=".9"/>' +
+    // НАРУЖНЫЙ круг: широкое гравированное кольцо (второй круг от верха — чуть шире)
+    '<g class="medOuter">' +
+      '<circle cx="50" cy="50" r="49.2" fill="url(#gMedBand)" stroke="#e3b34e" stroke-opacity=".9" stroke-width=".8"/>' +
+      '<circle cx="50" cy="50" r="48.4" fill="none" stroke="#7a4d12" stroke-opacity=".8" stroke-width=".4"/>' +
+      '<circle cx="50" cy="50" r="39" fill="none" stroke="#e3b34e" stroke-opacity=".85" stroke-width=".7"/>' +
+      '<circle cx="50" cy="50" r="40.6" fill="none" stroke="#7a4d12" stroke-opacity=".65" stroke-width=".35"/>' +
+      ticks + orn +
+    '</g>' +
+    // ВНУТРЕННИЙ круг: тёмный диск, лепестки, звезда, роза в центре
+    '<g class="medInner">' +
+      '<circle cx="50" cy="50" r="38.6" fill="url(#gMedDisc)"/>' +
+      petals + rays +
+      '<circle cx="50" cy="50" r="11.2" fill="#0a0d0a" stroke="#e3b34e" stroke-width=".85"/>' +
+      '<circle cx="50" cy="50" r="9.7" fill="none" stroke="#7a4d12" stroke-opacity=".75" stroke-width=".4"/>' +
+      mini +
+      '<circle cx="50" cy="50" r="1.2" fill="#fff0bd"/>' +
+    '</g>' +
     '</svg>';
 }
 $('roseMark').innerHTML = roseMarkSVG();
@@ -11522,5 +11562,95 @@ $('chatEmojiBar').addEventListener('click',e=>{
 })();;
 
 </script>
+
+<style>
+/* Медальон-компас: встречное вращение кругов.
+   Внутренний круг со звездой — по часовой, наружное кольцо — против. */
+@keyframes medSpin{to{transform:rotate(360deg)}}
+@keyframes medSpinRev{to{transform:rotate(-360deg)}}
+#tableWrap>#roseMark svg{animation:none!important}
+#roseMark .medInner{transform-origin:50px 50px;animation:medSpin 70s linear infinite}
+#roseMark .medOuter{transform-origin:50px 50px;animation:medSpinRev 110s linear infinite}
+body.lite #roseMark .medInner{animation:medSpin 100s linear infinite}
+body.lite #roseMark .medOuter{animation:medSpinRev 150s linear infinite}
+@media (prefers-reduced-motion:reduce){
+  #roseMark .medInner,#roseMark .medOuter{animation:none!important}
+}
+/* тёмный стол в цвете фото медальона */
+#tableWrap{background:
+  radial-gradient(ellipse 80% 60% at 50% 42%,rgba(38,66,50,.5) 0%,rgba(16,34,24,.35) 48%,rgba(4,10,7,0) 80%),
+  repeating-linear-gradient(45deg,rgba(255,255,255,.012) 0 2px,transparent 2px 5px),
+  radial-gradient(ellipse 92% 80% at 50% 46%,#10241a 0%,#08150e 55%,#030805 100%)!important;
+  border-color:#17100a!important;outline-color:rgba(201,162,77,.45)!important}
+/* ===== ТЕМА 23.12.2026: строго, по сути, тёмное + дорогое золото + неоновый свет.
+   Референсы: тёмно-синяя карта с золотой гравировкой + компас;
+   чёрный стол, золотой кант, чёрно-золотые фишки, золотая пыль;
+   закрытый клуб, тёплый свет люстры; НЕОНОВЫЙ СВЕТ старой версии
+   (бирюзовая кромка и светящиеся плашки) — свет, а не тот стол. */
+body{background:
+  radial-gradient(ellipse 90% 55% at 50% -8%,rgba(255,214,140,.14),transparent 60%),
+  radial-gradient(circle at 12% 22%,rgba(232,200,119,.5) 0 1px,transparent 2px),
+  radial-gradient(circle at 86% 14%,rgba(232,200,119,.4) 0 1px,transparent 2px),
+  radial-gradient(circle at 78% 78%,rgba(232,200,119,.35) 0 1px,transparent 2px),
+  radial-gradient(circle at 22% 88%,rgba(34,211,238,.35) 0 1px,transparent 2px),
+  repeating-linear-gradient(93deg,rgba(255,255,255,.014) 0 2px,transparent 2px 7px),
+  linear-gradient(180deg,#070d18 0%,#04070e 55%,#02040a 100%)!important}
+/* стол: тёмно-синее сукно-карта, золотая гравировка контуров */
+#tableWrap{background:
+  radial-gradient(ellipse 72% 54% at 50% 40%,rgba(255,232,180,.13),transparent 62%),
+  repeating-radial-gradient(ellipse 120% 88% at 32% 30%,transparent 0 26px,rgba(201,162,77,.07) 26px 27px,transparent 27px 54px),
+  repeating-radial-gradient(ellipse 110% 84% at 74% 72%,transparent 0 30px,rgba(201,162,77,.055) 30px 31px,transparent 31px 62px),
+  radial-gradient(ellipse 92% 80% at 50% 46%,#14263f 0%,#0a1729 52%,#040b16 100%)!important;
+  border:3px solid #0a0a0c!important;
+  outline:1px solid rgba(201,162,77,.65)!important;
+  box-shadow:0 0 0 2px rgba(34,211,238,.55),0 0 26px rgba(34,211,238,.45),0 0 64px rgba(14,165,233,.28),
+    inset 0 0 0 2px rgba(201,162,77,.35),inset 0 18px 34px rgba(255,236,190,.08),
+    inset 0 -36px 56px rgba(0,0,0,.78),0 24px 48px rgba(0,0,0,.85)!important}
+#tableWrap::after{border:1px solid rgba(34,211,238,.5)!important;
+  box-shadow:inset 0 0 34px rgba(34,211,238,.14),inset 0 0 60px rgba(0,0,0,.4)!important}
+#feltLayer{background:
+  radial-gradient(circle at 18% 76%,transparent 0 22px,rgba(201,162,77,.10) 23px,transparent 26px),
+  radial-gradient(circle at 84% 26%,transparent 0 16px,rgba(201,162,77,.09) 17px,transparent 20px),
+  repeating-linear-gradient(0deg,rgba(255,255,255,.02) 0 1px,transparent 1px 3px),
+  linear-gradient(165deg,rgba(20,44,74,.35),rgba(4,12,24,.45))!important}
+/* места: тёмные плашки с неоновой кромкой, как свет старой версии */
+.seat{background:linear-gradient(180deg,rgba(10,24,42,.88),rgba(4,10,20,.92))!important;
+  border:1px solid rgba(34,211,238,.38)!important;border-radius:16px;
+  box-shadow:0 10px 22px rgba(0,0,0,.7),0 0 12px rgba(34,211,238,.16),inset 0 1px 0 rgba(190,240,255,.12)!important}
+.seat .plate{background:rgba(6,16,30,.85)!important;border:1px solid rgba(201,162,77,.45)!important}
+.seat .nick{color:#eaf6ff}
+.seat .bal{color:#f0d69a!important}
+.seat.active{border-color:#22d3ee!important;
+  box-shadow:0 0 0 1px rgba(34,211,238,.7),0 0 26px rgba(34,211,238,.55),0 14px 28px rgba(0,0,0,.75)!important}
+.seat.banker{border-color:#d9b65c!important;
+  box-shadow:0 0 0 1px rgba(217,182,92,.65),0 0 26px rgba(217,182,92,.45),0 14px 28px rgba(0,0,0,.75)!important}
+.seat .avatar{border-color:rgba(201,162,77,.75)!important}
+/* чёрно-золотые фишки */
+.chipStack i{border:1px dashed rgba(240,214,154,.9)!important;
+  background:radial-gradient(ellipse at 50% 42%,#f0d69a 0 26%,#17171c 30% 74%,#000 100%)!important}
+#bankChips .bc{border:1.5px dashed rgba(240,214,154,.9)!important}
+#bankChips .bc.red,#bankChips .bc.green,#bankChips .bc.black{
+  background:radial-gradient(ellipse,#3a3a42,#0c0c10 74%)!important}
+#bankChips .bc.gold{background:radial-gradient(ellipse,#f3d882,#a87c2e 74%)!important}
+/* центр и статус: золото + бирюзовый свет, без рамок */
+#centerInfo .big{color:#f5d98b;text-shadow:0 2px 10px #000,0 0 22px rgba(217,182,92,.45)}
+#statusLine{color:#bfeaff;text-shadow:0 2px 10px #000,0 0 18px rgba(34,211,238,.5)}
+#topInfo{color:#f0d69a}
+/* панель ставок: тёмная, ровная, золото и неон по сути */
+#panel{background:linear-gradient(180deg,rgba(8,18,34,.96),rgba(3,7,14,.98))!important;
+  border:1px solid rgba(34,211,238,.35)!important;
+  box-shadow:0 -6px 30px rgba(0,0,0,.7),0 0 18px rgba(34,211,238,.18)!important}
+button.act.gold{background:linear-gradient(180deg,#f0d69a,#c9a259 58%,#8a6220)!important;color:#1d1405!important;
+  box-shadow:0 0 18px rgba(217,182,92,.35)}
+button.act:not(.gold){background:rgba(6,18,34,.95)!important;color:#dff3ff!important;
+  border:1px solid rgba(34,211,238,.55)!important;box-shadow:0 0 12px rgba(34,211,238,.2)}
+.iconbtn{border-color:rgba(34,211,238,.45)!important;color:#dff3ff!important;
+  box-shadow:0 0 10px rgba(34,211,238,.18)}
+/* lite: тот же свет, легче */
+body.lite #tableWrap{box-shadow:0 0 0 2px rgba(34,211,238,.5),0 0 16px rgba(34,211,238,.35),
+  inset 0 -30px 44px rgba(0,0,0,.75),0 14px 30px rgba(0,0,0,.8)!important}
+body.lite .seat{box-shadow:0 6px 14px rgba(0,0,0,.65),0 0 8px rgba(34,211,238,.18)!important}
+body.lite .seat.active{box-shadow:0 0 16px rgba(34,211,238,.5),0 8px 16px rgba(0,0,0,.7)!important}
+</style>
 </body>
 </html>
