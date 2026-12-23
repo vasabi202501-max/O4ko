@@ -728,6 +728,28 @@ test('seating: oval slots keep top seat at edge and center free', () => {
   assert.match(html, /Банк ' \+ fmt\(bank\) \+ ' ₽' \+\s*\(s\.stuk \|\| bank >= stukSum \? ' • СТУК!' : ' · Стук '/);
 });
 
+test('clean table: no stuk inscription, otboy and voice only in drawer menu', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  // центральная надпись Стука убрана: в центре только банк и круг,
+  // Стук виден в верхней строке
+  assert.doesNotMatch(html, /s\.stuk \? '<b>ИГРА ЗА ВЕСЬ БАНК<\/b>'/);
+  assert.doesNotMatch(html, /s\.stuk \? 'СТУК!' : 'Банк '/);
+  // плашки микрофона на столе нет (она ещё и не нажималась: pointer-events:none)
+  assert.doesNotMatch(html, /id="voiceHint"/);
+  assert.doesNotMatch(html, /Нажми сюда и разреши микрофон/);
+  // отбой не на столе, а строкой в меню стола
+  assert.doesNotMatch(html, /<div id="roundBoard" class="hidden"/);
+  assert.match(html, /<div id="roundBoard" data-drawer-section="drawerMenu"/);
+  assert.match(html, /Отбой: ' \+/);
+  assert.match(html, /Отбой: 0 карт/);
+  // голос включается кнопкой в меню, удержание без разрешения — тост в меню
+  assert.match(html, /id="voiceEnableBtn"/);
+  assert.match(html, /Включи голос в меню стола \(⋮\)/);
+  // меню стола — один раздел за раз, без слоёв-дублей при прокрутке
+  assert.match(html, /data-drawer-section="drawerProfile"/);
+  assert.match(html, /querySelectorAll\('#drawer \[data-drawer-section\]'\)/);
+});
+
 
 test('guest profile persists and transfers balance, rank points, stats and history once', async t => {
   const { _guest, _profileDb } = require('./server');
