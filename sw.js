@@ -1,5 +1,5 @@
 'use strict';
-const CACHE_NAME = 'club-21-shell-v1';
+const CACHE_NAME = 'club-21-shell-v2';
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg'];
 
 self.addEventListener('install', event => {
