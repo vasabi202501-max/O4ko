@@ -10867,30 +10867,44 @@ function render(prev) {
       const bankerChanged = !!(prevBanker && bankerP && prevBanker.nick !== bankerP.nick);
       const cut = $('cutOverlay');
       // тасовка колоды между кругами: обычный круг 2–3 c, на Стуке
-      // подольше и с резкой — видно, что раскладка новая
-      const shuffleLong = !!s.stuk || prev.bank <= 0;
+      // подольше и с резкой — видно, что раскладка новая.
+      // Честный «Стук!» (патч v4, сверено с правилами владельца):
+      // итог «отбит/взят» — только после реального Стука в прошлом
+      // круге (prev.stuk), объявление — только когда Стук реально
+      // начался в новом круге; при обычной смене Банкира ложного
+      // «Стук!» нет, спокойное «Мешаем колоду… Новый Банкир …».
+      const prevStuk = !!prev.stuk;
+      const stukAnnounced = !!s.stuk && !prevStuk;
+      const shuffleLong = prevStuk || stukAnnounced || prev.bank <= 0;
       cut.querySelector('.cutDeck').innerHTML =
         Array.from({ length: 6 }, () =>
           '<span class="shuffleCard">' + backSVG() + '</span>').join('');
-      // «Банк забран» — только если банк реально обнулился в прошлом
-      // состоянии; смена Банкира после отбитого «Стука» или ухода прежнего
-      // Банкира банком не забиралась, там честная подпись про цикл/круг
-      cut.querySelector('.cutLabel').textContent =
-        prev.bank <= 0
-          ? (bankerChanged
-            ? 'Банк забран — новый Банкир ' + bankerP.nick + '. Пересдача всем'
-            : 'Банк забран — пересдача всем новым кругом')
-          : bankerChanged
-            ? 'Цикл закрыт — ' + prevBanker.nick + ' удержал банк ' +
-              fmt(prev.bank) + ' ₽. Новый Банкир ' + bankerP.nick
-            : 'Новый круг ' + (s.bankerRound ?? s.round) + ' — карты пересданы всем';
-      // баннер пересдачи — через очередь уведомлений: банк забран/новый
-      // Банкир — важное, обычный «новый круг» — второстепенное
-      const cutBase = cut.querySelector('.cutLabel').textContent;
-      const cutText = (shuffleLong
-        ? 'Стук! Мешаем как следует… '
-        : 'Мешаем колоду… ') + cutBase;
-      const cutPrio = prev.bank <= 0 ? NOTIFY_PRIO.bank
+      // исход завершённого Стука: Банкир устоял (банк не опустел и в
+      // росписи «устоял до последней руки»/«Стук отбит») либо банк
+      // раздербанили соперники (банк опустел на Стуке)
+      const stukHeld = prevStuk && prev.bank > 0 &&
+        ((s.log || []).slice(-8).some(l =>
+          /устоял до последней руки|«Стук» отбит/.test(l.text || '')) ||
+         bankerChanged);
+      const cutText = prevStuk
+        ? (stukHeld
+          ? 'Стук отбит! Банкир ' + prevBanker.nick + ' забрал банк ' +
+            fmt(prev.bank) + ' ₽ — новый Банкир ' + bankerP.nick +
+            '. Мешаем колоду…'
+          : 'Стук взят! Банк раздербанили — новый Банкир ' +
+            bankerP.nick + '. Мешаем колоду…')
+        : stukAnnounced
+          ? 'Стук! Мешаем как следует… круг за весь банк'
+          : prev.bank <= 0
+            ? 'Мешаем колоду… ' + (bankerChanged
+              ? 'Банк забран — новый Банкир ' + bankerP.nick + '. Пересдача всем'
+              : 'Банк забран — пересдача всем новым кругом')
+            : bankerChanged
+              ? 'Мешаем колоду… Новый Банкир ' + bankerP.nick + ' — пересдача всем'
+              : 'Мешаем колоду… Новый круг ' + (s.bankerRound ?? s.round) +
+                ' — карты пересданы всем';
+      cut.querySelector('.cutLabel').textContent = cutText;
+      const cutPrio = prevStuk || prev.bank <= 0 ? NOTIFY_PRIO.bank
         : bankerChanged ? 35 : NOTIFY_PRIO.newRound;
       enqueueNotify({ key: 'cut:' + s.round, kind: 'cut', prio: cutPrio,
         ms: shuffleLong ? 4400 : 2600, ttl: 9000,
@@ -11924,6 +11938,50 @@ body.scene-stuk #roseMark{opacity:1!important}
 #login{padding-bottom:128px!important}
 #lobby,#socialScreen{padding-bottom:128px!important;overflow-y:auto!important;flex:1 1 auto!important;min-height:0!important}
 #login::after,#lobby::after,#socialScreen::after{content:'';flex:0 0 96px}
+</style>
+
+<style>
+/* ===== финальный патч v4 по смыслу, сверено с live и правилами =====
+   Владелец 24.12.2026 прислал патч v4 и сказал «Заливай». Взято:
+   честный итог Стука (JS выше), лобби/меню без наложений и навигация
+   снизу (уже live — усилено, не задвоено), баннер тасовки и результат
+   не перекрывают карту Банкира и банк, дубль имени над столом убран,
+   строка событий фиксированной высоты. Отклонено по правилам
+   владельца: ник в своём месте внизу (по PDF своё место без ника) и
+   рамки/плашки оповещений в центре (оповещения над розой — только
+   буквы). Незакрытой скобки CSS в live нет (все блоки сбалансированы),
+   JS-костыль страховки не нужен. */
+/* экраны изолированы, лобби непрозрачно — меню сквозь него не просвечивает */
+#login.hidden,#lobby.hidden,#socialScreen.hidden,#game.hidden{display:none!important}
+#lobby:not(.hidden){background:radial-gradient(ellipse 90% 42% at 50% 0%,rgba(255,196,96,.14),transparent 62%),linear-gradient(180deg,#1b130a,#0d0906)!important}
+/* навигация строго снизу (уже fixed в live, здесь только страховка) */
+#mainNav{position:fixed!important;left:0!important;right:0!important;bottom:0!important;margin:0!important;z-index:60!important}
+#mainNav.hidden{display:none!important}
+/* дубль имени/ранга над столом убран: ник и ранг — в профиле и на месте */
+#game #ownerStrip{display:none!important}
+/* строка событий фиксированной высоты: стол не прыгает при смене фаз,
+   пустая строка место держит, а не схлопывается */
+#eventLine{flex:0 0 auto!important;display:flex!important;align-items:center!important;justify-content:center!important;
+  min-height:24px!important;max-height:24px!important;height:24px!important;overflow:hidden!important;
+  margin:2px 4px!important;padding:2px 10px!important;font-size:12.5px!important;line-height:1.25!important}
+#eventLine.evEmpty{display:flex!important;visibility:hidden!important}
+/* баннер тасовки — верхняя зона стола буквами без рамки: колода меньше,
+   подпись под ней, карта Банкира и банк в центре не перекрыты */
+#cutOverlay{align-items:flex-start!important;justify-content:center!important;padding-top:2%!important;pointer-events:none!important}
+#cutOverlay .cutBox{background:transparent!important;border:none!important;box-shadow:none!important;gap:6px!important;padding:4px 8px!important;max-width:min(88vw,330px)!important}
+#cutOverlay .cutDeck{width:80px!important;height:54px!important}
+#cutOverlay .shuffleCard{width:32px!important;height:45px!important;margin:-23px 0 0 -16px!important}
+#cutOverlay .cutLabel{font-size:12.5px!important;line-height:1.3!important;max-width:min(64vw,232px)!important;
+  background:transparent!important;border:none!important;box-shadow:none!important}
+/* результат дуэли выше центра, буквами без плашки: банк и карта Банкира видны */
+#tableWrap>#centerInfo.result{top:34%!important;width:min(62%,240px)!important;padding:0!important;
+  background:transparent!important;border:none!important;box-shadow:none!important}
+#tableWrap>#centerInfo.result .big{font-size:17px!important;line-height:1.2!important}
+#tableWrap>#centerInfo.result .small{font-size:12px!important;line-height:1.25!important}
+@media (orientation:landscape){
+  #cutOverlay{padding-top:2%!important}
+  #tableWrap>#centerInfo.result{top:38%!important}
+}
 </style>
 <script>
 (function(){var sp=document.getElementById('splash');if(!sp)return;

@@ -1465,3 +1465,24 @@ test('splash wind rose like table, nav pinned bottom, screens truly hidden', () 
   // экраны прячутся по-настоящему, меню и лобби не накладываются
   assert.match(html, /#login\.hidden,#lobby\.hidden,#socialScreen\.hidden,#game\.hidden\{display:none!important\}/);
 });
+
+test('final patch v4 by meaning: honest stuk outcome, no nick at own seat, frameless', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  // честный Стук: итог только после реального prev.stuk, объявление — при старте
+  assert.match(html, /const prevStuk = !!prev\.stuk;/);
+  assert.match(html, /Стук отбит! Банкир ' \+ prevBanker\.nick \+ ' забрал банк '/);
+  assert.match(html, /Стук взят! Банк раздербанили — новый Банкир '/);
+  assert.match(html, /Мешаем колоду… Новый Банкир ' \+ bankerP\.nick/);
+  // отклонено по PDF владельца: ник в своё место внизу не возвращаем
+  assert.doesNotMatch(html, /installClub21FinalPatchV4/);
+  assert.doesNotMatch(html, /__club21FinalPatchV4/);
+  // дубль имени над столом убран, строка событий фиксированной высоты
+  assert.match(html, /#game #ownerStrip\{display:none!important\}/);
+  assert.match(html, /#eventLine\.evEmpty\{display:flex!important;visibility:hidden!important\}/);
+  // тасовка/результат выше центра и без рамок-плашек
+  assert.match(html, /#cutOverlay\{align-items:flex-start!important/);
+  assert.match(html, /#tableWrap>#centerInfo\.result\{top:34%!important/);
+  assert.match(html, /финальный патч v4 по смыслу/);
+  // лобби непрозрачно, навигация снизу, экраны изолированы
+  assert.match(html, /#lobby:not\(\.hidden\)\{background:/);
+});
