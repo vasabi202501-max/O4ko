@@ -15,6 +15,7 @@ const profileStore = path.join(os.tmpdir(), `o4ko-test-profiles-${process.pid}.j
 process.env.PROFILE_DB_PATH = profileStore;
 const TEST_TG_TOKEN = 'o4ko-test-bot-token';
 process.env.TELEGRAM_BOT_TOKEN = TEST_TG_TOKEN;
+process.env.OWNER_TG_ID = 'peek-diamond-test,diamond-collection-test';
 const { verifyTelegramInitData, _admin, _profileDb, _test } = require('./server');
 
 function signedInitData(fields) {
@@ -683,13 +684,13 @@ test('guest profile persists and transfers balance, rank points, stats and histo
   };
   profiles[tgId] = telegram;
   assert.equal(_guest.mergeGuestProfileIntoTelegram(visitorId, telegram), true);
-  assert.equal(telegram.balance, 15700); // 2 000 existing + 2 700 guest + 10 000 signup bonus
+  assert.equal(telegram.balance, 14700); // 2 000 existing + 2 700 guest + 10 000 signup bonus
   assert.equal(telegram.stats.wins, 3);
   assert.equal(telegram.stats.duels, 5);
   assert.equal(telegram.stats.leaguePoints, 40);
   assert.equal(telegram.stats.history.length, 1);
   assert.equal(_guest.mergeGuestProfileIntoTelegram(visitorId, telegram), false);
-  assert.equal(telegram.balance, 15700, 'repeat auth must not duplicate guest funds or bonus');
+  assert.equal(telegram.balance, 14700, 'repeat auth must not duplicate guest funds or bonus');
 
   t.after(async () => {
     delete profiles['guest:' + visitorId];
