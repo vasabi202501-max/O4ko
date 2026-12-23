@@ -206,7 +206,7 @@ function readVisitorToken(raw) {
   return a.length===b.length && crypto.timingSafeEqual(a,b) ? id : '';
 }
 function visitorFromRequest(req) {
-  const m=/(?:^|;\\s*)ochko_visitor=([^;]+)/.exec(req.headers.cookie||'');
+  const m=/(?:^|;\s*)ochko_visitor=([^;]+)/.exec(req.headers.cookie||'');
   return m ? readVisitorToken(decodeURIComponent(m[1])) : '';
 }
 function trackVisitor(id, action, nick) {
