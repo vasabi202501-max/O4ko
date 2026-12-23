@@ -710,7 +710,7 @@ test('second-round pass returns the hidden player card to the top of the deck an
   const next = { id: 'next', role: 'opponent', hand: [{ r: '7', s: '♣', v: 7 }] };
   const room = {
     phase: 'bet', round: 2, stuk: false, turnSeat: 0,
-    currentBet: 0, bank: 500, deck: [nextCard], discard: [],
+    currentBet: 0, bank: 500, deck: [nextCard], discard: [], settings: { exit: 500 },
     flexId: null, tournament: { timeUp: false },
     players: [banker, first, next], log: [],
   };
