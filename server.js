@@ -1817,6 +1817,7 @@ function stateFor(room, me) {
     players: room.players.map(p => ({
       id: p.id, nick: p.nick, role: p.role, balance: p.balance, waiting: !!p.waiting,
       waitingReason: p.waitingReason || null,
+      skippedRound: p.skippedRound === room.round,
       isOwner: isOwnerPlayer(p),
       honoraryRank: (honoraryTitleOfPlayer(p) || {}).rank || null,
       leagueRank: p.profile ? rankOfProfile(p.profile)
@@ -2869,6 +2870,23 @@ function playerHit(room, opp) {
     log(room, `21 у ${opp.nick}: ${handStr(opp.hand)} — мгновенная победа, Банкир не играет.`, 'win', [opp.id, bankerOf(room).id]);
     settleDuel(room, opp, 'opp', '21 у соперника — мгновенная победа.', '21');
   }
+  return null;
+}
+
+function playerSkipRound(room, opp) {
+  if (room.phase !== 'bet' || !opp || currentOpponent(room)?.id !== opp.id)
+    return 'Пропустить круг можно только в свой ход.';
+  if (opp.role !== 'opponent' || opp.bot || opp.ai)
+    return 'Эта кнопка доступна только обычному игроку.';
+  if (!Array.isArray(opp.hand) || opp.hand.length !== 1 || room.currentBet !== 0)
+    return 'Круг уже начат — пропустить его нельзя.';
+  // Первая карта уходит в закрытый отбой; баланс и банк не меняются.
+  room.discard.push(...opp.hand);
+  opp.hand = [];
+  opp.skippedRound = room.round;
+  log(room, opp.nick + ' добровольно пропускает круг. В следующем круге снова сможет играть.');
+  markAfkManual(room, opp);
+  advance(room);
   return null;
 }
 
@@ -4392,6 +4410,13 @@ wss.on('connection', (ws, req) => {
           broadcast(room);
           break;
         }
+        case 'skipRound': {
+          if (!room || !me) return;
+          const err = playerSkipRound(room, me);
+          if (err) return sendError(ws, err);
+          broadcast(room);
+          break;
+        }
         case 'passCard': {
           if (!room) return;
           if (room.phase === 'bet' && currentOpponent(room)?.id === me.id) {
@@ -4730,4 +4755,4 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
     getProfiles: () => profiles },
   _guest: { ensureGuestProfile, mergeGuestProfileIntoTelegram },
   _admin: { maybeAutoRefill, adminPlayerAction },
-  _test: { resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek, collectionState, playerPass, markAfkAuto, markAfkManual } };
+  _test: { resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek, collectionState, playerPass, playerSkipRound, markAfkAuto, markAfkManual } };
