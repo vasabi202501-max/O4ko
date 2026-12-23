@@ -1864,11 +1864,9 @@ function turnLimitOf(room) {
   const base = room.turnMs || 20000;
   return room.stuk ? Math.round(base * 25 / 20) : base;
 }
-/* ---------- AFK: три круга подряд без ручного хода — подъём из-за стола ----------
-   Круг засчитывается пропущенным, если срабатывало авто-действие по
-   таймеру и игрок за круг ни разу не ходил сам (ставка/«Ещё»/«Хватит»).
-   Ручной ход сбрасывает счётчик. Ботов и ИИ не касается. Поднимаем на
-   границе круга, чтобы не ломать дуэль и банк посреди руки. */
+/* ---------- AFK: два последовательных ответа по таймеру — подъём из-за стола ----------
+   Считаем каждый истёкший ход без ручного ответа (включая ход отключившегося
+   игрока). Ручное действие сбрасывает счётчик. Ботов и ИИ не касается. */
 const AFK_LIMIT = 3;
 const AFK_TEXT = 'Тебя подняли из-за стола: три круга подряд ход делался сам по таймеру. ' +
   'Место освободили для живых игроков. Заходи снова, когда будешь за столом.';
@@ -1955,9 +1953,14 @@ function armTurnTimer(room) {
     if (!rooms.has(room.code) || room.turnKey !== key) return;
     const a = turnActor(room);
     if (!a || a.id !== actor.id || !room.players.includes(a)) return;
-    if (!a.bot && !a.ai && !a.connected) return;
+    // Отключение WebSocket не отменяет ход: таймер продолжает идти,
+    // иначе отключившийся игрок навсегда блокирует очередь за столом.
     room.turnKey = ''; room.turnDeadline = null; room.turnActorId = null;
     if (markAfkAuto(room, a)) {
+      if (a.ws && a.ws.readyState === 1) {
+        a.ws.send(JSON.stringify({ type: 'left', afk: true, text: AFK_TEXT,
+          profile: publicProfile(a.profile, true) }));
+      }
       log(room, `${a.nick} дважды не ответил вовремя — автоматически убран из-за стола.`, 'stuk');
       leavePlayer(room, a);
       broadcast(room);
