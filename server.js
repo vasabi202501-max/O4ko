@@ -4217,7 +4217,9 @@ wss.on('connection', (ws, req) => {
 
         case 'voiceHello': {
           if (!room || !me || !room.players.includes(me) || !ws || ws.readyState !== 1) return;
+          const mode = msg.mode === 'listen' ? 'listen' : 'talk';
           ws.voiceEnabled = true;
+          ws.voiceReceiveOnly = mode === 'listen';
           const peers = room.players.filter(p => p !== me && !p.bot && !p.ai && p.connected &&
             p.ws && p.ws.readyState === 1 && p.ws.voiceEnabled);
           ws.send(JSON.stringify({ type: 'voicePeers', ids: peers.map(p => p.id) }));
@@ -4263,6 +4265,10 @@ wss.on('connection', (ws, req) => {
           if (kind === 'description') {
             if (!msg.data || !['offer', 'answer'].includes(msg.data.type) ||
                 typeof msg.data.sdp !== 'string' || msg.data.sdp.length > 10000) return;
+            // Telegram-клиент только принимает голос: от него допустим лишь SDP answer.
+            if (ws.voiceReceiveOnly && msg.data.type !== 'answer') return;
+            // На Telegram-приёмник WEB-клиент может присылать только offer.
+            if (target.ws.voiceReceiveOnly && msg.data.type !== 'offer') return;
           } else if (kind === 'candidate') {
             if (msg.data && (typeof msg.data.candidate !== 'string' ||
                 msg.data.candidate.length > 3000)) return;
