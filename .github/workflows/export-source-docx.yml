@@ -3,8 +3,6 @@ on:
   push:
     branches:
       - backup/pre-voice-chat-2026-12-23
-    paths:
-      - '.github/workflows/export-source-docx.yml'
   workflow_dispatch:
 permissions:
   contents: read
