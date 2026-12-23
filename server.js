@@ -3114,7 +3114,10 @@ function aiDecide(room) {
   // оценка шанса победы при остановке: счёт + число карт соперника (2 — рука вероятнее сильна)
   const base = { 16: 0.30, 18: 0.52, 19: 0.68 }[t] ?? 0.4;
   const adj = opp.hand.length <= 2 ? -0.10 : opp.hand.length >= 4 ? 0.06 : 0;
-  const standWin = Math.max(0.02, Math.min(0.95, base + adj));
+  // При «Тёмной» ИИ не знает скрытых карт и снижает уверенность
+  // в победе при остановке, не подсматривая в руку соперника.
+  const darkThreat = room.darkHand && room.darkHand.oppId === opp.id ? 0.12 : 0;
+  const standWin = Math.max(0.02, Math.min(0.95, base + adj - darkThreat));
   const hitWin = instant / n + (safe / n) * Math.min(0.95, standWin + 0.18);
   const hit = hitWin > standWin;
   const why = `на ${t}: невидимых карт ${n}, перебор ${bust}/${n}, «Бетон»+21 ${instant}/${n}; ` +
