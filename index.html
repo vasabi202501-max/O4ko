@@ -8300,7 +8300,7 @@ function render(prev) {
   const myLastHand = !!((s.players || []).find(p => p.id === myId) || {}).isLastHand;
   const myDarkPending = !!s.darkPending;
   $('darkBtn').classList.toggle('hidden', !(myDraw && (!myDarkPending || myLastHand)));
-  $('darkBtn').textContent = myDarkPending ? '🌑 Ещё в тёмную' : '🌑 В тёмную';
+  $('darkBtn').textContent = myDarkPending ? '🌑 Ещё в тёмную' : '🌑 В тёмную · ва-банк';
   $('darkDoneBtn').classList.toggle('hidden', !(myDraw && myLastHand && myDarkPending));
   $('hitBtn').classList.toggle('hidden', !(myDraw || myBanker) || myDarkPending);
   $('standBtn').classList.toggle('hidden', !(myDraw || myBanker) || myDarkPending);
