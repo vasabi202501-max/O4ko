@@ -4516,6 +4516,66 @@ body{
   }
 }
 
+
+/* 7. Фирменная композиция главного экрана: Клуб 21 Джентльмен */
+#login .heroKicker {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:11px;
+  margin:2px auto 0;
+  color:#e4c77e;
+  font:700 12px/1.2 Georgia,serif;
+  letter-spacing:5px;
+  text-indent:5px;
+  text-shadow:0 2px 8px #000;
+}
+#login .heroKicker span {
+  width:34px;
+  height:1px;
+  background:linear-gradient(90deg,transparent,#d4af37);
+  box-shadow:0 0 7px #d4af3766;
+}
+#login .heroKicker span:last-child {
+  transform:scaleX(-1);
+}
+#login .hero h1 {
+  margin:2px 0 0;
+  font-size:clamp(58px,15vw,72px);
+  line-height:.98;
+  letter-spacing:3px;
+  filter:drop-shadow(0 4px 12px #000);
+}
+#login .heroFan {
+  margin:8px 0 0;
+  filter:drop-shadow(0 12px 12px #0009);
+}
+#login .hero .heroWord {
+  margin:2px 0 0;
+  color:#f0d99c;
+  font-family:Georgia,"Times New Roman",serif;
+  font-size:clamp(20px,5.6vw,27px);
+  font-weight:700;
+  letter-spacing:clamp(3px,1vw,5px);
+  line-height:1.15;
+  text-shadow:0 2px 2px #000,0 0 14px #d4af3755;
+}
+#login .heroEdition {
+  margin:5px 0 0;
+  color:#c7b58d;
+  font:600 9px/1.4 Arial,sans-serif;
+  letter-spacing:3px;
+  text-shadow:0 2px 5px #000;
+}
+#login .heroEdition i {
+  color:#d4af37;
+  font-style:normal;
+  padding:0 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  #login .heroCard { animation:none !important; }
+}
+
 </style>
 </head>
 <body>
@@ -4527,13 +4587,15 @@ body{
     <div class="loginLeft"><div class="hero">
       <div class="heroGlow" aria-hidden="true"></div>
       <div class="heroEmblem" aria-hidden="true"></div>
+      <div class="heroKicker"><span></span> КЛУБ <span></span></div>
       <h1>21</h1>
-      <div class="heroWord">ОЧКО</div>
       <div class="heroFan" aria-hidden="true">
         <span class="heroCard hc1">Т♠</span><span class="heroCard hc2 red">9♥</span>
         <span class="heroCard hc3">К♣</span><span class="heroCard hc4 red">Д♦</span>
         <span class="heroCard hc5">7♠</span>
       </div>
+      <div class="heroWord">ДЖЕНТЛЬМЕН</div>
+      <div class="heroEdition">ОЧКО <i>•</i> ИГРА С ХАРАКТЕРОМ</div>
       <div class="heroChips" aria-hidden="true"><span></span><span></span><span></span></div>
       <p class="heroTag">Чифир, пайка и баланда встретили ребят</p>
      <div class="ownerContacts"><span>Связь с владельцем</span><a href="https://t.me/WhiteEscobars" target="_blank" rel="noopener">@WhiteEscobars</a><a href="mailto:vasabi202501@gmail.com">vasabi202501@gmail.com</a></div>
