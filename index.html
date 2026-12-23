@@ -4626,6 +4626,66 @@ body{
   .darkRevealResultCard.lose{animation:darkResultLose .75s ease-out both}
   @keyframes darkResultWin{0%{filter:brightness(.72)}42%{filter:brightness(1.5) drop-shadow(0 0 12px rgba(243,216,130,.9))}100%{filter:none}}
   @keyframes darkResultLose{0%{filter:brightness(1)}45%{filter:brightness(.58)}100%{filter:brightness(.86)}}
+
+  
+  /* ROYAL_HOME_HERO_20261223
+     Небольшое визуальное обновление главного экрана: карточный веер
+     получает тонкий клубный ореол и гравированную золотую рамку.
+     Не затрагивает разметку, игровые состояния и механику. */
+  #login .heroFan {
+    isolation: isolate;
+    filter: drop-shadow(0 13px 15px rgba(0,0,0,.62));
+  }
+  #login .heroFan::before {
+    content: "";
+    position: absolute;
+    z-index: 0;
+    pointer-events: none;
+    left: 50%;
+    top: 9px;
+    width: min(330px, 96%);
+    height: 94px;
+    transform: translateX(-50%);
+    border: 1px solid rgba(218,184,105,.58);
+    border-radius: 50%;
+    background:
+      repeating-conic-gradient(from 22.5deg at 50% 50%,
+        transparent 0deg 43deg, rgba(226,194,126,.055) 44deg 45deg,
+        transparent 46deg 90deg),
+      radial-gradient(ellipse at 50% 48%, rgba(35,65,57,.58), rgba(7,15,12,.12) 72%, transparent 100%);
+    box-shadow:
+      inset 0 0 0 5px rgba(212,175,55,.055),
+      inset 0 0 24px rgba(212,175,55,.13),
+      0 0 18px rgba(212,175,55,.13);
+  }
+  #login .heroFan::after {
+    content: "";
+    position: absolute;
+    z-index: 0;
+    pointer-events: none;
+    left: 50%;
+    top: 14px;
+    width: min(304px, 88%);
+    height: 84px;
+    transform: translateX(-50%);
+    border-top: 1px solid rgba(255,235,184,.25);
+    border-bottom: 1px solid rgba(255,235,184,.12);
+    border-radius: 50%;
+  }
+  #login .heroFan .heroCard {
+    position: relative;
+    z-index: 1;
+    filter: drop-shadow(0 4px 5px rgba(0,0,0,.42));
+  }
+  @media (max-width: 380px) {
+    #login .heroFan::before { width: min(300px, 96%); }
+    #login .heroFan::after { width: min(276px, 88%); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #login .heroFan::before,
+    #login .heroFan::after { transition: none !important; }
+  }
+
 </style>
 </head>
 <body>
