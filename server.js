@@ -3504,6 +3504,26 @@ setInterval(() => {
     else adminLoginAttempts.delete(ip);
   }
 }, 10 * 60 * 1000).unref();
+function adminRoomsData() {
+  const now = Date.now();
+  return [...rooms.values()].map(room => ({
+    code:room.code, open:!!room.open, phaseLabel:phaseLabel(room), round:room.round||0,
+    bank:Math.round(room.bank||0), seatsTaken:room.players.length,
+    maxPlayers:room.maxPlayers||MAX_PLAYERS, createdAt:room.createdAt||0,
+    live:room.players.some(p=>!p.bot&&!p.ai&&p.connected),
+    players:room.players.map(p=>({nick:p.nick||'Игрок',role:p.role,connected:!!p.connected,bot:!!p.bot,ai:!!p.ai}))
+  })).sort((a,b)=>Number(b.live)-Number(a.live));
+}
+function adminRoomDetail(code) {
+  const room=rooms.get(String(code||'').toUpperCase()); if(!room)return null;
+  const banker=bankerOf(room), current=currentOpponent(room);
+  return {code:room.code,open:!!room.open,phaseLabel:phaseLabel(room),round:room.round||0,
+    bank:room.bank||0,currentBet:room.currentBet||0,deckLeft:room.deck.length,
+    bankerNick:banker?banker.nick:null,currentNick:current?current.nick:null,
+    players:room.players.map(p=>({nick:p.nick||'Игрок',role:p.role,balance:Math.round(p.balance||0),
+      connected:!!p.connected,bot:!!p.bot,ai:!!p.ai,hand:p.hand,handTotal:handTotal(p.hand)})),
+    log:room.log.slice(-80).map(x=>({text:x.text,kind:x.kind})),lastSummary:room.lastSummary||null};
+}
 function adminPlayersData(query, sort) {
   const q = String(query || '').trim().toLowerCase();
   let list = Object.values(profiles).filter(p => !p.isGuest).map(p => ({
@@ -3697,13 +3717,14 @@ button.danger{background:linear-gradient(180deg,#e88a7a,#c95f4a);color:#2a0f08}
 button:disabled{opacity:.45;cursor:not-allowed}
 .badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:800}
 .badge.block{background:#5a1f16;color:#ffb59d}.badge.legend{background:#d4af37;color:#2a1d05}
+.rooms-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px}.room-card{background:rgba(20,14,10,.72);border:1px solid rgba(201,162,89,.35);border-radius:14px;padding:14px}.room-card h3{margin:0 0 7px;color:#e8c97a}.room-card .meta{font-size:13px;color:#b9ac8f;line-height:1.55}.room-card button{margin-top:10px}.room-detail pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#100d09;padding:12px;border-radius:10px;color:#efe6d5;font-size:13px}
 #msg{min-height:22px;color:#8fe3a8;font-size:14px;margin:4px 0 10px}
 code{background:#140e0a;padding:2px 7px;border-radius:6px;color:#e8c97a}
 </style></head><body><div class="wrap">
 <div class="top"><div><h1>♠ Админка «21 — Очко»</h1>
 <div class="sub">Клиентская база: зарегистрированные через Telegram игроки</div></div>
 <button class="ghost" id="logout" style="display:none">Выйти</button></div>
-<div id="guest-list"></div><div id="view"></div></div>
+<div id="roomsMount"></div><div id="guest-list"></div><div id="view"></div></div>
 <script>
 const view=document.getElementById('view');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -3727,11 +3748,31 @@ function showLogin(msg){document.getElementById('logout').style.display='none';
  document.getElementById('go').onclick=go;
  document.getElementById('pw').onkeydown=e=>{if(e.key==='Enter')go();};
  document.getElementById('pw').focus();}
-let sort='date',query='';
+let selectedRoom='',roomsPoll=null;
+ const roomsMount=document.getElementById('roomsMount');
+ const roomMoney=n=>(Number(n)||0).toLocaleString('ru-RU')+' ₽';
+ async function loadRooms(){
+  const r=await api('/admin/api/rooms');if(r.status!==200)return;
+  const list=r.data.rooms||[];
+  roomsMount.innerHTML='<section class="card" style="margin:14px 0"><div class="top"><div><h2 style="margin:0;color:#e8c97a">♠ Игровые столы · '+list.length+'</h2><div class="muted">Все столы, включая закрытые паролем. Обновление каждые 8 секунд. Просмотр не занимает место за столом.</div></div><button class="ghost" id="roomsRefresh">Обновить</button></div><div class="stats" style="margin-top:12px"><div class="stat"><b>'+list.length+'</b><span>столов</span></div><div class="stat"><b>'+list.filter(x=>x.live).length+'</b><span>с игроками онлайн</span></div><div class="stat"><b>'+list.filter(x=>!x.open).length+'</b><span>закрытых паролем</span></div></div><div class="rooms-grid">'+(list.map(x=>'<div class="room-card"><h3>Стол '+esc(x.code)+' '+(x.open?'🌐':'🔒')+'</h3><div class="meta">'+esc(x.phaseLabel)+' · круг '+x.round+'<br>Игроков: '+x.seatsTaken+'/'+x.maxPlayers+' · банк '+roomMoney(x.bank)+'<br>'+x.players.map(p=>esc(p.nick)+(p.role==='banker'?' (банкир)':'')+(p.connected?' 🟢':' ⚪')).join(', ')+'</div><button data-watch="'+esc(x.code)+'">Наблюдать</button></div>').join('')||'<div class="muted">Столов сейчас нет.</div>')+'</div>'+(selectedRoom?'<div id="roomDetail" style="margin-top:16px">Загрузка…</div>':'')+'</section>';
+  document.getElementById('roomsRefresh').onclick=loadRooms;
+  roomsMount.querySelectorAll('[data-watch]').forEach(b=>b.onclick=()=>{selectedRoom=b.dataset.watch;loadRooms();});
+  if(selectedRoom)loadRoomDetail();
+ }
+ async function loadRoomDetail(){
+  const r=await api('/admin/api/room?code='+encodeURIComponent(selectedRoom)),el=document.getElementById('roomDetail');if(!el)return;
+  if(r.status!==200){el.textContent=(r.data&&r.data.error)||'Стол недоступен';return;}
+  const d=r.data;
+  el.innerHTML='<div class="top"><h2 style="color:#e8c97a">Наблюдение · '+esc(d.code)+'</h2><button class="ghost" id="closeWatch">Закрыть просмотр</button></div><div class="meta">'+(d.open?'Открытый стол':'Закрытый паролем')+' · '+esc(d.phaseLabel)+' · круг '+d.round+' · банк '+roomMoney(d.bank)+' · ставка '+roomMoney(d.currentBet)+'<br>Банкир: '+esc(d.bankerNick||'—')+' · ход: '+esc(d.currentNick||'—')+' · карт в колоде: '+d.deckLeft+'</div><div class="rooms-grid" style="margin-top:10px">'+d.players.map(p=>'<div class="pcard"><div class="nick">'+esc(p.nick)+(p.role==='banker'?' · БАНКИР':'')+'</div><div class="meta">'+(p.connected?'В сети':'Не в сети')+' · баланс '+roomMoney(p.balance)+'<br>Карты: '+(p.hand&&p.hand.length?p.hand.map(esc).join(' · '):'—')+' · очки '+p.handTotal+'</div></div>').join('')+'</div><h3>Журнал стола</h3><pre>'+esc((d.log||[]).map(x=>x.text).join('\n'))+'</pre>'+(d.lastSummary?'<h3>Последний итог</h3><pre>'+esc(JSON.stringify(d.lastSummary,null,2))+'</pre>':'');
+  document.getElementById('closeWatch').onclick=()=>{selectedRoom='';loadRooms();};
+ }
+ function startRooms(){loadRooms();if(roomsPoll)clearInterval(roomsPoll);roomsPoll=setInterval(loadRooms,8000);}
+ let sort='date',query='';
 async function load(){const r=await api('/admin/api/players?sort='+sort+'&q='+encodeURIComponent(query));
  if(r.status===503)return showDisabled();
  if(r.status!==200)return showLogin();
  document.getElementById('logout').style.display='';
+ startRooms();
  const d=r.data;
  const guests=d.visitors||[];
  const guestBlock='<section class="card" style="margin:14px 0"><h2>Гости и посетители · '+((d.visitorTotals||{}).total||0)+'</h2>'+
@@ -3848,6 +3889,17 @@ function handleAdmin(req, res, urlObj) {
   if (url === '/admin' && req.method === 'GET') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end(ADMIN_PAGE), true;
+  }
+  if (url === '/admin/api/rooms' && req.method === 'GET') {
+    if (!adminPassword()) return adminJson(res,503,{error:'Админка закрыта.'}),true;
+    if (!adminAuthed(req)) return adminJson(res,401,{error:'Нужен пароль владельца.'}),true;
+    return adminJson(res,200,{rooms:adminRoomsData()}),true;
+  }
+  if (url === '/admin/api/room' && req.method === 'GET') {
+    if (!adminPassword()) return adminJson(res,503,{error:'Админка закрыта.'}),true;
+    if (!adminAuthed(req)) return adminJson(res,401,{error:'Нужен пароль владельца.'}),true;
+    const d=adminRoomDetail(urlObj.searchParams.get('code'));
+    return adminJson(res,d?200:404,d||{error:'Стол не найден.'}),true;
   }
   if (url === '/admin/api/players' && req.method === 'GET') {
     if (!adminPassword()) return adminJson(res, 503,
