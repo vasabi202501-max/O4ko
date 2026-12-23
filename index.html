@@ -4652,7 +4652,7 @@ function lockActions() {
   ['betBtn', 'hitBtn', 'standBtn'].forEach(id => { $(id).disabled = true; });
   clearTimeout(actionLockTimer);
   actionLockTimer = setTimeout(() => {
-    actionLock = false;
+    unlockActions();
     if (state) render(state);
   }, 2000);
 }
@@ -7225,14 +7225,14 @@ function render(prev) {
     const winTotC = sdC.result === 'opp' ? sdC.oppTotal : sdC.bankerTotal;
     const winNickC = sdC.result === 'opp' ? sdC.oppNick : sdC.bankerNick;
     $('centerSmall').innerHTML = sdC.hidden
-      ? esc(sdC.oppNick) + ' vs Банкир ' + esc(sdC.bankerNick) +
+      ? esc(sdC.oppNick) + ' vs Банкир' +
         (winTotC === null || winTotC === undefined ? ''
           : '<br>🏆 ' + esc(winNickC) + ' = ' + winTotC) +
         (bank <= 0 ? '<br>смена банкира' : '')
       : esc(s.lastShowdown.oppNick) + ' ' + s.lastShowdown.oppTotal +
         (s.lastShowdown.bankerTotal === null || s.lastShowdown.bankerTotal === undefined
           ? '<br>карта Банкира в игре'
-          : ' : ' + s.lastShowdown.bankerTotal + ' Банкир ' + esc(s.lastShowdown.bankerNick)) +
+          : ' : ' + s.lastShowdown.bankerTotal + ' Банкир') +
         (bank <= 0 ? '<br>смена банкира' : '');
   } else {
     $('centerBig').textContent = s.phase === 'ace' ? 'Т♦'
@@ -7398,7 +7398,8 @@ function render(prev) {
           ? 'reveal ' : '') +
         (bust && i === hand.length - 1 ? 'bustGrey' : ''))));
     } else if (p.hand && p.hand.length) {
-      p.hand.forEach((c, i) => cards.appendChild(cardEl(c, false, false, i >= prevCount)));
+      p.hand.forEach((c, i) => cards.appendChild(cardEl(c, false, false, i >= prevCount,
+        p.role === 'banker' && i === 0 && s.lastShowdown && s.lastShowdown.bankerCardKept ? 'keptBankerCard' : '')));
       // на «Стуке» соперник видит только первую карту Банкира — остальные рубашками
       for (let k = p.hand.length; k < p.cardCount; k++)
         cards.appendChild(cardEl(null, false, false, k >= prevCount));
@@ -7634,6 +7635,13 @@ function render(prev) {
     title.className = 'winShowTitle';
     title.textContent = '🏆 Победа — ' + winnerNick + ' +' + fmt(sdWin.bet) + ' ₽';
     mh.appendChild(title);
+    const outcomeLabels = {beton:'БЕТОН 20',kazna:'КАЗНА 17',golden:'ЗОЛОТОЕ 21','21':'21',banker21:'21 БАНКИРА',bustOpp:'ПЕРЕБОР',bustBanker:'ПЕРЕБОР БАНКИРА'};
+    if (outcomeLabels[sdWin.tag]) {
+      const badge = document.createElement('span');
+      badge.className = 'outcomeBadge ' + (['bustOpp','bustBanker'].includes(sdWin.tag) ? 'red' : 'gold');
+      badge.textContent = outcomeLabels[sdWin.tag];
+      mh.appendChild(badge);
+    }
     if (winCards.length) {
       const row = document.createElement('div');
       row.className = 'winShowCards';
