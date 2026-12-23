@@ -4318,6 +4318,10 @@ wss.on('connection', (ws, req) => {
             return sendError(ws, 'Подсмотреть карты может только действующий Банкир.');
           if (room.phase === 'lobby' || room.phase === 'ace' || room.phase === 'finished')
             return sendError(ws, 'Сейчас подсмотр недоступен.');
+          const playedCards = (room.roundDuels || []).some(e =>
+            (e.oppHand && e.oppHand.length) || (e.bankerHand && e.bankerHand.length));
+          if (!playedCards)
+            return sendError(ws, 'Пока нет отыгранных карт в этом круге. Подсмотр станет доступен после первой дуэли.');
           const access = consumeBankerPeek(me, room);
           if (access.error) return sendError(ws, access.error);
           // Банкир видит только фактически отыгранные карты обеих сторон.
