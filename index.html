@@ -8361,7 +8361,7 @@ function render(prev) {
   $('flexBtn').textContent = flexMine ? '✨ Светится' : '✨ Гляньте!';
   $('betBtn').classList.toggle('hidden', !myBet);
   $('passCardBtn').classList.toggle('hidden', !(myBet && s.round >= 2));
-  $('skipRoundBtn').classList.toggle('hidden', !myBet);
+  $('skipRoundBtn').classList.toggle('hidden', !(myBet && s.round >= 2));
   const myLastHand = !!((s.players || []).find(p => p.id === myId) || {}).isLastHand;
   const myDarkPending = !!s.darkPending;
   $('darkBtn').classList.toggle('hidden', !(myDraw && (!myDarkPending || myLastHand)));
@@ -8445,7 +8445,7 @@ function render(prev) {
   } else if (myBet) {
     $('betBtn').disabled = false;
     $('passCardBtn').disabled = !(s.round >= 2);
-    $('skipRoundBtn').disabled = false;
+    $('skipRoundBtn').disabled = !(s.round >= 2);
   } else {
     $('passCardBtn').disabled = true;
     $('skipRoundBtn').disabled = true;
