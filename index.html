@@ -4350,6 +4350,172 @@ body{
   }
 }
 
+
+/* =====================================================================
+   ФИНАЛЬНЫЙ ПАТЧ: БЕЗ РАМОК БАНКА/НИКОВ, ЧИСТЫЕ РЕПЛИКИ И ПЛОТНОЕ МЕНЮ
+   ===================================================================== */
+
+/* 1. Центр стола: убираем рамки, фон и коробки вокруг банка, открываем розу ветров */
+#centerInfo:not(.result),
+#centerInfo.stuk:not(.result) {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  animation: none !important;
+  overflow: visible !important;
+}
+
+#centerInfo:not(.result)::before,
+#centerInfo:not(.result)::after {
+  display: none !important;
+  content: none !important;
+}
+
+#centerInfo:not(.result) #roseMark {
+  opacity: 0.92 !important;
+  z-index: 0 !important;
+  filter: drop-shadow(0 0 12px rgba(212, 175, 55, 0.5)) drop-shadow(0 6px 16px rgba(0, 0, 0, 0.85)) !important;
+}
+
+#centerInfo .big,
+#centerInfo .small,
+#bankHint {
+  position: relative !important;
+  z-index: 3 !important;
+  text-shadow: 0 2px 5px #000, 0 0 12px rgba(0, 0, 0, 0.98) !important;
+}
+
+#centerInfo .big {
+  color: #ffe999 !important;
+}
+
+/* 2. Игроки: убираем рамки и фон вокруг ников (.plate) и сумм баланса (.bal) */
+#seats .seat:not(.freeSeat) .plate,
+#seats .seat.banker .plate,
+#seats .seat.active .plate,
+#seats .seat.me .plate,
+#seats .seat.winner .plate {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+#seats .seat .bal {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  color: #ffe494 !important;
+  text-shadow: 0 2px 4px #000, 0 0 9px rgba(0, 0, 0, 0.98) !important;
+}
+
+#seats .seat .nick,
+#seats .seat .order {
+  text-shadow: 0 2px 4px #000, 0 0 9px rgba(0, 0, 0, 0.98) !important;
+}
+
+/* 3. Реплики ботов: уводим вверх/вбок от центра, чтобы не перекрывали банк и соседей */
+#seats .seat.posSideLeft .shoutBubble,
+#seats .seat.posSideLeft .reactBubble {
+  left: 0 !important;
+  right: auto !important;
+  top: auto !important;
+  bottom: calc(100% + 6px) !important;
+  transform: none !important;
+  max-width: min(148px, 44vw) !important;
+  text-align: left !important;
+}
+
+#seats .seat.posSideRight .shoutBubble,
+#seats .seat.posSideRight .reactBubble {
+  left: auto !important;
+  right: 0 !important;
+  top: auto !important;
+  bottom: calc(100% + 6px) !important;
+  transform: none !important;
+  max-width: min(148px, 44vw) !important;
+  text-align: right !important;
+}
+
+#seats .seat.posTop .shoutBubble,
+#seats .seat.posTop .reactBubble {
+  left: 50% !important;
+  right: auto !important;
+  top: calc(100% + 6px) !important;
+  bottom: auto !important;
+  transform: translateX(-50%) !important;
+  max-width: min(160px, 50vw) !important;
+}
+
+/* 4. Плотный непрозрачный фон меню и модальных окон (без просвечивания стола) */
+#drawer {
+  background: #121513 !important;
+  border-top: 2px solid #d4af37 !important;
+  box-shadow: 0 -16px 44px rgba(0, 0, 0, 0.95) !important;
+}
+
+#drawer .drawerNav {
+  background: #121513 !important;
+}
+
+#drawerBackdrop {
+  background: rgba(4, 6, 5, 0.78) !important;
+}
+
+.leaveCard,
+.onbCard,
+.rulesCard,
+.playerCard,
+#freeSeatActionCard {
+  background: #14110d !important;
+}
+
+/* 5. Главный экран (#login): устраняем наезд текста на блок контактов и ввод ника */
+@media (orientation: portrait) {
+  #login {
+    justify-content: flex-start !important;
+    gap: 10px !important;
+    padding-top: 14px !important;
+  }
+  #login .hero {
+    flex: none !important;
+    padding-bottom: 6px !important;
+  }
+  #login .heroTag {
+    margin: 8px 0 4px !important;
+  }
+  #login .ownerContacts {
+    margin-top: 6px !important;
+    position: static !important;
+  }
+}
+
+/* 6. Небольшое графическое улучшение: спокойное золотое свечение розы ветров */
+#centerInfo:not(.result) #roseMark {
+  animation: roseGoldBreath 5.5s ease-in-out infinite !important;
+  will-change: filter;
+}
+
+@keyframes roseGoldBreath {
+  0%, 100% {
+    filter: drop-shadow(0 0 9px rgba(212, 175, 55, 0.38)) drop-shadow(0 6px 16px rgba(0, 0, 0, 0.85));
+  }
+  50% {
+    filter: drop-shadow(0 0 16px rgba(255, 215, 110, 0.68)) drop-shadow(0 6px 18px rgba(0, 0, 0, 0.9));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #centerInfo:not(.result) #roseMark {
+    animation: none !important;
+  }
+}
+
 </style>
 </head>
 <body>
@@ -4592,7 +4758,7 @@ body{
       <button data-emote="Красиво!">Красиво!</button>
       <button data-emote="Ещё круг!">Ещё!</button>
       <button data-emote="Не газуй">Не газуй</button>
-      <button data-emote="Покубаторь">Покубаторь</button>
+      <button data-emote="Покубатурь">Покубатурь</button>
       <button data-emote="Сам знаю">Сам знаю</button>
       <button data-emote="Фильтруй базар" class="wide2">Фильтруй базар</button>
       <button data-emote="По-свойски">По-свойски</button>
