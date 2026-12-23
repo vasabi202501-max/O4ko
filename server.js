@@ -24,6 +24,16 @@ const ALLOW_TEST_DECK = process.env.ALLOW_TEST_DECK === '1'; // только д�
 const TG_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
 const PROFILE_DB_PATH = process.env.PROFILE_DB_PATH || path.join(__dirname, 'profiles.json');
 const DATABASE_URL = process.env.DATABASE_URL || '';
+// Анонимные посетители: постоянный случайный ID в подписанной cookie.
+const VISITOR_COOKIE = 'ochko_visitor';
+const VISITOR_SECRET = process.env.TELEGRAM_BOT_TOKEN || process.env.ADMIN_PASSWORD || 'visitor-fallback-secret';
+const visitors = new Map();
+const VISITOR_TABLE_SQL = `CREATE TABLE IF NOT EXISTS visitors (
+  visitor_id TEXT PRIMARY KEY, first_seen BIGINT NOT NULL, last_seen BIGINT NOT NULL,
+  visits INTEGER NOT NULL DEFAULT 0, nickname TEXT NOT NULL DEFAULT '',
+  created_tables INTEGER NOT NULL DEFAULT 0, joined_tables INTEGER NOT NULL DEFAULT 0,
+  last_action TEXT NOT NULL DEFAULT 'visit'
+)`;
 const AUTO_REFILL_THRESHOLD = 1000;
 if (!TG_BOT_TOKEN) console.log('TELEGRAM_BOT_TOKEN не задан: вход через Telegram отключён до настройки секрета.');
 let profiles = {};
@@ -175,7 +185,49 @@ function profileFromRow(row) {
     createdAt: Number(row.created_at) || Date.now(), updatedAt: Number(row.updated_at) || Date.now(),
   });
 }
-async function ensureProfileTable(pool) { await pool.query(PROFILE_TABLE_SQL); }
+async function ensureProfileTable(pool) { await pool.query(PROFILE_TABLE_SQL); await pool.query(VISITOR_TABLE_SQL); }
+async function loadVisitorsFromDb(pool) {
+  const r = await pool.query('SELECT * FROM visitors ORDER BY last_seen DESC LIMIT 5000');
+  for (const x of r.rows) visitors.set(x.visitor_id, {
+    id:x.visitor_id, firstSeen:Number(x.first_seen), lastSeen:Number(x.last_seen),
+    visits:Number(x.visits)||1, nick:x.nickname||'', createdTables:Number(x.created_tables)||0,
+    joinedTables:Number(x.joined_tables)||0, lastAction:x.last_action||'visit'
+  });
+}
+function visitorToken(id) {
+  return id + '.' + crypto.createHmac('sha256', VISITOR_SECRET).update(id).digest('hex');
+}
+function readVisitorToken(raw) {
+  if (!raw) return '';
+  const [id,sig] = String(raw).split('.');
+  if (!id || !sig) return '';
+  const want=crypto.createHmac('sha256',VISITOR_SECRET).update(id).digest('hex');
+  const a=Buffer.from(sig), b=Buffer.from(want);
+  return a.length===b.length && crypto.timingSafeEqual(a,b) ? id : '';
+}
+function visitorFromRequest(req) {
+  const m=/(?:^|;\\s*)ochko_visitor=([^;]+)/.exec(req.headers.cookie||'');
+  return m ? readVisitorToken(decodeURIComponent(m[1])) : '';
+}
+function trackVisitor(id, action, nick) {
+  if (!id) return;
+  const now=Date.now();
+  let v=visitors.get(id);
+  if (!v) v={id,firstSeen:now,lastSeen:now,visits:0,nick:'',createdTables:0,joinedTables:0,lastAction:'visit'};
+  if (action==='visit') v.visits++;
+  if (action==='create') v.createdTables++;
+  if (action==='join') v.joinedTables++;
+  if (nick && !v.nick) v.nick=String(nick).slice(0,20);
+  v.lastSeen=now; v.lastAction=action;
+  visitors.set(id,v);
+  if (pgPool && pgReady) pgPool.query(`INSERT INTO visitors
+    (visitor_id,first_seen,last_seen,visits,nickname,created_tables,joined_tables,last_action)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(visitor_id) DO UPDATE SET
+    last_seen=EXCLUDED.last_seen,visits=EXCLUDED.visits,nickname=CASE WHEN visitors.nickname='' THEN EXCLUDED.nickname ELSE visitors.nickname END,
+    created_tables=EXCLUDED.created_tables,joined_tables=EXCLUDED.joined_tables,last_action=EXCLUDED.last_action`,
+    [v.id,v.firstSeen,v.lastSeen,v.visits,v.nick,v.createdTables,v.joinedTables,v.lastAction])
+    .catch(e=>console.error('Не удалось сохранить гостя:',e.message));
+}
 async function loadProfilesFromDb(pool) {
   const res = await pool.query('SELECT tg_id, nick, username, balance, stats, created_at, updated_at FROM profiles');
   const out = {};
@@ -241,6 +293,7 @@ function initProfileDb() {
   (async () => {
     await ensureProfileTable(pgPool);
     const fromDb = await loadProfilesFromDb(pgPool);
+    await loadVisitorsFromDb(pgPool);
     const fileOnly = Object.keys(profiles).filter(id => !fromDb[id]);
     profiles = Object.assign({}, profiles, fromDb); // база главнее файла
     pgReady = true;
@@ -3398,6 +3451,12 @@ function adminPlayersData(query, sort) {
     activeToday: all.filter(p => (p.updatedAt || 0) >= dayStart.getTime()).length,
     source: pgPool && pgReady ? 'postgres' : 'file',
     players: list,
+    visitors: [...visitors.values()].sort((a,b)=>b.lastSeen-a.lastSeen).slice(0,500).map(v=>({
+      id:v.id.slice(0,8)+'…', nick:v.nick||'Гость', firstSeen:v.firstSeen,lastSeen:v.lastSeen,
+      visits:v.visits, createdTables:v.createdTables, joinedTables:v.joinedTables,lastAction:v.lastAction
+    })),
+    visitorTotals: { total:visitors.size, visitedToday:[...visitors.values()].filter(v=>v.lastSeen>=dayStart.getTime()).length,
+      triedPlaying:[...visitors.values()].filter(v=>v.createdTables||v.joinedTables).length },
   };
 }
 /* действия владельца из админки: баланс, очки ранга, особый титул,
@@ -3547,7 +3606,7 @@ code{background:#140e0a;padding:2px 7px;border-radius:6px;color:#e8c97a}
 <div class="top"><div><h1>♠ Админка «21 — Очко»</h1>
 <div class="sub">Клиентская база: зарегистрированные через Telegram игроки</div></div>
 <button class="ghost" id="logout" style="display:none">Выйти</button></div>
-<div id="view"></div></div>
+<div id="guest-list"></div><div id="view"></div></div>
 <script>
 const view=document.getElementById('view');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -3667,7 +3726,15 @@ async function load(){const r=await api('/admin/api/players?sort='+sort+'&q='+en
  let t;const inp=document.getElementById('q');
  inp.oninput=()=>{clearTimeout(t);t=setTimeout(()=>{query=inp.value;load().then(()=>{
    const n=document.getElementById('q');n.focus();n.setSelectionRange(n.value.length,n.value.length);});},350);};}
-document.getElementById('logout').onclick=async()=>{
+const guests=d.visitors||[];
+ const guestBlock='<section class="card" style="margin:14px 0"><h2>Гости и посетители · '+((d.visitorTotals||{}).total||0)+'</h2>'+
+ '<div class="muted">Сегодня: '+((d.visitorTotals||{}).visitedToday||0)+' · Пробовали играть: '+((d.visitorTotals||{}).triedPlaying||0)+'</div>'+
+ '<div class="cards" style="margin-top:12px">'+guests.map(g=>'<div class="pcard"><div class="nick">'+esc(g.nick)+'</div>'+
+ '<div class="meta">Впервые: '+new Date(g.firstSeen).toLocaleString()+'<br>Последний визит: '+new Date(g.lastSeen).toLocaleString()+
+ '<br>Заходов: '+g.visits+' · Столов создано: '+g.createdTables+' · Входов за стол: '+g.joinedTables+
+ '<br>Последнее действие: '+esc(g.lastAction)+'</div></div>').join('')+'</div></section>';
+ const guestMount=document.getElementById('guest-list');if(guestMount)guestMount.innerHTML=guestBlock;
+ document.getElementById('logout').onclick=async()=>{
  await api('/admin/logout',{method:'POST'});showLogin('Вышел из админки.');};
 load();
 </script></body></html>`;
@@ -3759,6 +3826,14 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end(JSON.stringify(APP_VERSION));
   }
+  let visitorId = visitorFromRequest(req);
+  if ((url === '/' || url === '/index.html') && req.method === 'GET') {
+    if (!visitorId) visitorId = crypto.randomBytes(18).toString('hex');
+    trackVisitor(visitorId,'visit');
+    const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+    res.setHeader('Set-Cookie', VISITOR_COOKIE+'='+encodeURIComponent(visitorToken(visitorId))+
+      '; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000'+secure);
+  }
   const file = PUBLIC_FILES.get(url);
   if (!file) { res.writeHead(404); return res.end('Not found'); }
   if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -3799,7 +3874,8 @@ const wss = new WebSocketServer({
   },
 });
 
-wss.on('connection', ws => {
+wss.on('connection', (ws, req) => {
+  const visitorId = visitorFromRequest(req);
   let room = null, me = null;
   // Защита от спама сообщениями на уровне соединения.
   // Игровые ходы остаются быстрыми; при превышении лимита соединение закрывается.
@@ -3856,6 +3932,7 @@ wss.on('connection', ws => {
             return sendError(ws, BLOCKED_TEXT, 'blocked');
           const testDeck = ALLOW_TEST_DECK && Array.isArray(msg.testDeck) ? msg.testDeck : null;
           const { room: r, player } = newRoom(msg.nick, msg.aiBanker, testDeck, msg.bots, msg.bankerMode, msg.open, msg.settings, auth && auth.profile);
+          if (!auth || !auth.profile) trackVisitor(visitorId,'create',player.nick);
           log(r, `Стол: выход Банкира ${money(exitOf(r))}, минимум ${money(minBetOf(r))}, «Стук» на ${money(stukOf(r))}` +
             (r.tournament.minutes ? `, турнир ${r.tournament.minutes} мин` : '') + '.');
           log(r, `Комната создана. ${r.duel ? 'Формат «один на один» — дуэль на двоих. ' : ''}${r.open ? 'Открытый стол — виден в списке.' : 'Закрытый стол — вход только по коду.'} Код: ${r.code}. ${r.bankerMode === 'ai' ? 'Банкир — ИИ.' : r.bankerMode === 'ace' ? 'Банкир — по тузу буби.' : 'Создатель — Банкир.'}` +
@@ -3883,6 +3960,7 @@ wss.on('connection', ws => {
           // Переданный клиентом msg.nick не может переименовать Telegram-профиль.
           const nick = String((auth && auth.profile && auth.profile.nick) || msg.nick || 'Игрок').slice(0, 20);
           const authTgId = auth && auth.profile ? String(auth.profile.tgId) : null;
+          if (!auth || !auth.profile) trackVisitor(visitorId,'join',nick);
           const existing = r.players.find(x => !x.bot && !x.ai && (
             (msg.token && x.token === msg.token) ||
             (authTgId && x.tgId && String(x.tgId) === authTgId)
