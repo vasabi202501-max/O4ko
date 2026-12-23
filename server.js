@@ -3326,7 +3326,7 @@ function maybeBotAct(room) {
         advance(room);
       }
     } else if (room.phase === 'playerDraw') {
-      // Не запускаем тёмную повторно на следующем тике бота.
+      // Если тёмная рука уже начата, бот только завершает её — не запускает заново.
       if (room.darkHand && room.darkHand.oppId === c.id) {
         playerDark(room, c, true);
       } else {
@@ -3343,15 +3343,19 @@ function maybeBotAct(room) {
             const extra = Math.max(0, Math.min(2,
               Math.floor((c.greed || 1) * 1.2 - risk * 1.5 + Math.random())));
             for (let i = 0; i < extra && room.phase === 'playerDraw' &&
-                room.darkHand && room.darkHand.oppId === c.id; i++)
+                room.darkHand && room.darkHand.oppId === c.id; i++) {
               if (playerDark(room, c, false)) break;
+            }
             if (room.phase === 'playerDraw' && room.darkHand && room.darkHand.oppId === c.id)
               playerDark(room, c, true);
           }
-        }      } else if (botWantsHit(room, c)) {
-        const err = playerHit(room, c);
-        if (err) playerStand(room, c); // добрать неоткуда — встаёт, а не крутится в повторах
-      } else playerStand(room, c);
+        } else if (botWantsHit(room, c)) {
+          const err = playerHit(room, c);
+          if (err) playerStand(room, c); // добрать неоткуда — встаёт, а не крутится в повторах
+        } else {
+          playerStand(room, c);
+        }
+      }
     }
     broadcast(room);
   }, delay);
