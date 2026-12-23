@@ -6272,7 +6272,34 @@ body.lite #tableWrap>#roseMark svg{animation:roseSpin 90s linear infinite!import
 
 #betSecondary #passCardBtn{grid-column:1/-1!important}
 </style>
-</head>
+<style>
+.pwaInstallCard{display:flex!important;flex-direction:column!important;align-items:stretch!important;text-align:center!important;gap:10px!important;border:3px solid #f0d27a!important;background:linear-gradient(160deg,#6b4d14,#2a1c05 60%,#171008)!important;padding:22px 16px!important;margin:18px 0 26px!important;border-radius:22px!important;box-shadow:0 0 34px rgba(240,210,122,.55),0 10px 30px rgba(0,0,0,.6)!important}
+.pwaInstallMark{margin:0 auto!important;width:64px!important;height:64px!important;font-size:28px!important}
+.pwaInstallCopy b{font-size:24px!important;letter-spacing:.06em!important;color:#ffe9a8!important}
+.pwaInstallCopy span{font-size:15px!important}
+.pwaInstallBtn{width:100%!important;font-size:22px!important;font-weight:800!important;padding:18px!important;letter-spacing:.08em!important}
+details.settings{margin:10px 0!important}
+.lobbyInvite{display:block!important}.lobbyInvite #lobbyShareBtn{width:100%!important;font-size:18px!important;padding:16px!important}
+#playerList .freeSeatRow{opacity:.75}
+</style><style>
+/* образец v2: современный чёткий интерфейс, тёмное+золото, без красного */
+.chetki,.ornament{display:none!important}
+#lobbyTitle{text-align:center;font-size:26px;letter-spacing:.14em;color:#f0d27a;margin:18px 0 4px;font-weight:800;text-transform:uppercase}
+#lobby{padding:8px 16px 20px!important;gap:12px}
+#playerList{list-style:none;margin:8px 0;padding:0;display:flex;flex-direction:column;gap:8px}
+#playerList li{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:linear-gradient(160deg,rgba(255,233,168,.07),rgba(255,255,255,.02));border:1px solid rgba(240,210,122,.22);font-size:17px}
+#playerList .freeSeatRow{opacity:.65;border-style:dashed!important}
+#playerList .freeSeatBtn{background:none;border:0;color:#e8dcc0;font-size:16px;display:flex;gap:10px;align-items:center;cursor:pointer;padding:0}
+.hostBotControls{display:flex;align-items:center;gap:10px;justify-content:center;padding:6px 0}
+.socBtn,.act{border-radius:16px!important;padding:16px!important;font-size:17px!important;border:1px solid rgba(240,210,122,.35)!important}
+.socBtn.gold,.act.gold{background:linear-gradient(160deg,#f6dd8f,#c9a13f)!important;color:#241a05!important;font-weight:800}
+#login .card,#login details.settings{border-radius:18px!important;border:1px solid rgba(240,210,122,.22)!important;background:linear-gradient(160deg,rgba(255,233,168,.06),rgba(255,255,255,.015))!important}
+#login button{border-radius:16px!important}
+.tablesHead h2{letter-spacing:.06em}
+#login .heroEmblem{width:104px!important;height:104px!important;margin:2px auto 4px!important;filter:drop-shadow(0 6px 18px rgba(240,210,122,.35))}
+body.lite #roseMark .medInner{animation-duration:160s!important}body.lite #roseMark .medOuter{animation-duration:220s!important}body.lite #roseMark .medTicks{animation-duration:190s!important}body.lite #roseMark .medCenter{animation-duration:140s!important}
+body.lite.scene-stuk #tableWrap{animation:none!important}
+</style></head>
 <body>
 <div id="app">
   <!-- Вход -->
@@ -6309,28 +6336,6 @@ body.lite #tableWrap>#roseMark svg{animation:roseSpin 90s linear infinite!import
       </div>
       <button type="button" id="fastStartBtn">⚡ Быстрая игра · сразу за стол с ботами</button>
     </div>
-    <div id="lowBalanceNote" class="hidden">🛟 Баланс на исходе — фишки можно заработать заданиями, бесплатного докидывания нет.</div>
-    <button class="socBtn gold" id="tasksBtn" type="button">🎯 Задания · фишки за дело</button>
-    <div class="langSwitcher" data-no-i18n></div>
-    <div class="pwaInstallCard" id="pwaInstallCard">
-      <div class="pwaInstallMark" aria-hidden="true">21</div>
-      <div class="pwaInstallCopy"><b>Клуб всегда под рукой</b><span>Установи приложение на экран телефона</span></div>
-      <button type="button" class="pwaInstallBtn" id="pwaInstallBtn">Установить</button>
-    </div>
-    <!-- обычный браузер: вход через Telegram (тот же профиль, что в боте);
-         в Mini App блок скрыт — там профиль приходит из initData.
-         Без входа игра гостевая, как раньше. -->
-    <div id="tgLoginBox" class="hidden">
-      <div class="tgLoginHint" id="tgLoginHint">Тот же профиль и баланс, что в боте:</div>
-      <div id="tgWidget"></div>
-      <button id="tgLogoutBtn" class="hidden">Выйти из Telegram-профиля</button>
-    </div>
-    <div class="tablesHead">
-      <h2>Катраны сейчас</h2>
-      <button class="iconbtn" id="refreshTables">Обновить</button>
-    </div>
-    <div id="tablesList"></div>
-    <div id="tablesEmpty" class="hidden">Катранов пока нет — твой будет первым.</div>
     <details class="settings">
       <summary>⚙ Настройки катрана</summary>
       <div class="langSwitcher" data-no-i18n></div>
@@ -6372,6 +6377,28 @@ body.lite #tableWrap>#roseMark svg{animation:roseSpin 90s linear infinite!import
         <button id="tutorialBtn">🎓 Обучение</button>
       </div>
     </details>
+    <div id="lowBalanceNote" class="hidden">🛟 Баланс на исходе — фишки можно заработать заданиями, бесплатного докидывания нет.</div>
+    <button class="socBtn gold" id="tasksBtn" type="button">🎯 Задания · фишки за дело</button>
+    <div class="langSwitcher" data-no-i18n></div>
+    <!-- обычный браузер: вход через Telegram (тот же профиль, что в боте);
+         в Mini App блок скрыт — там профиль приходит из initData.
+         Без входа игра гостевая, как раньше. -->
+    <div id="tgLoginBox" class="hidden">
+      <div class="tgLoginHint" id="tgLoginHint">Тот же профиль и баланс, что в боте:</div>
+      <div id="tgWidget"></div>
+      <button id="tgLogoutBtn" class="hidden">Выйти из Telegram-профиля</button>
+    </div>
+    <div class="tablesHead">
+      <h2>Катраны сейчас</h2>
+      <button class="iconbtn" id="refreshTables">Обновить</button>
+    </div>
+    <div id="tablesList"></div>
+    <div id="tablesEmpty" class="hidden">Катранов пока нет — твой будет первым.</div>
+    <div class="pwaInstallCard" id="pwaInstallCard">
+      <div class="pwaInstallMark" aria-hidden="true">21</div>
+      <div class="pwaInstallCopy"><b>📱 УСТАНОВИТЬ ПРИЛОЖЕНИЕ</b><span>Клуб всегда под рукой — на экране твоего телефона</span></div>
+      <button type="button" class="pwaInstallBtn" id="pwaInstallBtn">УСТАНОВИТЬ</button>
+    </div>
     <div id="err"></div>
     </div>
   </div>
@@ -6380,7 +6407,7 @@ body.lite #tableWrap>#roseMark svg{animation:roseSpin 90s linear infinite!import
   <div id="lobby" class="screen hidden">
     <div class="chetki left" aria-hidden="true"></div>
     <div class="ornament small" aria-hidden="true"></div>
-    <p class="sub" id="lobbyCodeHint">Код комнаты — отправь другу:</p>
+    <h2 id="lobbyTitle">Катран</h2><p class="sub" id="lobbyCodeHint">Код комнаты — отправь другу:</p>
     <div id="roomCode"></div>
     <ul id="playerList"></ul>
     <div id="lobbyBotControls" class="hostBotControls hidden">
@@ -6390,10 +6417,10 @@ body.lite #tableWrap>#roseMark svg{animation:roseSpin 90s linear infinite!import
       <span class="hostBotHint" id="lobbyBotHint"></span>
     </div>
     <div class="lobbyInvite">
-      <button class="socBtn gold" id="lobbyShareBtn">Пригласить друга по ссылке</button>
-      <button class="socBtn" id="lobbyCopyBtn">Скопировать</button>
+      <button class="socBtn gold" id="lobbyShareBtn">👥 Пригласить друга</button>
+      <button class="socBtn hidden" id="lobbyCopyBtn">Скопировать</button>
     </div>
-    <button class="socBtn gold" id="lobbyFriendsBtn">👥 Пригласить друзей за стол</button>
+    <button class="socBtn gold hidden" id="lobbyFriendsBtn">👥 Пригласить друзей за стол</button>
     <button class="act gold hidden" id="startBtn">Начать игру</button>
     <button class="act" id="lobbyLeaveBtn">← Выйти в меню</button>
     <p class="sub" id="lobbyHint"></p>
@@ -9836,11 +9863,14 @@ function render(prev) {
     if (!socOpen) { $('socialScreen').classList.add('hidden'); $('mainNav').classList.remove('hidden'); }
     closeDrawer();
     setNavSel('katran');
-    $('roomCode').textContent = s.code;
+    // код — только на закрытом катране, который хозяин сам создал для своих;
+    // на открытом столе кода нет, лишнее не показываем
+    const showCode = !s.open;
+    $('roomCode').classList.toggle('hidden', !showCode);
+    $('lobbyCodeHint').classList.toggle('hidden', !showCode);
+    $('roomCode').textContent = showCode ? s.code : '';
     $('lobbyCodeHint').textContent = s.duel
       ? '⚔ Дуэль один на один. Отправь другу ссылку или код — и начинайте:'
-      : s.open
-      ? 'Катран открыт — виден в списке на входе. Код, если нужен:'
       : 'Закрытый катран — в списке не показывается. Отправь код своим:';
     $('playerList').innerHTML = s.players.map(p =>
       '<li><span class="lobbyAvatar">' + avatarHTML(p) + '</span>' +
@@ -9848,7 +9878,7 @@ function render(prev) {
       (p.id === myId ? ' (ты)' : '') + (p.connected ? '' : ' · нет связи') + '</li>').join('') +
       Array.from({ length: s.seatsFree || 0 }, () =>
         '<li class="freeSeatRow"><button class="freeSeatBtn" type="button">' +
-        '<span class="freePlus">+</span><span>Свободное место — позвать друга</span></button></li>').join('');
+        '<span class="freePlus">+</span><span>Свободно</span></button></li>').join('');
     document.querySelectorAll('#playerList .freeSeatBtn').forEach(b =>
       b.onclick = () => { sndCard(); showSocial('friends'); });
     const hbLobby = s.hostBots || {};
@@ -11338,24 +11368,22 @@ function roseMarkSVG() {
 }
 $('roseMark').innerHTML = roseMarkSVG();
 function heroEmblemSVG() {
-  return `<svg viewBox="0 0 120 120" role="img" aria-label="Эмблема клуба 21 Джентльмен">
+  return `<svg viewBox="0 0 160 160" role="img" aria-label="Герб клуба 21 Джентльмен">
     <defs>
       <linearGradient id="gentGold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff5c9"/><stop offset=".32" stop-color="#e7c56e"/><stop offset=".68" stop-color="#9b6b24"/><stop offset="1" stop-color="#f8e6a5"/></linearGradient>
-      <radialGradient id="gentBg"><stop stop-color="#263b2e"/><stop offset="1" stop-color="#080e0b"/></radialGradient>
-      <filter id="gentGlow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <radialGradient id="gentBg" cx=".5" cy=".38" r=".75"><stop stop-color="#2b4634"/><stop offset=".62" stop-color="#12241a"/><stop offset="1" stop-color="#060d09"/></radialGradient>
     </defs>
-    <circle cx="60" cy="60" r="56" fill="url(#gentBg)" stroke="url(#gentGold)" stroke-width="2.2"/>
-    <circle cx="60" cy="60" r="49" fill="none" stroke="#e9ce83" stroke-opacity=".48" stroke-width=".8"/>
-    <path d="M25 35 32 28 39 35M81 35 88 28 95 35" fill="none" stroke="url(#gentGold)" stroke-width="1.5" stroke-linecap="round"/>
-    <g filter="url(#gentGlow)">
-      <path d="M39 45Q60 39 81 45L77 52H43Z" fill="url(#gentGold)" stroke="#fff1bc" stroke-width="1"/>
-      <path d="M46 43 49 29Q60 24 71 29L74 43Z" fill="#111a14" stroke="url(#gentGold)" stroke-width="2"/>
-      <path d="M43 52Q60 57 77 52L74 57Q60 62 46 57Z" fill="url(#gentGold)"/>
-    </g>
-    <path d="M31 68Q60 61 89 68L84 91Q60 101 36 91Z" fill="#111a14" stroke="url(#gentGold)" stroke-width="1.5"/>
-    <text x="60" y="88" text-anchor="middle" fill="url(#gentGold)" font-family="Georgia,serif" font-size="27" font-weight="bold" letter-spacing="1">21</text>
-    <path d="M17 60H27M93 60H103M60 8V17M60 103V112" stroke="#e8c875" stroke-width="1.4" stroke-linecap="round"/>
-    <circle cx="60" cy="60" r="2" fill="#fff5d5"/>
+    <path d="M80 6 132 24v52c0 38-22 62-52 78C50 138 28 114 28 76V24Z" fill="url(#gentBg)" stroke="url(#gentGold)" stroke-width="3"/>
+    <path d="M80 14 124 30v46c0 32-18 52-44 66C54 128 36 108 36 76V30Z" fill="none" stroke="#e9ce83" stroke-opacity=".55" stroke-width="1.2"/>
+    <circle cx="80" cy="72" r="52" fill="none" stroke="url(#gentGold)" stroke-width="2"/>
+    <circle cx="80" cy="72" r="46" fill="none" stroke="#e9ce83" stroke-opacity=".4" stroke-width="1"/>
+    <path d="M142.0 72.0l4.0 0.0" stroke="#e9ce83" stroke-width="1.6"/><path d="M139.9 88.0l3.9 1.0" stroke="#e9ce83" stroke-width="1.6"/><path d="M133.7 103.0l3.5 2.0" stroke="#e9ce83" stroke-width="1.6"/><path d="M123.8 115.8l2.8 2.8" stroke="#e9ce83" stroke-width="1.6"/><path d="M111.0 125.7l2.0 3.5" stroke="#e9ce83" stroke-width="1.6"/><path d="M96.0 131.9l1.0 3.9" stroke="#e9ce83" stroke-width="1.6"/><path d="M80.0 134.0l0.0 4.0" stroke="#e9ce83" stroke-width="1.6"/><path d="M64.0 131.9l-1.0 3.9" stroke="#e9ce83" stroke-width="1.6"/><path d="M49.0 125.7l-2.0 3.5" stroke="#e9ce83" stroke-width="1.6"/><path d="M36.2 115.8l-2.8 2.8" stroke="#e9ce83" stroke-width="1.6"/><path d="M26.3 103.0l-3.5 2.0" stroke="#e9ce83" stroke-width="1.6"/><path d="M20.1 88.0l-3.9 1.0" stroke="#e9ce83" stroke-width="1.6"/><path d="M18.0 72.0l-4.0 0.0" stroke="#e9ce83" stroke-width="1.6"/><path d="M20.1 56.0l-3.9 -1.0" stroke="#e9ce83" stroke-width="1.6"/><path d="M26.3 41.0l-3.5 -2.0" stroke="#e9ce83" stroke-width="1.6"/><path d="M36.2 28.2l-2.8 -2.8" stroke="#e9ce83" stroke-width="1.6"/><path d="M49.0 18.3l-2.0 -3.5" stroke="#e9ce83" stroke-width="1.6"/><path d="M64.0 12.1l-1.0 -3.9" stroke="#e9ce83" stroke-width="1.6"/><path d="M80.0 10.0l-0.0 -4.0" stroke="#e9ce83" stroke-width="1.6"/><path d="M96.0 12.1l1.0 -3.9" stroke="#e9ce83" stroke-width="1.6"/><path d="M111.0 18.3l2.0 -3.5" stroke="#e9ce83" stroke-width="1.6"/><path d="M123.8 28.2l2.8 -2.8" stroke="#e9ce83" stroke-width="1.6"/><path d="M133.7 41.0l3.5 -2.0" stroke="#e9ce83" stroke-width="1.6"/><path d="M139.9 56.0l3.9 -1.0" stroke="#e9ce83" stroke-width="1.6"/><path d="M119.6 107.6l4 4-4 4-4-4Z" fill="#f0d27a"/><path d="M40.4 107.6l4 4-4 4-4-4Z" fill="#f0d27a"/><path d="M40.4 28.4l4 4-4 4-4-4Z" fill="#f0d27a"/><path d="M119.6 28.4l4 4-4 4-4-4Z" fill="#f0d27a"/><path d="M85.0 62.0L80.0 26.0L80.0 58.0Z" fill="#f6dd8f"/><path d="M75.0 62.0L80.0 26.0L80.0 58.0Z" fill="#9b6b24"/><path d="M89.9 67.8L104.0 48.0L89.9 62.1Z" fill="#f6dd8f"/><path d="M84.2 62.1L104.0 48.0L89.9 62.1Z" fill="#9b6b24"/><path d="M90.0 77.0L126.0 72.0L94.0 72.0Z" fill="#f6dd8f"/><path d="M90.0 67.0L126.0 72.0L94.0 72.0Z" fill="#9b6b24"/><path d="M84.2 81.9L104.0 96.0L89.9 81.9Z" fill="#f6dd8f"/><path d="M89.9 76.2L104.0 96.0L89.9 81.9Z" fill="#9b6b24"/><path d="M75.0 82.0L80.0 118.0L80.0 86.0Z" fill="#f6dd8f"/><path d="M85.0 82.0L80.0 118.0L80.0 86.0Z" fill="#9b6b24"/><path d="M70.1 76.2L56.0 96.0L70.1 81.9Z" fill="#f6dd8f"/><path d="M75.8 81.9L56.0 96.0L70.1 81.9Z" fill="#9b6b24"/><path d="M70.0 67.0L34.0 72.0L66.0 72.0Z" fill="#f6dd8f"/><path d="M70.0 77.0L34.0 72.0L66.0 72.0Z" fill="#9b6b24"/><path d="M75.8 62.1L56.0 48.0L70.1 62.1Z" fill="#f6dd8f"/><path d="M70.1 67.8L56.0 48.0L70.1 62.1Z" fill="#9b6b24"/>
+    <g transform="rotate(-7 80 72)"><rect x="64" y="48" width="32" height="46" rx="4" fill="#f7efda" stroke="url(#gentGold)" stroke-width="2"/>
+    <text x="69" y="62" fill="#8a6420" font-family="Georgia,serif" font-size="13" font-weight="bold">Т</text>
+    <path d="M80 66l8 10-8 10-8-10Z" fill="#c9a13f" stroke="#8a6420" stroke-width="1.2"/></g>
+    <path d="M42 126h76l-8 14H50Z" fill="#171008" stroke="url(#gentGold)" stroke-width="1.6"/>
+    <text x="80" y="138" text-anchor="middle" fill="url(#gentGold)" font-family="Georgia,serif" font-size="16" font-weight="bold" letter-spacing="3">21</text>
+    <path d="M58 22l7-9 7 7 8-11 8 11 7-7 7 9Z" fill="url(#gentGold)" stroke="#fff1bc" stroke-width=".8"/>
   </svg>`;
 }
 document.querySelector('.heroEmblem').innerHTML = heroEmblemSVG();

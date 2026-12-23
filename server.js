@@ -2735,7 +2735,7 @@ function settleDuel(room, opp, result, reason, tag) {
     room.resultTimer = null;
     advance(room);
     broadcast(room);
-  }, pace(wasDarkBet ? 4800 : 3000));
+  }, pace(wasDarkBet ? 3200 : 2000));
 }
 
 function advance(room) {
@@ -2936,7 +2936,7 @@ function openPrimaz(room, opp) {
           room.primaz.stage !== 'ask' || room.primaz.oppId !== opp.id) return;
       primazAnswer(room, opp, primazBotAllows(opp, room.bank, room.currentBet));
       broadcast(room);
-    }, pace(1000 + Math.random() * 2200));
+    }, pace(600 + Math.random() * 1100));
     if (t.unref) t.unref();
     room.primazBotTimers.push(t);
   }
@@ -2996,7 +2996,7 @@ function nextPrimazOffer(room) {
           primazAdd(room, p, Math.max(minBet, Math.min(want, cap)));
         } else primazPass(room, p);
         broadcast(room);
-      }, pace(1200 + Math.random() * 3000));
+      }, pace(600 + Math.random() * 1500));
       if (t.unref) t.unref();
       room.primazBotTimers.push(t);
     }
@@ -3486,7 +3486,7 @@ function scheduleAi(room) {
     if (d.hit) bankerHit(room);
     else if (bankerStand(room) && handTotal(banker.hand) === 17) showdown(room, 'kazna');
     broadcast(room);
-  }, pace(room.stuk ? 2400 : 1200));
+  }, pace(room.stuk ? 1400 : 900));
 }
 
 /* ---------- боты-соперники ---------- */
@@ -3563,7 +3563,7 @@ function maybeBotAct(room) {
   const cur = currentOpponent(room);
   if (!cur || !cur.bot) return;
   const delay = BOT_DELAY !== null ? BOT_DELAY
-    : (room.stuk ? 3200 + Math.random() * 1600 : 1600 + Math.random() * 800);
+    : (room.stuk ? 1600 + Math.random() * 800 : 900 + Math.random() * 500);
   room.botTimer = setTimeout(() => {
     room.botTimer = null;
     const c = currentOpponent(room);

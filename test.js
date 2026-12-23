@@ -1320,9 +1320,11 @@ test('tidy menu, clean table, bank medallion (owner video 23.12.2026)', () => {
   // почта владельца в меню не светится, контакт одной строкой
   assert.doesNotMatch(html, /mailto:vasabi202501@gmail\.com/);
   assert.match(html, /Связь с владельцем<\/span><a href="https:\/\/t\.me\/WhiteEscobars"/);
-  // порядок меню: профиль -> сесть -> быстрая игра -> задания -> языки -> установка
+  // порядок меню: профиль -> сесть -> быстрая игра -> настройки у верха ->
+  // задания -> языки -> катраны -> установка приложения в самом низу
   const order = ['id="profileBox"', 'id="createBtn"', 'id="quickBar"',
-                 'id="tasksBtn"', 'class="langSwitcher"', 'id="pwaInstallCard"']
+                 'details class="settings"', 'id="tasksBtn"', 'class="tablesHead"',
+                 'id="pwaInstallCard"']
     .map(x => html.indexOf(x));
   assert.ok(order.every((v, i) => v > 0 && (i === 0 || v > order[i - 1])),
     'menu order tidy: ' + order.join(','));
@@ -1410,4 +1412,23 @@ test('oval table edge to edge, no black frames, golden stuk without red', () => 
   assert.match(html, /body\.scene-stuk #tableWrap\{animation:stukFire2 2\.6s/);
   const stukCss = html.slice(html.lastIndexOf('body.scene-stuk #tableWrap{'));
   assert.doesNotMatch(stukCss, /rgba\(255,(0|3[0-9]|4[0-9]),/);
+});
+
+test('menu without room code, club crest, faster bots', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+  // код только на закрытом катране, на открытом заголовок без кода
+  assert.match(html, /id="lobbyTitle">Катран</);
+  assert.match(html, /УСТАНОВИТЬ ПРИЛОЖЕНИЕ/);
+  assert.match(html, /👥 Пригласить друга/);
+  // герб клуба: щит, роза ветров, туз буби, 21, без красного
+  assert.match(html, /Герб клуба 21 Джентльмен/);
+  assert.match(html, /#login \.heroEmblem\{width:104px/);
+  // боты примерно вдвое быстрее
+  assert.match(srv, /room\.stuk \? 1600 \+ Math\.random\(\) \* 800 : 900 \+ Math\.random\(\) \* 500/);
+  assert.match(srv, /pace\(room\.stuk \? 1400 : 900\)/);
+  assert.match(srv, /pace\(wasDarkBet \? 3200 : 2000\)/);
+  // lite легче: вращения медленнее, пульсация Стука выключена
+  assert.match(html, /body\.lite #roseMark \.medInner\{animation-duration:160s/);
+  assert.match(html, /body\.lite\.scene-stuk #tableWrap\{animation:none/);
 });
