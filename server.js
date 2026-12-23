@@ -2919,7 +2919,8 @@ function playerPass(room, opp) {
   room.deck.unshift(card);
   opp.hand = [];
   room.currentBet = 0;
-  log(room, opp.nick + ' объявляет «Пас» — карта возвращена сверху колоды. Карта Банкира остаётся неотыгранной.', 'stuk');
+  log(room, opp.nick + ' объявляет «Пас» — карта возвращена сверху колоды. Карта Банкира остаётся неотыгранной.');
+  markAfkManual(room, opp);
   advance(room);
   return null;
 }
@@ -4251,7 +4252,6 @@ wss.on('connection', (ws, req) => {
           if (room.phase === 'bet' && currentOpponent(room)?.id === me.id) {
             const err = playerPass(room, me);
             if (err) sendError(ws, err);
-            else markAfkManual(room, me);
           } else return sendError(ws, 'Сейчас пас недоступен.');
           broadcast(room);
           break;
