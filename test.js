@@ -736,14 +736,14 @@ test('guest profile persists and transfers balance, rank points, stats and histo
   const tgId = 'tg-transfer-regression-' + process.pid;
   const guest = _guest.ensureGuestProfile(visitorId, 'Гость-тестер', 3000);
   assert.ok(guest);
-  assert.equal(guest.balance, 100000, 'new guest starts with 100 000');
-  guest.balance = 115000; // гость поднял 15 000 сверх старта
+  assert.equal(guest.balance, 50000, 'new guest starts with 50 000');
+  guest.balance = 65000; // гость поднял 15 000 сверх старта
   guest.stats.wins = 3;
   guest.stats.duels = 5;
   guest.stats.leaguePoints = 40;
   guest.stats.history.push({ at: Date.now(), result: 'win', stuk: true, role: 'opponent' });
   _profileDb.saveProfiles(guest);
-  assert.equal(_guest.ensureGuestProfile(visitorId, 'Другой ник', 9000).balance, 115000);
+  assert.equal(_guest.ensureGuestProfile(visitorId, 'Другой ник', 9000).balance, 65000);
 
   const telegramAuth = require('./server').profileFromInitData(signedInitData({
     user: JSON.stringify({ id: tgId, first_name: 'Telegram-тестер' }),
@@ -751,21 +751,21 @@ test('guest profile persists and transfers balance, rank points, stats and histo
   }));
   assert.ok(telegramAuth && telegramAuth.profile);
   const telegram = telegramAuth.profile;
-  assert.equal(telegram.balance, 100000, 'new Telegram profile starts with 100 000');
+  assert.equal(telegram.balance, 50000, 'new Telegram profile starts with 50 000');
   assert.equal(_guest.mergeGuestProfileIntoTelegram(visitorId, telegram), true);
-  assert.equal(telegram.balance, 115000); // свой старт 100 000 + 15 000 гостевого выигрыша, без задвоения старта
+  assert.equal(telegram.balance, 65000); // свой старт 50 000 + 15 000 гостевого выигрыша, без задвоения старта
   assert.equal(telegram.stats.wins, 3);
   assert.equal(telegram.stats.duels, 5);
   assert.equal(telegram.stats.leaguePoints, 40);
   assert.equal(telegram.stats.history.length, 1);
   assert.equal(_guest.mergeGuestProfileIntoTelegram(visitorId, telegram), false);
-  assert.equal(telegram.balance, 115000, 'repeat auth must not duplicate guest funds or bonus');
+  assert.equal(telegram.balance, 65000, 'repeat auth must not duplicate guest funds or bonus');
   // новая cookie = новый гость, но бонус этому Telegram-аккаунту уже выдан
   const visitor2 = visitorId + '-second-cookie';
   const guest2 = _guest.ensureGuestProfile(visitor2, 'Гость-2', 20000);
   assert.ok(guest2);
   assert.equal(_guest.mergeGuestProfileIntoTelegram(visitor2, telegram), false);
-  assert.equal(telegram.balance, 115000, 'second guest cookie must not print money');
+  assert.equal(telegram.balance, 65000, 'second guest cookie must not print money');
   delete profiles['guest:' + visitor2];
 
   t.after(async () => {
@@ -777,7 +777,7 @@ test('guest profile persists and transfers balance, rank points, stats and histo
   });
 });
 
-test('existing profile balance is not topped up to 100 000', async t => {
+test('existing profile balance is not topped up to 50 000', async t => {
   const { _guest, _profileDb } = require('./server');
   const profiles = _profileDb.getProfiles();
   const tgId = 'tg-existing-' + process.pid;
@@ -791,9 +791,30 @@ test('existing profile balance is not topped up to 100 000', async t => {
   // гость с нетронутым стартом существующему профилю ничего не печатает
   const visitorId = 'guest-existing-' + process.pid;
   const guest = _guest.ensureGuestProfile(visitorId, 'Гость', 2000);
-  assert.equal(guest.balance, 100000);
+  assert.equal(guest.balance, 50000);
   _guest.mergeGuestProfileIntoTelegram(visitorId, auth.profile);
   assert.equal(auth.profile.balance, 5000, 'guest start grant does not print into existing profile');
+  t.after(async () => {
+    delete profiles['guest:' + visitorId];
+    delete profiles[tgId];
+    await _profileDb.flushProfiles();
+  });
+});
+
+test('guest who lost down to 30 000 still gets own 50 000 Telegram start', async t => {
+  const { _guest, _profileDb } = require('./server');
+  const profiles = _profileDb.getProfiles();
+  const visitorId = 'guest-lost-' + process.pid;
+  const tgId = 'tg-lost-' + process.pid;
+  const guest = _guest.ensureGuestProfile(visitorId, 'Гость', 2000);
+  guest.balance = 30000; // проиграл 20 000 из стартовых 50 000
+  const auth = require('./server').profileFromInitData(signedInitData({
+    user: JSON.stringify({ id: tgId, first_name: 'Новый игрок' }),
+    auth_date: String(Math.floor(Date.now() / 1000)),
+  }));
+  assert.equal(auth.profile.balance, 50000);
+  _guest.mergeGuestProfileIntoTelegram(visitorId, auth.profile);
+  assert.equal(auth.profile.balance, 50000, 'guest loss does not eat the Telegram start');
   t.after(async () => {
     delete profiles['guest:' + visitorId];
     delete profiles[tgId];

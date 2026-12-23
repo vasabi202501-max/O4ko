@@ -14,11 +14,12 @@ const ALLOW_TEST_DECK = process.env.ALLOW_TEST_DECK === '1'; // только д�
    TURN_URLS — список через запятую, TURN_USERNAME, TURN_CREDENTIAL.
    Секреты в репозиторий и логи не попадают; клиенту за столом учётки
    нужны для WebRTC, голос при этом шифрован и сервер его не видит. */
-/* Стартовый баланс нового игрока (решение владельца 23.12.2026): 100 000 ₽
-   только новым профилям, существующим не докидываем. Гость тоже стартует
-   со 100 000, но при входе через Telegram второй раз старт не печатается:
-   в постоянный профиль переносятся только деньги сверх гостевого старта. */
-const NEW_PLAYER_BALANCE = 100000;
+/* Стартовый баланс нового игрока (решение владельца 23.12.2026): 50 000 ₽
+   только новым профилям, существующим не докидываем и не урезаем. Гость
+   тоже стартует с 50 000, но при входе через Telegram второй раз старт
+   не печатается: в постоянный профиль переносятся только деньги сверх
+   гостевого старта (размер старта гостя хранится в startBalanceGrant). */
+const NEW_PLAYER_BALANCE = 50000;
 function turnIceServersFromEnv(env = process.env) {
   const urls = String(env.TURN_URLS || '').split(',').map(s => s.trim()).filter(Boolean);
   const username = String(env.TURN_USERNAME || '').trim();
@@ -63,7 +64,7 @@ const PROFILE_TABLE_SQL = `CREATE TABLE IF NOT EXISTS profiles (
   tg_id TEXT PRIMARY KEY,
   nick TEXT NOT NULL DEFAULT 'Игрок',
   username TEXT NOT NULL DEFAULT '',
-  balance INTEGER NOT NULL DEFAULT 100000,
+  balance INTEGER NOT NULL DEFAULT 50000,
   stats JSONB NOT NULL DEFAULT '{}'::jsonb,
   created_at BIGINT NOT NULL DEFAULT 0,
   updated_at BIGINT NOT NULL DEFAULT 0,
@@ -517,7 +518,7 @@ function mergeGuestProfileIntoTelegram(visitorId, telegramProfile) {
   // переносе гостевого профиля. Старые аккаунты не получают его задним числом.
   if (!ts.registrationBonusGranted) ts.registrationBonusGranted = 1;
   ts.guestBonusMerged = 1; // гостевой перенос этому аккаунту больше не положен
-  // Стартовые 100 000 гостя второй раз не печатаем: новый Telegram-профиль
+  // Стартовые деньги гостя второй раз не печатаем: новый Telegram-профиль
   // свой старт уже получил, существующему старт задним числом не положен.
   // Переносится только то, что гость поднял сверх старта (выигрыш/пополнения).
   const guestGrant = Math.max(0, Math.round(Number(gs.startBalanceGrant) || 0));
