@@ -4601,6 +4601,7 @@ body{
     font:800 12px/1.2 Manrope,Arial,sans-serif;letter-spacing:.13em;
     box-shadow:0 4px 18px #000b,0 0 18px #d4af3766;
     animation:darkLabelReveal 2.9s ease-out forwards;pointer-events:none}
+  .darkRevealLabel.outcome{animation-duration:1.8s}
   .darkRevealLabel.win{color:#fff0b5;border-color:#ffe08a;box-shadow:0 0 24px #d4af37aa,0 4px 18px #000b}
   .darkRevealLabel.lose{color:#f2c5c5;border-color:#9c4a4a;box-shadow:0 0 18px #8c2b3466,0 4px 18px #000b}
   .darkRevealLabel.special{font-size:14px;color:#fff4c9;border-color:#fff0a6}
@@ -9000,19 +9001,29 @@ $('chatEmojiBar').addEventListener('click',e=>{
     const specialTag = ['21','golden','beton','banker21','bustOpp','bustBanker','kazna'].includes(sd.tag);
     const won = sd.oppId === nextState.you.id && sd.result === 'opp';
     const label = document.createElement('div');
-    label.className = 'darkRevealLabel ' + (specialTag ? 'special' : won ? 'win' : 'lose');
-    label.textContent = specialTag
-      ? (sd.tag === 'golden' ? 'ЗОЛОТОЕ 21' : sd.tag === '21' ? '21!' : won ? 'ВА-БАНК · ПОБЕДА' : 'ВА-БАНК · ИСХОД')
-      : (won ? 'ПОБЕДА' : 'ПРОИГРЫШ');
+    label.className = 'darkRevealLabel';
+    label.textContent = 'СМОТРИ...';
     hand.appendChild(label);
     hand.classList.add('darkRevealActive');
     if (typeof sndCard === 'function') sndCard();
-    if (typeof buzz === 'function') buzz(won ? [35,55,90] : [25,65,25]);
+    if (typeof buzz === 'function') buzz([22,70,22]);
+    // Исход не показываем, пока рубашка не уйдёт с карты.
+    setTimeout(() => {
+      label.remove();
+      const outcome = document.createElement('div');
+      outcome.className = 'darkRevealLabel outcome ' + (specialTag ? 'special' : won ? 'win' : 'lose');
+      outcome.textContent = specialTag
+        ? (sd.tag === 'golden' ? 'ЗОЛОТОЕ 21!' : sd.tag === '21' ? '21!' : won ? 'ВА-БАНК · ПОБЕДА' : 'ВА-БАНК · ИСХОД')
+        : (won ? 'ПОБЕДА' : 'ПРОИГРЫШ');
+      hand.appendChild(outcome);
+      if (typeof buzz === 'function') buzz(won ? [35,55,90] : [25,65,25]);
+      setTimeout(() => outcome.remove(), 1900);
+    }, 2450);
     setTimeout(() => {
       hand.classList.remove('darkRevealActive');
       label.remove();
       curtain.remove();
-    }, 3100);
+    }, 4450);
   };
 })();
 
