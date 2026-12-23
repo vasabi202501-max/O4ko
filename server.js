@@ -3727,11 +3727,17 @@ code{background:#140e0a;padding:2px 7px;border-radius:6px;color:#e8c97a}
 <div id="roomsMount"></div><div id="guest-list"></div><div id="view"></div></div>
 <script>
 const view=document.getElementById('view');
+function showFatal(err){
+ const msg=err&&err.message?err.message:String(err||'Неизвестная ошибка');
+ view.innerHTML='<div class="card"><b style="color:#ff9d8a">Не удалось загрузить админку</b><p class="muted">Ошибка интерфейса или соединения с сервером:</p><pre>'+String(msg).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))+'</pre><button onclick="location.reload()">Повторить загрузку</button></div>';
+}
+window.addEventListener('error',e=>showFatal(e.error||e.message||'Ошибка JavaScript'));
+window.addEventListener('unhandledrejection',e=>showFatal(e.reason||'Ошибка асинхронного запроса'));
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>(n<0?'−':'')+Math.abs(n).toLocaleString('ru-RU')+' ₽';
 const date=t=>t?new Date(t).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
-async function api(path,opts){const r=await fetch(path,opts);let d=null;try{d=await r.json()}catch(e){}
-  return {status:r.status,data:d};}
+async function api(path,opts){try{const r=await fetch(path,opts);let d=null;try{d=await r.json()}catch(e){throw new Error('Сервер вернул не JSON ('+r.status+') для '+path);}
+  return {status:r.status,data:d};}catch(e){throw new Error('Запрос '+path+': '+(e&&e.message||e));}}
 function showDisabled(){view.innerHTML='<div class="card"><b>Админка пока закрыта.</b>'+
  '<p>Чтобы включить: в Render открой сервис O4ko → Environment → Add variable: '+
  'Key <code>ADMIN_PASSWORD</code>, Value — придумай пароль → Save, rebuild, and deploy. '+
@@ -3768,12 +3774,15 @@ let selectedRoom='',roomsPoll=null;
  }
  function startRooms(){loadRooms();if(roomsPoll)clearInterval(roomsPoll);roomsPoll=setInterval(loadRooms,8000);}
  let sort='date',query='';
-async function load(){const r=await api('/admin/api/players?sort='+sort+'&q='+encodeURIComponent(query));
+async function load(){try{
+ const r=await api('/admin/api/players?sort='+sort+'&q='+encodeURIComponent(query));
  if(r.status===503)return showDisabled();
- if(r.status!==200)return showLogin();
+ if(r.status===401)return showLogin('Сессия истекла. Войди снова.');
+ if(r.status!==200)throw new Error('Сервер ответил статусом '+r.status);
+ const d=r.data;
+ if(!d||!Array.isArray(d.players))throw new Error('Ответ сервера не содержит список игроков.');
  document.getElementById('logout').style.display='';
  startRooms();
- const d=r.data;
  const guests=d.visitors||[];
  const guestBlock='<section class="card" style="margin:14px 0"><h2>Гости и посетители · '+((d.visitorTotals||{}).total||0)+'</h2>'+
  '<div class="muted">Сегодня: '+((d.visitorTotals||{}).visitedToday||0)+' · Пробовали играть: '+((d.visitorTotals||{}).triedPlaying||0)+'</div>'+
@@ -3874,10 +3883,11 @@ async function load(){const r=await api('/admin/api/players?sort='+sort+'&q='+en
    'Особый титул '+sel.dataset.nick+': '+label+'?');};});
  let t;const inp=document.getElementById('q');
  inp.oninput=()=>{clearTimeout(t);t=setTimeout(()=>{query=inp.value;load().then(()=>{
-   const n=document.getElementById('q');n.focus();n.setSelectionRange(n.value.length,n.value.length);});},350);};}
+   const n=document.getElementById('q');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length);}});},350);};
+ }catch(e){showFatal(e);}}
 document.getElementById('logout').onclick=async()=>{
  await api('/admin/logout',{method:'POST'});showLogin('Вышел из админки.');};
-load();
+load().catch(showFatal);
 </script></body></html>`;
 function adminJson(res, code, obj, headers) {
   res.writeHead(code, Object.assign(
