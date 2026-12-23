@@ -4132,6 +4132,37 @@
   .pwaInstallBtn:active{transform:translateY(1px);filter:brightness(1.08)}
   .pwaInstallCard.installed{display:none!important}
   @media(max-width:380px){.pwaInstallCard{gap:8px;padding:9px}.pwaInstallMark{width:36px;height:36px}.pwaInstallCopy span{font-size:10.5px}.pwaInstallBtn{padding:8px 10px}}
+
+
+/* ===== ФИНАЛЬНЫЙ ФИКС НАЛОЖЕНИЙ (чат, банк, нижнее место) ===== */
+@media (orientation: portrait) {
+  .seat.posTop .shoutBubble,
+  .seat.posTop .reactBubble {
+    left: 85% !important;
+    transform: translateX(-35%) !important;
+    top: calc(100% + 4px) !important;
+    max-width: min(145px, 44vw) !important;
+  }
+  .seat.posTop .shoutBubble::before,
+  .seat.posTop .reactBubble::before { left: 28% !important; }
+  #centerInfo:not(.result) {
+    width: min(44%, 168px) !important;
+    padding: 7px 9px 8px !important;
+    gap: 3px !important;
+  }
+  #centerInfo:not(.result) .big { font-size: 16.5px !important; line-height: 1.15 !important; }
+  #centerInfo:not(.result) .small { font-size: 10.5px !important; line-height: 1.25 !important; }
+  #centerInfo.result { width: min(58%, 215px) !important; padding: 8px 12px 9px !important; }
+  #centerInfo.result .big { font-size: 16px !important; white-space: normal !important; }
+  #seats .seat.me,
+  #seats .seat.me:has(.diamondTag),
+  #seats .seat.me:has(.betTag) {
+    top: auto !important;
+    bottom: 2px !important;
+    transform: translateX(-50%) !important;
+    padding-top: 20px !important;
+  }
+}
 </style>
 </head>
 <body>
@@ -4580,6 +4611,7 @@ let tgProfile = null; // профиль Telegram с сервера: ник, ба
 let shoutIdSeen = 0, shoutUntil = 0, shoutTimer = null;
 let botReactIdSeen = 0, botReactUntil = 0, botReactTimer = null;
 let playerEmoteIdSeen = 0, playerEmoteUntil = 0, playerEmoteTimer = null;
+let chatBubbleMsg = null, chatBubbleUntil = 0, chatBubbleTimer = null;
 let lastRoundSeen = 0, lastStukSeen = false;
 let bankerPeekData = null; // одноразово полученный приватный журнал текущего круга
 let bankerPeekPending = false; // защита от двойного нажатия и случайной траты двух попыток
@@ -6979,6 +7011,23 @@ function render(prev) {
       playerEmoteTimer = setTimeout(() => { if (state) render(state); }, 4050);
     }
   }
+  // Новое сообщение игрового чата показываем облачком над автором на 4.5 секунды.
+  if (s.chatMessages && s.chatMessages.length) {
+    const lastChat = s.chatMessages[s.chatMessages.length - 1];
+    if (lastChat && !lastChat.system && lastChat.playerId &&
+        (!chatBubbleMsg || Number(lastChat.id) > Number(chatBubbleMsg.id))) {
+      const firstState = !prev;
+      chatBubbleMsg = lastChat;
+      if (!firstState) {
+        chatBubbleUntil = Date.now() + 4500;
+        // sndMug в текущем index.html отсутствует — используем существующий WebAudio tone().
+        tone(740, 0.06, 0.018, 'triangle');
+        setTimeout(() => tone(980, 0.055, 0.014, 'sine'), 65);
+        clearTimeout(chatBubbleTimer);
+        chatBubbleTimer = setTimeout(() => { if (state) render(state); }, 4550);
+      }
+    }
+  }
   // банк — единый источник истины: шапка, центр и результат читают
   // одну переменную из state.bank, локального кэша суммы нет
   const bank = Math.max(0, Number(s.bank) || 0);
@@ -7409,6 +7458,13 @@ function render(prev) {
       const bubble = document.createElement('div');
       bubble.className = 'reactBubble';
       bubble.textContent = s.playerEmote.fromNick + ': ' + s.playerEmote.text;
+      seat.appendChild(bubble);
+    }
+    if (!hasPlayerEmote && chatBubbleMsg && chatBubbleMsg.playerId === p.id &&
+        Date.now() < chatBubbleUntil) {
+      const bubble = document.createElement('div');
+      bubble.className = 'shoutBubble';
+      bubble.textContent = chatBubbleMsg.text;
       seat.appendChild(bubble);
     }
     if (!isMe) seat.onclick = e => {
@@ -8216,7 +8272,9 @@ function chatSetOpen(open) {
 function chatSendCurrent() {
   const input = $('chatInput'); if (!input) return;
   const text = input.value.trim(); if (!text) return;
-  send({ type: 'chatSend', text }); input.value = '';
+  send({ type: 'chatSend', text });
+  input.value = '';
+  chatSetOpen(false);
 }
 function chatEl(tag, cls, value) {
   const el = document.createElement(tag); if (cls) el.className = cls;
