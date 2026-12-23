@@ -8450,7 +8450,7 @@ function render(prev) {
     $('passCardBtn').disabled = true;
     $('skipRoundBtn').disabled = true;
   }
-  $('darkBtn').disabled = !!actionLock || !myDraw || (!!s.darkPending && !myLastHand);
+  $('darkBtn').disabled = !!actionLock || !(myBet || (myDraw && myLastHand && myDarkPending));
   $('darkDoneBtn').disabled = !!actionLock || !(myDraw && myLastHand && myDarkPending);
   $('darkLookBtn').disabled = !!actionLock || !s.darkLookAvailable;
 
