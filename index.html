@@ -4847,6 +4847,7 @@ body{
         <button class="act hidden" id="standBtn">Хватит</button>
         <button class="act skipRound hidden" id="darkBtn">🌑 В тёмную</button>
         <button class="act hidden" id="darkDoneBtn">Банкиру играть</button>
+        <button class="act hidden" id="darkLookBtn">👁 Смотри</button>
       </div>
       <div class="row" id="waitLine" style="font-size:14px;opacity:.85"></div>
       <div id="resultProgress" class="hidden" aria-hidden="true"><i></i></div>
@@ -5091,7 +5092,7 @@ const actionSig = s => s ? [s.phase, s.round, s.turnSeat, s.currentBet,
 function lockActions() {
   actionLock = true;
   actionLockSig = actionSig(state);
-  ['betBtn', 'hitBtn', 'standBtn', 'darkBtn', 'darkDoneBtn'].forEach(id => { $(id).disabled = true; });
+  ['betBtn', 'hitBtn', 'standBtn', 'darkBtn', 'darkDoneBtn', 'darkLookBtn'].forEach(id => { $(id).disabled = true; });
   clearTimeout(actionLockTimer);
   actionLockTimer = setTimeout(() => {
     unlockActions();
@@ -5107,6 +5108,7 @@ function unlockActions() {
   $('skipRoundBtn').textContent = '⏭ Пропустить круг';
   $('darkBtn').textContent = '🌑 В тёмную';
   $('darkDoneBtn').textContent = 'Банкиру играть';
+  $('darkLookBtn').textContent = '👁 Смотри';
 }
 /* Telegram Mini App готовность: ник и тема из Telegram, обычная версия не ломается */
 const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
@@ -5886,6 +5888,13 @@ $('darkDoneBtn').onclick = () => {
   $('darkDoneBtn').textContent = 'Передаю…';
   sndCard(); buzz([35, 45, 70]);
   if (!send({ type: 'darkDone' })) unlockActions();
+};
+$('darkLookBtn').onclick = () => {
+  if (actionLock) return;
+  lockActions();
+  $('darkLookBtn').textContent = 'Открываем…';
+  sndKnock(); buzz([35, 70, 35]);
+  if (!send({ type: 'darkLook' })) unlockActions();
 };
 $('passCardBtn').onclick = () => {
   if (actionLock) return;
@@ -8164,6 +8173,23 @@ function render(prev) {
     }
     myCardsShown.forEach((c, i) => mh.appendChild(cardEl(c, true, false, i >= prevMyCount,
       myVisibleTotal > 21 && i === myCards.length - 1 ? 'bustGrey' : '')));
+    // До команды Банкира «Смотри» дополнительная карта всегда остаётся рубашкой.
+    if (s.darkPending && s.phase === 'darkReveal') {
+      const hiddenCard = cardEl(null, true, false, false);
+      hiddenCard.classList.add('darkRevealWaitingCard');
+      if (s.darkRevealRequested) {
+        const curtain = document.createElement('div');
+        curtain.className = 'darkRevealCurtain';
+        curtain.setAttribute('aria-hidden', 'true');
+        curtain.innerHTML = backSVG();
+        hiddenCard.appendChild(curtain);
+        const label = document.createElement('div');
+        label.className = 'darkRevealLabel';
+        label.textContent = 'СМОТРИ...';
+        mh.appendChild(hiddenCard);
+        mh.appendChild(label);
+      } else mh.appendChild(hiddenCard);
+    }
     if (myCardsShown.length) {
       const t = document.createElement('div'); t.id = 'myTotal';
       const shownTotal = myCardsShown === s.you.hand ? s.you.handTotal : myVisibleTotal;
@@ -8334,13 +8360,15 @@ function render(prev) {
   $('flexBtn').classList.toggle('on', flexMine);
   $('flexBtn').textContent = flexMine ? '✨ Светится' : '✨ Гляньте!';
   $('betBtn').classList.toggle('hidden', !myBet);
-  $('passCardBtn').classList.toggle('hidden', !(myBet && (s.round >= 2 || s.stuk)));
+  $('passCardBtn').classList.toggle('hidden', !(myBet && s.round >= 2));
   $('skipRoundBtn').classList.toggle('hidden', !myBet);
   const myLastHand = !!((s.players || []).find(p => p.id === myId) || {}).isLastHand;
   const myDarkPending = !!s.darkPending;
   $('darkBtn').classList.toggle('hidden', !(myDraw && (!myDarkPending || myLastHand)));
   $('darkBtn').textContent = myDarkPending ? '🌑 Ещё в тёмную' : '🌑 В тёмную · ва-банк';
   $('darkDoneBtn').classList.toggle('hidden', !(myDraw && myLastHand && myDarkPending));
+  $('darkLookBtn').classList.toggle('hidden', !s.darkLookAvailable);
+  $('darkLookBtn').disabled = !!actionLock || !s.darkLookAvailable;
   $('hitBtn').classList.toggle('hidden', !(myDraw || myBanker) || myDarkPending);
   $('standBtn').classList.toggle('hidden', !(myDraw || myBanker) || myDarkPending);
   // полоса до следующего хода: пауза результата на сервере 3 секунды
@@ -8361,6 +8389,11 @@ function render(prev) {
     // только особую метку исхода («Бетон», «21», перебор), без дубля суммы
     const hl = s.lastShowdown.headline || '';
     $('waitLine').textContent = /^(Золотое|21|Бетон|Перебор|Казна)/.test(hl) ? hl : '';
+  } else if (s.phase === 'darkReveal') {
+    $('waitLine').textContent = s.darkLookAvailable
+      ? 'Тёмная карта закрыта. Банкир, нажми «Смотри».'
+      : s.darkPending ? 'Банкир готовится раскрыть твою карту…'
+      : 'Банкир завершает раскрытие тёмной руки…';
   } else if (s.phase === 'primaz' && s.primaz) {
     $('waitLine').textContent = s.primaz.canAnswerPrimaz
       ? 'Разрешить примаз к твоей руке? Или бьёшь за весь банк сам.'
@@ -8406,11 +8439,12 @@ function render(prev) {
     $('skipRoundBtn').disabled = true;
     $('darkBtn').disabled = true;
     $('darkDoneBtn').disabled = true;
+    $('darkLookBtn').disabled = true;
     $('hitBtn').disabled = true;
     $('standBtn').disabled = true;
   } else if (myBet) {
     $('betBtn').disabled = false;
-    $('passCardBtn').disabled = !(s.round >= 2 || s.stuk);
+    $('passCardBtn').disabled = !(s.round >= 2);
     $('skipRoundBtn').disabled = false;
   } else {
     $('passCardBtn').disabled = true;
@@ -8418,6 +8452,7 @@ function render(prev) {
   }
   $('darkBtn').disabled = !!actionLock || !myDraw || (!!s.darkPending && !myLastHand);
   $('darkDoneBtn').disabled = !!actionLock || !(myDraw && myLastHand && myDarkPending);
+  $('darkLookBtn').disabled = !!actionLock || !s.darkLookAvailable;
 
   animateTableFx(prev);
   // фишки: ставка летит в банк, выплата — победителю, ставка проигравшего — в банк
@@ -8979,7 +9014,7 @@ $('chatEmojiBar').addEventListener('click',e=>{
   render = function(nextState, previousState){
     const wasHidden = !!(previousState && previousState.darkPending);
     const isRevealed = !!(nextState && !nextState.darkPending);
-    const revealedNow = wasHidden && isRevealed &&
+    const revealedNow = wasHidden && isRevealed && nextState.phase !== 'result' &&
       previousState.you && nextState.you &&
       previousState.you.id === nextState.you.id;
     renderBase.apply(this, arguments);
