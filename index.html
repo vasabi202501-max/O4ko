@@ -11320,12 +11320,15 @@ function roseMarkSVG() {
       '<circle cx="50" cy="50" r="48.4" fill="none" stroke="#7a4d12" stroke-opacity=".8" stroke-width=".4"/>' +
       '<circle cx="50" cy="50" r="39" fill="none" stroke="#e3b34e" stroke-opacity=".85" stroke-width=".7"/>' +
       '<circle cx="50" cy="50" r="40.6" fill="none" stroke="#7a4d12" stroke-opacity=".65" stroke-width=".35"/>' +
-      ticks + orn +
+      orn +
     '</g>' +
+    '<g class="medTicks">' + ticks + '</g>' +
     // ВНУТРЕННИЙ круг: тёмный диск, лепестки, звезда, роза в центре
     '<g class="medInner">' +
       '<circle cx="50" cy="50" r="38.6" fill="url(#gMedDisc)"/>' +
       petals + rays +
+    '</g>' +
+    '<g class="medCenter">' +
       '<circle cx="50" cy="50" r="11.2" fill="#0a0d0a" stroke="#e3b34e" stroke-width=".85"/>' +
       '<circle cx="50" cy="50" r="9.7" fill="none" stroke="#7a4d12" stroke-opacity=".75" stroke-width=".4"/>' +
       mini +
@@ -11651,6 +11654,144 @@ body.lite #tableWrap{box-shadow:0 0 0 2px rgba(34,211,238,.5),0 0 16px rgba(34,2
   inset 0 -30px 44px rgba(0,0,0,.75),0 14px 30px rgba(0,0,0,.8)!important}
 body.lite .seat{box-shadow:0 6px 14px rgba(0,0,0,.65),0 0 8px rgba(34,211,238,.18)!important}
 body.lite .seat.active{box-shadow:0 0 16px rgba(34,211,238,.5),0 8px 16px rgba(0,0,0,.7)!important}
+</style>
+
+<style>
+/* ОБРАЗЕЦ 23.12.2026: овал без квадрата, тёплое золото, встречное вращение */
+#tableWrap{
+  border-radius:50%/45%!important;
+  border:3px solid #17100a!important;
+  outline:none!important;
+  margin:4px 2px 2px!important;
+  box-shadow:0 0 0 1px rgba(217,182,92,.55),0 0 22px rgba(217,182,92,.34),0 0 58px rgba(180,132,52,.20),
+    inset 0 0 0 2px rgba(201,162,77,.30),inset 0 18px 34px rgba(255,236,190,.07),
+    inset 0 -36px 56px rgba(0,0,0,.78),0 24px 48px rgba(0,0,0,.85)!important}
+#tableWrap::before{inset:7px!important;border-radius:50%/45%!important;
+  border:1px solid rgba(217,182,92,.28)!important;box-shadow:none!important}
+#tableWrap::after{inset:14px!important;border-radius:50%/45%!important;
+  border:1px solid rgba(217,182,92,.16)!important;
+  box-shadow:inset 0 0 34px rgba(217,182,92,.10),inset 0 0 60px rgba(0,0,0,.4)!important}
+#feltLayer{border-radius:50%/45%!important}
+/* все круги стола крутятся в разные стороны, чередуя направления:
+   звезда по часовой, кольцо орнамента против, насечка по часовой, центр против */
+#roseMark .medInner,#roseMark .medTicks,#roseMark .medCenter{transform-origin:50px 50px}
+#roseMark .medInner{animation:medSpin 70s linear infinite!important}
+#roseMark .medOuter{animation:medSpinRev 110s linear infinite!important}
+#roseMark .medTicks{animation:medSpin 90s linear infinite!important}
+#roseMark .medCenter{animation:medSpinRev 55s linear infinite!important}
+body.lite #roseMark .medInner{animation:medSpin 100s linear infinite!important}
+body.lite #roseMark .medOuter{animation:medSpinRev 150s linear infinite!important}
+body.lite #roseMark .medTicks{animation:medSpin 130s linear infinite!important}
+body.lite #roseMark .medCenter{animation:medSpinRev 80s linear infinite!important}
+@media (prefers-reduced-motion:reduce){#roseMark .medInner,#roseMark .medOuter,#roseMark .medTicks,#roseMark .medCenter{animation:none!important}}
+/* места и статус: тёплое золото вместо бирюзы */
+.seat{border-color:rgba(217,182,92,.34)!important;
+  box-shadow:0 10px 22px rgba(0,0,0,.7),0 0 12px rgba(217,182,92,.14),inset 0 1px 0 rgba(255,240,200,.10)!important}
+.seat.active{border-color:#e8c877!important;
+  box-shadow:0 0 0 1px rgba(232,200,119,.65),0 0 24px rgba(217,182,92,.48),0 14px 28px rgba(0,0,0,.75)!important}
+#statusLine{color:#ffe8a3!important;text-shadow:0 2px 10px #000,0 0 16px rgba(217,182,92,.45)!important}
+body.lite #tableWrap{box-shadow:0 0 0 1px rgba(217,182,92,.5),0 0 16px rgba(217,182,92,.30),
+  inset 0 -30px 44px rgba(0,0,0,.75),0 14px 30px rgba(0,0,0,.8)!important}
+body.lite .seat{box-shadow:0 6px 14px rgba(0,0,0,.65),0 0 8px rgba(217,182,92,.16)!important}
+body.lite .seat.active{box-shadow:0 0 16px rgba(217,182,92,.45),0 8px 16px rgba(0,0,0,.7)!important}
+/* тасовка: подпись под колодой, на карты и места не налезает */
+#cutOverlay .cutBox{display:flex!important;flex-direction:column!important;align-items:center!important;gap:10px!important}
+#cutOverlay .cutLabel{position:relative!important;z-index:3!important;max-width:min(56vw,230px)!important;font-size:15px!important;
+  text-align:center!important;line-height:1.3!important;margin-top:2px!important}
+
+/* Стук: стол яркий, золотой — заметно отличается от обычных кругов,
+   строго и благородно: тёплое золото янтарным свечением по кромке овала и медальону */
+@keyframes stukFire{0%,100%{box-shadow:0 0 0 1px rgba(255,176,66,.75),0 0 26px rgba(255,196,64,.50),0 0 72px rgba(198,150,36,.38),inset 0 0 0 2px rgba(255,190,90,.42),inset 0 18px 34px rgba(255,190,90,.12),inset 0 -36px 56px rgba(52,38,6,.80),0 24px 48px rgba(0,0,0,.85)}
+50%{box-shadow:0 0 0 2px rgba(255,205,110,.95),0 0 40px rgba(255,205,80,.68),0 0 96px rgba(214,166,44,.50),inset 0 0 0 3px rgba(255,205,110,.55),inset 0 18px 40px rgba(255,205,110,.18),inset 0 -36px 56px rgba(52,38,6,.80),0 24px 48px rgba(0,0,0,.85)}}
+body.scene-stuk #tableWrap{animation:stukFire 2.6s ease-in-out infinite!important;
+  background:radial-gradient(ellipse 78% 60% at 50% 40%,rgba(255,205,80,.34),transparent 64%),
+    repeating-radial-gradient(ellipse 120% 88% at 32% 30%,transparent 0 26px,rgba(255,176,66,.09) 26px 27px,transparent 27px 54px),
+    radial-gradient(ellipse 92% 80% at 50% 46%,#3a2a06 0%,#201703 52%,#0a0701 100%)!important}
+body.scene-stuk #tableWrap::before{border-color:rgba(255,190,90,.55)!important}
+body.scene-stuk #tableWrap::after{border-color:rgba(255,205,80,.38)!important;
+  box-shadow:inset 0 0 44px rgba(255,196,64,.22),inset 0 0 60px rgba(0,0,0,.4)!important}
+body.scene-stuk #roseMark{filter:drop-shadow(0 0 14px rgba(255,205,80,.45)) saturate(1.18) brightness(1.08)}
+body.scene-stuk #statusLine{color:#ffd9a8!important;text-shadow:0 2px 10px #000,0 0 20px rgba(255,196,64,.75)!important}
+body.scene-stuk #centerInfo .big{color:#ffe1a1!important;text-shadow:0 2px 10px #000,0 0 26px rgba(255,196,64,.85)!important}
+body.lite.scene-stuk #tableWrap{animation:none!important;
+  box-shadow:0 0 0 1px rgba(255,176,66,.8),0 0 24px rgba(255,196,64,.5),inset 0 -30px 44px rgba(52,38,6,.8),0 14px 30px rgba(0,0,0,.8)!important}
+body.lite.scene-stuk #roseMark{filter:none}
+@media (prefers-reduced-motion:reduce){body.scene-stuk #tableWrap{animation:none!important}}
+</style>
+<style>
+/* ОБРАЗЕЦ v2 23.12.2026: без чёрных рамок, стол растянут на всю зону.
+   Владелец: «убери рамки чёрные по краям, они место отнимают, растяни стол». */
+#app{padding:0!important}
+#topbar{padding:6px 10px 2px!important}
+#statusLine{padding:0 10px!important}
+#eventLine{padding:2px 10px!important}
+#panel{margin:6px 8px calc(6px + env(safe-area-inset-bottom))!important}
+#mainNav{margin:0 8px 6px!important}
+#tableWrap{
+  border:none!important;outline:none!important;margin:0!important;padding:0!important;
+  width:100%!important;flex:1 1 auto!important;min-height:0!important;
+  border-radius:50%/46%!important;
+  background:
+    radial-gradient(ellipse 74% 56% at 50% 40%,rgba(255,232,180,.14),transparent 62%),
+    repeating-radial-gradient(ellipse 120% 88% at 32% 30%,transparent 0 26px,rgba(201,162,77,.07) 26px 27px,transparent 27px 54px),
+    repeating-radial-gradient(ellipse 110% 84% at 74% 72%,transparent 0 30px,rgba(201,162,77,.05) 30px 31px,transparent 31px 62px),
+    radial-gradient(ellipse 96% 84% at 50% 46%,#17301f 0%,#0d2014 54%,#060f09 100%)!important;
+  box-shadow:inset 0 0 0 1px rgba(232,200,119,.60),
+    inset 0 0 46px rgba(217,182,92,.13),
+    inset 0 14px 30px rgba(255,236,190,.07),
+    inset 0 -28px 46px rgba(0,0,0,.42),
+    0 0 26px rgba(217,182,92,.30)!important}
+#tableWrap::before{inset:5px!important;border-radius:50%/46%!important;
+  border:1px solid rgba(232,200,119,.20)!important;box-shadow:none!important}
+#tableWrap::after{inset:12px!important;border-radius:50%/46%!important;
+  border:1px solid rgba(232,200,119,.10)!important;box-shadow:none!important}
+#feltLayer{inset:0!important;border-radius:50%/46%!important}
+#railLayer{display:none!important}
+#tableWrap>#roseMark{width:min(99vw,60dvh,560px)!important;height:min(99vw,60dvh,560px)!important}
+/* карты крупнее — место освободилось */
+#seats .seat .cards .card{width:36px!important;height:50px!important}
+#seats .seat.me .cards .card{width:42px!important;height:59px!important}
+body.lite #tableWrap{border:none!important;outline:none!important;margin:0!important;
+  box-shadow:inset 0 0 0 1px rgba(232,200,119,.55),inset 0 -24px 40px rgba(0,0,0,.42),
+    0 0 18px rgba(217,182,92,.28)!important}
+/* Стук: золотой, эффектный, без чёрных рамок, стол растянут */
+@keyframes stukFire2{0%,100%{box-shadow:inset 0 0 0 1px rgba(255,190,90,.90),
+  inset 0 0 54px rgba(255,196,64,.30),inset 0 16px 36px rgba(255,190,90,.16),
+  inset 0 -28px 46px rgba(52,38,6,.55),0 0 34px rgba(255,196,64,.55),0 0 84px rgba(198,150,36,.40)}
+50%{box-shadow:inset 0 0 0 2px rgba(255,214,130,1),
+  inset 0 0 72px rgba(255,205,80,.42),inset 0 20px 44px rgba(255,205,110,.24),
+  inset 0 -28px 46px rgba(52,38,6,.55),0 0 52px rgba(255,205,80,.75),0 0 116px rgba(214,166,44,.55)}}
+body.scene-stuk #tableWrap{animation:stukFire2 2.6s ease-in-out infinite!important;
+  border:none!important;outline:none!important;margin:0!important;
+  background:radial-gradient(ellipse 80% 62% at 50% 40%,rgba(255,205,80,.38),transparent 64%),
+    repeating-radial-gradient(ellipse 120% 88% at 32% 30%,transparent 0 26px,rgba(255,176,66,.10) 26px 27px,transparent 27px 54px),
+    radial-gradient(ellipse 96% 84% at 50% 46%,#3d2c06 0%,#221903 54%,#0d0901 100%)!important}
+body.scene-stuk #tableWrap::before{border-color:rgba(255,190,90,.55)!important}
+body.scene-stuk #tableWrap::after{border-color:rgba(255,205,80,.36)!important;box-shadow:none!important}
+body.lite.scene-stuk #tableWrap{animation:none!important;border:none!important;outline:none!important;
+  box-shadow:inset 0 0 0 1px rgba(255,190,90,.9),inset 0 0 48px rgba(255,196,64,.30),
+    0 0 30px rgba(255,196,64,.55)!important}
+@media (prefers-reduced-motion:reduce){body.scene-stuk #tableWrap{animation:none!important}}
+</style>
+<style>
+/* v2 доработка: столу больше высоты, Стук заметно ярче золотом */
+#topbar{padding:4px 10px 0!important}
+#statusLine{min-height:18px!important;line-height:18px!important}
+#eventLine{min-height:0!important;padding:0 10px!important}
+#panel{padding:7px 9px!important;row-gap:5px!important}
+#mainNav{padding:3px 6px!important}
+#mainNav button{padding:3px 2px!important;font-size:11px!important}
+body.scene-stuk #tableWrap{
+  background:radial-gradient(ellipse 82% 64% at 50% 40%,rgba(255,212,92,.55),rgba(232,176,48,.22) 52%,transparent 72%),
+    repeating-radial-gradient(ellipse 120% 88% at 32% 30%,transparent 0 26px,rgba(255,176,66,.14) 26px 27px,transparent 27px 54px),
+    radial-gradient(ellipse 96% 84% at 50% 46%,#57400a 0%,#332507 54%,#161001 100%)!important}
+body.scene-stuk #tableWrap>#roseMark{filter:drop-shadow(0 0 18px rgba(255,205,80,.65)) saturate(1.25) brightness(1.12)!important}
+body.lite.scene-stuk #tableWrap>#roseMark{filter:none!important}
+</style>
+<style>
+body.scene-stuk #feltLayer{background:radial-gradient(ellipse 78% 60% at 50% 42%,rgba(255,205,80,.42),rgba(198,150,36,.18) 55%,transparent 76%)!important}
+body.scene-stuk #roseMark .medInner>circle{fill:#2e2308!important}
+body.scene-stuk #roseMark{opacity:1!important}
 </style>
 </body>
 </html>

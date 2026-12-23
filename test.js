@@ -1399,3 +1399,15 @@ test('real table sounds and deck shuffle between rounds', () => {
   assert.match(html, /@keyframes riffleL/);
   assert.match(html, /@keyframes deckCut/);
 });
+
+test('oval table edge to edge, no black frames, golden stuk without red', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  // стол овалом, все круги медальона в разные стороны
+  assert.match(html, /#tableWrap\{\s*border-radius:50%\/45%!important/);
+  assert.match(html, /#roseMark \.medTicks\{animation:medSpin 90s/);
+  assert.match(html, /#roseMark \.medCenter\{animation:medSpinRev 55s/);
+  // золотой Стук с пульсацией, красного акцента нет
+  assert.match(html, /body\.scene-stuk #tableWrap\{animation:stukFire2 2\.6s/);
+  const stukCss = html.slice(html.lastIndexOf('body.scene-stuk #tableWrap{'));
+  assert.doesNotMatch(stukCss, /rgba\(255,(0|3[0-9]|4[0-9]),/);
+});
