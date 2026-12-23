@@ -2928,80 +2928,36 @@ function isLastOpponent(room, opp) {
   return !!(opponents.length && opponents[opponents.length - 1].id === opp.id);
 }
 function playerDark(room, opp, finish = false) {
-  if (!opp || currentOpponent(room)?.id !== opp.id ||
-      !['bet', 'playerDraw'].includes(room.phase))
-    return '«В тёмную» можно сыграть только в свой ход.';
-  const lastHand = isLastOpponent(room, opp);
-
-  // Первый выбор «В тёмную» делается рядом со ставкой:
-  // первая карта уже открыта, а вторая сразу уходит в закрытую руку.
-  if (room.phase === 'bet') {
-    if (finish) return 'Сейчас нечего передавать Банкиру.';
-    if (room.darkHand) return 'Сначала должна завершиться текущая тёмная рука.';
-    if (!room.deck.length && !room.discard.length)
-      return 'Колода и отбой пусты — взять карту невозможно.';
-    const allInTarget = Math.min(opp.balance, room.bank);
-    if (allInTarget < minBetOf(room))
-      return 'Для игры в тёмную не хватает минимальной ставки.';
-    if (allInTarget >= room.bank) statEntry(room, opp).allIns += 1;
-    opp.balance -= allInTarget;
-    room.currentBet = allInTarget;
-    const hiddenCard = drawCard(room);
-    if (!hiddenCard) {
-      opp.balance += allInTarget;
-      room.currentBet = 0;
-      return 'Колода и отбой пусты — взять карту невозможно.';
-    }
-    room.darkHand = { oppId: opp.id, cards: [hiddenCard] };
-    log(room, opp.nick + ' объявляет «В тёмную» с первой карты и идёт ва-банк: ' +
-      money(allInTarget) + '. Вторая карта остаётся закрытой.');
-    markAfkManual(room, opp);
-    if (lastHand) {
-      room.phase = 'playerDraw';
-      log(room, opp.nick + ' — последняя рука: может взять ещё карту в тёмную или передать ход Банкиру.');
-      return null;
-    }
-    log(room, opp.nick + ' берёт вторую карту в тёмную. Банкир играет вслепую.');
-    return bankerTurn(room);
-  }
-
-  if (room.darkHand && room.darkHand.oppId !== opp.id)
+  // «В тёмную» — одноразовый ва-банк: первая карта уже открыта,
+  // ровно одна следующая карта уходит в закрытую руку, затем ход Банкира.
+  if (finish) return 'Дополнительный добор в тёмную не предусмотрен.';
+  if (!opp || room.phase !== 'bet' || currentOpponent(room)?.id !== opp.id)
+    return '«В тёмную» можно сыграть только перед ставкой в свой ход.';
+  if (room.darkHand)
     return 'Сначала должна завершиться текущая тёмная рука.';
-  if (room.darkHand && !lastHand)
-    return 'Обычная рука может взять только одну карту в тёмную.';
-  if (finish) {
-    if (!lastHand || !room.darkHand || room.darkHand.oppId !== opp.id)
-      return 'Сейчас нечего передавать Банкиру.';
-    log(room, opp.nick + ' завершает добор в тёмную (' + room.darkHand.cards.length + ' карт). Банкир играет вслепую.');
-    markAfkManual(room, opp);
-    return bankerTurn(room);
-  }
+  if (!Array.isArray(opp.hand) || opp.hand.length !== 1)
+    return '«В тёмную» доступно только с первой открытой картой.';
   if (!room.deck.length && !room.discard.length)
     return 'Колода и отбой пусты — взять карту невозможно.';
-  if (!room.darkHand) {
-    const primazTotal = room.primaz && room.primaz.oppId === opp.id
-      ? (Number(room.primaz.total) || 0) : 0;
-    const availableForHand = Math.max(0, room.bank - primazTotal);
-    const allInTarget = Math.min(opp.balance + room.currentBet, availableForHand);
-    if (allInTarget < room.currentBet)
-      return 'В банке не хватает средств для продолжения тёмной руки.';
-    const extra = allInTarget - room.currentBet;
-    if (extra > opp.balance) return 'Недостаточно средств для продолжения.';
-    opp.balance -= extra;
-    room.currentBet = allInTarget;
-    log(room, opp.nick + ' объявляет «В тёмную» и играет на весь доступный кон: ' +
-      money(room.currentBet) + (primazTotal ? ' плюс примаз ' + money(primazTotal) : '') + '.');
-  }
-  const card = drawCard(room);
-  if (!card) return 'Колода и отбой пусты — взять карту невозможно.';
-  if (!room.darkHand) room.darkHand = { oppId: opp.id, cards: [] };
-  room.darkHand.cards.push(card);
+
+  const allInTarget = Math.min(opp.balance, room.bank);
+  if (allInTarget < minBetOf(room))
+    return 'Для игры в тёмную не хватает минимальной ставки.';
+
+  // Сначала берём карту, только затем списываем деньги — пустая колода
+  // не может изменить баланс или текущую ставку.
+  const hiddenCard = drawCard(room);
+  if (!hiddenCard)
+    return 'Колода и отбой пусты — взять карту невозможно.';
+
+  if (allInTarget >= room.bank) statEntry(room, opp).allIns += 1;
+  opp.balance -= allInTarget;
+  room.currentBet = allInTarget;
+  room.darkHand = { oppId: opp.id, cards: [hiddenCard] };
+  log(room, opp.nick + ' объявляет «В тёмную» и идёт ва-банк: ' +
+    money(allInTarget) + '. Вторая карта остаётся закрытой.');
   markAfkManual(room, opp);
-  if (lastHand) {
-    log(room, opp.nick + ' берёт карту в тёмную. Банкир не видит добор; последняя рука может взять ещё или передать ход.');
-    return null;
-  }
-  log(room, opp.nick + ' берёт одну карту в тёмную. Банкир играет вслепую; карта откроется после его хода.');
+  log(room, opp.nick + ' передаёт ход Банкиру. Карта остаётся закрытой до команды «Смотри».');
   return bankerTurn(room);
 }
 function beginDarkReveal(room, bankerTag) {
