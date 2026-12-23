@@ -725,15 +725,21 @@ test('second-round pass returns the hidden player card to the top of the deck an
   assert.equal(room.log.some(x => /8♥|8 of|8\s*♥/.test(x.text)), false);
 });
 
-test('pass is unavailable in the first round and on the stuk', () => {
+test('pass is unavailable in the first round but allowed on the stuk', () => {
   const card = { r: '8', s: '♥', v: 8 };
-  const banker = { id: 'banker', role: 'banker', hand: [{ r: 'К', s: '♠', v: 4 }] };
+  const bankerCard = { r: 'К', s: '♠', v: 4 };
+  const banker = { id: 'banker', role: 'banker', hand: [bankerCard] };
   const player = { id: 'player', role: 'opponent', hand: [card] };
+  const next = { id: 'next', role: 'opponent', hand: [{ r: '7', s: '♣', v: 7 }] };
   const makeRoom = (round, stuk) => ({
     phase: 'bet', round, stuk, turnSeat: 0, currentBet: 0, bank: 500,
     deck: [], discard: [], flexId: null, tournament: { timeUp: false },
-    players: [banker, player], log: [],
+    players: [banker, player, next], log: [],
   });
   assert.match(_test.playerPass(makeRoom(1, false), player), /со второго круга/);
-  assert.match(_test.playerPass(makeRoom(2, true), player), /со второго круга/);
+  const stukRoom = makeRoom(2, true);
+  assert.equal(_test.playerPass(stukRoom, player), null);
+  assert.deepEqual(stukRoom.deck, [card]);
+  assert.deepEqual(banker.hand, [bankerCard]);
+  assert.equal(stukRoom.turnSeat, 1);
 });
