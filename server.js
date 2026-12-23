@@ -3874,6 +3874,7 @@ const wss = new WebSocketServer({
   },
 });
 
+let voiceIceCache = null, voiceIceCacheUntil = 0;
 wss.on('connection', (ws, req) => {
   const visitorId = visitorFromRequest(req);
   let room = null, me = null;
@@ -4214,6 +4215,56 @@ wss.on('connection', (ws, req) => {
           break;
         }
 
+        case 'voiceConfig': {
+          // Metered API key — scoped credential, секрет приложения остаётся на сервере.
+          let iceServers = [{ urls: 'stun:stun.l.google.com:19302' }];
+          const appName = String(process.env.METERED_APP_NAME || '').trim();
+          const apiKey = String(process.env.METERED_TURN_API_KEY || '').trim();
+          if (appName && apiKey && /^[a-z0-9-]+$/i.test(appName)) {
+            if (!voiceIceCache || Date.now() >= voiceIceCacheUntil) {
+              try {
+                const url = 'https://' + appName + '.metered.live/api/v1/turn/credentials?apiKey=' +
+                  encodeURIComponent(apiKey) + '&region=europe';
+                const response = await fetch(url, { signal: AbortSignal.timeout(8000) });
+                if (!response.ok) throw new Error('Metered HTTP ' + response.status);
+                const data = await response.json();
+                if (!Array.isArray(data) || !data.length) throw new Error('Metered вернул пустой ICE список');
+                voiceIceCache = data;
+                voiceIceCacheUntil = Date.now() + 10 * 60 * 1000;
+              } catch (e) {
+                console.error('Voice TURN config unavailable:', e.message);
+                voiceIceCache = null; voiceIceCacheUntil = 0;
+              }
+            }
+            if (voiceIceCache) iceServers = voiceIceCache;
+          }
+          ws.send(JSON.stringify({ type: 'voiceConfig', iceServers }));
+          break;
+        }
+        case 'voiceSignal': {
+          if (!room || !me || !room.players.includes(me)) return;
+          const kind = String(msg.kind || '');
+          if (!['description', 'candidate', 'bye'].includes(kind)) return;
+          const toId = String(msg.to || '');
+          if (!toId || toId === String(me.id)) return;
+          const target = room.players.find(p => String(p.id) === toId &&
+            !p.bot && !p.ai && p.connected && p.ws && p.ws.readyState === 1);
+          if (!target) return;
+          if (kind === 'description') {
+            if (!msg.data || !['offer', 'answer'].includes(msg.data.type) ||
+                typeof msg.data.sdp !== 'string' || msg.data.sdp.length > 10000) return;
+          } else if (kind === 'candidate') {
+            if (msg.data && (typeof msg.data.candidate !== 'string' ||
+                msg.data.candidate.length > 3000)) return;
+          }
+          let packed;
+          try { packed = JSON.stringify(msg.data || null); } catch (e) { return; }
+          if (packed.length > 12000) return;
+          target.ws.send(JSON.stringify({
+            type: 'voiceSignal', from: me.id, kind, data: msg.data || null
+          }));
+          break;
+        }
         case 'social': {
           const auth = resolveProfile(msg, ws);
           if (auth && auth.error) return sendError(ws, auth.error, auth.code);
