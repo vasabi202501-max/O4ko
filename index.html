@@ -4615,6 +4615,17 @@ body{
     .darkRevealCurtain,.darkRevealLabel,#myHand.darkRevealActive{animation-duration:.01ms!important}
   }
 
+  /* Янтарный пульс рубашки: карта уже взята, но значение закрыто. */
+  .darkRevealWaitingCard{box-shadow:0 0 0 1px rgba(227,192,120,.72),0 0 13px rgba(212,175,55,.34);animation:darkPendingPulse 1.8s ease-in-out infinite}
+  @keyframes darkPendingPulse{
+    0%,100%{filter:brightness(.92);box-shadow:0 0 0 1px rgba(227,175,120,.48),0 0 7px rgba(212,175,55,.18)}
+    50%{filter:brightness(1.12);box-shadow:0 0 0 1.5px rgba(255,224,138,.92),0 0 16px rgba(212,175,55,.48)}
+  }
+  .seat.me.darkRevealActive{position:relative;z-index:24;animation:darkRevealGlow 1.9s ease-out both}
+  .darkRevealResultCard.win{animation:darkResultWin .75s ease-out both}
+  .darkRevealResultCard.lose{animation:darkResultLose .75s ease-out both}
+  @keyframes darkResultWin{0%{filter:brightness(.72)}42%{filter:brightness(1.5) drop-shadow(0 0 12px rgba(243,216,130,.9))}100%{filter:none}}
+  @keyframes darkResultLose{0%{filter:brightness(1)}45%{filter:brightness(.58)}100%{filter:brightness(.86)}}
 </style>
 </head>
 <body>
@@ -5956,17 +5967,7 @@ function syncBetControls(s) {
     }
   });
 }
-document.querySelectorAll('#betFrac button').forEach(b => b.onclick = () => {
-  if (!state) return;
-  const step = state.minBet || 100;
-  const cap = maxBetNow();
-  if (b.dataset.frac === 'double') bet = Math.min(cap, bet * 2);
-  else if (b.dataset.frac === 'repeat') bet = Math.max(step, Math.min(cap, lastMyBet));
-  else bet = Math.max(step, Math.min(cap,
-    Math.floor(state.bank * Number(b.dataset.frac) / step) * step));
-  syncBetControls(state);
-  sndChip();
-});
+
 document.querySelectorAll('#betRow .chip[data-d]').forEach(b => b.onclick = () => {
   if (!state) return;
   const step = state.minBet || 100;
@@ -7554,9 +7555,7 @@ function render(prev) {
       chatBubbleMsg = lastChat;
       if (!firstState) {
         chatBubbleUntil = Date.now() + 4500;
-        // sndMug в текущем index.html отсутствует — используем существующий WebAudio tone().
-        tone(740, 0.06, 0.018, 'triangle');
-        setTimeout(() => tone(980, 0.055, 0.014, 'sine'), 65);
+        sndMug();
         clearTimeout(chatBubbleTimer);
         chatBubbleTimer = setTimeout(() => { if (state) render(state); }, 4550);
       }
@@ -8390,8 +8389,8 @@ function render(prev) {
     $('waitLine').textContent = /^(Золотое|21|Бетон|Перебор|Казна)/.test(hl) ? hl : '';
   } else if (s.phase === 'darkReveal') {
     $('waitLine').textContent = s.darkLookAvailable
-      ? 'Тёмная карта закрыта. Банкир, нажми «Смотри».'
-      : s.darkPending ? 'Банкир готовится раскрыть твою карту…'
+      ? 'Нажми «Смотри», чтобы открыть карту игрока.'
+      : s.darkPending ? 'Банкир завершил руку. Ждём раскрытия карты…'
       : 'Банкир завершает раскрытие тёмной руки…';
   } else if (s.phase === 'primaz' && s.primaz) {
     $('waitLine').textContent = s.primaz.canAnswerPrimaz
@@ -9010,55 +9009,53 @@ $('chatEmojiBar').addEventListener('click',e=>{
   if (typeof render !== 'function' || window.__darkRevealFxInstalled) return;
   window.__darkRevealFxInstalled = true;
   const renderBase = render;
+  // render принимает только prev; новое состояние уже записано в глобальном state.
   render = function(prev){
     const cur = state;
-    const wasHidden = !!(prev && prev !== cur && prev.darkPending);
-    const isRevealed = !!(cur && !cur.darkPending);
-    const revealedNow = wasHidden && isRevealed &&
-      prev.you && cur.you && prev.you.id === cur.you.id;
+    const revealedNow = !!(prev && prev !== cur && prev.darkPending &&
+      cur && !cur.darkPending && cur.phase === 'result' && cur.lastShowdown &&
+      cur.you && cur.lastShowdown.oppId === cur.you.id &&
+      prev.you && prev.you.id === cur.you.id);
     renderBase.apply(this, arguments);
     if (!revealedNow) return;
-    const hand = document.getElementById('myHand');
-    if (!hand || (document.body.classList.contains('lite') && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
-    const cards = hand.querySelectorAll('.card');
-    const card = cards.length ? cards[cards.length - 1] : null;
+
+    const panel = document.getElementById('myHand');
+    if (!panel || (document.body.classList.contains('lite') &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+
+    // Рука участника после вскрытия находится у его места, а не в сводке победителя.
+    const seat = document.querySelector('.seat.me');
+    const target = seat || panel;
+    const card = (seat && seat.querySelector('.cards .card:last-child')) ||
+      panel.querySelector('.winShowCards .card:last-child, .card.big:last-child');
     if (!card) return;
-    hand.classList.remove('darkRevealActive');
-    hand.querySelectorAll('.darkRevealLabel').forEach(el => el.remove());
-    card.querySelectorAll('.darkRevealCurtain').forEach(el => el.remove());
-    const curtain = document.createElement('div');
-    curtain.className = 'darkRevealCurtain';
-    curtain.setAttribute('aria-hidden','true');
-    curtain.innerHTML = typeof backSVG === 'function' ? backSVG() : '';
-    card.appendChild(curtain);
-    const sd = cur.lastShowdown || {};
-    const specialTag = ['21','golden','beton','banker21','bustOpp','bustBanker','kazna'].includes(sd.tag);
-    const won = sd.oppId === cur.you.id && sd.result === 'opp';
-    const label = document.createElement('div');
-    label.className = 'darkRevealLabel';
-    label.textContent = 'СМОТРИ...';
-    hand.appendChild(label);
-    hand.classList.add('darkRevealActive');
-    if (typeof sndCard === 'function') sndCard();
-    if (typeof buzz === 'function') buzz([22,70,22]);
+
+    target.querySelectorAll('.darkRevealLabel').forEach(el => el.remove());
+    const sd = cur.lastShowdown;
+    const won = sd.result === 'opp' && sd.oppId === cur.you.id;
+    const special = won && (sd.tag === 'golden' || sd.tag === '21');
+    card.classList.remove('darkRevealResultCard','win','lose');
+    card.classList.add('darkRevealResultCard', won ? 'win' : 'lose');
+
+    // Переворот рубашки уже прошёл во время darkRevealRequested; здесь — итог.
+    const outcome = document.createElement('div');
+    outcome.className = 'darkRevealLabel outcome ' + (won ? 'win' : 'lose') +
+      (special ? ' special' : '');
+    outcome.textContent = sd.tag === 'golden' ? 'ЗОЛОТОЕ 21!' :
+      sd.tag === '21' ? '21!' : won ? 'ПОБЕДА' : 'ПРОИГРЫШ';
+    target.appendChild(outcome);
+    target.classList.add('darkRevealActive');
+    if (won && typeof sndWin === 'function') sndWin();
+    else if (!won && typeof sndLose === 'function') sndLose();
+    if (typeof buzz === 'function') buzz(won ? [35,55,90] : [25,65,25]);
+
     setTimeout(() => {
-      label.remove();
-      const outcome = document.createElement('div');
-      outcome.className = 'darkRevealLabel outcome ' + (specialTag ? 'special' : won ? 'win' : 'lose');
-      outcome.textContent = specialTag
-        ? (sd.tag === 'golden' ? 'ЗОЛОТОЕ 21!' : sd.tag === '21' ? '21!' : won ? 'ВА-БАНК · ПОБЕДА' : 'ВА-БАНК · ИСХОД')
-        : (won ? 'ПОБЕДА' : 'ПРОИГРЫШ');
-      hand.appendChild(outcome);
-      if (typeof buzz === 'function') buzz(won ? [35,55,90] : [25,65,25]);
-      setTimeout(() => outcome.remove(), 1900);
-    }, 2450);
-    setTimeout(() => {
-      hand.classList.remove('darkRevealActive');
-      label.remove();
-      curtain.remove();
-    }, 4450);
+      outcome.remove();
+      target.classList.remove('darkRevealActive');
+      card.classList.remove('darkRevealResultCard','win','lose');
+    }, 1900);
   };
-})();
+})();;
 
 </script>
 </body>
