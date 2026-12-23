@@ -700,3 +700,40 @@ test('guest profile persists and transfers balance, rank points, stats and histo
     fs.rmSync(profileStore + '.tmp', { force: true });
   });
 });
+
+test('second-round pass returns the hidden player card to the top of the deck and preserves the banker card', () => {
+  const bankerCard = { r: 'К', s: '♠', v: 4 };
+  const passedCard = { r: '8', s: '♥', v: 8 };
+  const nextCard = { r: '9', s: '♦', v: 9 };
+  const banker = { id: 'banker', role: 'banker', hand: [bankerCard] };
+  const first = { id: 'first', role: 'opponent', hand: [passedCard] };
+  const next = { id: 'next', role: 'opponent', hand: [{ r: '7', s: '♣', v: 7 }] };
+  const room = {
+    phase: 'bet', round: 2, stuk: false, turnSeat: 0,
+    currentBet: 0, bank: 500, deck: [nextCard], discard: [],
+    flexId: null, tournament: { timeUp: false },
+    players: [banker, first, next], log: [],
+  };
+
+  assert.equal(_test.playerPass(room, first), null);
+  assert.deepEqual(room.deck, [passedCard, nextCard]);
+  assert.deepEqual(first.hand, []);
+  assert.equal(room.turnSeat, 1);
+  assert.equal(room.phase, 'bet');
+  assert.equal(room.currentBet, 0);
+  assert.deepEqual(banker.hand, [bankerCard]);
+  assert.equal(room.log.some(x => /8♥|8 of|8\s*♥/.test(x.text)), false);
+});
+
+test('pass is unavailable in the first round and on the stuk', () => {
+  const card = { r: '8', s: '♥', v: 8 };
+  const banker = { id: 'banker', role: 'banker', hand: [{ r: 'К', s: '♠', v: 4 }] };
+  const player = { id: 'player', role: 'opponent', hand: [card] };
+  const makeRoom = (round, stuk) => ({
+    phase: 'bet', round, stuk, turnSeat: 0, currentBet: 0, bank: 500,
+    deck: [], discard: [], flexId: null, tournament: { timeUp: false },
+    players: [banker, player], log: [],
+  });
+  assert.match(_test.playerPass(makeRoom(1, false), player), /со второго круга/);
+  assert.match(_test.playerPass(makeRoom(2, true), player), /со второго круга/);
+});
