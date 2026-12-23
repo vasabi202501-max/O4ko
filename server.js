@@ -624,8 +624,10 @@ function syncProfile(player) {
     player.balance = OWNER_BALANCE_FLOOR; // деньги создателя всегда есть, тихо
     ensureOwnerMoney(prof);
   }
-  if (prof.balance !== player.balance || prof.nick !== player.nick) {
-    prof.balance = player.balance; prof.nick = player.nick; prof.updatedAt = Date.now();
+  // Telegram ID — постоянная личность. Ник профиля фиксируется при первом
+  // входе и не перезаписывается значением из клиентского сообщения/места.
+  if (prof.balance !== player.balance) {
+    prof.balance = player.balance; prof.updatedAt = Date.now();
     saveProfiles(prof);
   }
 }
@@ -1282,7 +1284,9 @@ function newRoom(creatorNick, aiBanker, testDeck, bots, bankerMode, open, settin
 function addPlayer(room, nick, role, waiting, profile) {
   const p = {
     id: uid(), token: uid() + uid(),
-    nick: String(nick || (profile && profile.nick) || 'Игрок').slice(0, 20),
+    // Для Telegram-профиля всегда используем серверный сохранённый ник.
+    // Клиентский nick допустим только для гостя без подтверждённой личности.
+    nick: String((profile && profile.nick) || nick || 'Игрок').slice(0, 20),
     role: role || 'opponent',
     // waiting: сел посреди круга — наблюдатель до следующего круга
     waiting: !!waiting,
@@ -3883,7 +3887,9 @@ wss.on('connection', ws => {
           // повторный вход того же игрока — без дублей: по токену или по тому же
           // Telegram ID; только по нику — лишь гостевое место без профиля, иначе
           // зная ник из открытого списка столов, можно перехватить чужое место
-          const nick = String(msg.nick || (auth && auth.profile && auth.profile.nick) || 'Игрок').slice(0, 20);
+          // Авторизованный игрок возвращается под своим первым сохранённым ником.
+          // Переданный клиентом msg.nick не может переименовать Telegram-профиль.
+          const nick = String((auth && auth.profile && auth.profile.nick) || msg.nick || 'Игрок').slice(0, 20);
           const authTgId = auth && auth.profile ? String(auth.profile.tgId) : null;
           const existing = r.players.find(x => !x.bot && !x.ai && (
             (msg.token && x.token === msg.token) ||
