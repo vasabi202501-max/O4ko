@@ -4419,7 +4419,7 @@ wss.on('connection', (ws, req) => {
         case 'chatSend': {
           if (!room || !me || !room.players.includes(me)) return;
           if (room.chatMuted[me.id]) return sendError(ws, 'Банкир ограничил тебе сообщения в чате.');
-          const text = String(msg.text || '').replace(/[\\r\\n\\t]+/g, ' ').trim().slice(0, 300);
+          const text = String(msg.text || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 300);
           if (!text) return;
           if (now - (room.chatRateAt[me.id] || 0) < 900) return;
           room.chatRateAt[me.id] = now;
