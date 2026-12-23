@@ -3515,10 +3515,15 @@ function adminPlayersData(query, sort) {
     activeToday: all.filter(p => !p.isGuest && (p.updatedAt || 0) >= dayStart.getTime()).length,
     source: pgPool && pgReady ? 'postgres' : 'file',
     players: list,
-    visitors: [...visitors.values()].sort((a,b)=>b.lastSeen-a.lastSeen).slice(0,500).map(v=>({
-      id:v.id.slice(0,8)+'…', nick:v.nick||'Гость', firstSeen:v.firstSeen,lastSeen:v.lastSeen,
-      visits:v.visits, createdTables:v.createdTables, joinedTables:v.joinedTables,lastAction:v.lastAction
-    })),
+    visitors: [...visitors.values()].sort((a,b)=>b.lastSeen-a.lastSeen).slice(0,500).map(v=>{
+      const gp = profiles['guest:' + v.id];
+      return { id:v.id.slice(0,8)+'…', nick:v.nick||'Гость', firstSeen:v.firstSeen,lastSeen:v.lastSeen,
+        visits:v.visits, createdTables:v.createdTables, joinedTables:v.joinedTables,lastAction:v.lastAction,
+        ipTag:v.ipHash ? v.ipHash.slice(0,8) : '', linked:!!v.linkedTgId,
+        balance:gp ? Math.round(gp.balance)||0 : null,
+        rank:gp ? rankOfProfile(gp) : (v.linkedTgId ? 'Зарегистрирован' : 'Залётный'),
+        duels:gp ? gp.stats.duels||0 : 0, leaguePoints:gp ? gp.stats.leaguePoints||0 : 0 };
+    }),
     visitorTotals: { total:visitors.size, visitedToday:[...visitors.values()].filter(v=>v.lastSeen>=dayStart.getTime()).length,
       triedPlaying:[...visitors.values()].filter(v=>v.createdTables||v.joinedTables).length },
   };
