@@ -4472,6 +4472,7 @@
         <button class="act hidden" id="hitBtn">Ещё</button>
         <button class="act hidden" id="standBtn">Хватит</button>
         <button class="act skipRound hidden" id="darkBtn">🌑 В тёмную</button>
+        <button class="act hidden" id="darkDoneBtn">Банкиру играть</button>
       </div>
       <div class="row" id="waitLine" style="font-size:14px;opacity:.85"></div>
       <div id="resultProgress" class="hidden" aria-hidden="true"><i></i></div>
@@ -4711,11 +4712,12 @@ let lastMyBet = 0, lastBetRoomCode = null;
 let actionLock = false, actionLockSig = '', actionLockTimer = null;
 const actionSig = s => s ? [s.phase, s.round, s.turnSeat, s.currentBet,
   s.you && s.you.hand ? s.you.hand.length : 0, s.you ? s.you.balance : 0,
-  s.you && s.you.isTurn ? 1 : 0, s.you && s.you.isBankerTurn ? 1 : 0].join(':') : '';
+  s.darkCardCount || 0, s.you && s.you.isTurn ? 1 : 0,
+  s.you && s.you.isBankerTurn ? 1 : 0].join(':') : '';
 function lockActions() {
   actionLock = true;
   actionLockSig = actionSig(state);
-  ['betBtn', 'hitBtn', 'standBtn', 'darkBtn'].forEach(id => { $(id).disabled = true; });
+  ['betBtn', 'hitBtn', 'standBtn', 'darkBtn', 'darkDoneBtn'].forEach(id => { $(id).disabled = true; });
   clearTimeout(actionLockTimer);
   actionLockTimer = setTimeout(() => {
     unlockActions();
@@ -4730,6 +4732,7 @@ function unlockActions() {
   $('standBtn').textContent = 'Хватит';
   $('skipRoundBtn').textContent = '⏭ Пропустить круг';
   $('darkBtn').textContent = '🌑 В тёмную';
+  $('darkDoneBtn').textContent = 'Банкиру играть';
 }
 /* Telegram Mini App готовность: ник и тема из Telegram, обычная версия не ломается */
 const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
@@ -5499,9 +5502,16 @@ $('skipRoundBtn').onclick = () => {
 $('darkBtn').onclick = () => {
   if (actionLock) return;
   lockActions();
-  $('darkBtn').textContent = '🌑 Карта взята…';
+  $('darkBtn').textContent = '🌑 В тёмную…';
   sndKnock(); buzz([24, 55, 24]);
   if (!send({ type: 'dark' })) unlockActions();
+};
+$('darkDoneBtn').onclick = () => {
+  if (actionLock) return;
+  lockActions();
+  $('darkDoneBtn').textContent = 'Передаю…';
+  sndCard(); buzz([35, 45, 70]);
+  if (!send({ type: 'darkDone' })) unlockActions();
 };
 $('passCardBtn').onclick = () => {
   if (actionLock) return;
@@ -7953,9 +7963,12 @@ function render(prev) {
   $('passCardBtn').classList.toggle('hidden', !(myBet && (s.round >= 2 || s.stuk)));
   $('skipRoundBtn').classList.toggle('hidden', !myBet);
   const myLastHand = !!((s.players || []).find(p => p.id === myId) || {}).isLastHand;
-  $('darkBtn').classList.toggle('hidden', !(myDraw && myLastHand));
-  $('hitBtn').classList.toggle('hidden', !(myDraw || myBanker));
-  $('standBtn').classList.toggle('hidden', !(myDraw || myBanker));
+  const myDarkPending = !!s.darkPending;
+  $('darkBtn').classList.toggle('hidden', !(myDraw && (!myDarkPending || myLastHand)));
+  $('darkBtn').textContent = myDarkPending ? '🌑 Ещё в тёмную' : '🌑 В тёмную';
+  $('darkDoneBtn').classList.toggle('hidden', !(myDraw && myLastHand && myDarkPending));
+  $('hitBtn').classList.toggle('hidden', !(myDraw || myBanker) || myDarkPending);
+  $('standBtn').classList.toggle('hidden', !(myDraw || myBanker) || myDarkPending);
   // полоса до следующего хода: пауза результата на сервере 3 секунды
   const rp = $('resultProgress');
   if (s.phase === 'result' && s.lastShowdown) {
@@ -8018,6 +8031,7 @@ function render(prev) {
     $('passCardBtn').disabled = true;
     $('skipRoundBtn').disabled = true;
     $('darkBtn').disabled = true;
+    $('darkDoneBtn').disabled = true;
     $('hitBtn').disabled = true;
     $('standBtn').disabled = true;
   } else if (myBet) {
@@ -8028,7 +8042,8 @@ function render(prev) {
     $('passCardBtn').disabled = true;
     $('skipRoundBtn').disabled = true;
   }
-  $('darkBtn').disabled = !!actionLock || !(myDraw && !!((s.players || []).find(p => p.id === myId) || {}).isLastHand);
+  $('darkBtn').disabled = !!actionLock || !myDraw || (!!s.darkPending && !myLastHand);
+  $('darkDoneBtn').disabled = !!actionLock || !(myDraw && myLastHand && myDarkPending);
 
   animateTableFx(prev);
   // фишки: ставка летит в банк, выплата — победителю, ставка проигравшего — в банк
