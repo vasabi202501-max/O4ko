@@ -2979,6 +2979,14 @@ function beginDarkReveal(room, bankerTag) {
   room.darkRevealTag = bankerTag || null;
   room.darkRevealRequested = false;
   log(room, 'Банкир завершил свою руку. Последняя карта остаётся закрытой — нажми «Смотри», чтобы открыть её.');
+  const banker = bankerOf(room);
+  if (banker && (banker.ai || banker.bot)) {
+    setTimeout(() => {
+      if (room.phase !== 'darkReveal' || !room.darkHand || room.darkRevealRequested) return;
+      const err = requestDarkLook(room, banker);
+      if (!err) broadcast(room);
+    }, pace(900));
+  }
   return true;
 }
 function requestDarkLook(room, banker) {
