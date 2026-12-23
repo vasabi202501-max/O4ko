@@ -756,3 +756,24 @@ test('pass is unavailable in the first round but allowed on the stuk', () => {
   assert.deepEqual(banker.hand, [bankerCard]);
   assert.equal(stukRoom.turnSeat, 1);
 });
+
+
+test('dark all-in does not deduct money when both deck and discard are empty', () => {
+  const { playerDark } = require('./server')._test;
+  const banker = { id: 'dark-empty-banker', nick: 'Банкир', role: 'banker',
+    balance: 2000, hand: [{ r: '7', s: '♠', v: 7 }], waiting: false };
+  const player = { id: 'dark-empty-player', nick: 'Игрок', role: 'opponent',
+    balance: 1200, hand: [{ r: '8', s: '♥', v: 8 }], waiting: false };
+  const room = {
+    phase: 'playerDraw', turnSeat: 0, players: [banker, player],
+    bank: 1000, currentBet: 100, deck: [], discard: [],
+    settings: { exit: 500 }, log: [], darkHand: null,
+  };
+
+  const error = playerDark(room, player);
+
+  assert.match(error, /Колода и отбой пусты/);
+  assert.equal(player.balance, 1200, 'the all-in amount must not be deducted');
+  assert.equal(room.currentBet, 100, 'the existing bet must remain unchanged');
+  assert.equal(room.darkHand, null, 'no hidden hand may be created without a card');
+});
