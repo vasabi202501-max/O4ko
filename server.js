@@ -2937,6 +2937,26 @@ function playerDark(room, opp, finish = false) {
     markAfkManual(room, opp);
     return bankerTurn(room);
   }
+  // «В тёмную» — игра на весь доступный игроку кон: забираем весь
+  // оставшийся баланс в ставку руки, но не больше доступного остатка банка.
+  // Уже внесённая ставка учитывается, чтобы не списать её повторно.
+  if (!room.darkHand) {
+    const primazTotal = room.primaz && room.primaz.oppId === opp.id
+      ? (Number(room.primaz.total) || 0) : 0;
+    const availableForHand = Math.max(0, room.bank - primazTotal);
+    const allInTarget = Math.min(opp.balance + room.currentBet, availableForHand);
+    if (allInTarget < room.currentBet)
+      return 'В банке недостаточно места для ставки «В тёмную».';
+    const extra = allInTarget - room.currentBet;
+    if (extra > opp.balance)
+      return 'Недостаточно средств для ставки «В тёмную».';
+    if (extra > 0) {
+      opp.balance -= extra;
+      room.currentBet = allInTarget;
+    }
+    log(room, opp.nick + ' объявляет «В тёмную» и играет на весь доступный кон: ' +
+      money(room.currentBet) + (primazTotal ? ' плюс примаз ' + money(primazTotal) : '') + '.');
+  }
   const card = drawCard(room);
   if (!card) return 'Колода и отбой пусты — взять карту невозможно.';
   if (!room.darkHand) room.darkHand = { oppId: opp.id, cards: [] };
