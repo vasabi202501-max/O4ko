@@ -4686,6 +4686,15 @@ body{
     #login .heroFan::after { transition: none !important; }
   }
 
+
+  /* FIX 2026-12-23: роза ветров — фоновый слой, карты всегда выше неё.
+     Центр стола помещён ниже слоя мест; вращение остаётся только у SVG розы. */
+  #centerInfo:not(.result) { z-index: 2 !important; }
+  #centerInfo:not(.result) #roseMark { z-index: 0 !important; pointer-events: none !important; }
+  #seats, #mySeatRow { position: relative !important; z-index: 3 !important; }
+  #seats .seat .cards, #mySeatRow .seat .cards {
+    position: relative !important; z-index: 4 !important;
+  }
 </style>
 </head>
 <body>
@@ -9120,24 +9129,3 @@ $('chatEmojiBar').addEventListener('click',e=>{
 </script>
 </body>
 </html>
-
-
-/* FIX 2026-12-23: роза ветров — фоновый слой, карты всегда выше неё.
-   Центр стола помещён ниже слоя мест; вращение остаётся только у SVG розы. */
-#centerInfo:not(.result) {
-  z-index: 2 !important;
-}
-#centerInfo:not(.result) #roseMark {
-  z-index: 0 !important;
-  pointer-events: none !important;
-}
-#seats,
-#mySeatRow {
-  position: relative !important;
-  z-index: 3 !important;
-}
-#seats .seat .cards,
-#mySeatRow .seat .cards {
-  position: relative !important;
-  z-index: 4 !important;
-}
