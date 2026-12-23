@@ -471,6 +471,14 @@ function mergeGuestProfileIntoTelegram(visitorId, telegramProfile) {
   ts.friends = [...new Set([...(ts.friends||[]), ...(gs.friends||[])])];
   ts.achievements = Object.assign({}, gs.achievements || {}, ts.achievements || {});
   ts.collection = Object.assign({}, gs.collection || {}, ts.collection || {});
+  if (gs.weekly && gs.weekly.key) {
+    if (ts.weekly && ts.weekly.key === gs.weekly.key) {
+      for (const k of ['net','duels','wins','bankerRounds'])
+        ts.weekly[k] = (Number(ts.weekly[k]) || 0) + (Number(gs.weekly[k]) || 0);
+    } else if (!ts.weekly || !ts.weekly.key || String(gs.weekly.key) > String(ts.weekly.key)) {
+      ts.weekly = Object.assign({}, gs.weekly);
+    }
+  }
   if (!ts.registrationBonusGranted) {
     target.balance = Math.max(0, Math.round(Number(target.balance)||0)) + 10000;
     ts.registrationBonusGranted = 1;
@@ -722,7 +730,7 @@ const publicProfile = (prof, verified) => prof ? {
   honoraryRank: (honoraryTitleOf(prof) || {}).rank || null,
   leaguePoints: effectiveLeaguePoints(prof),
   leagueRank: rankOfProfile(prof),
-  verified: !!verified,
+  verified: !!verified && !prof.isGuest,
 } : null;
 function syncProfile(player) {
   const prof = player && player.profile;
