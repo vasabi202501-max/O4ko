@@ -4471,6 +4471,7 @@
         <button class="act skipRound hidden" id="skipRoundBtn">⏭ Пропустить круг</button>
         <button class="act hidden" id="hitBtn">Ещё</button>
         <button class="act hidden" id="standBtn">Хватит</button>
+        <button class="act skipRound hidden" id="darkBtn">🌑 В тёмную</button>
       </div>
       <div class="row" id="waitLine" style="font-size:14px;opacity:.85"></div>
       <div id="resultProgress" class="hidden" aria-hidden="true"><i></i></div>
@@ -4728,6 +4729,7 @@ function unlockActions() {
   $('hitBtn').textContent = 'Ещё';
   $('standBtn').textContent = 'Хватит';
   $('skipRoundBtn').textContent = '⏭ Пропустить круг';
+  $('darkBtn').textContent = '🌑 В тёмную';
 }
 /* Telegram Mini App готовность: ник и тема из Telegram, обычная версия не ломается */
 const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
@@ -5493,6 +5495,13 @@ $('skipRoundBtn').onclick = () => {
   $('skipRoundBtn').textContent = 'Пропускаю…';
   sndKnock(); buzz(24);
   if (!send({ type: 'skipRound' })) unlockActions();
+};
+$('darkBtn').onclick = () => {
+  if (actionLock) return;
+  lockActions();
+  $('darkBtn').textContent = '🌑 Карта взята…';
+  sndKnock(); buzz([24, 55, 24]);
+  if (!send({ type: 'dark' })) unlockActions();
 };
 $('passCardBtn').onclick = () => {
   if (actionLock) return;
@@ -7943,6 +7952,8 @@ function render(prev) {
   $('betBtn').classList.toggle('hidden', !myBet);
   $('passCardBtn').classList.toggle('hidden', !(myBet && (s.round >= 2 || s.stuk)));
   $('skipRoundBtn').classList.toggle('hidden', !myBet);
+  const myLastHand = !!((s.players || []).find(p => p.id === myId) || {}).isLastHand;
+  $('darkBtn').classList.toggle('hidden', !(myDraw && myLastHand));
   $('hitBtn').classList.toggle('hidden', !(myDraw || myBanker));
   $('standBtn').classList.toggle('hidden', !(myDraw || myBanker));
   // полоса до следующего хода: пауза результата на сервере 3 секунды
@@ -8006,6 +8017,7 @@ function render(prev) {
     $('betBtn').disabled = true;
     $('passCardBtn').disabled = true;
     $('skipRoundBtn').disabled = true;
+    $('darkBtn').disabled = true;
     $('hitBtn').disabled = true;
     $('standBtn').disabled = true;
   } else if (myBet) {
@@ -8016,6 +8028,7 @@ function render(prev) {
     $('passCardBtn').disabled = true;
     $('skipRoundBtn').disabled = true;
   }
+  $('darkBtn').disabled = !!actionLock || !(myDraw && !!((s.players || []).find(p => p.id === myId) || {}).isLastHand);
 
   animateTableFx(prev);
   // фишки: ставка летит в банк, выплата — победителю, ставка проигравшего — в банк
