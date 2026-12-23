@@ -4535,6 +4535,7 @@ wss.on('connection', (ws, req) => {
     unregisterSocket(ws);
     if (room && me && me.ws === ws) {
       room.lastLiveAt = Date.now();
+      syncProfile(me); // фиксируем текущий остаток и гостя, и Telegram-игрока при обрыве связи
       me.connected = false;
       me.ws = null;
       if (!humanPlayers(room).some(p => p.connected)) {
