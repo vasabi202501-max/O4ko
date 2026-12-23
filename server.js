@@ -3744,6 +3744,25 @@ button.danger{background:linear-gradient(180deg,#e88a7a,#c95f4a);color:#2a0f08}
 button:disabled{opacity:.45;cursor:not-allowed}
 .badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:800}
 .badge.block{background:#5a1f16;color:#ffb59d}.badge.legend{background:#d4af37;color:#2a1d05}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:22px 0 12px}
+.section-head h2{margin:0;color:#e8c97a;font-size:21px;letter-spacing:.01em}
+.section-kicker{color:#b9ac8f;font-size:12px;margin-top:3px}
+.member-panel{padding:18px;margin:14px 0 18px;background:linear-gradient(145deg,rgba(35,29,18,.94),rgba(14,24,18,.96));border:1px solid rgba(201,162,89,.42);border-radius:18px;box-shadow:0 14px 36px rgba(0,0,0,.28)}
+.member-panel .cards{margin-top:14px}
+.guest-fold{margin:20px 0 26px;border:1px solid rgba(201,162,89,.32);border-radius:16px;background:rgba(15,20,16,.82);overflow:hidden}
+.guest-fold summary{list-style:none;cursor:pointer;padding:17px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;color:#e8c97a;font-weight:800;font-size:17px}
+.guest-fold summary::-webkit-details-marker{display:none}
+.guest-fold summary:after{content:'＋';font-size:20px;color:#e8c97a;transition:transform .2s}
+.guest-fold[open] summary:after{content:'−'}
+.guest-fold summary:hover{background:rgba(201,162,89,.07)}
+.guest-content{padding:0 16px 16px;border-top:1px solid rgba(201,162,89,.2)}
+.guest-stats{color:#b9ac8f;font-size:13px;padding:12px 2px}
+.guest-empty{color:#b9ac8f;padding:14px 2px}
+.admin-intro{padding:18px 20px;margin:14px 0;background:linear-gradient(115deg,rgba(34,48,35,.95),rgba(27,20,13,.95));border:1px solid rgba(201,162,89,.35);border-radius:18px}
+.admin-intro strong{display:block;color:#e8c97a;font-size:18px}
+.admin-intro span{display:block;color:#b9ac8f;font-size:13px;margin-top:4px}
+.tools{margin-top:12px}
+@media(max-width:640px){.member-panel{padding:13px}.section-head h2{font-size:18px}.guest-fold summary{padding:15px;font-size:15px}}
 .rooms-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px}.room-card{background:rgba(20,14,10,.72);border:1px solid rgba(201,162,89,.35);border-radius:14px;padding:14px}.room-card h3{margin:0 0 7px;color:#e8c97a}.room-card .meta{font-size:13px;color:#b9ac8f;line-height:1.55}.room-card button{margin-top:10px}.room-detail pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#100d09;padding:12px;border-radius:10px;color:#efe6d5;font-size:13px}
 #msg{min-height:22px;color:#8fe3a8;font-size:14px;margin:4px 0 10px}
 code{background:#140e0a;padding:2px 7px;border-radius:6px;color:#e8c97a}
@@ -3751,7 +3770,7 @@ code{background:#140e0a;padding:2px 7px;border-radius:6px;color:#e8c97a}
 <div class="top"><div><h1>♠ Админка «21 — Очко»</h1>
 <div class="sub">Клиентская база: зарегистрированные через Telegram игроки</div></div>
 <button class="ghost" id="logout" style="display:none">Выйти</button></div>
-<div id="roomsMount"></div><div id="guest-list"></div><div id="view"></div></div>
+<div id="view"></div><div id="roomsMount"></div></div>
 <script>
 const view=document.getElementById('view');
 function showFatal(err){
@@ -3811,16 +3830,16 @@ async function load(){try{
  document.getElementById('logout').style.display='';
  startRooms();
  const guests=d.visitors||[];
- const guestBlock='<section class="card" style="margin:14px 0"><h2>Гости и посетители · '+((d.visitorTotals||{}).total||0)+'</h2>'+
- '<div class="muted">Сегодня: '+((d.visitorTotals||{}).visitedToday||0)+' · Пробовали играть: '+((d.visitorTotals||{}).triedPlaying||0)+'</div>'+
- '<div class="cards" style="margin-top:12px">'+guests.map(g=>'<div class="pcard"><div class="nick">'+esc(g.nick)+'</div>'+
+ const guests=d.visitors||[];
+ const guestBlock='<details class="guest-fold"><summary><span>♟ Гости и посетители · '+((d.visitorTotals||{}).total||0)+'<small style="display:block;font-size:12px;font-weight:500;color:#b9ac8f;margin-top:3px">Отдельная база · нажмите, чтобы развернуть список</small></span></summary>'+
+ '<div class="guest-content"><div class="guest-stats">Сегодня: '+((d.visitorTotals||{}).visitedToday||0)+' · Пробовали играть: '+((d.visitorTotals||{}).triedPlaying||0)+'</div>'+
+ (guests.length?'<div class="cards">'+guests.map(g=>'<div class="pcard"><div class="nick">'+esc(g.nick)+'</div>'+
  '<div class="meta">Впервые: '+new Date(g.firstSeen).toLocaleString()+'<br>Последний визит: '+new Date(g.lastSeen).toLocaleString()+
  '<br>Заходов: '+g.visits+' · Столов создано: '+g.createdTables+' · Входов за стол: '+g.joinedTables+
  '<br>Баланс: '+(g.balance===null?'—':Number(g.balance).toLocaleString('ru-RU')+' ₽')+' · Ранг: '+esc(g.rank||'Залётный')+
  ' · Дуэлей: '+(g.duels||0)+' · Очки: '+(g.leaguePoints||0)+
  '<br>IP-метка: '+esc(g.ipTag||'—')+' · '+(g.linked?'Прогресс перенесён в Telegram':'Гостевой профиль')+
- '<br>Последнее действие: '+esc(g.lastAction)+'</div></div>').join('')+'</div></section>';
- const guestMount=document.getElementById('guest-list');if(guestMount)guestMount.innerHTML=guestBlock;
+ '<br>Последнее действие: '+esc(g.lastAction)+'</div></div>').join('')+'</div>':'<div class="guest-empty">Гостей пока нет.</div>')+'</div></details>';
  const RANKS=['Залётный','Гость','Свой человек','Завсегдатай','Бывалый','Уважаемый','Хозяин катрана','Держатель банка','Легенда хаты'];
  const cards=d.players.map(p=>{
   const id=esc(p.tgId);
@@ -3857,19 +3876,21 @@ async function load(){try{
   '<div class="meta">Дуэлей: '+p.duels+' · побед: '+p.wins+' · итог: <span class="'+
   (p.net>=0?'pos':'neg')+'">'+(p.net>0?'+':'')+money(p.net)+'</span><br>'+
   'Регистрация: '+date(p.createdAt)+' · активность: '+date(p.updatedAt)+'</div></div>';}).join('');
- view.innerHTML='<div class="stats">'+
+ view.innerHTML='<div class="admin-intro"><strong>♠ Панель управления клубом</strong><span>Сначала зарегистрированные участники и управление их профилями. Гостевая база — отдельно, внизу страницы.</span></div>'+
+  '<div class="stats">'+
   '<div class="stat"><b>'+d.total+'</b><span>игроков всего</span></div>'+
   '<div class="stat"><b>'+d.registeredToday+'</b><span>новых сегодня</span></div>'+
   '<div class="stat"><b>'+d.activeToday+'</b><span>активных сегодня</span></div>'+
   '<div class="stat"><b>'+money(d.totalBalance)+'</b><span>сумма балансов</span></div>'+
   '<div class="stat"><b>'+d.totalDuels+'</b><span>дуэлей сыграно</span></div></div>'+
+  '<section class="member-panel"><div class="section-head" style="margin:0"><div><h2>♛ Зарегистрированные участники</h2><div class="section-kicker">Профили Telegram · баланс · ранги · статистика и управление</div></div><span class="badge legend">'+d.total+' игроков</span></div>'+
   '<div class="tools"><input id="q" placeholder="Поиск по нику или @username" value="'+esc(query)+'">'+
   '<select id="sort"><option value="date">Новые</option><option value="balance">Баланс</option>'+
   '<option value="activity">Активность</option><option value="duels">Дуэли</option>'+
   '<option value="net">Итог ±₽</option></select></div>'+
   '<div class="sub">Показано: '+d.shown+' из '+d.total+' · источник: '+(d.source==='postgres'?'база Neon':'файл на сервере')+'</div>'+
   '<div id="msg"></div>'+
-  '<div class="cards">'+(cards||'<div class="card muted">Никого не нашлось.</div>')+'</div>'+
+  '<div class="cards">'+(cards||'<div class="card muted">Никого не нашлось.</div>')+'</div></section>'+guestBlock+
   '<div class="sub" style="margin-top:12px">Кнопки «+500 / +1 000 / +2 000 ₽» прибавляют к балансу. '+
   '«Задать итог» ставит баланс ровно на введённую сумму, круглыми сотнями. Очки ранга — честный счёт за «Стуки». '+
   'Особый титул держит ранг независимо от очков (как «Легенда хаты» у RI_Osman). '+
