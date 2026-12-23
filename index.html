@@ -1154,6 +1154,16 @@
     #duelShade{transition:none}
   }
 
+  /* Клуб 21 — v2: на шести местах верхний игрок не сдвигается на банк;
+     роза остаётся фоном под картами, медальон опущен чуть ниже в портрете. */
+  @media (orientation:portrait){
+    .seat.posTop{padding-top:0!important}
+    #centerInfo:not(.result){top:53%!important;width:min(42%,158px)!important;padding:5px 8px 6px!important}
+    #roseMark{width:clamp(150px,42vw,174px)!important;height:clamp(150px,42vw,174px)!important;
+      min-width:clamp(150px,42vw,174px)!important;min-height:clamp(150px,42vw,174px)!important}
+    #centerInfo.result{top:50%!important;width:min(58%,215px)!important;padding:7px 11px!important}
+  }
+
   /* клубный редизайн: правки по скриншотам */
   #clubRoom i{opacity:.55}
   #aceOverlay{background-color:#071a12}
@@ -2267,7 +2277,7 @@
   /* крупная вращающаяся роза ветров — фирменный знак стола */
   #roseMark{position:absolute;left:50%;top:50%;width:clamp(154px,44vw,190px);
     height:clamp(154px,44vw,190px);aspect-ratio:1/1;
-    transform:translate(-50%,-50%);opacity:.78;pointer-events:none;z-index:4;
+    transform:translate(-50%,-50%);opacity:.78;pointer-events:none;z-index:1;
     border-radius:50%;overflow:visible;
     filter:drop-shadow(0 0 8px rgba(243,216,130,.62))
       drop-shadow(0 0 20px rgba(212,175,55,.42))}
@@ -8425,10 +8435,8 @@ function render(prev) {
     // хода, нижний баланс — строку события
     const wrap = $('tableWrap').getBoundingClientRect();
     const r = el.getBoundingClientRect();
-    const padTop = isLandscape() ? 3 : 14;
-    // портрет: -4, а не 6 из патча — при 6 своё место со ставкой
-    // упиралось в зазор и бейдж «Ход» всё ещё касался медальона банка;
-    // до строки события при этом остаётся ~9px
+    const padTop = isLandscape() ? 3 : 4;
+    // Верхнее место не опускаем в центр: оставляем свободным медальон банка.
     const padBottom = isLandscape() ? 5 : 2;
     let dx = 0, dy = 0;
     if (r.top < wrap.top + padTop) dy = wrap.top + padTop - r.top;
@@ -8531,6 +8539,29 @@ function render(prev) {
         mh.appendChild(tt);
       }
     }
+    // Проигравший в тёмную видит свою вскрытую руку под картами победителя.
+    if (sdWin.darkBet && sdWin.result === 'banker' && sdWin.oppId === myId) {
+      const ownCards = (sdWin.oppHand || []).filter(Boolean);
+      if (ownCards.length) {
+        const ownRow = document.createElement('div');
+        ownRow.className = 'winShowCards darkLostHand';
+        ownRow.style.marginTop = '4px';
+        const ownLabel = document.createElement('span');
+        ownLabel.className = 'winShowNote';
+        ownLabel.textContent = 'Твоя рука:';
+        ownRow.appendChild(ownLabel);
+        ownCards.forEach((c, idx) => {
+          const el = cardEl(c, false, false, false,
+            idx === ownCards.length - 1 ? 'darkRevealResultCard lose' : '');
+          el.style.width = '36px'; el.style.height = '50px';
+          ownRow.appendChild(el);
+        });
+        const ownTotal = document.createElement('strong');
+        ownTotal.textContent = '= ' + (sdWin.oppTotal ?? '');
+        ownRow.appendChild(ownTotal);
+        mh.appendChild(ownRow);
+      }
+    }
     prettyInfo = prettyHand(winCards, winTotal);
     prettyKey = prettyInfo ? 'win:' + winnerNick + ':' +
       winCards.map(c => c.r + c.s).join(',') + ':' + sdWin.bet : '';
@@ -8551,7 +8582,27 @@ function render(prev) {
       mh.appendChild(note);
     }
   } else {
-    if (!myCards.length && activeStatus) {
+    const backedOpp = !myCardsShown.length && s.primaz &&
+      Array.isArray(s.primaz.contributions) &&
+      s.primaz.contributions.some(c => c.id === myId && Number(c.amount) > 0)
+      ? s.players.find(p => p.id === s.primaz.oppId && p.hand && p.hand.length) : null;
+    if (backedOpp && ['primaz', 'playerDraw', 'banker', 'darkReveal'].includes(s.phase)) {
+      const lbl = document.createElement('div');
+      lbl.className = 'winShowNote'; lbl.style.color = '#b8e6c8';
+      lbl.style.fontWeight = '700'; lbl.textContent = '🤝 В примазе с ' + backedOpp.nick + ':';
+      mh.appendChild(lbl);
+      backedOpp.hand.forEach(c => mh.appendChild(cardEl(c, true, false, false)));
+      if (backedOpp.handTotal !== null && backedOpp.handTotal !== undefined) {
+        const bt = document.createElement('div'); bt.id = 'myTotal';
+        bt.textContent = '= ' + backedOpp.handTotal;
+        bt.className = backedOpp.handTotal > 21 ? 'zone-bust'
+          : backedOpp.handTotal >= 19 ? 'zone-strong'
+          : backedOpp.handTotal >= 15 ? 'zone-risk' : 'zone-safe';
+        mh.appendChild(bt);
+      }
+      botTurnShown = true;
+    }
+    if (!backedOpp && !myCards.length && activeStatus) {
       const st = document.createElement('div');
       st.className = 'botTurnStatus'; st.textContent = activeStatus;
       mh.appendChild(st); botTurnShown = true;
@@ -8750,6 +8801,7 @@ function render(prev) {
   const myDarkPending = !!s.darkPending;
   $('darkBtn').classList.toggle('hidden', !myBet);
   $('darkBtn').textContent = '🌑 В тёмную · ва-банк';
+  $('darkBtn').disabled = !!actionLock || !myBet;
   $('darkDoneBtn').classList.add('hidden');
   $('darkLookBtn').classList.toggle('hidden', !s.darkLookAvailable);
   $('darkLookBtn').disabled = !!actionLock || !s.darkLookAvailable;
@@ -8763,7 +8815,8 @@ function render(prev) {
       const bar = rp.querySelector('i');
       bar.style.transition = 'none'; bar.style.width = '0';
       requestAnimationFrame(() => requestAnimationFrame(() => {
-        bar.style.transition = 'width 3s linear'; bar.style.width = '100%';
+        const resultMs = s.lastShowdown.darkBet ? 4800 : 3000;
+        bar.style.transition = 'width ' + resultMs + 'ms linear'; bar.style.width = '100%';
       }));
     }
   } else rp.classList.add('hidden');
