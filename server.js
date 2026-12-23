@@ -1996,6 +1996,25 @@ function sendError(ws, text, code) {
     ws.send(JSON.stringify(code ? { type: 'error', text, code } : { type: 'error', text }));
 }
 
+/* Голосовой чат за столом (push-to-talk): сервер только ретранслирует
+   WebRTC-сигналинг между живыми игроками одного стола, сам голос идёт
+   напрямую между телефонами и на сервере не записывается и не хранится.
+   Адресаты: 'table' — все живые за столом, иначе id одного игрока (шёпот).
+   Боты, ИИ и наблюдатели (waiting) голос не отправляют и не получают. */
+const VOICE_KINDS = new Set(['offer', 'answer', 'ice', 'talkStart', 'talkStop']);
+function voiceEligible(p) {
+  return !!(p && !p.bot && !p.ai && !p.waiting);
+}
+function voiceRecipients(room, me, to) {
+  if (!room || !voiceEligible(me) || !room.players.includes(me)) return null;
+  if (to === 'table')
+    return room.players.filter(p => p.id !== me.id && voiceEligible(p) &&
+      p.ws && p.ws.readyState === 1);
+  const target = room.players.find(p => p.id === String(to || ''));
+  if (!target || target.id === me.id || !voiceEligible(target)) return null;
+  return target.ws && target.ws.readyState === 1 ? [target] : [];
+}
+
 /* ---------- игровой поток ---------- */
 /* Технический резерв паспорта: колода закончилась посреди круга/дуэли
    (при 6 игроках почти не случается) — отбой автоматически перетасовывается
@@ -4322,6 +4341,10 @@ wss.on('connection', (ws, req) => {
   // Игровые ходы остаются быстрыми; при превышении лимита соединение закрывается.
   let messageWindowStartedAt = Date.now();
   let messageWindowCount = 0;
+  // у голосового сигналинга свой, щедрый лимит: ICE-кандидаты на пятерых
+  // собеседников не должны закрывать соединение как спам игровых ходов
+  let voiceWindowStartedAt = Date.now();
+  let voiceWindowCount = 0;
 
   function bind(r, p) {
     room = r; me = p;
@@ -4338,17 +4361,29 @@ wss.on('connection', (ws, req) => {
 
   ws.on('message', async raw => {
     const now = Date.now();
-    if (now - messageWindowStartedAt >= 10000) {
-      messageWindowStartedAt = now;
-      messageWindowCount = 0;
-    }
-    messageWindowCount += 1;
-    if (messageWindowCount > 80) {
-      ws.close(1008, 'Слишком много сообщений');
-      return;
-    }
     let msg;
     try { msg = JSON.parse(raw); } catch { return; }
+    if (msg && msg.type === 'voiceSignal') {
+      if (now - voiceWindowStartedAt >= 10000) {
+        voiceWindowStartedAt = now;
+        voiceWindowCount = 0;
+      }
+      voiceWindowCount += 1;
+      if (voiceWindowCount > 600) {
+        ws.close(1008, 'Слишком много сообщений');
+        return;
+      }
+    } else {
+      if (now - messageWindowStartedAt >= 10000) {
+        messageWindowStartedAt = now;
+        messageWindowCount = 0;
+      }
+      messageWindowCount += 1;
+      if (messageWindowCount > 80) {
+        ws.close(1008, 'Слишком много сообщений');
+        return;
+      }
+    }
     try {
       switch (msg.type) {
         case 'auth': {
@@ -4744,6 +4779,29 @@ wss.on('connection', (ws, req) => {
           break;
         }
 
+        case 'voiceSignal': {
+          // WebRTC-сигналинг голосового чата: только живые игроки одного
+          // стола; приватный шёпот третьим не ретранслируется никогда
+          if (!room || !me) return;
+          const kind = String(msg.kind || '');
+          if (!VOICE_KINDS.has(kind)) return;
+          const payload = msg.payload;
+          if (payload !== undefined &&
+              (typeof payload !== 'object' || payload === null ||
+               JSON.stringify(payload).length > 30000)) return;
+          const to = String(msg.to || '');
+          const recipients = voiceRecipients(room, me, to);
+          if (!recipients) return;
+          const packet = JSON.stringify({
+            type: 'voiceSignal', from: me.id, fromNick: me.nick,
+            scope: to === 'table' ? 'table' : 'private', kind,
+            payload: payload === undefined ? null : payload,
+          });
+          for (const p of recipients) {
+            try { p.ws.send(packet); } catch (e) {}
+          }
+          break;
+        }
         case 'chatSend': {
           if (!room || !me || !room.players.includes(me)) return;
           if (room.chatMuted[me.id]) return sendError(ws, 'Банкир ограничил тебе сообщения в чате.');
@@ -4994,4 +5052,4 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
     getProfiles: () => profiles },
   _guest: { ensureGuestProfile, mergeGuestProfileIntoTelegram },
   _admin: { maybeAutoRefill, adminPlayerAction },
-  _test: { seatedRoomOf, syncProfile, newRoom, resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek, collectionState, playerDark, playerPass, playerSkipRound, markAfkAuto, markAfkManual } };
+  _test: { seatedRoomOf, syncProfile, newRoom, voiceRecipients, resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek, collectionState, playerDark, playerPass, playerSkipRound, markAfkAuto, markAfkManual } };

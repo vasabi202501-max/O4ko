@@ -5922,6 +5922,27 @@ body{
     #seats .seat .cards{min-height:42px!important}
     #topInfo{font-size:12px!important}
   }
+  /* Голосовой чат push-to-talk: зажал аватарку игрока — шёпот ему,
+     зажал свою — всему столу. Аватарки крупнее, чтобы удобно зажимать. */
+  #seats .seat .avatar{width:34px!important;height:34px!important;font-size:15px!important;
+    position:relative!important;-webkit-touch-callout:none!important}
+  #seats .seat.me .avatar{display:flex!important;width:40px!important;height:40px!important;
+    font-size:18px!important}
+  #seats .seat .avatar::after{content:'';position:absolute;inset:-9px;border-radius:50%}
+  #seats .seat .avatar.voiceRing{box-shadow:0 0 0 3px #57d977,0 0 18px 4px rgba(87,217,119,.65)!important;
+    border-color:#57d977!important}
+  #seats .seat .avatar.voicePress{box-shadow:0 0 0 3px #ffd977,0 0 14px 3px rgba(255,217,119,.55)!important}
+  #voiceBar{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:60;
+    max-width:92%;padding:7px 16px;border-radius:999px;pointer-events:none;
+    background:rgba(10,26,16,.92);border:1.5px solid #57d977;color:#eaffef;
+    font-weight:800;font-size:14.5px;text-align:center;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;box-shadow:0 6px 18px #000a}
+  #voiceBar.hidden{display:none!important}
+  #voiceHint{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);z-index:59;
+    width:max-content;max-width:94%;padding:6px 14px;border-radius:999px;pointer-events:none;
+    background:rgba(16,12,4,.88);border:1px solid rgba(212,175,55,.65);color:#f3e5c3;
+    font-weight:700;font-size:12.5px;text-align:center;box-shadow:0 6px 16px #0009}
+  #voiceHint.hidden{display:none!important}
 </style>
 </head>
 <body>
@@ -6068,6 +6089,8 @@ body{
     </section>
     <div id="statusLine"></div>
     <div id="tableWrap">
+      <div id="voiceBar" class="hidden" role="status"></div>
+      <div id="voiceHint" class="hidden">🎙 Зажми аватарку игрока — шёпот ему, свою — всему столу</div>
       <div id="railLayer" aria-hidden="true"></div>
       <div id="duelShade" aria-hidden="true"></div>
       <div id="ceremonyFx" aria-hidden="true"></div>
@@ -7021,6 +7044,8 @@ function connect(onOpen) {
       if (state) render(state);
       const cp = $('bankerCardsPanel'), cb = $('bankerCardsBtn');
       if (cp) { cp.classList.remove('hidden'); if (cb) cb.setAttribute('aria-expanded', 'true'); }
+    } else if (msg.type === 'voiceSignal') {
+      voiceOnSignal(msg);
     } else if (msg.type === 'state') {
       if (leaving) return; // уже выходим: стол без нас не перерисовывает меню и статистику
       if (bankerPeekData && (msg.round !== bankerPeekData.round ||
@@ -7028,6 +7053,7 @@ function connect(onOpen) {
       // ответ сервера на наше действие: подпись хода изменилась — разблокируем
       if (actionLock && actionSig(msg) !== actionLockSig) unlockActions();
       const prev = state; state = msg; render(prev);
+      voiceSyncState(msg);
     } else if (msg.type === 'error') {
       bankerPeekPending = false;
       unlockActions(); // сервер отклонил действие — кнопки снова живые
@@ -7050,6 +7076,7 @@ function connect(onOpen) {
     }
   };
   ws.onclose = () => {
+    voiceCleanup();
     setTimeout(() => {
       const saved = JSON.parse(localStorage.getItem('ochko-room') || 'null');
       if (saved) connect(() => ws.send(JSON.stringify({ type: 'reconnect', code: saved.code, token: saved.token })));
@@ -7058,6 +7085,251 @@ function connect(onOpen) {
 }
 const send = obj => ws && ws.readyState === 1 && ws.send(JSON.stringify(obj));
 const ensureSend = obj => { if (requireTelegramAuth()) return; if (ws && ws.readyState === 1) send(obj); else connect(() => send(obj)); };
+
+/* ---------- голосовой чат за столом: push-to-talk ----------
+   Зажал аватарку игрока — шёпот только ему, зажал свою — всему столу,
+   отпустил — микрофон выключен. Голос идёт WebRTC напрямую между
+   телефонами, сервер только ретранслирует сигналинг своим за столом. */
+const voice = { stream: null, peers: new Map(), talking: null, talkNick: '',
+  remote: new Map(), pressTimer: null, pressPid: null, suppressClickUntil: 0,
+  startToken: 0, maxTimer: null, failToastAt: 0, hintTimer: null };
+const voiceHumans = () => state
+  ? state.players.filter(p => p.id !== myId && !p.bot && !p.ai && !p.waiting && p.connected)
+  : [];
+function voiceBarUpdate() {
+  const bar = $('voiceBar'); if (!bar) return;
+  let text = '';
+  if (voice.talking === 'table') text = '🎙 Говоришь всему столу';
+  else if (voice.talking) text = '🎙 Говоришь: ' + voice.talkNick;
+  else if (voice.remote.size) {
+    const r = [...voice.remote.values()][0];
+    text = r.scope === 'table' ? '🎙 ' + r.nick + ' говорит столу'
+      : '🎙 ' + r.nick + ' говорит тебе';
+  }
+  bar.textContent = text;
+  bar.classList.toggle('hidden', !text);
+}
+function voiceRings() {
+  const now = Date.now();
+  for (const [pid, r] of voice.remote)
+    if (now - r.at > 65000) voice.remote.delete(pid);
+  document.querySelectorAll('#seats .seat').forEach(seat => {
+    const av = seat.querySelector('.avatar'); if (!av) return;
+    const pid = seat.dataset.pid;
+    const ring = (voice.talking &&
+        (voice.talking === pid || (voice.talking === 'table' && pid === myId))) ||
+      voice.remote.has(pid);
+    av.classList.toggle('voiceRing', !!ring);
+    av.classList.toggle('voicePress', voice.pressPid === pid && !voice.talking);
+  });
+  voiceBarUpdate();
+}
+async function voiceMic() {
+  if (voice.stream && voice.stream.active) return voice.stream;
+  const md = navigator.mediaDevices;
+  if (!md || !md.getUserMedia) throw new Error('no-mic-api');
+  voice.stream = await md.getUserMedia({ audio: {
+    echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  voice.stream.getAudioTracks().forEach(t => { t.enabled = false; });
+  return voice.stream;
+}
+function voicePeerClose(pid) {
+  const peer = voice.peers.get(pid); if (!peer) return;
+  voice.peers.delete(pid);
+  try { if (peer.track) peer.track.stop(); } catch (e) {}
+  try { peer.pc.close(); } catch (e) {}
+  if (peer.audio) peer.audio.srcObject = null;
+  voice.remote.delete(pid);
+}
+function voicePeer(pid) {
+  let peer = voice.peers.get(pid);
+  if (peer) return peer;
+  const pc = new RTCPeerConnection({ iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun.cloudflare.com:3478' } ] });
+  peer = { pc, track: null, audio: null, makingOffer: false, ignoreOffer: false };
+  voice.peers.set(pid, peer);
+  pc.onicecandidate = e => {
+    if (e.candidate) send({ type: 'voiceSignal', to: pid, kind: 'ice',
+      payload: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate });
+  };
+  pc.ontrack = e => {
+    if (!peer.audio) {
+      peer.audio = document.createElement('audio');
+      peer.audio.autoplay = true; peer.audio.playsInline = true;
+    }
+    peer.audio.srcObject = e.streams[0];
+    peer.audio.play().catch(() => {});
+  };
+  pc.onconnectionstatechange = () => {
+    if (pc.connectionState === 'failed') {
+      voicePeerClose(pid); voiceRings();
+      if (Date.now() - voice.failToastAt > 8000) {
+        voice.failToastAt = Date.now();
+        showToast('🎙 Голос не соединился: сеть режет прямое соединение. Игра продолжается.');
+      }
+    }
+  };
+  pc.onnegotiationneeded = async () => {
+    try {
+      peer.makingOffer = true;
+      await pc.setLocalDescription(await pc.createOffer());
+      send({ type: 'voiceSignal', to: pid, kind: 'offer', payload: pc.localDescription });
+    } catch (e) { /* переговорка не встала — попробуем при следующем зажатии */ }
+    finally { peer.makingOffer = false; }
+  };
+  return peer;
+}
+function voiceEnsureTrack(pid) {
+  const peer = voicePeer(pid);
+  if (!peer.track && voice.stream) {
+    // отдельный клон трека на собеседника: шёпот одному не утечёт остальным
+    peer.track = voice.stream.getAudioTracks()[0].clone();
+    peer.track.enabled = false;
+    peer.pc.addTrack(peer.track, voice.stream);
+  }
+  return peer;
+}
+function voiceApplyTracks() {
+  for (const [pid, peer] of voice.peers)
+    if (peer.track)
+      peer.track.enabled = !!voice.talking &&
+        (voice.talking === 'table' || voice.talking === pid);
+}
+async function voiceStart(target, nick) {
+  if (voice.talking) return;
+  const recipients = target === 'table' ? voiceHumans().map(p => p.id) : [target];
+  if (!recipients.length) {
+    showToast('🎙 За столом нет живых игроков, которым можно говорить.');
+    return;
+  }
+  if (!window.RTCPeerConnection) {
+    showToast('🎙 Этот браузер не умеет голосовой чат.');
+    return;
+  }
+  const token = ++voice.startToken;
+  try { await voiceMic(); } catch (e) {
+    showToast('🎙 Нет доступа к микрофону. Разреши микрофон для игры в настройках браузера или Telegram.');
+    return;
+  }
+  if (token !== voice.startToken || voice.pressPid === null) return; // отпустили, пока спрашивали
+  voice.talking = target; voice.talkNick = nick || '';
+  recipients.forEach(pid => voiceEnsureTrack(pid));
+  voiceApplyTracks();
+  send({ type: 'voiceSignal', to: target, kind: 'talkStart' });
+  if (navigator.vibrate) navigator.vibrate(30);
+  clearTimeout(voice.maxTimer);
+  voice.maxTimer = setTimeout(voiceStop, 60000);
+  voiceRings();
+}
+function voiceStop() {
+  voice.startToken++;
+  clearTimeout(voice.maxTimer);
+  if (!voice.talking) { voiceRings(); return; }
+  const target = voice.talking;
+  voice.talking = null;
+  voiceApplyTracks();
+  send({ type: 'voiceSignal', to: target, kind: 'talkStop' });
+  voiceRings();
+}
+async function voiceOnSignal(msg) {
+  const pid = msg.from;
+  if (!pid || pid === myId) return;
+  if (msg.kind === 'talkStart') {
+    voice.remote.set(pid, { nick: msg.fromNick || 'Игрок', scope: msg.scope, at: Date.now() });
+    voiceRings(); return;
+  }
+  if (msg.kind === 'talkStop') { voice.remote.delete(pid); voiceRings(); return; }
+  if (!window.RTCPeerConnection) return;
+  const peer = voicePeer(pid), pc = peer.pc;
+  try {
+    if (msg.kind === 'offer') {
+      const polite = String(myId) < String(pid);
+      const collision = peer.makingOffer || pc.signalingState !== 'stable';
+      peer.ignoreOffer = !polite && collision;
+      if (peer.ignoreOffer) return;
+      if (collision) {
+        const rollbackDesc = {}; rollbackDesc['type'] = 'rollback';
+        await pc.setLocalDescription(rollbackDesc);
+      }
+      await pc.setRemoteDescription(msg.payload);
+      if (voice.stream) voiceEnsureTrack(pid);
+      await pc.setLocalDescription(await pc.createAnswer());
+      send({ type: 'voiceSignal', to: pid, kind: 'answer', payload: pc.localDescription });
+    } else if (msg.kind === 'answer') {
+      if (pc.signalingState === 'have-local-offer')
+        await pc.setRemoteDescription(msg.payload);
+    } else if (msg.kind === 'ice') {
+      try { await pc.addIceCandidate(msg.payload); }
+      catch (e) { if (!peer.ignoreOffer) throw e; }
+    }
+  } catch (e) { /* голос не встал — игра не ломается */ }
+}
+function voiceCleanup() {
+  voiceStop();
+  [...voice.peers.keys()].forEach(voicePeerClose);
+  if (voice.stream) {
+    voice.stream.getTracks().forEach(t => t.stop());
+    voice.stream = null;
+  }
+  voice.remote.clear();
+  voiceRings();
+}
+function voiceSyncState(s) {
+  if (!s || !s.players || !s.players.some(p => p.id === myId)) { voiceCleanup(); return; }
+  const alive = new Set(voiceHumans().map(p => p.id));
+  for (const pid of [...voice.peers.keys()])
+    if (!alive.has(pid)) voicePeerClose(pid);
+  if (voice.talking && voice.talking !== 'table' && !alive.has(voice.talking)) voiceStop();
+  voiceRings();
+  try {
+    if (!sessionStorage.getItem('ochko-voice-hint')) {
+      sessionStorage.setItem('ochko-voice-hint', '1');
+      const hint = $('voiceHint');
+      if (hint) {
+        hint.classList.remove('hidden');
+        clearTimeout(voice.hintTimer);
+        voice.hintTimer = setTimeout(() => hint.classList.add('hidden'), 7000);
+      }
+    }
+  } catch (e) {}
+}
+document.addEventListener('pointerdown', e => {
+  const av = e.target.closest && e.target.closest('#seats .seat .avatar[data-voice-pid]');
+  if (!av || !state || voice.pressPid !== null) return;
+  const pid = av.dataset.voicePid;
+  const human = av.dataset.voiceHuman === '1';
+  const nick = av.dataset.voiceNick || 'Игрок';
+  voice.pressPid = pid;
+  voiceRings();
+  clearTimeout(voice.pressTimer);
+  voice.pressTimer = setTimeout(() => {
+    voice.suppressClickUntil = Date.now() + 700;
+    if (pid === myId) voiceStart('table', '');
+    else if (!human)
+      showToast('🎙 Боты голос не слышат — зажми аватарку живого игрока или свою.');
+    else voiceStart(pid, nick);
+  }, 260);
+});
+function voicePressEnd() {
+  clearTimeout(voice.pressTimer);
+  if (voice.pressPid === null && !voice.talking) return;
+  voice.pressPid = null;
+  voiceStop();
+  voiceRings();
+}
+document.addEventListener('pointerup', voicePressEnd);
+document.addEventListener('pointercancel', voicePressEnd);
+window.addEventListener('blur', voicePressEnd);
+document.addEventListener('click', e => {
+  if (Date.now() < voice.suppressClickUntil &&
+      e.target.closest && e.target.closest('#seats .seat')) {
+    e.preventDefault(); e.stopPropagation();
+  }
+}, true);
+document.addEventListener('contextmenu', e => {
+  if (e.target.closest && e.target.closest('#seats .seat .avatar')) e.preventDefault();
+});
 const myNick = () => {
   // пустое поле не должно стирать ник Telegram-профиля на «Игрок»
   const fallback = (tgProfile && tgProfile.nick) || 'Игрок';
@@ -7100,6 +7372,7 @@ $('leaveYesBtn').onclick = () => {
 function finishLeaveToMenu() {
   if (!leaving) return;
   leaving = false;
+  voiceCleanup();
   clearTimeout(leaveTimer);
   document.body.classList.remove('allin');
   stopMusic();
@@ -9182,7 +9455,9 @@ function render(prev) {
     const orderText = p.waiting ? ''
       : p.role === 'opponent' && p.handOrder
         ? (p.isLastHand ? 'посл. рука' : p.handOrder + '-я рука') : '';
-    seat.innerHTML = '<span class="plate"><span class="avatar">' +
+    seat.innerHTML = '<span class="plate"><span class="avatar" data-voice-pid="' + p.id +
+      '" data-voice-human="' + (!p.bot && !p.ai && !p.waiting ? '1' : '0') +
+      '" data-voice-nick="' + esc(p.nick) + '" title="Зажми — голос">' +
       avatarHTML(p) + '</span><span class="plateText">' +
       (p.role === 'banker' ? '<span class="bankerTag">👑</span>' : '') +
       (p.isOwner && !isMe ? '<span class="diamondTag">💎 БРИЛЛИАНТ</span>'

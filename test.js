@@ -900,3 +900,116 @@ test('one profile is seated at only one table', () => {
   _test.leavePlayer(room, player);
   assert.equal(_test.seatedRoomOf(profile), null);
 });
+
+test('voice chat recipients: whisper only to target, table to live seated humans', () => {
+  const mk = (id, extra) => ({ id, nick: id, connected: true,
+    ws: { readyState: 1 }, ...extra });
+  const me = mk('me'), friend = mk('friend'), third = mk('third');
+  const bot = mk('bot', { bot: true }), ai = mk('ai', { ai: true });
+  const watcher = mk('watcher', { waiting: true });
+  const gone = mk('gone', { ws: { readyState: 3 } });
+  const room = { players: [me, friend, third, bot, ai, watcher, gone] };
+  assert.deepEqual(_test.voiceRecipients(room, me, 'friend').map(p => p.id), ['friend']);
+  assert.deepEqual(_test.voiceRecipients(room, me, 'table').map(p => p.id),
+    ['friend', 'third'], 'bots, ai, watchers and disconnected get no voice');
+  assert.equal(_test.voiceRecipients(room, me, 'bot'), null);
+  assert.equal(_test.voiceRecipients(room, me, 'watcher'), null);
+  assert.equal(_test.voiceRecipients(room, me, 'me'), null);
+  assert.equal(_test.voiceRecipients(room, bot, 'friend'), null, 'bots cannot speak');
+  assert.equal(_test.voiceRecipients(room, watcher, 'table'), null, 'watchers cannot speak');
+  assert.equal(_test.voiceRecipients(room, mk('outsider'), 'friend'), null,
+    'player from another table cannot signal');
+  assert.deepEqual(_test.voiceRecipients(room, me, 'gone'), []);
+});
+
+test('voice signaling over WebSocket stays private and table-wide reaches seated humans', async t => {
+  const port = await unusedPort();
+  const child = spawn(process.execPath, [path.join(__dirname, 'server.js')], {
+    cwd: __dirname,
+    env: { ...process.env, PORT: String(port), DATABASE_URL: '',
+      PROFILE_DB_PATH: profileStore },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let output = '';
+  child.stdout.on('data', data => { output += data; });
+  child.stderr.on('data', data => { output += data; });
+  t.after(async () => {
+    if (child.exitCode === null) {
+      child.kill('SIGTERM');
+      await new Promise(resolve => child.once('exit', resolve));
+    }
+  });
+  let ready = false;
+  for (let attempt = 0; attempt < 50; attempt++) {
+    if (child.exitCode !== null) throw new Error('server exited early: ' + output);
+    try {
+      const response = await fetch('http://127.0.0.1:' + port + '/');
+      if (response.status === 200) { ready = true; break; }
+    } catch {}
+    await delay(100);
+  }
+  assert.equal(ready, true, 'server must start');
+
+  const client = async () => {
+    // гостю нужен visitor-cookie, как у браузера после открытия страницы
+    const home = await fetch('http://127.0.0.1:' + port + '/');
+    const cookie = (home.headers.getSetCookie()[0] || '').split(';')[0];
+    return new Promise((resolve, reject) => {
+      const ws = new WebSocket('ws://127.0.0.1:' + port, { headers: { Cookie: cookie } });
+      const inbox = [];
+      ws.on('message', raw => { try { inbox.push(JSON.parse(raw)); } catch {} });
+      ws.once('open', () => resolve({ ws, inbox }));
+      ws.once('error', reject);
+    });
+  };
+  const waitFor = async (inbox, pred, label) => {
+    for (let i = 0; i < 50; i++) {
+      const hit = inbox.find(pred);
+      if (hit) return hit;
+      await delay(100);
+    }
+    throw new Error('timeout waiting for ' + label);
+  };
+
+  const a = await client();
+  a.ws.send(JSON.stringify({ type: 'create', nick: 'ГолосА', bots: 0,
+    bankerMode: 'me', open: false, settings: { exit: 500 } }));
+  const joinedA = await waitFor(a.inbox, m => m.type === 'joined', 'A joined');
+  const stateA = await waitFor(a.inbox, m => m.type === 'state', 'A state');
+  const b = await client();
+  b.ws.send(JSON.stringify({ type: 'join', code: stateA.code, nick: 'ГолосБ' }));
+  const joinedB = await waitFor(b.inbox, m => m.type === 'joined', 'B joined');
+  const c = await client();
+  c.ws.send(JSON.stringify({ type: 'join', code: stateA.code, nick: 'ГолосВ' }));
+  const joinedC = await waitFor(c.inbox, m => m.type === 'joined', 'C joined');
+  await delay(200);
+
+  // шёпот A -> B: C не должен получить ничего
+  a.ws.send(JSON.stringify({ type: 'voiceSignal', to: joinedB.playerId,
+    kind: 'talkStart' }));
+  const whisper = await waitFor(b.inbox,
+    m => m.type === 'voiceSignal' && m.kind === 'talkStart', 'whisper to B');
+  assert.equal(whisper.from, joinedA.playerId);
+  assert.equal(whisper.scope, 'private');
+  await delay(300);
+  assert.equal(c.inbox.some(m => m.type === 'voiceSignal'), false,
+    'private whisper must not reach third player');
+
+  // голос столу: получают B и C
+  a.ws.send(JSON.stringify({ type: 'voiceSignal', to: 'table', kind: 'offer',
+    payload: { type: 'offer', sdp: 'v=0 test' } }));
+  const offerB = await waitFor(b.inbox,
+    m => m.type === 'voiceSignal' && m.kind === 'offer', 'table offer to B');
+  const offerC = await waitFor(c.inbox,
+    m => m.type === 'voiceSignal' && m.kind === 'offer', 'table offer to C');
+  assert.equal(offerB.scope, 'table');
+  assert.equal(offerC.payload.sdp, 'v=0 test');
+
+  // чужой без стола сигналить не может
+  const d = await client();
+  d.ws.send(JSON.stringify({ type: 'voiceSignal', to: joinedB.playerId, kind: 'talkStart' }));
+  await delay(300);
+  assert.equal(b.inbox.filter(m => m.type === 'voiceSignal' && m.kind === 'talkStart').length, 1,
+    'outsider signal must be dropped');
+  for (const x of [a, b, c, d]) x.ws.close();
+});
