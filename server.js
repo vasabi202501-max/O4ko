@@ -3230,7 +3230,28 @@ function maybeBotAct(room) {
         advance(room);
       }
     } else if (room.phase === 'playerDraw') {
-      if (botWantsHit(room, c)) {
+      const darkChance = (() => {
+        const total = handTotal(c.hand), last = isLastOpponent(room, c);
+        if (total < 13 || total > 19) return 0;
+        const base = total >= 17 ? 0.18 : total >= 15 ? 0.30 : 0.16;
+        return Math.max(0.05, Math.min(0.62,
+          base + ((c.greed || 1) - 1) * 0.18 + (last ? 0.12 : 0)));
+      })();
+      if (Math.random() < darkChance) {
+        playerDark(room, c, false);
+        if (isLastOpponent(room, c) && room.phase === 'playerDraw' && room.darkHand) {
+          // Бот не подсматривает свои закрытые доборы: число карт выбирает
+          // по вероятности перебора и своему стилю игры.
+          const pool = unseenForBot(room, c);
+          const risk = pool.length
+            ? pool.filter(x => handTotal(c.hand) + x.v > 21).length / pool.length : 0.5;
+          const extra = Math.max(0, Math.min(2,
+            Math.floor((c.greed || 1) * 1.2 - risk * 1.5 + Math.random())));
+          for (let i = 0; i < extra && room.phase === 'playerDraw' && room.darkHand; i++)
+            if (playerDark(room, c, false)) break;
+          if (room.phase === 'playerDraw' && room.darkHand) playerDark(room, c, true);
+        }
+      } else if (botWantsHit(room, c)) {
         const err = playerHit(room, c);
         if (err) playerStand(room, c); // добрать неоткуда — встаёт, а не крутится в повторах
       } else playerStand(room, c);
