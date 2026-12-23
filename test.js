@@ -656,6 +656,13 @@ test('bet panel: two equal rows, no fraction buttons, dark explains itself', () 
   assert.match(html, /Осталось[\s\S]*?₽ банка\. Разрешить другим примазаться на остаток\?/);
   assert.match(html, /id="primazAllowBtn">Разрешить<\/button>/);
   assert.match(html, /id="primazDenyBtn">Не разрешать<\/button>/);
+  // регрессия 23.12.2026: ряды «Ставка/В тёмную» и «Пас/Пропустить»
+  // обязаны жить в РАЗНЫХ grid-строках, иначе ложатся друг на друга
+  assert.match(html, /#betActions#betActions\.row\.betActions\{\s*grid-column:1\/3!important;grid-row:2!important\}/);
+  assert.match(html, /#betSecondary#betSecondary\.row\.betSecondary\{\s*grid-column:1\/3!important;grid-row:3!important\}/);
+  // стол и карты крупные, а не уменьшенные ради наложений
+  assert.match(html, /#seats \.seat \.cards \.card\{width:36px!important;height:50px!important\}/);
+  assert.match(html, /#myHand \.card\.big\{\s*width:60px!important;height:84px!important\}/);
 });
 
 test('seating: oval slots keep top seat at edge and center free', () => {
