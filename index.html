@@ -7852,7 +7852,7 @@ function render(prev) {
   $('flexBtn').classList.toggle('on', flexMine);
   $('flexBtn').textContent = flexMine ? '✨ Светится' : '✨ Гляньте!';
   $('betBtn').classList.toggle('hidden', !myBet);
-  $('passCardBtn').classList.toggle('hidden', !(myBet && s.round >= 2 && !s.stuk));
+  $('passCardBtn').classList.toggle('hidden', !(myBet && (s.round >= 2 || s.stuk)));
   $('hitBtn').classList.toggle('hidden', !(myDraw || myBanker));
   $('standBtn').classList.toggle('hidden', !(myDraw || myBanker));
   // полоса до следующего хода: пауза результата на сервере 3 секунды
@@ -7895,8 +7895,8 @@ function render(prev) {
       : 'Тянем карты до туза буби…';
   } else if (myBet) {
     syncBetControls(s);
-    $('waitLine').textContent = s.round >= 2 && !s.stuk
-      ? 'Ставка или «Пас» — карту можно вернуть сверху колоды.'
+    $('waitLine').textContent = (s.round >= 2 || s.stuk)
+      ? (s.stuk ? '«Стук»: играй или пасуй — карта вернётся сверху колоды.' : 'Ставка или «Пас» — карту можно вернуть сверху колоды.')
       : 'Первая карта — от неё отталкивайся.';
   } else if (myBanker) {
     const t = s.you.handTotal, n = s.you.hand.length;
@@ -7919,7 +7919,7 @@ function render(prev) {
     $('standBtn').disabled = true;
   } else if (myBet) {
     $('betBtn').disabled = false;
-    $('passCardBtn').disabled = !(s.round >= 2 && !s.stuk);
+    $('passCardBtn').disabled = !(s.round >= 2 || s.stuk);
   } else {
     $('passCardBtn').disabled = true;
   }
