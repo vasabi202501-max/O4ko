@@ -4212,6 +4212,37 @@
 @keyframes freeSeatRise{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(min-width:700px){#freeSeatActionShade{align-items:center}#freeSeatActionCard{max-width:380px}}
 @media(prefers-reduced-motion:reduce){#freeSeatActionShade,#freeSeatActionCard{animation:none}}
+/* Клубный polish: чистые ники без отдельных рамок; акцент остаётся на кресле и картах. */
+.seat .nick {
+  border: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  padding-inline: 0 !important;
+}
+.seat .plateText { outline: 0; }
+.act.skipRound {
+  border-color: rgba(212,174,94,.48);
+  color: #f0dfb8;
+  background: linear-gradient(180deg, rgba(53,45,29,.94), rgba(24,28,25,.96));
+  box-shadow: inset 0 1px 0 rgba(255,235,184,.12), 0 5px 16px rgba(0,0,0,.24);
+}
+.act.skipRound:active { transform: translateY(1px); filter: brightness(1.12); }
+@media (prefers-reduced-motion: no-preference) {
+  #tableWrap.scene-duel::after {
+    content: "";
+    position: absolute;
+    inset: 3%;
+    border-radius: 50%;
+    pointer-events: none;
+    background: radial-gradient(ellipse at 50% 48%, transparent 58%, rgba(218,178,102,.055) 78%, transparent 100%);
+    animation: clubFeltBreath 8s ease-in-out infinite;
+  }
+  @keyframes clubFeltBreath {
+    0%,100% { opacity: .35; }
+    50% { opacity: .85; }
+  }
+}
 </style>
 </head>
 <body>
@@ -4437,6 +4468,7 @@
       <div class="row">
         <button class="act gold hidden" id="betBtn">Ставка</button>
         <button class="act hidden" id="passCardBtn">Пас</button>
+        <button class="act skipRound hidden" id="skipRoundBtn">⏭ Пропустить круг</button>
         <button class="act hidden" id="hitBtn">Ещё</button>
         <button class="act hidden" id="standBtn">Хватит</button>
       </div>
@@ -4695,6 +4727,7 @@ function unlockActions() {
   $('betBtn').textContent = 'Ставка';
   $('hitBtn').textContent = 'Ещё';
   $('standBtn').textContent = 'Хватит';
+  $('skipRoundBtn').textContent = '⏭ Пропустить круг';
 }
 /* Telegram Mini App готовность: ник и тема из Telegram, обычная версия не ломается */
 const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
@@ -5454,6 +5487,13 @@ $('lobbyAddBotBtn').onclick = () => { sndChip(); send({ type: 'addBot' }); };
 $('lobbyRemoveBotBtn').onclick = () => { sndCard(); send({ type: 'removeBot' }); };
 $('tableAddBotBtn').onclick = () => { sndChip(); send({ type: 'addBot' }); };
 $('tableRemoveBotBtn').onclick = () => { sndCard(); send({ type: 'removeBot' }); };
+$('skipRoundBtn').onclick = () => {
+  if (actionLock) return;
+  lockActions();
+  $('skipRoundBtn').textContent = 'Пропускаю…';
+  sndKnock(); buzz(24);
+  if (!send({ type: 'skipRound' })) unlockActions();
+};
 $('passCardBtn').onclick = () => {
   if (actionLock) return;
   lockActions();
@@ -7477,6 +7517,7 @@ function render(prev) {
     const status = isWinner ? ['win', '🏆 Победа']
       : (p.isTurn || p.isBankerTurn) ? ['turn', 'Ход']
       : p.role === 'banker' ? ['banker', 'Банкир']
+      : p.skippedRound ? ['played', 'Пропустил']
       : played ? ['played', 'Отыграл']
       : p.waiting ? ['wait', p.waitingReason === 'insufficientFunds' ? 'Нет ставки' : 'Наблюдатель'] : null;
     if (status) {
@@ -7901,6 +7942,7 @@ function render(prev) {
   $('flexBtn').textContent = flexMine ? '✨ Светится' : '✨ Гляньте!';
   $('betBtn').classList.toggle('hidden', !myBet);
   $('passCardBtn').classList.toggle('hidden', !(myBet && (s.round >= 2 || s.stuk)));
+  $('skipRoundBtn').classList.toggle('hidden', !myBet);
   $('hitBtn').classList.toggle('hidden', !(myDraw || myBanker));
   $('standBtn').classList.toggle('hidden', !(myDraw || myBanker));
   // полоса до следующего хода: пауза результата на сервере 3 секунды
@@ -7963,13 +8005,16 @@ function render(prev) {
   if (actionLock) {
     $('betBtn').disabled = true;
     $('passCardBtn').disabled = true;
+    $('skipRoundBtn').disabled = true;
     $('hitBtn').disabled = true;
     $('standBtn').disabled = true;
   } else if (myBet) {
     $('betBtn').disabled = false;
     $('passCardBtn').disabled = !(s.round >= 2 || s.stuk);
+    $('skipRoundBtn').disabled = false;
   } else {
     $('passCardBtn').disabled = true;
+    $('skipRoundBtn').disabled = true;
   }
 
   animateTableFx(prev);
