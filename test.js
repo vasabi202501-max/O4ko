@@ -765,8 +765,8 @@ test('dark all-in does not deduct money when both deck and discard are empty', (
   const player = { id: 'dark-empty-player', nick: 'Игрок', role: 'opponent',
     balance: 1200, hand: [{ r: '8', s: '♥', v: 8 }], waiting: false };
   const room = {
-    phase: 'playerDraw', turnSeat: 0, players: [banker, player],
-    bank: 1000, currentBet: 100, deck: [], discard: [],
+    phase: 'bet', turnSeat: 0, players: [banker, player],
+    bank: 1000, currentBet: 0, deck: [], discard: [],
     settings: { exit: 500 }, log: [], darkHand: null,
   };
 
@@ -776,4 +776,29 @@ test('dark all-in does not deduct money when both deck and discard are empty', (
   assert.equal(player.balance, 1200, 'the all-in amount must not be deducted');
   assert.equal(room.currentBet, 100, 'the existing bet must remain unchanged');
   assert.equal(room.darkHand, null, 'no hidden hand may be created without a card');
+});
+
+test('dark all-in deals exactly one hidden card and passes directly to the banker, including the last hand', () => {
+  const { playerDark } = require('./server')._test;
+  const hidden = { r: '9', s: '♦', v: 9 };
+  const banker = { id: 'dark-banker', nick: 'Банкир', role: 'banker',
+    balance: 2000, hand: [{ r: '7', s: '♠', v: 7 }], waiting: false };
+  const player = { id: 'dark-player', nick: 'Игрок', role: 'opponent',
+    balance: 1200, hand: [{ r: '8', s: '♥', v: 8 }], waiting: false };
+  const room = {
+    phase: 'bet', turnSeat: 0, players: [banker, player],
+    bank: 1000, currentBet: 0, deck: [hidden], discard: [],
+    settings: { exit: 500 }, log: [], darkHand: null,
+    stats: { players: {} },
+  };
+
+  assert.equal(playerDark(room, player), null);
+  assert.equal(room.phase, 'banker', 'the banker must receive the turn immediately');
+  assert.equal(player.balance, 200, 'the player goes all-in up to the bank');
+  assert.equal(room.currentBet, 1000);
+  assert.equal(player.hand.length, 1, 'the visible first card must remain unchanged');
+  assert.deepEqual(room.darkHand.cards, [hidden], 'exactly one card is held outside the visible hand');
+  assert.equal(room.deck.length, 0);
+  assert.match(playerDark(room, player, true), /Дополнительный добор/);
+  assert.equal(room.darkHand.cards.length, 1, 'a second hidden card must not be added');
 });
