@@ -265,7 +265,10 @@
   /* ===== современный освежённый стол: тёмное стекло, изумруд и золото ===== */
   :root{--emerald:#1fbf8f;--glass:#ffffff12;--glassLine:#ffffff22}
   .seat .plate{backdrop-filter:blur(6px)}
-  .seat .avatar{overflow:hidden;padding:0}
+  .seat .avatar{overflow:hidden;padding:0;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair}
+  .seat .avatar.voiceTx{box-shadow:0 0 0 2px #f3d882,0 0 18px #e3c078cc!important}
+  .seat .avatar.voiceRx{box-shadow:0 0 0 2px #63d8b0,0 0 16px #36c99acc!important}
+  .seat .avatar.voiceTarget{box-shadow:0 0 0 2px #e6b35a,0 0 15px #e6b35aaa!important}
   .seat .avatar svg{width:100%;height:100%;display:block}
   .seat.banker{border:1px solid #e3c078aa;}
   .seat.me{border:1px solid #e3c07877;
@@ -4387,6 +4390,9 @@
 'use strict';
 const $ = id => document.getElementById(id);
 let ws = null, state = null, myId = null, bet = 100, primazAmt = 100, bots = 3, mode = 'ace', openTable = true, duelSel = false;
+let voiceIceServers = [{ urls: 'stun:stun.l.google.com:19302' }];
+let voicePeers = new Map(), voiceStream = null, voiceMicPromise = null;
+let voiceHeld = false, voiceTargetId = null, voiceSuppressQuickEmoteUntil = 0;
 let exitSumSel = 500, tournamentSel = 0, emoteCooldownUntil = 0, quickEmoteTargetId = null;
 let soundOn = localStorage.getItem('ochko-sound') !== '0', audioCtx = null;
 let tgProfile = null; // профиль Telegram с сервера: ник, баланс, статистика
@@ -4963,6 +4969,210 @@ $('botsPlus').onclick = () => { bots = bots + 1; syncBotsSel(); };
 syncBotsSel();
 
 /* ---------- сеть ---------- */
+
+/* ---------- голосовой чат (только WEB, WebRTC mesh до 6 игроков) ---------- */
+function voiceAvailable() {
+  return !isTelegramWebView() && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) &&
+    typeof RTCPeerConnection !== 'undefined';
+}
+function voiceSend(to, kind, data) {
+  if (ws && ws.readyState === 1)
+    ws.send(JSON.stringify({ type: 'voiceSignal', to: String(to), kind, data: data || null }));
+}
+function voiceSetIndicators() {
+  document.querySelectorAll('#seats .seat, #mySeatRow .seat').forEach(seat => {
+    const id = seat.dataset.pid, avatar = seat.querySelector('.avatar');
+    if (!avatar) return;
+    const peer = voicePeers.get(id);
+    avatar.classList.toggle('voiceTx', !!(voiceHeld &&
+      (voiceTargetId === null || voiceTargetId === id) &&
+      (id === myId || voiceTargetId === id)));
+    avatar.classList.toggle('voiceTarget', !!(voiceHeld && voiceTargetId === id));
+    avatar.classList.toggle('voiceRx', !!(peer && peer.remoteTalking));
+  });
+}
+function voiceClosePeer(id, notify) {
+  const peer = voicePeers.get(String(id));
+  if (!peer) return;
+  if (notify) voiceSend(id, 'bye');
+  try { if (peer.localTrack) peer.localTrack.stop(); } catch (e) {}
+  try { peer.pc.close(); } catch (e) {}
+  if (peer.audio) { peer.audio.srcObject = null; peer.audio.remove(); }
+  voicePeers.delete(String(id));
+}
+function voiceReset() {
+  voiceHeld = false; voiceTargetId = null;
+  [...voicePeers.keys()].forEach(id => voiceClosePeer(id, false));
+  if (voiceStream) voiceStream.getTracks().forEach(t => t.stop());
+  voiceStream = null; voiceMicPromise = null;
+  voiceSetIndicators();
+}
+function voiceEnsurePeer(id) {
+  id = String(id);
+  if (!voiceAvailable() || !myId || !id || id === String(myId)) return null;
+  let peer = voicePeers.get(id);
+  if (peer) return peer;
+  const pc = new RTCPeerConnection({ iceServers: voiceIceServers });
+  const transceiver = pc.addTransceiver('audio', { direction: 'sendrecv' });
+  peer = {
+    id, pc, sender: transceiver.sender, localTrack: null, audio: null,
+    pendingCandidates: [], makingOffer: false, ignoreOffer: false,
+    isSettingRemoteAnswerPending: false, polite: String(myId).localeCompare(id) > 0,
+    remoteTalking: false
+  };
+  voicePeers.set(id, peer);
+  pc.onicecandidate = ev => { if (ev.candidate) voiceSend(id, 'candidate', ev.candidate.toJSON ? ev.candidate.toJSON() : ev.candidate); };
+  pc.onnegotiationneeded = async () => {
+    try {
+      peer.makingOffer = true;
+      await pc.setLocalDescription();
+      voiceSend(id, 'description', pc.localDescription);
+    } catch (e) {
+      console.warn('Voice negotiation failed:', e);
+    } finally { peer.makingOffer = false; }
+  };
+  pc.ontrack = ev => {
+    if (!peer.audio) {
+      const audio = document.createElement('audio');
+      audio.autoplay = true; audio.playsInline = true; audio.setAttribute('playsinline', '');
+      audio.style.display = 'none';
+      document.body.appendChild(audio);
+      peer.audio = audio;
+      audio.srcObject = ev.streams && ev.streams[0] ? ev.streams[0] : new MediaStream([ev.track]);
+      const mark = active => {
+        peer.remoteTalking = active;
+        voiceSetIndicators();
+      };
+      ev.track.onunmute = () => mark(true);
+      ev.track.onmute = () => mark(false);
+      ev.track.onended = () => mark(false);
+      audio.play().catch(() => {});
+    } else if (ev.streams && ev.streams[0]) peer.audio.srcObject = ev.streams[0];
+  };
+  pc.onconnectionstatechange = () => {
+    if (['failed', 'closed'].includes(pc.connectionState)) {
+      if (pc.connectionState === 'failed') {
+        try { pc.restartIce(); } catch (e) {}
+      }
+    }
+  };
+  if (voiceStream) voiceAttachLocalTrack(peer);
+  return peer;
+}
+function voiceAttachLocalTrack(peer) {
+  if (!voiceStream || peer.localTrack) return;
+  const source = voiceStream.getAudioTracks()[0];
+  if (!source) return;
+  peer.localTrack = source.clone();
+  peer.localTrack.enabled = false;
+  peer.sender.replaceTrack(peer.localTrack).catch(e => console.warn('Voice track attach failed:', e));
+}
+function voiceSyncPeers(s) {
+  if (!voiceAvailable() || !s || !Array.isArray(s.players) || !myId) return;
+  const active = new Set(s.players
+    .filter(p => p && p.id && String(p.id) !== String(myId) && p.connected && !p.bot && !p.ai)
+    .map(p => String(p.id)));
+  for (const id of [...voicePeers.keys()]) if (!active.has(id)) voiceClosePeer(id, true);
+  active.forEach(id => {
+    const peer = voiceEnsurePeer(id);
+    if (peer && voiceStream) {
+      voiceAttachLocalTrack(peer);
+      if (peer.localTrack) peer.localTrack.enabled = !!(voiceHeld &&
+        (voiceTargetId === null || voiceTargetId === id));
+    }
+  });
+  voiceSetIndicators();
+}
+async function voiceStart(targetId) {
+  if (!voiceAvailable()) {
+    showToast('Голосовой чат работает в обычной WEB-версии по HTTPS.');
+    return;
+  }
+  if (voiceHeld) return;
+  voiceHeld = true;
+  voiceTargetId = targetId === null ? null : String(targetId);
+  voiceSuppressQuickEmoteUntil = Date.now() + 700;
+  voiceSyncPeers(state);
+  try {
+    if (!voiceStream) {
+      if (!voiceMicPromise) voiceMicPromise = navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        video: false
+      });
+      voiceStream = await voiceMicPromise;
+      voiceMicPromise = null;
+    }
+    voiceSyncPeers(state);
+    for (const [id, peer] of voicePeers) {
+      voiceAttachLocalTrack(peer);
+      if (peer.localTrack)
+        peer.localTrack.enabled = voiceHeld && (voiceTargetId === null || voiceTargetId === id);
+      if (peer.audio) peer.audio.play().catch(() => {});
+    }
+    voiceSetIndicators();
+  } catch (e) {
+    voiceHeld = false; voiceTargetId = null; voiceMicPromise = null;
+    voiceSetIndicators();
+    showToast(e && e.name === 'NotAllowedError'
+      ? 'Разреши доступ к микрофону в настройках браузера.'
+      : 'Не удалось включить микрофон: ' + (e.message || 'ошибка доступа'));
+  }
+}
+function voiceStop() {
+  if (!voiceHeld) return;
+  voiceHeld = false; voiceTargetId = null;
+  for (const peer of voicePeers.values()) if (peer.localTrack) peer.localTrack.enabled = false;
+  voiceSetIndicators();
+}
+async function voiceHandleSignal(msg) {
+  if (!msg || !msg.from || !msg.kind) return;
+  if (msg.kind === 'bye') { voiceClosePeer(msg.from, false); return; }
+  const peer = voiceEnsurePeer(msg.from);
+  if (!peer) return;
+  const pc = peer.pc;
+  try {
+    if (msg.kind === 'candidate') {
+      if (msg.data) {
+        if (pc.remoteDescription) await pc.addIceCandidate(msg.data);
+        else peer.pendingCandidates.push(msg.data);
+      }
+      return;
+    }
+    if (msg.kind !== 'description' || !msg.data ||
+        !['offer', 'answer'].includes(msg.data.type) || typeof msg.data.sdp !== 'string') return;
+    const description = msg.data;
+    const readyForOffer = !peer.makingOffer &&
+      (pc.signalingState === 'stable' || peer.isSettingRemoteAnswerPending);
+    const offerCollision = description.type === 'offer' && !readyForOffer;
+    peer.ignoreOffer = !peer.polite && offerCollision;
+    if (peer.ignoreOffer) return;
+    peer.isSettingRemoteAnswerPending = description.type === 'answer';
+    await pc.setRemoteDescription(description);
+    peer.isSettingRemoteAnswerPending = false;
+    for (const candidate of peer.pendingCandidates.splice(0)) {
+      try { await pc.addIceCandidate(candidate); } catch (e) {}
+    }
+    if (description.type === 'offer') {
+      await pc.setLocalDescription();
+      voiceSend(peer.id, 'description', pc.localDescription);
+    }
+  } catch (e) {
+    if (!peer.ignoreOffer) console.warn('Voice signaling failed:', e);
+  } finally { peer.isSettingRemoteAnswerPending = false; }
+}
+function voiceApplyConfig(servers) {
+  if (!Array.isArray(servers) || !servers.length) return;
+  voiceIceServers = servers;
+  // Пересоздаём только ещё не установленные соединения — сервер мог прислать
+  // TURN-конфигурацию уже после первого игрового broadcast.
+  const ids = [...voicePeers.keys()];
+  ids.forEach(id => voiceClosePeer(id, true));
+  voiceSyncPeers(state);
+}
+document.addEventListener('pointerup', voiceStop, true);
+document.addEventListener('pointercancel', voiceStop, true);
+window.addEventListener('pagehide', voiceReset);
+
 function connect(onOpen) {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   ws = new WebSocket(proto + '://' + location.host);
@@ -4978,8 +5188,13 @@ function connect(onOpen) {
   };
   ws.onmessage = ev => {
     const msg = JSON.parse(ev.data);
-    if (msg.type === 'joined') {
+    if (msg.type === 'voiceSignal') {
+      voiceHandleSignal(msg);
+    } else if (msg.type === 'voiceConfig') {
+      voiceApplyConfig(msg.iceServers);
+    } else if (msg.type === 'joined') {
       myId = msg.playerId;
+      ws.send(JSON.stringify({ type: 'voiceConfig' }));
       localStorage.setItem('ochko-room', JSON.stringify({ code: msg.code, token: msg.token }));
     } else if (msg.type === 'social') {
       onSocial(msg);
@@ -5005,6 +5220,7 @@ function connect(onOpen) {
           'Друг офлайн, приглашение уйдёт через бота, если он писал /start.');
       }
     } else if (msg.type === 'left') {
+      voiceReset();
       if (msg.profile) tgProfile = msg.profile;
       if (msg.blocked || msg.afk) { // владелец закрыл доступ / три круга без хода
         leaving = true;
@@ -5066,6 +5282,7 @@ function connect(onOpen) {
     }
   };
   ws.onclose = () => {
+    voiceReset();
     setTimeout(() => {
       const saved = JSON.parse(localStorage.getItem('ochko-room') || 'null');
       if (saved) connect(() => ws.send(JSON.stringify({ type: 'reconnect', code: saved.code, token: saved.token })));
@@ -6681,6 +6898,7 @@ function prettyHand(cards, total) {
 }
 function render(prev) {
   const s = state;
+  voiceSyncPeers(s);
   if (quickEmoteTargetId && !s.players.some(p => p.id === quickEmoteTargetId))
     closeQuickEmoteTray();
   // открытый соцраздел апдейты сервера не выдёргивают из-под игрока:
@@ -7112,6 +7330,15 @@ function render(prev) {
       (isMe ? '' : '<span class="nick' + (p.connected ? '' : ' off') + '">' +
       esc(p.nick) + '</span>') +
       (orderText ? '<span class="order">' + orderText + '</span>' : '') + '</span></span>';
+    const voiceAvatar = seat.querySelector('.avatar');
+    if (voiceAvatar && (isMe || (!p.bot && !p.ai))) {
+      voiceAvatar.addEventListener('pointerdown', e => {
+        if (e.button !== undefined && e.button !== 0) return;
+        e.preventDefault(); e.stopPropagation();
+        voiceStart(isMe ? null : p.id);
+      });
+      voiceAvatar.addEventListener('click', e => e.stopPropagation());
+    }
     // отыгравший в этом круге: место обычное, только пометка «Отыграл»
     const played = p.role === 'opponent' && !p.waiting && !p.cardCount &&
       !showdownHand && ['bet', 'primaz', 'playerDraw', 'banker'].includes(s.phase);
@@ -7198,6 +7425,7 @@ function render(prev) {
     }
     if (!isMe) seat.onclick = e => {
       e.stopPropagation();
+      if (Date.now() < voiceSuppressQuickEmoteUntil) return;
       openQuickEmoteTray(p.id, seat);
     };
     return seat;
