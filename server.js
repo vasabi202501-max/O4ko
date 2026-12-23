@@ -2882,6 +2882,8 @@ function playerHit(room, opp) {
 function playerSkipRound(room, opp) {
   if (room.phase !== 'bet' || !opp || currentOpponent(room)?.id !== opp.id)
     return 'Пропустить круг можно только в свой ход.';
+  if (Number(room.round) < 2)
+    return 'В первом круге пропускать раздачу нельзя.';
   if (opp.role !== 'opponent' || opp.bot || opp.ai)
     return 'Эта кнопка доступна только обычному игроку.';
   if (!Array.isArray(opp.hand) || opp.hand.length !== 1 || room.currentBet !== 0)
