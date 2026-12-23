@@ -4215,6 +4215,15 @@ wss.on('connection', (ws, req) => {
           break;
         }
 
+        case 'voiceHello': {
+          if (!room || !me || !room.players.includes(me) || !ws || ws.readyState !== 1) return;
+          ws.voiceEnabled = true;
+          const peers = room.players.filter(p => p !== me && !p.bot && !p.ai && p.connected &&
+            p.ws && p.ws.readyState === 1 && p.ws.voiceEnabled);
+          ws.send(JSON.stringify({ type: 'voicePeers', ids: peers.map(p => p.id) }));
+          for (const p of peers) p.ws.send(JSON.stringify({ type: 'voicePeerAvailable', id: me.id }));
+          break;
+        }
         case 'voiceConfig': {
           // Metered API key — scoped credential, секрет приложения остаётся на сервере.
           let iceServers = [{ urls: 'stun:stun.l.google.com:19302' }];
@@ -4247,8 +4256,9 @@ wss.on('connection', (ws, req) => {
           if (!['description', 'candidate', 'bye'].includes(kind)) return;
           const toId = String(msg.to || '');
           if (!toId || toId === String(me.id)) return;
+          if (!ws.voiceEnabled) return;
           const target = room.players.find(p => String(p.id) === toId &&
-            !p.bot && !p.ai && p.connected && p.ws && p.ws.readyState === 1);
+            !p.bot && !p.ai && p.connected && p.ws && p.ws.readyState === 1 && p.ws.voiceEnabled);
           if (!target) return;
           if (kind === 'description') {
             if (!msg.data || !['offer', 'answer'].includes(msg.data.type) ||
@@ -4422,6 +4432,10 @@ wss.on('connection', (ws, req) => {
   });
 
   ws.on('close', () => {
+    if (ws.voiceEnabled && room && me) {
+      for (const p of room.players) if (p !== me && p.ws && p.ws.voiceEnabled && p.ws.readyState === 1)
+        p.ws.send(JSON.stringify({ type: 'voicePeerGone', id: me.id }));
+    }
     unregisterSocket(ws);
     if (room && me && me.ws === ws) {
       room.lastLiveAt = Date.now();
