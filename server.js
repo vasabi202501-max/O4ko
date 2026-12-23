@@ -471,29 +471,21 @@ function resolveProfile(msg, ws) {
   return auth;
 }
 /* ---------- создатель игры: ранг «Бриллиант» и деньги всегда есть ----------
-   Решение владельца 21.12.2026: ему как создателю сразу высший ранг
-   «Бриллиант» (выше «Легенды хаты»), обычным игрокам шкала прежняя.
-   Точный tgId владельца в коде не зашит: надёжно задаётся переменной
-   OWNER_TG_ID в Render (можно несколько через запятую) или
-   OWNER_USERNAME; пока они не заданы, создатель определяется по его
-   Telegram-никам в игре («Серый» / «Сергей Сергеевич»). Если задана хоть
-   одна переменная — совпадение по нику больше не работает.
+   Привилегии владельца выдаются ТОЛЬКО по подтверждённому Telegram ID.
+   Ник и username изменяемы и никогда не являются доказательством личности.
+   OWNER_TG_ID задаётся в Render (можно несколько ID через запятую).
+   Если ID не настроен, особые права никому не выдаются (fail closed).
    Деньги создателя: баланс не падает ниже порога, подъёмные и долг
    rescueDebt ему не начисляются и не отображаются, итог дуэлей не
    показывается убытком. Ставки и банк за столом считаются как обычно. */
 const OWNER_TG_IDS = new Set(String(process.env.OWNER_TG_ID || '')
   .split(/[,\s]+/).filter(Boolean));
-const OWNER_USERNAMES = new Set(String(process.env.OWNER_USERNAME || '')
-  .split(/[,\s]+/).filter(Boolean).map(x => x.replace(/^@/, '').toLowerCase()));
-const OWNER_NICKS = ['серый', 'сергей сергеевич'];
 const OWNER_RANK = 'Бриллиант';
 const OWNER_BALANCE_FLOOR = 10000;
+if (!OWNER_TG_IDS.size)
+  console.error('OWNER_TG_ID не задан: привилегии владельца отключены до настройки Telegram ID.');
 function isOwnerProfile(prof) {
-  if (!prof) return false;
-  if (OWNER_TG_IDS.size || OWNER_USERNAMES.size)
-    return OWNER_TG_IDS.has(String(prof.tgId)) ||
-      OWNER_USERNAMES.has(String(prof.username || '').toLowerCase());
-  return OWNER_NICKS.includes(String(prof.nick || '').trim().toLowerCase());
+  return !!(prof && prof.tgId && OWNER_TG_IDS.has(String(prof.tgId)));
 }
 const isOwnerPlayer = p => !!(p && p.profile && isOwnerProfile(p.profile));
 /* ---------- почётные титулы по решению владельца ----------
