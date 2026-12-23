@@ -9010,16 +9010,16 @@ $('chatEmojiBar').addEventListener('click',e=>{
   if (typeof render !== 'function' || window.__darkRevealFxInstalled) return;
   window.__darkRevealFxInstalled = true;
   const renderBase = render;
-  render = function(nextState, previousState){
-    const wasHidden = !!(previousState && previousState.darkPending);
-    const isRevealed = !!(nextState && !nextState.darkPending);
-    const revealedNow = wasHidden && isRevealed && nextState.phase !== 'result' &&
-      previousState.you && nextState.you &&
-      previousState.you.id === nextState.you.id;
+  render = function(prev){
+    const cur = state;
+    const wasHidden = !!(prev && prev !== cur && prev.darkPending);
+    const isRevealed = !!(cur && !cur.darkPending);
+    const revealedNow = wasHidden && isRevealed &&
+      prev.you && cur.you && prev.you.id === cur.you.id;
     renderBase.apply(this, arguments);
     if (!revealedNow) return;
     const hand = document.getElementById('myHand');
-    if (!hand || document.body.classList.contains('lite') && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!hand || (document.body.classList.contains('lite') && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
     const cards = hand.querySelectorAll('.card');
     const card = cards.length ? cards[cards.length - 1] : null;
     if (!card) return;
@@ -9031,9 +9031,9 @@ $('chatEmojiBar').addEventListener('click',e=>{
     curtain.setAttribute('aria-hidden','true');
     curtain.innerHTML = typeof backSVG === 'function' ? backSVG() : '';
     card.appendChild(curtain);
-    const sd = nextState.lastShowdown || {};
+    const sd = cur.lastShowdown || {};
     const specialTag = ['21','golden','beton','banker21','bustOpp','bustBanker','kazna'].includes(sd.tag);
-    const won = sd.oppId === nextState.you.id && sd.result === 'opp';
+    const won = sd.oppId === cur.you.id && sd.result === 'opp';
     const label = document.createElement('div');
     label.className = 'darkRevealLabel';
     label.textContent = 'СМОТРИ...';
@@ -9041,7 +9041,6 @@ $('chatEmojiBar').addEventListener('click',e=>{
     hand.classList.add('darkRevealActive');
     if (typeof sndCard === 'function') sndCard();
     if (typeof buzz === 'function') buzz([22,70,22]);
-    // Исход не показываем, пока рубашка не уйдёт с карты.
     setTimeout(() => {
       label.remove();
       const outcome = document.createElement('div');
