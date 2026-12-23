@@ -665,6 +665,54 @@ test('bet panel: two equal rows, no fraction buttons, dark explains itself', () 
   assert.match(html, /#myHand \.card\.big\{\s*width:60px!important;height:84px!important\}/);
 });
 
+test('rank at the table is a small badge, full rank in player card', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  // знак отличия по уровню ранга вместо текстовой плашки («ДЕРЖА…» у Ser)
+  assert.match(html, /const RANK_BADGES = \{/);
+  assert.match(html, /'Держатель банка': \['👑', 'r7'\]/);
+  assert.match(html, /'Легенда хаты': \['👑', 'r8'\]/);
+  assert.match(html, /'Бриллиант': \['💎', 'r9'\]/);
+  assert.match(html, /function rankBadgeHTML\(p\)/);
+  assert.equal(html.includes("esc(p.honoraryRank.toUpperCase())"), false,
+    'no truncated rank text plate at the seat');
+  // знак маленький и не перекрывает стол
+  assert.match(html, /#seats \.seat \.rankBadge\{position:absolute!important;left:25px!important;top:-8px!important;\s*z-index:6!important;width:18px!important;height:18px!important;/);
+  // тап по игроку открывает карточку профиля с полным рангом
+  assert.match(html, /function openPlayerProfile\(playerId\)/);
+  assert.match(html, /openPlayerProfile\(p\.id\)/);
+  assert.match(html, /'Ранг: ' \+ esc\(card\.leagueRank \|\| 'Залётный'\)/);
+  // жесты: удержание аватарки — голос, клик после удержания подавлен,
+  // эмоции — тап по своей аватарке и реакции из карточки игрока
+  assert.match(html, /voice\.pressTimer = setTimeout/);
+  assert.match(html, /voice\.suppressClickUntil = Date\.now\(\) \+ 700/);
+  assert.match(html, /setEmotePopup\(emotePopup\.classList\.contains\('hidden'\)\)/);
+  assert.match(html, /sendEmote\(text, pcPlayerId\)/);
+  // серьёзные портреты ботов спрайтом, живых не трогаем
+  assert.match(html, /const BOT_PORTRAITS = \{/);
+  assert.equal(html.includes('avBatya'), false, 'cartoon bot avatars removed');
+  assert.match(html, /'Батя': '0% 0%'/);
+  assert.match(html, /'Крепкий': '100% 100%'/);
+  assert.match(html, /background-image:url\('\/bots\.svg'\)/);
+  assert.equal(fs.existsSync(path.join(__dirname, 'bots.svg')), true);
+});
+
+test('voice TURN: public Open Relay fallback and owner env config', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  assert.match(html, /turn:openrelay\.metered\.ca:80/);
+  assert.match(html, /turn:openrelay\.metered\.ca:443\?transport=tcp/);
+  assert.match(html, /turns:openrelay\.metered\.ca:443\?transport=tcp/);
+  assert.match(html, /iceTransportPolicy: 'all'/);
+  assert.match(html, /state\.turnIceServers/);
+  const { _test } = require('./server');
+  assert.deepEqual(_test.turnIceServersFromEnv({}), []);
+  assert.deepEqual(_test.turnIceServersFromEnv({
+    TURN_URLS: 'turn:example.com:3478, turns:example.com:443?transport=tcp',
+    TURN_USERNAME: 'u', TURN_CREDENTIAL: 'secret' }),
+    [{ urls: ['turn:example.com:3478', 'turns:example.com:443?transport=tcp'],
+       username: 'u', credential: 'secret' }]);
+  assert.deepEqual(_test.turnIceServersFromEnv({ TURN_URLS: 'turn:x' }), []);
+});
+
 test('seating: oval slots keep top seat at edge and center free', () => {
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   // явные слоты на шестерых: верхнее место у кромки, боковые по краям
@@ -688,13 +736,14 @@ test('guest profile persists and transfers balance, rank points, stats and histo
   const tgId = 'tg-transfer-regression-' + process.pid;
   const guest = _guest.ensureGuestProfile(visitorId, 'Гость-тестер', 3000);
   assert.ok(guest);
-  guest.balance = 2700;
+  assert.equal(guest.balance, 100000, 'new guest starts with 100 000');
+  guest.balance = 115000; // гость поднял 15 000 сверх старта
   guest.stats.wins = 3;
   guest.stats.duels = 5;
   guest.stats.leaguePoints = 40;
   guest.stats.history.push({ at: Date.now(), result: 'win', stuk: true, role: 'opponent' });
   _profileDb.saveProfiles(guest);
-  assert.equal(_guest.ensureGuestProfile(visitorId, 'Другой ник', 9000).balance, 2700);
+  assert.equal(_guest.ensureGuestProfile(visitorId, 'Другой ник', 9000).balance, 115000);
 
   const telegramAuth = require('./server').profileFromInitData(signedInitData({
     user: JSON.stringify({ id: tgId, first_name: 'Telegram-тестер' }),
@@ -702,20 +751,21 @@ test('guest profile persists and transfers balance, rank points, stats and histo
   }));
   assert.ok(telegramAuth && telegramAuth.profile);
   const telegram = telegramAuth.profile;
+  assert.equal(telegram.balance, 100000, 'new Telegram profile starts with 100 000');
   assert.equal(_guest.mergeGuestProfileIntoTelegram(visitorId, telegram), true);
-  assert.equal(telegram.balance, 14700); // 2 000 existing + 2 700 guest + 10 000 signup bonus
+  assert.equal(telegram.balance, 115000); // свой старт 100 000 + 15 000 гостевого выигрыша, без задвоения старта
   assert.equal(telegram.stats.wins, 3);
   assert.equal(telegram.stats.duels, 5);
   assert.equal(telegram.stats.leaguePoints, 40);
   assert.equal(telegram.stats.history.length, 1);
   assert.equal(_guest.mergeGuestProfileIntoTelegram(visitorId, telegram), false);
-  assert.equal(telegram.balance, 14700, 'repeat auth must not duplicate guest funds or bonus');
+  assert.equal(telegram.balance, 115000, 'repeat auth must not duplicate guest funds or bonus');
   // новая cookie = новый гость, но бонус этому Telegram-аккаунту уже выдан
   const visitor2 = visitorId + '-second-cookie';
   const guest2 = _guest.ensureGuestProfile(visitor2, 'Гость-2', 20000);
   assert.ok(guest2);
   assert.equal(_guest.mergeGuestProfileIntoTelegram(visitor2, telegram), false);
-  assert.equal(telegram.balance, 14700, 'second guest cookie must not print money');
+  assert.equal(telegram.balance, 115000, 'second guest cookie must not print money');
   delete profiles['guest:' + visitor2];
 
   t.after(async () => {
@@ -724,6 +774,30 @@ test('guest profile persists and transfers balance, rank points, stats and histo
     await _profileDb.flushProfiles();
     fs.rmSync(profileStore, { force: true });
     fs.rmSync(profileStore + '.tmp', { force: true });
+  });
+});
+
+test('existing profile balance is not topped up to 100 000', async t => {
+  const { _guest, _profileDb } = require('./server');
+  const profiles = _profileDb.getProfiles();
+  const tgId = 'tg-existing-' + process.pid;
+  profiles[tgId] = { tgId, nick: 'Старый игрок', username: '', balance: 5000,
+    stats: {}, createdAt: Date.parse('2026-12-20T00:00:00Z'), updatedAt: Date.now() };
+  const auth = require('./server').profileFromInitData(signedInitData({
+    user: JSON.stringify({ id: tgId, first_name: 'Старый игрок' }),
+    auth_date: String(Math.floor(Date.now() / 1000)),
+  }));
+  assert.equal(auth.profile.balance, 5000, 'existing profile unchanged');
+  // гость с нетронутым стартом существующему профилю ничего не печатает
+  const visitorId = 'guest-existing-' + process.pid;
+  const guest = _guest.ensureGuestProfile(visitorId, 'Гость', 2000);
+  assert.equal(guest.balance, 100000);
+  _guest.mergeGuestProfileIntoTelegram(visitorId, auth.profile);
+  assert.equal(auth.profile.balance, 5000, 'guest start grant does not print into existing profile');
+  t.after(async () => {
+    delete profiles['guest:' + visitorId];
+    delete profiles[tgId];
+    await _profileDb.flushProfiles();
   });
 });
 

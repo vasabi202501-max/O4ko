@@ -10,6 +10,23 @@ const { WebSocketServer } = require('ws');
 const PORT = process.env.PORT || 3000;
 const ALLOW_TEST_DECK = process.env.ALLOW_TEST_DECK === '1'; // только для локальных тестов
 
+/* Собственный TURN владельца для голосового чата (если задан в env Render):
+   TURN_URLS — список через запятую, TURN_USERNAME, TURN_CREDENTIAL.
+   Секреты в репозиторий и логи не попадают; клиенту за столом учётки
+   нужны для WebRTC, голос при этом шифрован и сервер его не видит. */
+/* Стартовый баланс нового игрока (решение владельца 23.12.2026): 100 000 ₽
+   только новым профилям, существующим не докидываем. Гость тоже стартует
+   со 100 000, но при входе через Telegram второй раз старт не печатается:
+   в постоянный профиль переносятся только деньги сверх гостевого старта. */
+const NEW_PLAYER_BALANCE = 100000;
+function turnIceServersFromEnv(env = process.env) {
+  const urls = String(env.TURN_URLS || '').split(',').map(s => s.trim()).filter(Boolean);
+  const username = String(env.TURN_USERNAME || '').trim();
+  const credential = String(env.TURN_CREDENTIAL || '');
+  if (!urls.length || !username || !credential) return [];
+  return [{ urls, username, credential }];
+}
+
 /* ---------- регистрация через Telegram и профили ----------
    Внутри Telegram Mini App клиент присылает initData, в обычном браузере —
    данные Telegram Login Widget (tgLogin); сервер проверяет подпись по токену
@@ -46,7 +63,7 @@ const PROFILE_TABLE_SQL = `CREATE TABLE IF NOT EXISTS profiles (
   tg_id TEXT PRIMARY KEY,
   nick TEXT NOT NULL DEFAULT 'Игрок',
   username TEXT NOT NULL DEFAULT '',
-  balance INTEGER NOT NULL DEFAULT 2000,
+  balance INTEGER NOT NULL DEFAULT 100000,
   stats JSONB NOT NULL DEFAULT '{}'::jsonb,
   created_at BIGINT NOT NULL DEFAULT 0,
   updated_at BIGINT NOT NULL DEFAULT 0,
@@ -71,6 +88,7 @@ const emptyStats = () => ({ duels: 0, wins: 0, losses: 0, net: 0, bankerDuels: 0
   // рейтинг/баланс нельзя, бесплатные фишки помечены долгом до отыгрыша.
   rescueDebt: 0, rescueTotal: 0, rescueCount: 0, lastRescueAt: 0, balanceRounded100: 0,
   autoRefillTarget: 0, registrationBonusGranted: 0, guestBonusMerged: 0,
+  startBalanceGrant: 0,
   ratedDuels: 0, ratedWins: 0, ratedBankerDuels: 0, ratedStukWins: 0,
   ratedGoldenWins: 0, ratedAllIns: 0,
   friends: [], history: [], achievements: {},
@@ -480,7 +498,7 @@ function mergeGuestProfileIntoTelegram(visitorId, telegramProfile) {
     return false;
   }
   const additive = Object.keys(emptyStats()).filter(k => typeof gs[k] === 'number' && typeof ts[k] === 'number' &&
-    !['balanceRounded100','leagueStukV2','leagueRankV3','autoRefillTarget','notifyGather','lastNotifyAt','blocked','registrationBonusGranted','guestBonusMerged'].includes(k));
+    !['balanceRounded100','leagueStukV2','leagueRankV3','autoRefillTarget','notifyGather','lastNotifyAt','blocked','registrationBonusGranted','guestBonusMerged','startBalanceGrant'].includes(k));
   for (const k of additive) ts[k] = (Number(ts[k]) || 0) + (Number(gs[k]) || 0);
   ts.history = [...(Array.isArray(ts.history) ? ts.history : []), ...(Array.isArray(gs.history) ? gs.history : [])]
     .sort((a,b) => (Number(b.at)||0) - (Number(a.at)||0)).slice(0,100);
@@ -499,7 +517,11 @@ function mergeGuestProfileIntoTelegram(visitorId, telegramProfile) {
   // переносе гостевого профиля. Старые аккаунты не получают его задним числом.
   if (!ts.registrationBonusGranted) ts.registrationBonusGranted = 1;
   ts.guestBonusMerged = 1; // гостевой перенос этому аккаунту больше не положен
-  target.balance += Math.max(0, Math.round(Number(guest.balance)||0));
+  // Стартовые 100 000 гостя второй раз не печатаем: новый Telegram-профиль
+  // свой старт уже получил, существующему старт задним числом не положен.
+  // Переносится только то, что гость поднял сверх старта (выигрыш/пополнения).
+  const guestGrant = Math.max(0, Math.round(Number(gs.startBalanceGrant) || 0));
+  target.balance += Math.max(0, Math.round(Number(guest.balance) || 0) - guestGrant);
   guest.balance = 0; // перенесено целиком — второй раз с этого гостя не снять
   target.updatedAt = Date.now();
   refreshAchievements(target);
@@ -517,8 +539,11 @@ function ensureGuestProfile(visitorId, nick, initialBalance) {
   if (prof && prof.linkedTgId) return null;
   if (!prof) {
     const now = Date.now();
+    const stats = emptyStats();
+    stats.registrationBonusGranted = 1;
+    stats.startBalanceGrant = NEW_PLAYER_BALANCE;
     prof = profiles[key] = { tgId:key, nick:String(nick || 'Гость').slice(0,20), username:'',
-      balance:Math.max(0, Math.round(Number(initialBalance) || 2000)), stats:emptyStats(), isGuest:true, visitorId:String(visitorId),
+      balance:NEW_PLAYER_BALANCE, stats, isGuest:true, visitorId:String(visitorId),
       linkedTgId:'', createdAt:now, updatedAt:now };
     saveProfiles(prof);
   }
@@ -531,9 +556,10 @@ function profileFromTelegramUser(user, verified) {
     const fullName = [user.first_name, user.last_name].filter(Boolean).join(' ').trim();
     const stats = emptyStats();
     stats.registrationBonusGranted = 1;
+    stats.startBalanceGrant = NEW_PLAYER_BALANCE;
     prof = profiles[tgId] = {
       tgId, nick: String(fullName || user.username || 'Игрок').slice(0, 20),
-      username: user.username || '', balance: 12000,
+      username: user.username || '', balance: NEW_PLAYER_BALANCE,
       stats,
       createdAt: Date.now(), updatedAt: Date.now(),
     };
@@ -1827,6 +1853,7 @@ function stateFor(room, me) {
     botReact: room.botReact || null,
     playerEmote: room.playerEmote || null,
     bankerCycleNet: bankerCycleNetFor(room, me, banker),
+    turnIceServers: turnIceServersFromEnv(),
     log: logFor(room, me),
     you: me ? {
       id: me.id, nick: me.nick, role: me.role, balance: me.balance, waiting: !!me.waiting,
@@ -4265,6 +4292,7 @@ const PUBLIC_FILES = new Map([
   ['/manifest.webmanifest', 'manifest.webmanifest'],
   ['/sw.js', 'sw.js'],
   ['/icon.svg', 'icon.svg'],
+  ['/bots.svg', 'bots.svg'],
 ]);
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
@@ -4301,9 +4329,9 @@ const server = http.createServer((req, res) => {
   const fp = path.join(root, file);
   fs.readFile(fp, (err, data) => {
     if (err) { res.writeHead(404); return res.end('Not found'); }
-    const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.mp3': 'audio/mpeg', '.webmanifest': 'application/manifest+json; charset=utf-8', '.svg': 'image/svg+xml; charset=utf-8' };
+    const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.mp3': 'audio/mpeg', '.webmanifest': 'application/manifest+json; charset=utf-8', '.svg': 'image/svg+xml; charset=utf-8', '.webp': 'image/webp' };
     res.writeHead(200, { 'Content-Type': types[path.extname(fp)] || 'application/octet-stream',
-      'Cache-Control': (path.extname(fp) === '.mp3' || path.basename(fp) === 'voice.js') ? 'public, max-age=86400' : 'no-cache' });
+      'Cache-Control': (path.extname(fp) === '.mp3' || path.basename(fp) === 'bots.svg' || path.basename(fp) === 'voice.js') ? 'public, max-age=86400' : 'no-cache' });
     res.end(req.method === 'HEAD' ? undefined : data);
   });
 });
@@ -5052,4 +5080,4 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
     getProfiles: () => profiles },
   _guest: { ensureGuestProfile, mergeGuestProfileIntoTelegram },
   _admin: { maybeAutoRefill, adminPlayerAction },
-  _test: { seatedRoomOf, syncProfile, newRoom, voiceRecipients, resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek, collectionState, playerDark, playerPass, playerSkipRound, markAfkAuto, markAfkManual } };
+  _test: { seatedRoomOf, syncProfile, newRoom, voiceRecipients, turnIceServersFromEnv, resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek, collectionState, playerDark, playerPass, playerSkipRound, markAfkAuto, markAfkManual } };

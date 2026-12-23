@@ -5943,6 +5943,42 @@ body{
     background:rgba(16,12,4,.88);border:1px solid rgba(212,175,55,.65);color:#f3e5c3;
     font-weight:700;font-size:12.5px;text-align:center;box-shadow:0 6px 16px #0009}
   #voiceHint.hidden{display:none!important}
+  /* Знак отличия ранга за столом (23.12.2026): маленький кружок у ника
+     вместо текстовой плашки, которая обрезалась («ДЕРЖА…» у Ser).
+     Полный ранг — в карточке профиля по нажатию на знак или ник. */
+  #seats .seat .plate{position:relative!important;overflow:visible!important;padding-right:2px!important}
+  #seats .seat .plateText{flex:1 1 auto!important;min-width:0!important;max-width:none!important}
+  #seats .seat .nickRow{display:block!important;max-width:100%!important;min-width:0!important}
+  #seats .seat .nickRow .nick{min-width:0!important;cursor:pointer;font-size:11.5px!important}
+  /* знак — маленький кружок на верхнем углу аватарки, ник не жмёт */
+  #seats .seat .rankBadge{position:absolute!important;left:25px!important;top:-8px!important;
+    z-index:6!important;width:18px!important;height:18px!important;
+    display:inline-flex!important;align-items:center!important;justify-content:center!important;
+    border-radius:50%!important;font-size:11px!important;line-height:1!important;
+    cursor:pointer;-webkit-touch-callout:none!important;user-select:none!important;
+    color:#e8dcc0;background:radial-gradient(circle at 35% 30%,#3a2f1c,#171208 75%);
+    border:1px solid rgba(212,175,55,.55);box-shadow:0 2px 5px rgba(0,0,0,.5)}
+  #seats .seat .rankBadge.r0,#seats .seat .rankBadge.r1{color:#b9b2a4;border-color:rgba(185,178,164,.45)}
+  #seats .seat .rankBadge.r2,#seats .seat .rankBadge.r3{color:#e0a878;border-color:rgba(224,168,120,.6)}
+  #seats .seat .rankBadge.r4,#seats .seat .rankBadge.r5{color:#e8e4da;border-color:rgba(232,228,218,.65)}
+  #seats .seat .rankBadge.r6{color:#f3d882;border-color:rgba(212,175,55,.85);font-size:12px!important}
+  #seats .seat .rankBadge.r7,#seats .seat .rankBadge.r8{font-size:10.5px!important;
+    background:radial-gradient(circle at 35% 30%,#ffe9a8,#c9972f 78%);
+    border-color:#8a6d2f;box-shadow:0 2px 6px rgba(0,0,0,.55)}
+  #seats .seat .rankBadge.r8{box-shadow:0 0 10px rgba(243,216,130,.75),0 2px 6px rgba(0,0,0,.55)}
+  #seats .seat .rankBadge.r9{font-size:10.5px!important;
+    background:radial-gradient(circle at 35% 30%,#effcff,#62c6db 80%);
+    border-color:rgba(155,231,245,.9);box-shadow:0 0 10px rgba(155,231,245,.6)}
+  /* серьёзные портреты ботов: спрайт 3×2, лицо крупно и читается в 34px */
+  .botAvatar{display:block;width:100%;height:100%;border-radius:50%;
+    background-image:url('/bots.svg');background-size:300% 200%;
+    background-repeat:no-repeat}
+  .avatar:has(.botAvatar){overflow:hidden!important;padding:0!important}
+  .pcAvatar .botAvatar,.lobbyAvatar .botAvatar{border-radius:50%}
+  .pcEmotes{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin:4px 0 12px}
+  .pcEmotes button{min-height:42px;padding:7px 13px;border-radius:999px;cursor:pointer;
+    border:1px solid rgba(212,175,55,.5);background:#171208;color:#f3e5c3;
+    font-size:15px;font-weight:700}
 </style>
 </head>
 <body>
@@ -6090,7 +6126,7 @@ body{
     <div id="statusLine"></div>
     <div id="tableWrap">
       <div id="voiceBar" class="hidden" role="status"></div>
-      <div id="voiceHint" class="hidden">🎙 Зажми аватарку игрока — шёпот ему, свою — всему столу</div>
+      <div id="voiceHint" class="hidden">🎙 Зажми аватарку — голос · нажми игрока — его профиль</div>
       <div id="railLayer" aria-hidden="true"></div>
       <div id="duelShade" aria-hidden="true"></div>
       <div id="ceremonyFx" aria-hidden="true"></div>
@@ -6578,7 +6614,14 @@ function questState(counters) {
   localStorage.setItem('ochko-quests', JSON.stringify(saved));
   return { rows, title: saved.title || '' };
 }
-let pcCard = null;
+let pcCard = null, pcPlayerId = null;
+/* Жесты владельца: нажал игрока один раз — профиль с полным рангом;
+   зажал аватарку и держишь — голос (клик после удержания подавляется). */
+function openPlayerProfile(playerId) {
+  pcPlayerId = playerId;
+  closeQuickEmoteTray();
+  ensureSend({ type: 'playerCard', playerId });
+}
 function showPlayerCard(card) {
   if (!card) return;
   pcCard = card;
@@ -6591,19 +6634,32 @@ function showPlayerCard(card) {
     $('pcBody').innerHTML = '<div class="pcDesc">' + esc(card.desc || '') + '</div>' +
       '<div class="pcSub">Баланс за столом: <b>' + fmt(card.balance) + ' ₽</b></div>';
   } else if (card.guest) {
-    $('pcSub').textContent = roleText + (card.honoraryRank ? ' · 👑 ' + card.honoraryRank : '');
+    $('pcSub').textContent = roleText + ' · Ранг: ' + (card.honoraryRank || 'Залётный');
     $('pcBody').innerHTML = '<div class="pcDesc">Гость без Telegram-профиля: ' +
       'статистики и друзей у него пока нет.</div>' +
       '<div class="pcSub">Баланс за столом: <b>' + fmt(card.balance) + ' ₽</b></div>';
   } else {
     $('pcSub').innerHTML = (card.username ? '@' + esc(card.username) + ' · ' : '') +
-      (card.isOwner ? '💎 Бриллиант'
-        : esc(card.leagueRank || 'Залётный') + ' · ' + (card.leaguePoints || 0) + ' очк. за «Стуки»');
+      (card.isOwner ? 'Ранг: 💎 Бриллиант'
+        : 'Ранг: ' + esc(card.leagueRank || 'Залётный') + ' · ' + (card.leaguePoints || 0) + ' очк. за «Стуки»');
     $('pcBody').innerHTML = '<div class="pcStats">' +
       '<div><b>' + (card.duels || 0) + '</b><span>дуэлей</span></div>' +
       '<div><b>' + (card.wins || 0) + '</b><span>побед</span></div>' +
       '<div><b>' + (card.net > 0 ? '+' : '') + fmt(card.net || 0) + ' ₽</b><span>итог</span></div></div>' +
       '<div class="pcSub">Баланс за столом: <b>' + fmt(card.balance) + ' ₽</b></div>';
+  }
+  // эмоции этому игроку — из его карточки (тап по игроку теперь профиль)
+  if (pcPlayerId && pcPlayerId !== myId) {
+    const row = document.createElement('div');
+    row.className = 'pcEmotes';
+    ['😏', '🔥', '💀', 'Голубчик..', 'Эээ Вася...'].forEach(text => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = text;
+      b.title = 'Отправить реакцию: ' + text;
+      b.onclick = () => { closePlayerCard(); sendEmote(text, pcPlayerId); };
+      row.appendChild(b);
+    });
+    $('pcBody').appendChild(row);
   }
   const fb = $('pcFriendBtn');
   if (card.canAddFriend) {
@@ -7141,12 +7197,30 @@ function voicePeerClose(pid) {
   if (peer.audio) peer.audio.srcObject = null;
   voice.remote.delete(pid);
 }
+/* ICE для голоса: сначала прямое телефон-телефон (STUN), если операторская
+   сеть прямое режет — отдельный TURN-ретранслятор шифрованного WebRTC.
+   Наш сервер голос не ретранслирует, не записывает и расшифровать не может.
+   Свой TURN владельца приходит из env сервера (state.turnIceServers) и идёт
+   первым; публичный Open Relay — бесплатный запасной канал. */
+function voiceIceServers() {
+  const own = (state && Array.isArray(state.turnIceServers)) ? state.turnIceServers : [];
+  return [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun.cloudflare.com:3478' },
+    ...own,
+    { urls: [
+        'turn:openrelay.metered.ca:80',
+        'turn:openrelay.metered.ca:443',
+        'turn:openrelay.metered.ca:443?transport=tcp',
+        'turns:openrelay.metered.ca:443?transport=tcp' ],
+      username: 'openrelayproject', credential: 'openrelayproject' },
+  ];
+}
 function voicePeer(pid) {
   let peer = voice.peers.get(pid);
   if (peer) return peer;
-  const pc = new RTCPeerConnection({ iceServers: [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun.cloudflare.com:3478' } ] });
+  const pc = new RTCPeerConnection({
+    iceServers: voiceIceServers(), iceTransportPolicy: 'all' });
   peer = { pc, track: null, audio: null, makingOffer: false, ignoreOffer: false };
   voice.peers.set(pid, peer);
   pc.onicecandidate = e => {
@@ -7166,7 +7240,7 @@ function voicePeer(pid) {
       voicePeerClose(pid); voiceRings();
       if (Date.now() - voice.failToastAt > 8000) {
         voice.failToastAt = Date.now();
-        showToast('🎙 Голос не соединился: сеть режет прямое соединение. Игра продолжается.');
+        showToast('🎙 Голос не соединился даже через запасной канал. Игра продолжается, попробуй зажать ещё раз.');
       }
     }
   };
@@ -7594,8 +7668,7 @@ function openQuickEmoteTray(playerId, seat) {
   profileButton.setAttribute('aria-label', 'Карточка игрока ' + (player ? player.nick : ''));
   profileButton.onclick = e => {
     e.stopPropagation();
-    closeQuickEmoteTray();
-    ensureSend({ type: 'playerCard', playerId });
+    openPlayerProfile(playerId);
   };
   tray.appendChild(profileButton);
   tray.onclick = e => e.stopPropagation();
@@ -8645,19 +8718,19 @@ function cardEl(c, big, aceWin, animate, extraCls) {
   d.innerHTML = cardSVG(c.r, c.s, big);
   return d;
 }
-/* аватарки ботов: рисованные SVG-силуэты в стиле игры, без фото */
-const BOT_AVATARS = {
-  'Батя': '<svg viewBox="0 0 48 48"><defs><radialGradient id="avBatya" cx="50%" cy="30%"><stop offset="0%" stop-color="#5a2e35"/><stop offset="100%" stop-color="#241014"/></radialGradient></defs><rect width="48" height="48" fill="url(#avBatya)"/><circle cx="24" cy="21" r="9" fill="#d8b98a"/><path d="M14 16 Q15 6 24 6 Q33 6 34 16 L37 18 L11 18 Z" fill="#3a3f45"/><rect x="10" y="17" width="28" height="3" rx="1.5" fill="#23272c"/><circle cx="20.5" cy="21" r="1.6" fill="#241a08"/><circle cx="27.5" cy="21" r="1.6" fill="#241a08"/><path d="M15.5 27.5 Q20 24.5 24 27.5 Q28 24.5 32.5 27.5 Q28.5 31 24 30 Q19.5 31 15.5 27.5 Z" fill="#4a3a26"/><path d="M7 47 Q10 34 24 34 Q38 34 41 47 Z" fill="#4a2b30"/><path d="M20 35 L24 42 L28 35 L24 38 Z" fill="#e3c078"/></svg>',
-  'Дед': '<svg viewBox="0 0 48 48"><defs><radialGradient id="avDed" cx="50%" cy="30%"><stop offset="0%" stop-color="#33502f"/><stop offset="100%" stop-color="#14220f"/></radialGradient></defs><rect width="48" height="48" fill="url(#avDed)"/><circle cx="24" cy="21" r="9" fill="#d8b98a"/><path d="M14 15 L16 7 L32 7 L34 15 Z" fill="#5b4632"/><rect x="8" y="14.5" width="32" height="3.6" rx="1.8" fill="#3d2d1f"/><circle cx="20.5" cy="21" r="1.6" fill="#241a08"/><circle cx="27.5" cy="21" r="1.6" fill="#241a08"/><path d="M16 26 Q24 32 32 26 L31 35 Q24 39 17 35 Z" fill="#c9c9c2"/><path d="M20 28.5 Q24 30.5 28 28.5" stroke="#8a8a82" stroke-width="1.6" fill="none"/><path d="M7 47 Q10 36 24 36 Q38 36 41 47 Z" fill="#33452f"/><circle cx="24" cy="42" r="2" fill="#e3c078"/></svg>',
-  'Старший': '<svg viewBox="0 0 48 48"><defs><radialGradient id="avStarshiy" cx="50%" cy="30%"><stop offset="0%" stop-color="#4a3826"/><stop offset="100%" stop-color="#1c140c"/></radialGradient></defs><rect width="48" height="48" fill="url(#avStarshiy)"/><circle cx="24" cy="21" r="9" fill="#d8b98a"/><path d="M14 15 L17 6 L31 6 L34 15 Z" fill="#2e3a2e"/><rect x="13" y="14" width="22" height="3" rx="1.5" fill="#c9a259"/><circle cx="20.5" cy="21" r="1.6" fill="#241a08"/><circle cx="27.5" cy="21" r="1.6" fill="#241a08"/><path d="M20 27 Q24 28.5 28 27" stroke="#7a5a38" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M7 47 Q10 34 24 34 Q38 34 41 47 Z" fill="#3a3f33"/><path d="M17 40 L24 35 L31 40 L31 43.5 L24 38.5 L17 43.5 Z" fill="#e3c078"/></svg>',
-  'Тихий': '<svg viewBox="0 0 48 48"><defs><radialGradient id="avTihiy" cx="50%" cy="30%"><stop offset="0%" stop-color="#2c3e52"/><stop offset="100%" stop-color="#0e1622"/></radialGradient></defs><rect width="48" height="48" fill="url(#avTihiy)"/><path d="M38 5 Q32 9 34 15 Q36 20 42 20 Q36 23 33 17 Q30 10 38 5 Z" fill="#e3c078"/><circle cx="23" cy="22" r="9" fill="#e2c298"/><path d="M14 18 Q16 11 23 11 Q30 11 32 18 L32 15 Q23 9 14 15 Z" fill="#2b2118"/><path d="M17.5 22 Q19.5 23.5 21.5 22 M24.5 22 Q26.5 23.5 28.5 22" stroke="#241a08" stroke-width="1.7" fill="none" stroke-linecap="round"/><path d="M20 27.5 Q23 29 26 27.5" stroke="#7a5a38" stroke-width="1.7" fill="none" stroke-linecap="round"/><path d="M7 47 Q10 35 23 35 Q36 35 39 47 Z" fill="#2e4258"/></svg>',
-  'Молчун': '<svg viewBox="0 0 48 48"><defs><radialGradient id="avMolchun" cx="50%" cy="30%"><stop offset="0%" stop-color="#23404a"/><stop offset="100%" stop-color="#0c1a1f"/></radialGradient></defs><rect width="48" height="48" fill="url(#avMolchun)"/><circle cx="22" cy="21" r="9" fill="#d8b98a"/><path d="M13 17 Q15 9 22 9 Q29 9 31 17 L31 14 Q22 8 13 14 Z" fill="#1f1a14"/><circle cx="18.5" cy="21" r="1.6" fill="#241a08"/><circle cx="25.5" cy="21" r="1.6" fill="#241a08"/><path d="M18 27.5 L26 27.5" stroke="#7a5a38" stroke-width="2" stroke-linecap="round"/><path d="M6 47 Q9 34 22 34 Q35 34 38 47 Z" fill="#24404a"/><rect x="32" y="7" width="13" height="9" rx="4.5" fill="#efe6d5"/><path d="M35 16 L33 20 L39 16 Z" fill="#efe6d5"/><circle cx="36" cy="11.5" r="1.3" fill="#5a4a32"/><circle cx="39.5" cy="11.5" r="1.3" fill="#5a4a32"/><circle cx="43" cy="11.5" r="1.3" fill="#5a4a32"/></svg>',
-  'Крепкий': '<svg viewBox="0 0 48 48"><defs><radialGradient id="avKrepkiy" cx="50%" cy="30%"><stop offset="0%" stop-color="#54402c"/><stop offset="100%" stop-color="#241708"/></radialGradient></defs><rect width="48" height="48" fill="url(#avKrepkiy)"/><path d="M15 44 L15 26 Q15 21 20 21 L20 15 Q20 11 24 11 Q28 11 28 15 L28 21 Q33 21 33 26 L33 44 Z" fill="#d8b98a" stroke="#a87f52" stroke-width="1.4"/><circle cx="19" cy="16" r="3.4" fill="#d8b98a" stroke="#a87f52" stroke-width="1.2"/><circle cx="24.5" cy="14.5" r="3.6" fill="#d8b98a" stroke="#a87f52" stroke-width="1.2"/><circle cx="30" cy="16" r="3.4" fill="#d8b98a" stroke="#a87f52" stroke-width="1.2"/><path d="M33 27 Q38 25 38.5 30 Q39 35 33 35" fill="#c9a06e" stroke="#a87f52" stroke-width="1.3"/><path d="M15 37 L33 37 L33 44 L15 44 Z" fill="#5e452c"/><rect x="15" y="35.5" width="18" height="3" fill="#e3c078"/></svg>',
-};
 /* Аватары клуба «21 Джентльмен»: индивидуальные портреты в эстетике
    закрытого джентльменского клуба — смокинг, бабочка, золото и благородные фоны. */
+/* Серьёзные гравированные портреты ботов (спрайт bots.svg, 3×2):
+   Батя, Дед, Старший / Тихий, Молчун, Крепкий. Живых игроков не трогаем. */
+const BOT_PORTRAITS = {
+  'Батя': '0% 0%', 'Дед': '50% 0%', 'Старший': '100% 0%', 'Банкир-ИИ': '100% 0%',
+  'Тихий': '0% 100%', 'Молчун': '50% 100%', 'Крепкий': '100% 100%',
+};
 function avatarHTML(p) {
   const nick = String(p.nick || '?').trim();
+  if ((p.bot || p.ai) && BOT_PORTRAITS[nick])
+    return '<span class="botAvatar" role="img" aria-label="Портрет: ' + esc(nick) +
+      '" style="background-position:' + BOT_PORTRAITS[nick] + '"></span>';
   let hash = 2166136261;
   for (let i = 0; i < nick.length; i++) hash = Math.imul(hash ^ nick.charCodeAt(i), 16777619);
   const n = hash >>> 0;
@@ -8729,6 +8802,25 @@ setInterval(() => {
 }, 1000);
 
 /* фишки летят по столу: ставка — в банк, выплата — победителю */
+/* Знак отличия ранга за столом: маленький, вместо текстовой плашки
+   (полное название ранга — в карточке профиля по нажатию на знак/ник).
+   Уровни: пешка у низких, масти у средних, ладья/корона у высоких,
+   бриллиант у создателя. */
+const RANK_BADGES = {
+  'Залётный': ['♙', 'r0'], 'Гость': ['♙', 'r1'],
+  'Свой человек': ['♣', 'r2'], 'Завсегдатай': ['♦', 'r3'],
+  'Бывалый': ['♥', 'r4'], 'Уважаемый': ['♠', 'r5'],
+  'Хозяин катрана': ['♜', 'r6'], 'Держатель банка': ['👑', 'r7'],
+  'Легенда хаты': ['👑', 'r8'], 'Бриллиант': ['💎', 'r9'],
+};
+function rankBadgeHTML(p) {
+  if (!p || p.bot || p.ai) return '';
+  const rank = p.isOwner ? 'Бриллиант' : (p.leagueRank || p.honoraryRank || 'Залётный');
+  const b = RANK_BADGES[rank] || RANK_BADGES['Залётный'];
+  return '<span class="rankBadge ' + b[1] + '" role="button" tabindex="0" title="Ранг: ' +
+    esc(rank) + ' — нажми, откроется профиль" aria-label="Ранг: ' + esc(rank) +
+    '. Открыть профиль">' + b[0] + '</span>';
+}
 function spawnChips(fromEl, toEl) {
   const wrap = $('tableWrap');
   if (!fromEl || !toEl || !wrap) return;
@@ -9460,11 +9552,9 @@ function render(prev) {
       '" data-voice-nick="' + esc(p.nick) + '" title="Зажми — голос">' +
       avatarHTML(p) + '</span><span class="plateText">' +
       (p.role === 'banker' ? '<span class="bankerTag">👑</span>' : '') +
-      (p.isOwner && !isMe ? '<span class="diamondTag">💎 БРИЛЛИАНТ</span>'
-        : (!isMe && p.honoraryRank ? '<span class="diamondTag legendTag">👑 ' +
-          esc(p.honoraryRank.toUpperCase()) + '</span>' : '')) +
-      (isMe ? '' : '<span class="nick' + (p.connected ? '' : ' off') + '">' +
-      esc(p.nick) + '</span>') +
+      (isMe ? '' : '<span class="nickRow">' + rankBadgeHTML(p) +
+      '<span class="nick' + (p.connected ? '' : ' off') + '" title="Нажми — профиль игрока">' +
+      esc(p.nick) + '</span></span>') +
       (orderText ? '<span class="order">' + orderText + '</span>' : '') + '</span></span>';
     // отыгравший в этом круге: место обычное, только пометка «Отыграл»
     const played = p.role === 'opponent' && !p.waiting && !p.cardCount &&
@@ -9558,10 +9648,22 @@ function render(prev) {
       bubble.textContent = chatBubbleMsg.text;
       seat.appendChild(bubble);
     }
+    // Жесты: нажал игрока один раз — его профиль с полным рангом;
+    // зажал аватарку и держишь — голос (клик после удержания подавляется
+    // в voice-части, профиль после отпускания не открывается).
     if (!isMe) seat.onclick = e => {
       e.stopPropagation();
-      openQuickEmoteTray(p.id, seat);
+      openPlayerProfile(p.id);
     };
+    // эмоции: короткий тап по СВОЕЙ аватарке (и кнопка «Реплики»);
+    // реакции конкретному игроку — из его карточки профиля
+    if (isMe) {
+      const av = seat.querySelector('.avatar');
+      if (av) av.onclick = e => {
+        e.stopPropagation();
+        setEmotePopup(emotePopup.classList.contains('hidden'));
+      };
+    }
     return seat;
   };
   // места по овалу круглого стола: я снизу по центру, остальные по часовой
