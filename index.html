@@ -8724,34 +8724,40 @@ $('logDetailsBtn').onclick = () => {
 };
 syncLogDetailsBtn();
 
-/* роза ветров «Хаты премиум»: 8 лучей, золото, без картинок */
+/* фирменная восьмиконечная звезда «Клуб 21 Джентльмен»: бриллиантовая огранка */
 function roseMarkSVG() {
   let rays = '';
   for (let i = 0; i < 8; i++) {
-    const a = i * Math.PI / 4, long = i % 2 === 0, r = long ? 42 : 29, w = long ? 6.8 : 5.0;
-    const x = 50 + r * Math.cos(a), y = 50 + r * Math.sin(a);
-    const px = 50 + w * Math.cos(a + Math.PI / 2), py = 50 + w * Math.sin(a + Math.PI / 2);
-    const qx = 50 + w * Math.cos(a - Math.PI / 2), qy = 50 + w * Math.sin(a - Math.PI / 2);
-    rays += '<polygon points="' + px.toFixed(1) + ',' + py.toFixed(1) + ' ' +
-      x.toFixed(1) + ',' + y.toFixed(1) + ' ' + qx.toFixed(1) + ',' + qy.toFixed(1) +
-      '" fill="' + (long ? 'url(#darkStarMain)' : 'url(#darkStarSub)') +
-      '" stroke="' + (long ? '#e6c56e' : '#9c782a') +
-      '" stroke-width="' + (long ? '1.15' : '.8') + '" stroke-linejoin="round"/>';
+    const a = -Math.PI / 2 + i * Math.PI / 4;
+    const r = i % 2 === 0 ? 44 : 33;
+    const w = i % 2 === 0 ? 5.2 : 4.0;
+    const bx = 50 + w * Math.cos(a + Math.PI / 2);
+    const by = 50 + w * Math.sin(a + Math.PI / 2);
+    const cx = 50 + w * Math.cos(a - Math.PI / 2);
+    const cy = 50 + w * Math.sin(a - Math.PI / 2);
+    const tx = 50 + r * Math.cos(a), ty = 50 + r * Math.sin(a);
+    const mx = 50 + (r * .48) * Math.cos(a), my = 50 + (r * .48) * Math.sin(a);
+    rays += '<polygon points="' + bx.toFixed(2)+','+by.toFixed(2)+' '+tx.toFixed(2)+','+ty.toFixed(2)+' '+cx.toFixed(2)+','+cy.toFixed(2)+'" fill="url(#gStarGold)" stroke="#fff0b8" stroke-width=".8" stroke-linejoin="round"/>' +
+      '<polygon points="50,50 '+bx.toFixed(2)+','+by.toFixed(2)+' '+mx.toFixed(2)+','+my.toFixed(2)+' '+cx.toFixed(2)+','+cy.toFixed(2)+'" fill="url(#gStarLight)" opacity=".92"/>';
   }
-  return '<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
+  return '<svg viewBox="0 0 100 100" role="img" aria-label="Восьмиконечная бриллиантовая звезда">' +
     '<defs>' +
-      '<radialGradient id="darkStarHalo"><stop offset="0%" stop-color="#d4af37" stop-opacity=".28"/><stop offset="68%" stop-color="#d4af37" stop-opacity=".08"/><stop offset="100%" stop-color="#000" stop-opacity="0"/></radialGradient>' +
-      '<radialGradient id="darkStarFace"><stop offset="0%" stop-color="#16221d"/><stop offset="72%" stop-color="#0b120f"/><stop offset="100%" stop-color="#050807"/></radialGradient>' +
-      '<linearGradient id="darkStarMain" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#26352e"/><stop offset="55%" stop-color="#111915"/><stop offset="100%" stop-color="#070b09"/></linearGradient>' +
-      '<linearGradient id="darkStarSub" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1b2621"/><stop offset="100%" stop-color="#080c0a"/></linearGradient>' +
+      '<radialGradient id="gStarHalo"><stop stop-color="#fff3bd" stop-opacity=".75"/><stop offset=".42" stop-color="#e4bd5b" stop-opacity=".28"/><stop offset="1" stop-color="#d4af37" stop-opacity="0"/></radialGradient>' +
+      '<linearGradient id="gStarGold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff9dc"/><stop offset=".24" stop-color="#f2d783"/><stop offset=".58" stop-color="#b98932"/><stop offset="1" stop-color="#fff0b5"/></linearGradient>' +
+      '<linearGradient id="gStarLight" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffffff"/><stop offset=".48" stop-color="#f8e6a5"/><stop offset="1" stop-color="#9c7027"/></linearGradient>' +
+      '<radialGradient id="gStarCore"><stop stop-color="#fff"/><stop offset=".35" stop-color="#f9e9b0"/><stop offset="1" stop-color="#a97828"/></radialGradient>' +
+      '<filter id="gStarGlow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="3.1" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>' +
     '</defs>' +
-    '<circle cx="50" cy="50" r="49" fill="url(#darkStarHalo)"/>' +
-    '<circle cx="50" cy="50" r="45.5" fill="url(#darkStarFace)" stroke="#d4af37" stroke-width="1.35" stroke-opacity=".85"/>' +
-    '<circle cx="50" cy="50" r="41.8" fill="none" stroke="#f3d882" stroke-width=".6" stroke-opacity=".45"/>' +
-    rays +
-    '<circle cx="50" cy="50" r="7.5" fill="#0b120f" stroke="#d4af37" stroke-width="1.2"/>' +
-    '<circle cx="50" cy="50" r="2.6" fill="#e6c56e"/></svg>';
-}$('roseMark').innerHTML = roseMarkSVG();
+    '<circle cx="50" cy="50" r="49" fill="url(#gStarHalo)"/>' +
+    '<circle cx="50" cy="50" r="45.5" fill="#101711" fill-opacity=".92" stroke="#d7b45f" stroke-width="1.1"/>' +
+    '<circle cx="50" cy="50" r="42.5" fill="none" stroke="#f8e5a0" stroke-opacity=".55" stroke-width=".55"/>' +
+    '<g filter="url(#gStarGlow)">' + rays + '</g>' +
+    '<path d="M50 39 61 50 50 61 39 50Z" fill="url(#gStarCore)" stroke="#fff4c8" stroke-width="1"/>' +
+    '<path d="M50 42 50 58M42 50 58 50" stroke="#fff" stroke-opacity=".75" stroke-width=".7"/>' +
+    '<path d="M50 5V12M50 88V95M5 50H12M88 50H95" stroke="#fff0b8" stroke-width="1.2" stroke-linecap="round" opacity=".9"/>' +
+    '</svg>';
+}
+$('roseMark').innerHTML = roseMarkSVG();
 document.querySelector('.heroEmblem').innerHTML = roseMarkSVG();
 
 /* веер на входе — настоящие резные карты: бордовые рубашки по краям,
