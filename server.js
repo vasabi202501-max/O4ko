@@ -1443,6 +1443,8 @@ function addBots(room, count, waiting) {
   return room.bots;
 }
 const bankerOf = room => room.players.find(p => p.role === 'banker');
+const replaceableBotOf = room => room.players.find(p => p.bot && !p.leaveAfterRound);
+
 
 /* Хозяин стола управляет ботами прямо за катраном. В лобби бот садится
    и уходит сразу. Посреди круга новый бот — наблюдатель до следующего
@@ -3447,15 +3449,17 @@ function publicRoom(room) {
     bankerMode: room.bankerMode,
     modeLabel: MODE_LABEL[room.bankerMode] || room.bankerMode,
     bankerNick: banker ? banker.nick : null,
-    players: room.players.map(p => ({
+    players: room.players.filter(p => !(p.bot && p.leaveAfterRound)).map(p => ({
       nick: p.nick, role: p.role, isBanker: p.role === 'banker',
       bot: !!p.bot, ai: !!p.ai, connected: !!p.connected, waiting: !!p.waiting,
       waitingReason: p.waitingReason || null,
     })),
     duel: !!room.duel, maxPlayers: room.maxPlayers || MAX_PLAYERS,
-    seatsTaken: room.players.length,
-    seatsFree: Math.max(0, (room.maxPlayers || MAX_PLAYERS) - room.players.length),
-    isFull: room.players.length >= (room.maxPlayers || MAX_PLAYERS),
+    seatsTaken: room.players.filter(p => !(p.bot && p.leaveAfterRound)).length,
+    seatsFree: Math.max(0, (room.maxPlayers || MAX_PLAYERS) -
+      room.players.filter(p => !(p.bot && p.leaveAfterRound)).length),
+    isFull: room.players.filter(p => !(p.bot && p.leaveAfterRound)).length >= (room.maxPlayers || MAX_PLAYERS)
+      && !replaceableBotOf(room),
     bank: room.bank, round: room.round,
     bankerExit: exitOf(room), minBet: minBetOf(room), stukBank: stukOf(room),
     tournamentMinutes: room.tournament.minutes,
@@ -4165,7 +4169,9 @@ wss.on('connection', (ws, req) => {
             bind(r, existing);
             break;
           }
-          if (r.players.length >= (r.maxPlayers || MAX_PLAYERS))
+          const maxPlayers = r.maxPlayers || MAX_PLAYERS;
+          const replaceBot = !r.duel ? replaceableBotOf(r) : null;
+          if (r.players.length >= maxPlayers && !replaceBot)
             return sendError(ws, r.duel ? 'Дуэль уже идёт: за столом двое.' : 'Стол полон (6 участников).');
           const creatorP = r.players.find(x => x.id === r.creatorId);
           if (auth && auth.profile && creatorP && creatorP.profile) {
@@ -4173,13 +4179,39 @@ wss.on('connection', (ws, req) => {
             saveProfiles(auth.profile, creatorP.profile);
           }
           if (r.phase === 'lobby') {
+            const bot = replaceBot;
+            let seatIndex = -1;
+            if (bot) {
+              seatIndex = r.players.indexOf(bot);
+              r.players.splice(seatIndex, 1);
+              r.bots = r.players.filter(x => x.bot).length;
+              log(r, `Бот ${bot.nick} уступил место живому игроку.`);
+            }
             const p = addPlayer(r, nick, 'opponent', false, (auth && auth.profile) || guest);
+            if (seatIndex >= 0) {
+              r.players.splice(r.players.indexOf(p), 1);
+              r.players.splice(Math.min(seatIndex, r.players.length), 0, p);
+            }
             log(r, `${p.nick} сел за стол.`);
             bind(r, p);
           } else {
-            // круг уже идёт: садится наблюдателем, играет со следующего круга
+            // В активном круге бот доигрывает текущую руку; новый игрок ждёт
+            // следующего круга. Если бот сам ожидал следующего круга, убираем его сразу.
+            const bot = replaceBot;
+            if (bot) {
+              if (bot.waiting) {
+                r.players = r.players.filter(x => x.id !== bot.id);
+                r.bots = r.players.filter(x => x.bot).length;
+                log(r, `Бот ${bot.nick} уступил место ${nick}.`);
+              } else {
+                bot.leaveAfterRound = true;
+                log(r, `Бот ${bot.nick} доиграет текущий круг и уступит место живому игроку.`);
+              }
+            }
             const p = addPlayer(r, nick, 'opponent', true, (auth && auth.profile) || guest);
-            log(r, `${p.nick} сел за стол, ждёт следующего круга.`);
+            log(r, bot
+              ? `${p.nick} занял место бота и подключится к игре со следующего круга.`
+              : `${p.nick} сел за стол, ждёт следующего круга.`);
             bind(r, p);
           }
           break;
