@@ -6645,7 +6645,7 @@ function avatarHTML(p) {
   const nick = String(p.nick || '?').trim();
   let hash = 2166136261;
   for (let i = 0; i < nick.length; i++) hash = Math.imul(hash ^ nick.charCodeAt(i), 16777619);
-  const n = hash >>> 0, id = 'gent' + n.toString(36);
+  const n = hash >>> 0;
   const palettes = [
     ['#102b2b','#1e5148','#c9a45f','#f0d8b7','#172b2a'],
     ['#14243a','#304e70','#d0ad70','#e9c9a4','#172438'],
@@ -6694,10 +6694,8 @@ function avatarHTML(p) {
   const pin = (n >>> 19) % 3 === 0
     ? '<circle cx="34" cy="40" r="1.5" fill="#e3c36f"/><path d="M34 38L34 42" stroke="#e3c36f" stroke-width=".6"/>'
     : '<path d="M32 38L35 40L32 42L29 40Z" fill="' + c[2] + '"/>';
-  return '<svg viewBox="0 0 48 48" role="img" aria-label="Портрет участника клуба" xmlns="http://www.w3.org/2000/svg"><defs>' +
-    '<radialGradient id="' + id + 'bg" cx="48%" cy="28%"><stop stop-color="' + c[1] + '"/><stop offset="1" stop-color="' + c[0] + '"/></radialGradient>' +
-    '<linearGradient id="' + id + 'gold" x2="0" y2="1"><stop stop-color="#f5dfa0"/><stop offset="1" stop-color="' + c[2] + '"/></linearGradient></defs>' +
-    '<rect width="48" height="48" fill="url(#' + id + 'bg)"/><circle cx="24" cy="24" r="22.2" fill="none" stroke="url(#' + id + 'gold)" stroke-width="1.1"/>' +
+  return '<svg viewBox="0 0 48 48" role="img" aria-label="Портрет участника клуба" xmlns="http://www.w3.org/2000/svg">' +
+    '<rect width="48" height="48" fill="' + c[0] + '"/><circle cx="24" cy="24" r="22.2" fill="none" stroke="' + c[2] + '" stroke-width="1.1"/>' +
     '<path d="M6 48Q7 35 17 33H31Q41 35 42 48Z" fill="#10151b"/>' + jacket +
     '<path d="M17 32L24 39L31 32L29 37L24 41L19 37Z" fill="#f1e8d8"/>' + bowPath +
     '<path d="M17 15Q24 10 31 15L33 27Q32 34 24 35Q16 34 15 27Z" fill="' + skin + '"/>' +
