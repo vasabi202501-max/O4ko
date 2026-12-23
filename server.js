@@ -3892,7 +3892,7 @@ wss.on('connection', (ws, req) => {
     broadcast(r);
   }
 
-  ws.on('message', raw => {
+  ws.on('message', async raw => {
     const now = Date.now();
     if (now - messageWindowStartedAt >= 10000) {
       messageWindowStartedAt = now;
@@ -4227,6 +4227,9 @@ wss.on('connection', (ws, req) => {
           break;
         }
         case 'voiceConfig': {
+          // ICE/TURN credentials выдаём только участнику активного стола,
+          // который уже зарегистрировал голосовой транспорт.
+          if (!room || !me || !room.players.includes(me) || !ws.voiceEnabled) return;
           // Metered API key — scoped credential, секрет приложения остаётся на сервере.
           let iceServers = [{ urls: 'stun:stun.l.google.com:19302' }];
           const appName = String(process.env.METERED_APP_NAME || '').trim();
