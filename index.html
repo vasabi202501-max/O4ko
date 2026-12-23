@@ -4022,6 +4022,58 @@
   #seats .seat.me { padding-top: 20px !important; }
 }
 
+
+  /* ===== Визитная карточка стола: роза ветров без рамки банка ===== */
+  #centerInfo{
+    background:transparent!important;
+    border:0!important;
+    border-radius:0!important;
+    box-shadow:none!important;
+    backdrop-filter:none!important;
+    -webkit-backdrop-filter:none!important;
+    overflow:visible!important;
+    isolation:isolate!important;
+  }
+  #centerInfo::before,#centerInfo::after{content:none!important;display:none!important}
+  #centerInfo:not(.result){
+    top:45%!important;
+    width:min(52%,220px)!important;
+    padding:0!important;
+    background:transparent!important;
+    border:0!important;
+    box-shadow:none!important;
+  }
+  #centerInfo.stuk:not(.result){
+    background:transparent!important;
+    border:0!important;
+    box-shadow:none!important;
+  }
+  #roseMark{
+    display:block!important;
+    z-index:0!important;
+    opacity:1!important;
+    width:clamp(190px,56vw,224px)!important;
+    height:clamp(190px,56vw,224px)!important;
+    min-width:clamp(190px,56vw,224px)!important;
+    min-height:clamp(190px,56vw,224px)!important;
+    filter:drop-shadow(0 0 12px rgba(243,216,130,.78))
+           drop-shadow(0 0 28px rgba(212,175,55,.52))!important;
+  }
+  #roseMark svg{
+    animation:roseSpin 42s linear infinite!important;
+    transform-origin:50% 50%!important;
+  }
+  #centerDeck,#bankChips,#centerMain,#bankCoins,#bankHint,#bankBarWrap{
+    position:relative!important;
+    z-index:2!important;
+  }
+  #centerMain .big,#centerMain .small,#bankHint{
+    text-shadow:0 2px 5px rgba(0,0,0,.98),0 0 12px rgba(0,0,0,.95)!important;
+  }
+  #bankBarWrap{opacity:.72}
+  @media (prefers-reduced-motion:reduce){
+    #roseMark svg{animation:none!important}
+  }
 </style>
 </head>
 <body>
