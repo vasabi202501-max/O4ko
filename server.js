@@ -479,10 +479,9 @@ function mergeGuestProfileIntoTelegram(visitorId, telegramProfile) {
       ts.weekly = Object.assign({}, gs.weekly);
     }
   }
-  if (!ts.registrationBonusGranted) {
-    target.balance = Math.max(0, Math.round(Number(target.balance)||0)) + 10000;
-    ts.registrationBonusGranted = 1;
-  }
+  // Бонус начисляется при создании Telegram-профиля, а не при каждом
+  // переносе гостевого профиля. Старые аккаунты не получают его задним числом.
+  if (!ts.registrationBonusGranted) ts.registrationBonusGranted = 1;
   target.balance += Math.max(0, Math.round(Number(guest.balance)||0));
   target.updatedAt = Date.now();
   refreshAchievements(target);
@@ -512,10 +511,12 @@ function profileFromTelegramUser(user, verified) {
   let prof = normalizeProfile(profiles[tgId]);
   if (!prof) {
     const fullName = [user.first_name, user.last_name].filter(Boolean).join(' ').trim();
+    const stats = emptyStats();
+    stats.registrationBonusGranted = 1;
     prof = profiles[tgId] = {
       tgId, nick: String(fullName || user.username || 'Игрок').slice(0, 20),
-      username: user.username || '', balance: 2000,
-      stats: emptyStats(),
+      username: user.username || '', balance: 12000,
+      stats,
       createdAt: Date.now(), updatedAt: Date.now(),
     };
   }
