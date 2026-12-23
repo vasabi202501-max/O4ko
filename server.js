@@ -2693,13 +2693,21 @@ function armPrimazTimer(room) {
     if (!rooms.has(room.code) || room.phase !== 'primaz' || !room.primaz) return;
     if (room.primaz.stage === 'ask') {
       const p = room.players.find(x => x.id === room.primaz.oppId);
-      if (p) primazAnswer(room, p, false, true);
+      if (p && markAfkAuto(room, p)) {
+        log(room, `${p.nick} дважды не ответил вовремя — автоматически убран из-за стола.`, 'stuk');
+        leavePlayer(room, p);
+      } else if (p) primazAnswer(room, p, false, true);
       else { clearPrimazTimers(room); room.primaz = null; }
     } else if (room.primaz.stage === 'offer' && room.primaz.offerId) {
       const p = room.players.find(x => x.id === room.primaz.offerId);
-      if (p) { room.primaz.passed.push(p.id);
-        log(room, `${p.nick} не ответил на предложение примаза — отказ, дальше по кругу.`); }
-      nextPrimazOffer(room);
+      if (p && markAfkAuto(room, p)) {
+        log(room, `${p.nick} дважды не ответил вовремя — автоматически убран из-за стола.`, 'stuk');
+        leavePlayer(room, p);
+      } else {
+        if (p) { room.primaz.passed.push(p.id);
+          log(room, `${p.nick} не ответил на предложение примаза — отказ, дальше по кругу.`); }
+        nextPrimazOffer(room);
+      }
     } else closePrimaz(room);
     broadcast(room);
   }, turnLimitOf(room));
