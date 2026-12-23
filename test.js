@@ -17,7 +17,7 @@ process.env.DATABASE_URL = ''; // тесты никогда не ходят в �
 const TEST_TG_TOKEN = 'o4ko-test-bot-token';
 process.env.TELEGRAM_BOT_TOKEN = TEST_TG_TOKEN;
 process.env.OWNER_TG_ID = 'peek-diamond-test,diamond-collection-test';
-const { verifyTelegramInitData, _admin, _profileDb, _test } = require('./server');
+const { verifyTelegramInitData, _admin, _profileDb, _test, _tasks } = require('./server');
 
 function signedInitData(fields) {
   const params = new URLSearchParams(fields);
@@ -1107,4 +1107,79 @@ test('voice signaling over WebSocket stays private and table-wide reaches seated
   assert.equal(b.inbox.filter(m => m.type === 'voiceSignal' && m.kind === 'talkStart').length, 1,
     'outsider signal must be dropped');
   for (const x of [a, b, c, d]) x.ws.close();
+});
+
+
+test('tasks: streak, daily claim once, guest blocked, cap, day reset', () => {
+  const profiles = _profileDb.getProfiles();
+  const mk = (id, guest) => profiles[id] = { tgId: id, nick: 'T' + id, username: '',
+    balance: 1000, stats: _profileDb.emptyStats(), isGuest: !!guest,
+    createdAt: Date.now(), updatedAt: Date.now() };
+  const now = Date.parse('2026-12-23T12:00:00Z'); // 16:00 Europe/Samara
+  const today = _tasks.taskDayKey(now);
+  const yesterday = _tasks.taskDayKey(now - 86400e3);
+  const prof = mk('task-user-1');
+  // серия: первый день 1 500, повторный клейм не печатает
+  let res = _tasks.claimTask(prof, 'streak', now);
+  assert.equal(res.reward, 1500); assert.equal(prof.balance, 2500);
+  res = _tasks.claimTask(prof, 'streak', now);
+  assert.ok(res.error); assert.equal(prof.balance, 2500);
+  // вчера забрал день 1 — сегодня день 2 на 2 100
+  const prof2 = mk('task-user-2');
+  prof2.stats.tasks.streakDay = 1; prof2.stats.tasks.streakLastClaim = yesterday;
+  assert.equal(_tasks.tasksState(prof2, now).streak.todayDay, 2);
+  assert.equal(_tasks.claimTask(prof2, 'streak', now).reward, 2100);
+  // пропуск дня сбрасывает серию на день 1
+  const prof3 = mk('task-user-3');
+  prof3.stats.tasks.streakDay = 5;
+  prof3.stats.tasks.streakLastClaim = _tasks.taskDayKey(now - 3 * 86400e3);
+  assert.equal(_tasks.tasksState(prof3, now).streak.todayDay, 1);
+  // после 7-го дня цикл заново
+  const prof4 = mk('task-user-4');
+  prof4.stats.tasks.streakDay = 7; prof4.stats.tasks.streakLastClaim = yesterday;
+  assert.equal(_tasks.tasksState(prof4, now).streak.todayDay, 1);
+  // дневное задание: прогресс сервером, клейм один раз
+  for (let i = 0; i < 10; i++) _tasks.recordTaskProgress(prof, 'hands10', now);
+  assert.equal(_tasks.claimTask(prof, 'hands10', now).reward, 3000);
+  assert.equal(prof.balance, 5500);
+  assert.ok(_tasks.claimTask(prof, 'hands10', now).error);
+  assert.equal(prof.balance, 5500);
+  // невыполненное не оплачивается
+  assert.ok(_tasks.claimTask(prof, 'stukWin', now).error);
+  // дневной сброс: вчерашний прогресс сегодня не виден
+  prof.stats.tasks.daily.date = yesterday;
+  const st = _tasks.tasksState(prof, now);
+  assert.equal(st.daily.find(x => x.id === 'hands10').progress, 0);
+  assert.equal(st.date, today);
+  // гостю задания недоступны
+  const guest = mk('guest:task-guest', true);
+  assert.equal(_tasks.tasksState(guest, now).guest, true);
+  assert.ok(_tasks.claimTask(guest, 'streak', now).error);
+  assert.equal(guest.balance, 1000);
+  // дневной потолок 15 000
+  const prof5 = mk('task-user-5');
+  _tasks.tasksState(prof5, now);
+  prof5.stats.tasks.earned.total = 14000;
+  assert.ok(_tasks.claimTask(prof5, 'streak', now).error);
+  assert.equal(prof5.balance, 1000);
+});
+
+test('tasks: referral pays both after first hand, once, no self-invite', () => {
+  const profiles = _profileDb.getProfiles();
+  const mk = id => profiles[id] = { tgId: id, nick: 'R' + id, username: '',
+    balance: 50000, stats: _profileDb.emptyStats(),
+    createdAt: Date.now(), updatedAt: Date.now() };
+  const referrer = mk('ref-host-1'), friend = mk('ref-friend-1');
+  assert.equal(_tasks.attachReferral(friend, 'ref-host-1'), true);
+  assert.equal(_tasks.attachReferral(friend, 'ref-host-1'), false); // уже привязан
+  const solo = mk('ref-solo-1');
+  assert.equal(_tasks.attachReferral(solo, 'ref-solo-1'), false); // сам себя нельзя
+  assert.equal(_tasks.attachReferral(solo, 'no-such-user'), false);
+  assert.equal(_tasks.payReferralIfFirstHand(friend), true);
+  assert.equal(friend.balance, 65000);
+  assert.equal(referrer.balance, 65000);
+  assert.equal(referrer.stats.tasks.referrals, 1);
+  assert.equal(_tasks.payReferralIfFirstHand(friend), false); // второй раз не платит
+  assert.equal(friend.balance, 65000);
+  assert.equal(referrer.balance, 65000);
 });

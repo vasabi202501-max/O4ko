@@ -820,6 +820,65 @@
   .socBtn.gold{background:linear-gradient(180deg,#e5be5c,#b68a2e);color:#141008;border-color:#f3d57b}
   .socBtn:active{transform:scale(.98)}
   .socBtn:disabled{opacity:.45}
+  /* ===== задания: макет владельца, награды x3, без канала ===== */
+  #socialContent[data-tab="tasks"]{display:flex;flex-direction:column;gap:6px;overflow-y:auto;min-height:0}
+  .tkHead{display:flex;gap:8px;align-items:stretch}
+  .tkRescue{flex:1;display:flex;gap:9px;align-items:center;padding:7px 11px;border-radius:14px;
+    background:linear-gradient(180deg,rgba(212,175,55,.16),rgba(212,175,55,.05));
+    border:1px solid rgba(212,175,55,.5);font-size:13.5px;line-height:1.35;font-weight:600;color:#f6e7bd}
+  .tkRescue .tkIco{font-size:17px;flex:none}
+  .tkBalance{flex:none;text-align:right;padding:6px 12px;border-radius:12px;align-self:center;
+    background:linear-gradient(180deg,rgba(212,175,55,.20),rgba(212,175,55,.08));
+    border:1px solid rgba(212,175,55,.55)}
+  .tkBalance small{display:block;font-size:10.5px;font-weight:700;letter-spacing:.12em;
+    text-transform:uppercase;color:#cdbb85}
+  .tkBalance b{font-family:'Oswald',sans-serif;font-size:16px;color:#ffe9a8;white-space:nowrap}
+  .tkCard{border-radius:14px;padding:8px 11px;
+    background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.02));
+    border:1px solid rgba(212,175,55,.28);box-shadow:0 4px 14px rgba(0,0,0,.35)}
+  .tkCard h3{font-family:'Oswald',sans-serif;font-size:13.5px;font-weight:600;white-space:nowrap;
+    letter-spacing:.08em;text-transform:uppercase;color:#e8d9ab;margin:0 0 8px}
+  .tkDays{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-bottom:7px}
+  .tkDay{text-align:center;padding:6px 0 5px;border-radius:12px;background:rgba(0,0,0,.28);
+    border:1px solid rgba(255,255,255,.10);color:#b9ac86}
+  .tkDay small{display:block;font-size:9px;font-weight:700;white-space:nowrap;text-transform:uppercase}
+  .tkDay b{font-family:'Oswald',sans-serif;font-size:12.5px;font-weight:600;white-space:nowrap}
+  .tkDay.today{background:linear-gradient(180deg,#f0d47c,#c9a227);color:#2a1f04;
+    border-color:#ffe9a8;box-shadow:0 0 0 2px rgba(255,233,168,.35),0 4px 12px rgba(0,0,0,.4)}
+  .tkDay.done{color:#8fd6a4;border-color:rgba(120,220,150,.4)}
+  .tkBtn{display:flex;align-items:center;justify-content:center;min-height:38px;padding:8px 12px;
+    border-radius:12px;border:none;cursor:pointer;font-family:inherit;font-size:13.5px;
+    font-weight:800;white-space:nowrap}
+  .tkBtnGold{width:100%;background:linear-gradient(180deg,#f4dc8d,#d4af37 55%,#b8912a);
+    color:#2a1f04;box-shadow:0 3px 0 #7a5f16,0 6px 14px rgba(0,0,0,.4)}
+  .tkBtnSide{flex:none;width:108px;background:linear-gradient(180deg,rgba(212,175,55,.28),rgba(212,175,55,.12));
+    border:1px solid rgba(212,175,55,.65);color:#ffe9a8}
+  .tkBtnSide.tkBtnGold{width:108px}
+  .tkBtnDone{width:100%;background:rgba(120,220,150,.12);color:#8fd6a4;
+    border:1px solid rgba(120,220,150,.4);cursor:default}
+  .tkBtnSide.tkBtnDone{width:108px}
+  .tkTask{display:flex;align-items:center;gap:10px}
+  .tkTaskIco{flex:none;width:33px;height:33px;border-radius:50%;display:flex;align-items:center;
+    justify-content:center;font-size:16px;
+    background:radial-gradient(circle at 35% 30%,#2e6e46,#14341f 75%);
+    border:1.5px solid rgba(212,175,55,.6)}
+  .tkTaskBody{flex:1;min-width:0}
+  .tkTaskName{font-size:14px;font-weight:800;color:#fbf3da;line-height:1.2}
+  .tkTaskDesc{font-size:12px;font-weight:600;color:#c9bc93;line-height:1.35;margin-top:2px}
+  .tkReward{font-family:'Oswald',sans-serif;font-size:14px;font-weight:700;color:#ffd968;white-space:nowrap}
+  .tkProgress{height:7px;border-radius:99px;margin-top:6px;overflow:hidden;
+    background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.12)}
+  .tkProgress i{display:block;height:100%;border-radius:99px;
+    background:linear-gradient(90deg,#3f9e5f,#7ed492)}
+  .tkDoneTag{color:#8fd6a4;font-weight:800}
+  #socialScreen:has(#socialContent[data-tab="tasks"]){gap:6px}
+  #socialScreen:has(#socialContent[data-tab="tasks"]) .socHead h2{font-size:23px}
+  #socialScreen:has(#socialContent[data-tab="tasks"]) .socSub{margin:-3px 0 0;font-size:12.5px}
+  .tkFoot{text-align:center;font-size:11.5px;font-weight:600;color:#9d9070;line-height:1.4;padding:2px 0}
+  #tasksBtn{margin-top:10px}
+  #lowBalanceNote{margin-top:8px;padding:9px 12px;border-radius:12px;text-align:center;
+    border:1px solid rgba(212,175,55,.5);background:rgba(212,175,55,.12);
+    color:#f6e7bd;font-size:13.5px;font-weight:700;line-height:1.4}
   .inviteLink{margin-top:10px;padding:11px 12px;border:1px dashed var(--gold-dim);border-radius:12px;
     background:#090b0a;color:#f3d882;font-size:13.5px;word-break:break-all;text-align:center}
   .socSection{font-family:'Oswald',sans-serif;color:#d4af37;letter-spacing:.12em;
@@ -6022,6 +6081,8 @@ body{
       <button type="button" id="fastStartBtn">⚡ Быстрая игра · сразу за стол с ботами</button>
     </div>
     <div id="profileBox"></div>
+    <div id="lowBalanceNote" class="hidden">🛟 Баланс на исходе — фишки можно заработать заданиями, бесплатного докидывания нет.</div>
+    <button class="socBtn gold" id="tasksBtn" type="button">🎯 Задания · фишки за дело</button>
     <!-- обычный браузер: вход через Telegram (тот же профиль, что в боте);
          в Mini App блок скрыт — там профиль приходит из initData.
          Без входа игра гостевая, как раньше. -->
@@ -6399,6 +6460,7 @@ body{
   <div id="profileDrawer"></div>
   <div id="questBox"></div>
   <div class="drawerBtns">
+    <button data-soc="tasks">🎯 Задания</button>
     <button data-soc="friends">👥 Друзья</button>
     <button data-soc="profile">👤 Профиль</button>
     <button data-soc="rating">🏆 Рейтинг</button>
@@ -6517,15 +6579,18 @@ const hasTelegramAuth = () => !!(tgInitData() || sessionToken() ||
   pendingTgLogin || legacyTgLoginData());
 /* поля входа для create/join/social/...: сессия, если уже выдана;
    сырые данные — только до первого auth */
-const authFields = () => sessionToken() ? { sessionToken: sessionToken() }
+const storedRefCode = () => localStorage.getItem('ochko-ref') || undefined;
+const authFields = () => ({ ...(sessionToken() ? { sessionToken: sessionToken() }
   : pendingTgLogin ? { tgLogin: pendingTgLogin }
   : tgInitData() ? { initData: tgInitData() }
-  : legacyTgLoginData() ? { tgLogin: legacyTgLoginData() } : {};
+  : legacyTgLoginData() ? { tgLogin: legacyTgLoginData() } : {}),
+  ...(storedRefCode() ? { refCode: storedRefCode() } : {}) });
 /* первый auth на соединении: свежий initData / виджет главнее старой сессии */
-const initialAuthFields = () => tgInitData() ? { initData: tgInitData() }
+const initialAuthFields = () => ({ ...(tgInitData() ? { initData: tgInitData() }
   : pendingTgLogin ? { tgLogin: pendingTgLogin }
   : legacyTgLoginData() ? { tgLogin: legacyTgLoginData() }
-  : sessionToken() ? { sessionToken: sessionToken() } : {};
+  : sessionToken() ? { sessionToken: sessionToken() } : {}),
+  ...(storedRefCode() ? { refCode: storedRefCode() } : {}) });
 function syncTgLoginBox() {
   const box = $('tgLoginBox');
   if (!box) return;
@@ -6703,6 +6768,8 @@ function renderProfile() {
       ' · Банкиром: ' + counters.bankerWins + '/' + counters.bankerDuels +
       (counters.bestCombo ? '<br>Лучшая комбинация: ' + esc(counters.bestCombo) : '') : '');
   const pb = $('profileBox'); if (pb) pb.innerHTML = html;
+  const lbn = $('lowBalanceNote');
+  if (lbn) lbn.classList.toggle('hidden', !(prof && prof.balance < 1000));
   const pd = $('profileDrawer'); if (pd) pd.innerHTML = html;
   const qb = $('questBox');
   if (qb) qb.innerHTML = q.rows.map(r =>
@@ -7046,6 +7113,12 @@ function connect(onOpen) {
       localStorage.setItem('ochko-room', JSON.stringify({ code: msg.code, token: msg.token }));
     } else if (msg.type === 'social') {
       onSocial(msg);
+    } else if (msg.type === 'tasks') {
+      tasksCache = msg.tasks;
+      if (!$('socialScreen').classList.contains('hidden') && socialTab === 'tasks')
+        renderSocial();
+    } else if (msg.type === 'taskReward') {
+      sndGolden(); buzz([40, 40, 80]); showToast(msg.text);
     } else if (msg.type === 'invite') {
       sndMug(); buzz([35, 40, 35]);
       showToast('👥 ' + msg.fromNick + ' зовёт за свой катран!',
@@ -7986,6 +8059,11 @@ let pendingInvite = null, autoInviteDone = false;
 (function parseInvite() {
   try {
     const q = new URLSearchParams(location.search);
+    const refFromUrl = (q.get('ref') || '').trim();
+    const spRef = tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param;
+    const refFromStart = spRef && /^ref_(.+)$/.exec(spRef);
+    const refCode = refFromUrl || (refFromStart ? refFromStart[1] : '');
+    if (refCode) localStorage.setItem('ochko-ref', refCode);
     const fromUrl = (q.get('room') || q.get('invite') || '').toUpperCase().trim();
     const startParam = tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param;
     const m = startParam && /^(?:katran_|room_)?([A-Za-z0-9]{5})$/.exec(startParam);
@@ -8014,7 +8092,7 @@ function maybeAutoInvite() {
   autoInviteDone = true;
   setTimeout(() => { if (pendingInvite) joinByCode(pendingInvite); }, 350);
 }
-const SOC_TITLES = { friends: ['Друзья', 'Свои за катраном — зови по ссылке'],
+const SOC_TITLES = { tasks: ['Задания', 'Фишки за дело — серия дней, друзья и стол'], friends: ['Друзья', 'Свои за катраном — зови по ссылке'],
   profile: ['Профиль', 'Баланс, ранг и достижения'],
   history: ['История', 'Твои дуэли и итоги'],
   rating: ['Рейтинг', 'Только живые игроки, без ботов'],
@@ -8048,9 +8126,12 @@ function showSocial(tab) {
   setNavSel(tab);
   $('socialTitle').textContent = SOC_TITLES[tab][0];
   $('socialSub').textContent = SOC_TITLES[tab][1];
-  if (socialCache) renderSocial();
+  if (tab === 'tasks') { $('socialContent').dataset.tab = 'tasks';
+    $('socialContent').innerHTML = renderTasks();
+    ensureSend({ type: 'tasks', ...authFields() }); }
+  else if (socialCache) renderSocial();
   else $('socialContent').innerHTML = '<div class="socCard"><p>Загружаю…</p></div>';
-  ensureSend({ type: 'social', ...authFields() });
+  if (tab !== 'tasks') ensureSend({ type: 'social', ...authFields() });
   maybeStartMusic();
 }
 function hideSocial() {
@@ -8074,6 +8155,7 @@ document.querySelectorAll('#mainNav button').forEach(b => b.onclick = () => {
   if (b.dataset.tab === 'katran') hideSocial(); else showSocial(b.dataset.tab);
 });
 $('socialBack').onclick = () => { sndCard(); hideSocial(); };
+$('tasksBtn').onclick = () => { sndCard(); showSocial('tasks'); };
 document.querySelectorAll('[data-soc]').forEach(b => b.onclick = e => {
   e.stopPropagation(); showSocial(b.dataset.soc);
 });
@@ -8109,6 +8191,8 @@ function guestNote() {
 }
 function renderSocial() {
   const d = socialCache, box = $('socialContent');
+  if (socialTab === 'tasks') { box.dataset.tab = 'tasks';
+    box.innerHTML = renderTasks(); bindSocial(); return; }
   if (!d) return;
   box.dataset.tab = socialTab;
   if (socialTab === 'friends') box.innerHTML = renderFriends(d);
@@ -8116,6 +8200,7 @@ function renderSocial() {
   else if (socialTab === 'history') box.innerHTML = renderHistoryTab(d);
   else if (socialTab === 'rating') box.innerHTML = renderRatingTab(d);
   else if (socialTab === 'collection') box.innerHTML = renderCollectionTab(d);
+  else if (socialTab === 'tasks') box.innerHTML = renderTasks();
   bindSocial();
 }
 function currentRoomCode() {
@@ -8409,9 +8494,102 @@ function renderCollectionTab(d) {
   if (d.guest) h += guestNote();
   return h;
 }
+/* ---------- задания: фишки зарабатываются делом, а не докидыванием ---------- */
+let tasksCache = null;
+const TASK_META = {
+  hands10: { ico: '🃏', name: 'Сыграй 10 рук сегодня' },
+  stukWin: { ico: '🔨', name: 'Выиграй «Стук»' },
+  got21: { ico: '🎯', name: 'Собери 21' },
+  inviteTable: { ico: '🪑', name: 'Позови друга за стол' },
+};
+function refLink(code) {
+  return location.origin + location.pathname + '?ref=' + encodeURIComponent(code);
+}
+function renderTasks() {
+  const d = tasksCache;
+  if (!d) return '<div class="socCard"><p>Загружаю задания…</p></div>';
+  if (d.guest) return '<div class="tkRescue"><div class="tkIco">🛟</div><div>' +
+    'Задания и фишки за них — только для Telegram-профилей. ' +
+    'Войди через Telegram, и баланс можно будет пополнять делом.</div></div>' +
+    '<div class="socCard"><h3>Что дают задания</h3><p>Серия дней до 6 000 ₽, ' +
+    'друг по твоей ссылке — +15 000 ₽ тебе и другу, дневные задания за столом. ' +
+    'Гостём можно играть, но награды не начисляются.</p></div>';
+  const st = d.streak;
+  let h = '<div class="tkHead"><div class="tkRescue"><div class="tkIco">🛟</div><div>' +
+    (d.balance < 1000
+      ? 'Баланс на исходе? Выполни задание — получи фишки и возвращайся за стол.'
+      : 'Фишки за дело: заходи каждый день, зови своих и играй за столом.') +
+    '</div></div><div class="tkBalance"><small>Баланс</small><b>' +
+    fmt(d.balance) + ' ₽</b></div></div>';
+  h += '<div class="tkCard"><h3>Серия дней — каждый день</h3><div class="tkDays">' +
+    st.rewards.map((r, i) => {
+      const day = i + 1;
+      const cls = day === st.todayDay && !st.claimedToday ? ' today'
+        : (st.claimedToday && day <= st.todayDay) ||
+          (!st.claimedToday && day < st.todayDay) ? ' done' : '';
+      return '<div class="tkDay' + cls + '"><small>День ' + day + '</small><b>' +
+        fmt(r) + '</b></div>';
+    }).join('') + '</div>' +
+    (st.claimedToday
+      ? '<button class="tkBtn tkBtnDone" disabled>✓ Сегодня забрано · завтра день ' +
+        (st.todayDay % 7 + 1) + '</button>'
+      : '<button class="tkBtn tkBtnGold" data-claim="streak">Забрать ' +
+        fmt(st.reward) + ' ₽</button>') + '</div>';
+  h += '<div class="tkCard tkTask"><div class="tkTaskIco">👥</div>' +
+    '<div class="tkTaskBody"><div class="tkTaskName">Приведи друга</div>' +
+    '<div class="tkTaskDesc">Первая рука друга: <span class="tkReward">+15 000 ₽</span> тебе и другу' +
+    (d.referral.referrals ? ' · уже привёл: ' + d.referral.referrals : '') +
+    '</div></div><button class="tkBtn tkBtnSide" id="tkInviteBtn">Пригласить</button></div>';
+  for (const t of d.daily) {
+    const meta = TASK_META[t.id] || { ico: '🎯', name: t.id };
+    const pct = Math.round(100 * t.progress / t.target);
+    h += '<div class="tkCard tkTask"><div class="tkTaskIco">' + meta.ico + '</div>' +
+      '<div class="tkTaskBody"><div class="tkTaskName">' + esc(meta.name) + '</div>' +
+      '<div class="tkTaskDesc">' +
+      (t.claimed ? '<span class="tkDoneTag">✓ Оплачено</span>'
+        : t.done ? '<span class="tkDoneTag">✓ Выполнено</span>'
+        : t.target > 1 ? 'Сыграно ' + t.progress + ' из ' + t.target
+        : 'Сегодня') +
+      ' · <span class="tkReward">+' + fmt(t.reward) + ' ₽</span></div>' +
+      (t.target > 1 && !t.claimed
+        ? '<div class="tkProgress"><i style="width:' + pct + '%"></i></div>' : '') +
+      '</div>' +
+      (t.claimed ? '<button class="tkBtn tkBtnSide tkBtnDone" disabled>✓</button>'
+        : t.done ? '<button class="tkBtn tkBtnSide tkBtnGold" data-claim="' + t.id +
+            '">Забрать</button>'
+        : '<button class="tkBtn tkBtnSide" data-gotable="1">За стол</button>') +
+      '</div>';
+  }
+  h += '<div class="tkFoot">Только Telegram-профили · сегодня с заданий: ' +
+    fmt(d.earnedToday) + ' из ' + fmt(d.cap) + ' ₽ · рефералка сверх потолка</div>';
+  return h;
+}
+async function shareReferral() {
+  const code = tasksCache && tasksCache.referral && tasksCache.referral.code;
+  if (!code) { showToast('Сначала войди через Telegram.'); return; }
+  const link = refLink(code);
+  const text = 'Садись за катран «21 — Очко» по моей ссылке — после первой руки нам обоим по 15 000 ₽: ' + link;
+  try {
+    if (tg && tg.openTelegramLink) {
+      tg.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(link) +
+        '&text=' + encodeURIComponent('Садись за катран «21 — Очко» по моей ссылке — после первой руки нам обоим по 15 000 ₽!'));
+    } else if (navigator.share) await navigator.share({ title: '21 — Очко', text, url: link });
+    else { await navigator.clipboard.writeText(text);
+      showToast('Ссылка-приглашение скопирована — отправь другу.'); }
+  } catch (e) {}
+}
 function bindSocial() {
   const on = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
   on('socShareBtn', () => shareInvite(currentRoomCode()));
+  on('tkInviteBtn', () => shareReferral());
+  document.querySelectorAll('[data-claim]').forEach(b => b.onclick = () => {
+    b.disabled = true; sndChip();
+    ensureSend({ type: 'taskClaim', id: b.dataset.claim, ...authFields() });
+  });
+  document.querySelectorAll('[data-gotable]').forEach(b => b.onclick = () => {
+    sndCard(); hideSocial();
+    if (!state) showToast('Сядь за катран — задание засчитается по игре.');
+  });
   on('notifyToggleBtn', () => {
     const onNow = !(socialCache.me && socialCache.me.notifyGather);
     ensureSend({ type: 'notifySet', on: onNow, ...authFields() });

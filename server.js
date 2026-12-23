@@ -59,6 +59,163 @@ let profiles = {};
 try { profiles = JSON.parse(fs.readFileSync(PROFILE_DB_PATH, 'utf8')) || {}; }
 catch (e) { profiles = {}; }
 
+/* ---------- задания и пополнение через задания (решение владельца 23.12.2026) ----------
+   Проигравший не получает бесплатного докидывания: фишки зарабатываются
+   заданиями. Награды в 3 раза больше макета, задания «подпишись на канал»
+   нет — канала пока нет. Только Telegram-профили, гостям недоступно.
+   Прогресс считает сервер по реальным событиям дуэлей, клейм идемпотентный,
+   состояние — в stats.tasks (JSONB, без миграции). Календарный день —
+   Europe/Samara (часовой пояс владельца). Дневной потолок начислений с
+   заданий 15 000 ₽, рефералка в потолок не входит. */
+const TASK_STREAK_REWARDS = [1500, 2100, 3000, 3600, 4500, 5100, 6000];
+const TASK_DAILY = {
+  hands10: { target: 10, reward: 3000 },
+  stukWin: { target: 1, reward: 3000 },
+  got21: { target: 1, reward: 1500 },
+  inviteTable: { target: 1, reward: 3000 },
+};
+const TASK_REFERRAL_REWARD = 15000;
+const TASK_DAILY_CAP = 15000;
+const emptyTasks = () => ({
+  streakDay: 0, streakLastClaim: '',
+  daily: { date: '', hands10: 0, stukWin: 0, got21: 0, inviteTable: 0, claimed: {} },
+  earned: { date: '', total: 0 },
+  referredBy: '', referralPaid: 0, referrals: 0,
+});
+const taskDayKey = (now = Date.now()) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Samara',
+    year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now));
+const taskPrevDayKey = key => {
+  const d = new Date(key + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+};
+const isTelegramProfile = prof => !!(prof && !prof.isGuest &&
+  prof.tgId && !String(prof.tgId).startsWith('guest:'));
+function tasksOf(prof) {
+  normalizeProfile(prof);
+  const t = prof.stats.tasks;
+  return t;
+}
+function ensureTasksDay(prof, now = Date.now()) {
+  const t = tasksOf(prof), today = taskDayKey(now);
+  if (t.daily.date !== today)
+    t.daily = { date: today, hands10: 0, stukWin: 0, got21: 0, inviteTable: 0, claimed: {} };
+  if (t.earned.date !== today) t.earned = { date: today, total: 0 };
+  return { t, today };
+}
+function streakTodayDay(t, today) {
+  if (t.streakLastClaim === today) return Math.max(1, Math.min(7, t.streakDay || 1));
+  if (t.streakLastClaim === taskPrevDayKey(today))
+    return (Math.max(0, Math.min(7, t.streakDay || 0)) % 7) + 1;
+  return 1; // пропуск дня или первый раз — серия с первого дня
+}
+function tasksState(prof, now = Date.now()) {
+  if (!isTelegramProfile(prof)) return { guest: true };
+  const { t, today } = ensureTasksDay(prof, now);
+  const todayDay = streakTodayDay(t, today);
+  return {
+    guest: false, balance: prof.balance, date: today,
+    streak: { rewards: TASK_STREAK_REWARDS, todayDay,
+      claimedToday: t.streakLastClaim === today,
+      reward: TASK_STREAK_REWARDS[todayDay - 1] },
+    daily: Object.entries(TASK_DAILY).map(([id, def]) => ({
+      id, target: def.target, reward: def.reward,
+      progress: Math.min(def.target, t.daily[id] || 0),
+      done: (t.daily[id] || 0) >= def.target,
+      claimed: !!t.daily.claimed[id],
+    })),
+    referral: { code: String(prof.tgId), reward: TASK_REFERRAL_REWARD,
+      referrals: t.referrals || 0 },
+    earnedToday: t.earned.total, cap: TASK_DAILY_CAP,
+  };
+}
+function creditTaskReward(prof, amount) {
+  prof.balance += amount;
+  // игрок сейчас за столом: его место тоже пополняем, иначе syncProfile
+  // затёр бы начисление старым балансом места
+  try { for (const r of rooms.values()) for (const x of r.players)
+    if (x.profile && String(x.profile.tgId) === String(prof.tgId)) x.balance += amount;
+  } catch (e) {}
+  prof.updatedAt = Date.now();
+  saveProfiles(prof);
+}
+function claimTask(prof, id, now = Date.now()) {
+  if (!isTelegramProfile(prof))
+    return { error: 'Задания доступны только Telegram-профилям — войди через Telegram.' };
+  const { t, today } = ensureTasksDay(prof, now);
+  let reward = 0;
+  if (id === 'streak') {
+    if (t.streakLastClaim === today)
+      return { error: 'Награда за сегодня уже забрана — завтра следующий день серии.' };
+    const day = streakTodayDay(t, today);
+    reward = TASK_STREAK_REWARDS[day - 1];
+    if (t.earned.total + reward > TASK_DAILY_CAP)
+      return { error: 'Дневной потолок заданий — ' + TASK_DAILY_CAP.toLocaleString('ru-RU') + ' ₽. Завтра снова.' };
+    t.streakDay = day; t.streakLastClaim = today;
+  } else if (TASK_DAILY[id]) {
+    const def = TASK_DAILY[id];
+    if (t.daily.claimed[id]) return { error: 'Это задание сегодня уже оплачено.' };
+    if ((t.daily[id] || 0) < def.target)
+      return { error: 'Задание ещё не выполнено.' };
+    reward = def.reward;
+    if (t.earned.total + reward > TASK_DAILY_CAP)
+      return { error: 'Дневной потолок заданий — ' + TASK_DAILY_CAP.toLocaleString('ru-RU') + ' ₽. Завтра снова.' };
+    t.daily.claimed[id] = 1;
+  } else return { error: 'Такого задания нет.' };
+  t.earned.total += reward;
+  creditTaskReward(prof, reward);
+  return { ok: true, reward, balance: prof.balance };
+}
+function recordTaskProgress(prof, id, now = Date.now()) {
+  if (!isTelegramProfile(prof) || !TASK_DAILY[id]) return false;
+  const { t } = ensureTasksDay(prof, now);
+  if ((t.daily[id] || 0) >= TASK_DAILY[id].target) return false;
+  t.daily[id] = (t.daily[id] || 0) + 1;
+  prof.updatedAt = Date.now();
+  saveProfiles(prof);
+  return true;
+}
+/* рефералка: новый Telegram-профиль по ссылке друга. Бонус обоим — только
+   после первой сыгранной руки новичка, один раз, сам себя не пригласить,
+   существующий профиль рефералом не становится. */
+function attachReferral(newProf, refCode) {
+  const refId = String(refCode || '').trim();
+  if (!refId || !isTelegramProfile(newProf)) return false;
+  if (refId === String(newProf.tgId)) return false;
+  const referrer = profiles[refId];
+  if (!isTelegramProfile(referrer)) return false;
+  const t = tasksOf(newProf);
+  if (t.referredBy) return false;
+  t.referredBy = refId; t.referralPaid = 0;
+  newProf.updatedAt = Date.now();
+  saveProfiles(newProf);
+  return true;
+}
+function notifyTaskReward(prof, text) {
+  try {
+    const set = onlineSockets.get(String(prof.tgId));
+    if (set) for (const w of set) if (w.readyState === 1)
+      w.send(JSON.stringify({ type: 'taskReward', text }));
+  } catch (e) {}
+}
+function payReferralIfFirstHand(prof) {
+  if (!isTelegramProfile(prof)) return false;
+  const t = tasksOf(prof);
+  if (!t.referredBy || t.referralPaid) return false;
+  const referrer = profiles[String(t.referredBy)];
+  t.referralPaid = 1; // помечаем до начислений: повторной выплаты не будет
+  creditTaskReward(prof, TASK_REFERRAL_REWARD);
+  notifyTaskReward(prof, '👥 +' + TASK_REFERRAL_REWARD.toLocaleString('ru-RU') +
+    ' ₽ за первую руку по приглашению друга!');
+  if (isTelegramProfile(referrer) && String(referrer.tgId) !== String(prof.tgId)) {
+    tasksOf(referrer).referrals = (tasksOf(referrer).referrals || 0) + 1;
+    creditTaskReward(referrer, TASK_REFERRAL_REWARD);
+    notifyTaskReward(referrer, '👥 Друг ' + prof.nick + ' сыграл первую руку: +' +
+      TASK_REFERRAL_REWARD.toLocaleString('ru-RU') + ' ₽!');
+  }
+  return true;
+}
+
 /* --- драйвер Postgres по DATABASE_URL (таблица создаётся автоматически) --- */
 const PROFILE_TABLE_SQL = `CREATE TABLE IF NOT EXISTS profiles (
   tg_id TEXT PRIMARY KEY,
@@ -105,6 +262,7 @@ const emptyStats = () => ({ duels: 0, wins: 0, losses: 0, net: 0, bankerDuels: 0
   // (titleOverride null = титул по списку хаты, {rank:null} = снят,
   // {rank,points} = выдан владельцем), журнал действий админки
   blocked: 0, titleOverride: null, adminLog: [],
+  tasks: emptyTasks(),
   weekly: { key: '', net: 0, duels: 0, wins: 0, bankerRounds: 0 } });
 /* старые профили (файл/Neon) дополняем новыми полями без миграции схемы:
    всё социальное живёт внутри stats JSONB */
@@ -191,6 +349,18 @@ function normalizeProfile(prof) {
   st.bankerPeekUses = st.bankerPeekUses.map(Number).filter(n => Number.isSafeInteger(n) && n >= 0);
   st.autoRefillTarget = Math.round(Math.max(0, Number(st.autoRefillTarget) || 0) / 100) * 100;
   if (st.autoRefillTarget <= AUTO_REFILL_THRESHOLD) st.autoRefillTarget = 0;
+  if (!st.tasks || typeof st.tasks !== 'object') st.tasks = emptyTasks();
+  for (const [k, v] of Object.entries(emptyTasks()))
+    if (st.tasks[k] === undefined) st.tasks[k] = v;
+  if (!st.tasks.daily || typeof st.tasks.daily !== 'object') st.tasks.daily = emptyTasks().daily;
+  for (const [k, v] of Object.entries(emptyTasks().daily))
+    if (st.tasks.daily[k] === undefined) st.tasks.daily[k] = v;
+  if (!st.tasks.daily.claimed || typeof st.tasks.daily.claimed !== 'object') st.tasks.daily.claimed = {};
+  if (!st.tasks.earned || typeof st.tasks.earned !== 'object') st.tasks.earned = emptyTasks().earned;
+  st.tasks.streakDay = Math.max(0, Math.min(7, Number(st.tasks.streakDay) || 0));
+  st.tasks.referralPaid = st.tasks.referralPaid ? 1 : 0;
+  st.tasks.referrals = Math.max(0, Number(st.tasks.referrals) || 0);
+  st.tasks.referredBy = st.tasks.referredBy ? String(st.tasks.referredBy) : '';
   st.weekly = Object.assign({ key: '', net: 0, duels: 0, wins: 0, bankerRounds: 0 }, st.weekly || {});
   st.weekly.bankerRounds = Math.max(0, Number(st.weekly.bankerRounds) || 0);
   return prof;
@@ -550,7 +720,7 @@ function ensureGuestProfile(visitorId, nick, initialBalance) {
   }
   return prof;
 }
-function profileFromTelegramUser(user, verified) {
+function profileFromTelegramUser(user, verified, refCode) {
   const tgId = String(user.id);
   let prof = normalizeProfile(profiles[tgId]);
   if (!prof) {
@@ -564,23 +734,24 @@ function profileFromTelegramUser(user, verified) {
       stats,
       createdAt: Date.now(), updatedAt: Date.now(),
     };
+    attachReferral(prof, refCode); // только новый профиль может стать рефералом
   }
   prof.username = user.username || prof.username || '';
   prof.updatedAt = Date.now(); // последняя активность — для админки владельца
   saveProfiles(prof);
   return { profile: prof, verified };
 }
-function profileFromInitData(initData) {
+function profileFromInitData(initData, refCode) {
   if (!initData) return null; // гость с сайта — играет как раньше
   const v = verifyTelegramInitData(initData);
   if (!v.ok) return { error: 'Проверка Telegram не прошла: ' + v.error + '.' };
-  return profileFromTelegramUser(v.user, v.verified);
+  return profileFromTelegramUser(v.user, v.verified, refCode);
 }
-function profileFromTelegramLogin(data) {
+function profileFromTelegramLogin(data, refCode) {
   if (!data) return null; // гость с сайта — играет как раньше
   const v = verifyTelegramLogin(data);
   if (!v.ok) return { error: 'Проверка Telegram не прошла: ' + v.error + '.', code: v.code };
-  return profileFromTelegramUser(v.user, v.verified);
+  return profileFromTelegramUser(v.user, v.verified, refCode);
 }
 /* Сессионный токен: сырой tgLogin с hash больше не лежит в localStorage
    30 дней и не гоняется в каждом WebSocket-пакете. Подпись Telegram
@@ -631,8 +802,8 @@ function profileFromSessionToken(token) {
 function resolveProfile(msg, ws) {
   let auth = null;
   if (msg && msg.sessionToken) auth = profileFromSessionToken(msg.sessionToken);
-  else if (msg && msg.initData) auth = profileFromInitData(msg.initData);
-  else if (msg && msg.tgLogin) auth = profileFromTelegramLogin(msg.tgLogin);
+  else if (msg && msg.initData) auth = profileFromInitData(msg.initData, msg.refCode);
+  else if (msg && msg.tgLogin) auth = profileFromTelegramLogin(msg.tgLogin, msg.refCode);
   else if (ws && ws._prof) auth = { profile: ws._prof, verified: !!ws._profVerified };
   if (auth && auth.profile && ws) {
     if (ws._visitorId) mergeGuestProfileIntoTelegram(ws._visitorId, auth.profile);
@@ -2510,6 +2681,25 @@ function settleDuel(room, opp, result, reason, tag) {
   }
   room.stats.biggestBank = Math.max(room.stats.biggestBank, room.bank);
   for (const x of stakes) syncProfile(x.p); // ушедший примазчик получит расчёт в профиль
+  syncProfile(banker);
+  /* задания: прогресс только по реальному исходу дуэли, считает сервер */
+  const taskPlayers = [...new Map([...stakes.map(x => x.p), banker]
+    .filter(x => x && x.profile && !x.bot && !x.ai)
+    .map(x => [String(x.profile.tgId), x])).values()];
+  for (const x of taskPlayers) {
+    recordTaskProgress(x.profile, 'hands10');
+    payReferralIfFirstHand(x.profile);
+  }
+  if (oppTotal === 21 || (tag === 'golden' && result === 'opp'))
+    recordTaskProgress(opp.profile, 'got21');
+  if (bankerTotal === 21 || (tag === 'golden' && result === 'banker'))
+    recordTaskProgress(banker.profile, 'got21');
+  if (room.stuk && result === 'opp')
+    for (const x of stakes) recordTaskProgress(x.p.profile, 'stukWin');
+  const creatorP = room.players.find(x => x.id === room.creatorId);
+  if (creatorP && creatorP.profile &&
+      taskPlayers.some(x => x.id !== creatorP.id))
+    recordTaskProgress(creatorP.profile, 'inviteTable');
   room.discard.push(...opp.hand);
   opp.hand = [];
   if (bankerCardKept) {
@@ -4872,6 +5062,34 @@ wss.on('connection', (ws, req) => {
           broadcast(room);
           break;
         }
+        case 'tasks': {
+          const auth = resolveProfile(msg, ws);
+          if (auth && auth.error) return sendError(ws, auth.error, auth.code);
+          if (!auth || !isTelegramProfile(auth.profile)) {
+            ws.send(JSON.stringify({ type: 'tasks', tasks: { guest: true } }));
+            break;
+          }
+          registerSocket(ws, auth.profile);
+          ws.send(JSON.stringify({ type: 'tasks', tasks: tasksState(auth.profile) }));
+          break;
+        }
+        case 'taskClaim': {
+          const auth = resolveProfile(msg, ws);
+          if (auth && auth.error) return sendError(ws, auth.error, auth.code);
+          if (!auth || !isTelegramProfile(auth.profile))
+            return sendError(ws, 'Задания доступны только Telegram-профилям — войди через Telegram.');
+          const res = claimTask(auth.profile, String(msg.id || ''));
+          if (res.error) return sendError(ws, res.error);
+          registerSocket(ws, auth.profile);
+          ws.send(JSON.stringify({ type: 'taskReward',
+            text: '🎯 Задание оплачено: +' + res.reward.toLocaleString('ru-RU') + ' ₽' }));
+          ws.send(JSON.stringify({ type: 'tasks', tasks: tasksState(auth.profile) }));
+          ws.send(JSON.stringify({ type: 'profile',
+            profile: publicProfile(auth.profile, auth.verified),
+            sessionToken: issueSessionToken(auth.profile, auth.verified) }));
+          if (room && me) broadcast(room);
+          break;
+        }
         case 'social': {
           const auth = resolveProfile(msg, ws);
           if (auth && auth.error) return sendError(ws, auth.error, auth.code);
@@ -5081,4 +5299,5 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
     getProfiles: () => profiles },
   _guest: { ensureGuestProfile, mergeGuestProfileIntoTelegram },
   _admin: { maybeAutoRefill, adminPlayerAction },
+  _tasks: { tasksState, claimTask, recordTaskProgress, attachReferral, payReferralIfFirstHand, taskDayKey, TASK_STREAK_REWARDS, TASK_DAILY, TASK_DAILY_CAP, TASK_REFERRAL_REWARD },
   _test: { seatedRoomOf, syncProfile, newRoom, voiceRecipients, turnIceServersFromEnv, resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek, collectionState, playerDark, playerPass, playerSkipRound, markAfkAuto, markAfkManual } };
