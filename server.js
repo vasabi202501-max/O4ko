@@ -3720,6 +3720,9 @@ async function load(){const r=await api('/admin/api/players?sort='+sort+'&q='+en
  '<div class="cards" style="margin-top:12px">'+guests.map(g=>'<div class="pcard"><div class="nick">'+esc(g.nick)+'</div>'+
  '<div class="meta">Впервые: '+new Date(g.firstSeen).toLocaleString()+'<br>Последний визит: '+new Date(g.lastSeen).toLocaleString()+
  '<br>Заходов: '+g.visits+' · Столов создано: '+g.createdTables+' · Входов за стол: '+g.joinedTables+
+ '<br>Баланс: '+(g.balance===null?'—':Number(g.balance).toLocaleString('ru-RU')+' ₽')+' · Ранг: '+esc(g.rank||'Залётный')+
+ ' · Дуэлей: '+(g.duels||0)+' · Очки: '+(g.leaguePoints||0)+
+ '<br>IP-метка: '+esc(g.ipTag||'—')+' · '+(g.linked?'Прогресс перенесён в Telegram':'Гостевой профиль')+
  '<br>Последнее действие: '+esc(g.lastAction)+'</div></div>').join('')+'</div></section>';
  const guestMount=document.getElementById('guest-list');if(guestMount)guestMount.innerHTML=guestBlock;
  const RANKS=['Залётный','Гость','Свой человек','Завсегдатай','Бывалый','Уважаемый','Хозяин катрана','Держатель банка','Легенда хаты'];
