@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "Клуб 21 Джентльмен",
+  "short_name": "Клуб 21",
+  "description": "Карточный клуб «21 — Очко». Садись за катран.",
+  "lang": "ru",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#0b120f",
+  "theme_color": "#101812",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
