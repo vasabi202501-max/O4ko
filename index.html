@@ -5582,6 +5582,46 @@ body{
   }
 }
 
+
+  /* ===== Панель ставок владельца: ровные ряды, фиксированная высота ===== */
+  #betFrac{display:none!important}
+  #betRow.hidden,#betActions:not(:has(button:not(.hidden))),
+  #betSecondary:not(:has(button:not(.hidden))),
+  #drawActions:not(:has(button:not(.hidden))){display:none!important}
+  #betActions,#betSecondary,#drawActions{grid-column:1/3!important}
+  #panel{min-height:238px!important;align-content:start!important}
+  #betRow{display:grid!important;grid-template-columns:64px minmax(0,1fr) 64px!important;gap:8px!important;width:100%!important;align-items:stretch!important}
+  #betRow button.chip{width:64px!important;min-width:64px!important;height:52px!important;min-height:52px!important;font-size:24px!important;font-weight:800!important;border-radius:12px!important;padding:0!important}
+  #betAmount{display:flex!important;align-items:center!important;justify-content:center!important;height:52px!important;border:1px solid #c9a44a!important;border-radius:12px!important;background:#0b1d13!important;font-size:22px!important;font-weight:800!important;white-space:nowrap!important}
+  #betActions,#betSecondary,#drawActions{display:grid!important;grid-template-columns:1fr 1fr!important;gap:8px!important;width:100%!important}
+  #betActions button.act,#betSecondary button.act,#drawActions button.act{width:100%!important;min-width:0!important;white-space:normal!important;line-height:1.15!important}
+  #betActions button.act{height:62px!important;min-height:62px!important;font-size:19px!important;font-weight:900!important;border-radius:14px!important}
+  #betSecondary button.act,#drawActions button.act{height:52px!important;min-height:52px!important;font-size:16px!important;font-weight:800!important;border-radius:14px!important}
+  #darkBtn{background:#1a1206!important;border:1px solid #c9a44a!important;color:#ffd977!important}
+  #darkBtn:disabled{opacity:.55!important}
+  .actSub{font-size:13px!important;font-weight:700!important;opacity:.85}
+  #waitLine{height:20px!important;min-height:20px!important;line-height:20px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;text-align:center!important}
+  #primazInfo{font-size:15px!important;line-height:1.35!important;text-align:center!important}
+  #primazAllowBtn,#primazDenyBtn{height:56px!important;min-height:56px!important;font-size:18px!important;font-weight:900!important;flex:1 1 0!important}
+  /* тосты и центр банка не закрывают кнопки и сумму */
+  #toast{bottom:auto!important;top:64px!important;z-index:40!important}
+  #centerInfo{overflow:visible!important}
+  #centerMain .big,#centerMain .small,#bankHint{position:relative!important;z-index:3!important}
+  #panel:has(#betRow:not(.hidden)) #betRow button.chip{flex:none!important;width:52px!important;min-width:52px!important;height:52px!important;min-height:52px!important;font-size:24px!important}
+  #panel:has(#betRow:not(.hidden)) #betRow{grid-template-columns:52px minmax(0,1fr) 52px!important}
+  @media (orientation:landscape){
+    #betActions button.act{font-size:16px!important}
+    #betActions .actSub{font-size:10.5px!important;white-space:nowrap!important}
+    #waitLine{font-size:12px!important}
+    #panel:has(#betRow:not(.hidden)) #betRow button.chip{width:46px!important;min-width:46px!important;height:46px!important;min-height:46px!important}
+    #panel:has(#betRow:not(.hidden)) #betRow{grid-template-columns:46px minmax(0,1fr) 46px!important}
+  }
+  @media (orientation:landscape){
+    #panel{min-height:196px!important}
+    #betActions button.act{height:60px!important;min-height:60px!important}
+    #betSecondary button.act,#drawActions button.act{height:46px!important;min-height:46px!important}
+    #betRow button.chip,#betAmount{height:46px!important;min-height:46px!important}
+  }
 </style>
 </head>
 <body>
@@ -5668,13 +5708,6 @@ body{
         <button class="mode eliteChoice" data-exit="5000">♛ Элитный · 5 000 ₽</button>
       </div>
       <div class="sub" id="exitHint" style="font-size:13px;opacity:.85;margin-top:6px">Минимум ставки — 100 ₽; при выходе больше 500 ₽ — 10% выхода (1 500 → 150 ₽, 2 000 → 200 ₽, 5 000 → 500 ₽). Элитный стол: стартовый баланс 20 000 ₽, «Стук» на 15 000 ₽.</div>
-      <div class="setLabel" style="margin-top:10px">Турнир</div>
-      <div class="chipRow" id="tournModes">
-        <button class="mode sel" data-tourn="0">Без турнира</button>
-        <button class="mode" data-tourn="15">15 мин</button>
-        <button class="mode" data-tourn="30">30 мин</button>
-        <button class="mode" data-tourn="60">60 мин</button>
-      </div>
       <div class="botsRow" id="botsRow" style="margin-top:10px">
         <span>Боты за столом (всего 6 мест):</span>
         <button class="chip" id="botsMinus">−</button>
@@ -5798,23 +5831,20 @@ body{
         <button class="chip" id="primazPlus">+</button>
         <button class="act gold hidden" id="primazBtn">Примазаться</button>
         <button class="act hidden" id="primazPassBtn">Отказаться</button>
-        <button class="act gold hidden" id="primazAllowBtn">Разрешить примаз</button>
-        <button class="act hidden" id="primazDenyBtn">Нет, бью сам</button>
+        <button class="act gold hidden" id="primazAllowBtn">Разрешить</button>
+        <button class="act hidden" id="primazDenyBtn">Не разрешать</button>
         <button class="act hidden" id="takeExitBtn">Забрать выход</button>
         <button class="act hidden" id="primazDoneBtn">Играем</button>
       </div>
-      <div id="betFrac" class="hidden">
-        <button data-frac="repeat" id="betRepeatBtn" class="hidden" title="Повторить прошлую ставку">Та же</button>
-        <button data-frac="double" id="betDoubleBtn" aria-label="Удвоить ставку" title="Удвоить ставку">×2</button>
-        <button data-frac="0.3333" aria-label="Одна треть банка" title="⅓ банка">⅓</button>
-        <button data-frac="0.5" aria-label="Половина банка" title="½ банка">½</button>
-        <button data-frac="1" aria-label="Весь банк" title="Весь банк">Весь</button>
-      </div>
-      <div class="row">
+      <div class="row betActions" id="betActions">
         <button class="act gold hidden" id="betBtn">Ставка</button>
-        <button class="act skipRound hidden" id="darkBtn">🌑 В тёмную · ва-банк</button>
+        <button class="act darkAct hidden" id="darkBtn">В тёмную</button>
+      </div>
+      <div class="row betSecondary" id="betSecondary">
         <button class="act hidden" id="passCardBtn">Пас</button>
-        <button class="act skipRound hidden" id="skipRoundBtn">⏭ Пропустить круг</button>
+        <button class="act skipRound hidden" id="skipRoundBtn">Пропустить круг</button>
+      </div>
+      <div class="row" id="drawActions">
         <button class="act hidden" id="hitBtn">Ещё</button>
         <button class="act hidden" id="standBtn">Хватит</button>
         <button class="act hidden" id="darkDoneBtn">Банкиру играть</button>
@@ -6036,7 +6066,7 @@ body{
 'use strict';
 const $ = id => document.getElementById(id);
 let ws = null, state = null, myId = null, bet = 100, primazAmt = 100, bots = 3, mode = 'ace', openTable = true, duelSel = false;
-let exitSumSel = 500, tournamentSel = 0, emoteCooldownUntil = 0, quickEmoteTargetId = null;
+let exitSumSel = 500, emoteCooldownUntil = 0, quickEmoteTargetId = null;
 let soundOn = localStorage.getItem('ochko-sound') !== '0', audioCtx = null;
 let tgProfile = null; // профиль Telegram с сервера: ник, баланс, статистика
 let shoutIdSeen = 0, shoutUntil = 0, shoutTimer = null;
@@ -6076,8 +6106,7 @@ function unlockActions() {
   $('betBtn').textContent = 'Ставка';
   $('hitBtn').textContent = 'Ещё';
   $('standBtn').textContent = 'Хватит';
-  $('skipRoundBtn').textContent = '⏭ Пропустить круг';
-  $('darkBtn').textContent = '🌑 В тёмную';
+  $('skipRoundBtn').textContent = 'Пропустить круг';
   $('darkDoneBtn').textContent = 'Банкиру играть';
   $('darkLookBtn').textContent = '👁 Смотри';
 }
@@ -6610,13 +6639,8 @@ if ($('fastStartBtn')) $('fastStartBtn').onclick = () => {
   const botsN = duelSel ? 0 : Math.max(1, bots || 3);
   ensureSend({ type: 'create', nick: myNick(), bankerMode: mode,
     bots: botsN, open: false, autoStart: true, ...authFields(),
-    settings: { exit: exitSumSel, tournamentMinutes: tournamentSel, duel: false } });
+    settings: { exit: exitSumSel, tournamentMinutes: 0, duel: false } });
 };
-document.querySelectorAll('#tournModes .mode').forEach(b => b.onclick = () => {
-  tournamentSel = Number(b.dataset.tourn);
-  document.querySelectorAll('#tournModes .mode').forEach(x => x.classList.toggle('sel', x === b));
-  sndCard();
-});
 $('botsMinus').onclick = () => { bots = Math.max(0, bots - 1); syncBotsSel(); };
 $('botsPlus').onclick = () => { bots = bots + 1; syncBotsSel(); };
 syncBotsSel();
@@ -6747,7 +6771,7 @@ $('createBtn').onclick = () => { sndChip();
   ensureSend({ type: 'create', nick: myNick(), bankerMode: mode,
   bots: botsN, open: openTable, autoStart: !openTable && !duelSel && botsN > 0,
   ...authFields(),
-  settings: { exit: exitSumSel, tournamentMinutes: tournamentSel, duel: duelSel } }); };
+  settings: { exit: exitSumSel, tournamentMinutes: 0, duel: duelSel } }); };
 function leaveToMenu() {
   closeOverlays('leave');
   const hasActiveBet = state && state.currentId === myId && state.currentBet > 0 && ['primaz','playerDraw','banker'].includes(state.phase);
@@ -6849,7 +6873,7 @@ $('skipRoundBtn').onclick = () => {
 $('darkBtn').onclick = () => {
   if (actionLock) return;
   lockActions();
-  $('darkBtn').textContent = '🌑 В тёмную…';
+  $('darkBtn').textContent = 'В тёмную…';
   sndKnock(); buzz([24, 55, 24]);
   if (!send({ type: 'dark' })) unlockActions();
 };
@@ -6905,27 +6929,17 @@ function syncBetControls(s) {
   $('betAmount').textContent = bet.toLocaleString('ru-RU') + ' ₽';
   $('betMinus').disabled = bet <= step;
   $('betPlus').disabled = bet >= cap;
-  const repBtn = $('betRepeatBtn');
-  if (repBtn) {
-    const canRepeat = lastMyBet >= step && lastMyBet <= cap;
-    repBtn.classList.toggle('hidden', !canRepeat);
-    if (canRepeat) repBtn.textContent = 'Та же (' + fmt(lastMyBet) + ' ₽)';
-    repBtn.disabled = !canRepeat;
+  // главная кнопка показывает сумму, тёмная — весь банк или почему недоступна
+  $('betBtn').innerHTML = 'Ставка<br><span class="actSub">' + fmt(bet) + ' ₽</span>';
+  const dark = $('darkBtn');
+  if (s.you.balance >= s.bank) {
+    dark.innerHTML = 'В тёмную<br><span class="actSub">весь банк · ' + fmt(s.bank) + ' ₽</span>';
+    dark.disabled = !!actionLock;
+  } else {
+    dark.innerHTML = 'В тёмную недоступна<br><span class="actSub">нужно ' + fmt(s.bank) +
+      ' ₽ · у тебя ' + fmt(Math.max(0, s.you.balance)) + ' ₽</span>';
+    dark.disabled = true;
   }
-  document.querySelectorAll('#betFrac button').forEach(btn => {
-    const f = btn.dataset.frac;
-    if (f === 'repeat') btn.disabled = !(lastMyBet >= step && lastMyBet <= cap);
-    else if (f === 'double') btn.disabled = bet * 2 > cap || bet >= cap;
-    else if (f === '1') {
-      btn.textContent = s.you.balance < s.bank && cap > 0 ? 'Ва-банк' : 'Весь';
-      btn.title = s.you.balance < s.bank && cap > 0
-        ? 'Ва-банк — до ' + cap.toLocaleString('ru-RU') + ' ₽' : 'Весь банк';
-      btn.disabled = cap <= 0;
-    } else {
-      const val = Math.floor(s.bank * Number(f) / step) * step;
-      btn.disabled = val <= step || val >= cap;
-    }
-  });
 }
 
 document.querySelectorAll('#betRow .chip[data-d]').forEach(b => b.onclick = () => {
@@ -7166,16 +7180,6 @@ document.querySelectorAll('.drawerNav button[data-goto]').forEach(b =>
   b.onclick = () => scrollDrawerTo(b.dataset.goto, true));
 $('shareBtn').onclick = e => { e.stopPropagation(); shareKatka(); };
 $('fairBtn').onclick = e => { e.stopPropagation(); verifyFair(); };
-document.querySelectorAll('#betFrac button').forEach(b => b.onclick = () => {
-  if (!state) return;
-  const step = state.minBet || 100;
-  const cap = maxBetNow();
-  if (b.dataset.frac === 'repeat') bet = Math.max(step, Math.min(cap, lastMyBet));
-  else if (b.dataset.frac === 'double') bet = Math.min(cap, bet * 2);
-  else bet = Math.max(step, Math.min(cap, Math.floor(state.bank * Number(b.dataset.frac) / step) * step));
-  syncBetControls(state);
-  sndChip();
-});
 
 $('nick').value = localStorage.getItem('ochko-nick') || '';
 
@@ -9301,9 +9305,10 @@ function render(prev) {
     const pr = s.primaz;
     const left = Math.max(0, Math.ceil((pr.deadline - Date.now()) / 1000));
     $('primazInfo').innerHTML = (pr.stage === 'ask'
-      ? '🤝 <b>Разрешить примаз?</b> Последняя рука ' + esc(pr.oppNick) +
-        ' поставила ' + fmt(s.currentBet) + ' ₽ против банка ' + fmt(s.bank) +
-        ' ₽. Сама рука решает: разрешить примаз к себе или бить за весь банк самой · осталось <span id="primazLeft">' + left + '</span> с'
+      ? '🤝 <b>Осталось ' + fmt(Math.max(0, s.bank - s.currentBet)) +
+        ' ₽ банка. Разрешить другим примазаться на остаток?</b>' +
+        ' Последняя рука ' + esc(pr.oppNick) + ' поставила ' + fmt(s.currentBet) +
+        ' ₽ против банка ' + fmt(s.bank) + ' ₽ · осталось <span id="primazLeft">' + left + '</span> с'
       : '🤝 <b>Примаз к последней руке</b> (' + esc(pr.oppNick) +
       '): ставка ' + fmt(s.currentBet) + ' ₽ + примаз ' + fmt(pr.total) +
       ' ₽ против банка ' + fmt(s.bank) + ' ₽ · осталось <span id="primazLeft">' + left + '</span> с') +
@@ -9333,7 +9338,6 @@ function render(prev) {
     $('primazDoneBtn').textContent = bankerStageMine ? 'Не забирать — играем' : 'Играем';
   }
   $('betRow').classList.toggle('hidden', !myBet);
-  $('betFrac').classList.toggle('hidden', !myBet);
   if (s.round && s.round !== lastRoundSeen && s.phase !== 'lobby') {
     const prevRound = lastRoundSeen;
     lastRoundSeen = s.round;
@@ -9376,8 +9380,6 @@ function render(prev) {
   $('skipRoundBtn').classList.toggle('hidden', !(myBet && s.round >= 2));
   const myDarkPending = !!s.darkPending;
   $('darkBtn').classList.toggle('hidden', !myBet);
-  $('darkBtn').textContent = '🌑 В тёмную · ва-банк';
-  $('darkBtn').disabled = !!actionLock || !myBet;
   $('darkDoneBtn').classList.add('hidden');
   $('darkLookBtn').classList.toggle('hidden', !s.darkLookAvailable);
   $('darkLookBtn').disabled = !!actionLock || !s.darkLookAvailable;
@@ -9409,7 +9411,7 @@ function render(prev) {
       : 'Банкир завершает раскрытие тёмной руки…';
   } else if (s.phase === 'primaz' && s.primaz) {
     $('waitLine').textContent = s.primaz.canAnswerPrimaz
-      ? 'Разрешить примаз к твоей руке? Или бьёшь за весь банк сам.'
+      ? 'Осталось ' + fmt(Math.max(0, s.bank - s.currentBet)) + ' ₽ банка — разрешить примаз на остаток?'
       : s.primaz.stage === 'ask'
         ? 'Последняя рука решает, разрешить ли примаз к себе.'
       : s.primaz.canPrimaz
@@ -9430,7 +9432,7 @@ function render(prev) {
   } else if (myBet) {
     syncBetControls(s);
     $('waitLine').textContent = (s.round >= 2 || s.stuk)
-      ? (s.stuk ? '«Стук»: играй или пасуй — карта вернётся сверху колоды.' : 'Ставка или «Пас» — карту можно вернуть сверху колоды.')
+      ? 'Пас — карта уходит в биту'
       : 'Первая карта — от неё отталкивайся.';
   } else if (myBanker) {
     const t = s.you.handTotal, n = s.you.hand.length;
@@ -9463,7 +9465,7 @@ function render(prev) {
     $('passCardBtn').disabled = true;
     $('skipRoundBtn').disabled = true;
   }
-  $('darkBtn').disabled = !!actionLock || !myBet;
+  if (!myBet) $('darkBtn').disabled = true;
   $('darkDoneBtn').disabled = true;
   $('darkLookBtn').disabled = !!actionLock || !s.darkLookAvailable;
 

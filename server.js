@@ -70,7 +70,7 @@ const emptyStats = () => ({ duels: 0, wins: 0, losses: 0, net: 0, bankerDuels: 0
   // и «При деньгах» считаются без них — слить подъёмные другу и накрутить
   // рейтинг/баланс нельзя, бесплатные фишки помечены долгом до отыгрыша.
   rescueDebt: 0, rescueTotal: 0, rescueCount: 0, lastRescueAt: 0, balanceRounded100: 0,
-  autoRefillTarget: 0, registrationBonusGranted: 0,
+  autoRefillTarget: 0, registrationBonusGranted: 0, guestBonusMerged: 0,
   ratedDuels: 0, ratedWins: 0, ratedBankerDuels: 0, ratedStukWins: 0,
   ratedGoldenWins: 0, ratedAllIns: 0,
   friends: [], history: [], achievements: {},
@@ -94,7 +94,13 @@ function normalizeProfile(prof) {
   const hadRated = !!(prof.stats && 'ratedDuels' in prof.stats);
   const hadStukLeague = !!(prof.stats && prof.stats.leagueStukV2);
   const hadRankV3 = !!(prof.stats && prof.stats.leagueRankV3);
+  const hadGuestFlag = !!(prof.stats && 'guestBonusMerged' in prof.stats);
   prof.stats = Object.assign(emptyStats(), prof.stats || {});
+  // Профили, созданные до введения флага, гостевой перенос уже могли
+  // получить — задним числом второй раз не выдаём.
+  if (!hadGuestFlag && !prof.isGuest &&
+      Number(prof.createdAt) > 0 && Number(prof.createdAt) < Date.parse('2026-12-23T00:00:00Z'))
+    prof.stats.guestBonusMerged = 1;
   if (!prof.stats.balanceRounded100) {
     // Все суммы в игре круглые (правило владельца 20.12.2026): старый
     // баланс вида 1 450 ₽ один раз округляем вверх до сотни, никого не
@@ -463,8 +469,18 @@ function mergeGuestProfileIntoTelegram(visitorId, telegramProfile) {
   const guest = normalizeProfile(profiles[guestKey]);
   if (!guest || !guest.isGuest || guest.linkedTgId) return false;
   const target = normalizeProfile(telegramProfile), gs = guest.stats, ts = target.stats;
+  // Гостевой бонус — один раз на Telegram-аккаунт, а не на cookie:
+  // повторный гость с новой cookie денег и статистики в постоянный
+  // профиль больше не добавляет, только помечается привязанным.
+  if (ts.guestBonusMerged) {
+    guest.linkedTgId = String(target.tgId); guest.updatedAt = Date.now();
+    const visitor = visitors.get(String(visitorId));
+    if (visitor) { visitor.linkedTgId = String(target.tgId); visitor.lastSeen = Date.now(); }
+    saveProfiles(target, guest);
+    return false;
+  }
   const additive = Object.keys(emptyStats()).filter(k => typeof gs[k] === 'number' && typeof ts[k] === 'number' &&
-    !['balanceRounded100','leagueStukV2','leagueRankV3','autoRefillTarget','notifyGather','lastNotifyAt','blocked','registrationBonusGranted'].includes(k));
+    !['balanceRounded100','leagueStukV2','leagueRankV3','autoRefillTarget','notifyGather','lastNotifyAt','blocked','registrationBonusGranted','guestBonusMerged'].includes(k));
   for (const k of additive) ts[k] = (Number(ts[k]) || 0) + (Number(gs[k]) || 0);
   ts.history = [...(Array.isArray(ts.history) ? ts.history : []), ...(Array.isArray(gs.history) ? gs.history : [])]
     .sort((a,b) => (Number(b.at)||0) - (Number(a.at)||0)).slice(0,100);
@@ -482,7 +498,9 @@ function mergeGuestProfileIntoTelegram(visitorId, telegramProfile) {
   // Бонус начисляется при создании Telegram-профиля, а не при каждом
   // переносе гостевого профиля. Старые аккаунты не получают его задним числом.
   if (!ts.registrationBonusGranted) ts.registrationBonusGranted = 1;
+  ts.guestBonusMerged = 1; // гостевой перенос этому аккаунту больше не положен
   target.balance += Math.max(0, Math.round(Number(guest.balance)||0));
+  guest.balance = 0; // перенесено целиком — второй раз с этого гостя не снять
   target.updatedAt = Date.now();
   refreshAchievements(target);
   guest.linkedTgId = String(target.tgId); guest.updatedAt = Date.now();
@@ -736,6 +754,7 @@ const publicProfile = (prof, verified) => prof ? {
 function syncProfile(player) {
   const prof = player && player.profile;
   if (!prof) return;
+  if (player.tournament) return; // турнирный стек в постоянный профиль не пишем
   if (maybeAutoRefill(player)) saveProfiles(prof);
   if (!player.tournament && isOwnerProfile(prof) &&
       player.balance < OWNER_BALANCE_FLOOR) {
@@ -1326,6 +1345,15 @@ const money = n => n.toLocaleString('ru-RU') + ' ₽';
 
 /* ---------- комнаты ---------- */
 const rooms = new Map();
+// Один человек — один стол: место профиля ищем по всем комнатам.
+function seatedRoomOf(profile) {
+  if (!profile) return null;
+  for (const r of rooms.values())
+    if (r.players.some(x => !x.bot && !x.ai && x.tgId &&
+        String(x.tgId) === String(profile.tgId))) return r;
+  return null;
+}
+const ONE_TABLE_TEXT = 'Ты уже сидишь за другим столом. Сначала выйди с него — потом садись за новый.';
 
 function makeCode() {
   const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -1339,10 +1367,10 @@ function makeCode() {
 function newRoom(creatorNick, aiBanker, testDeck, bots, bankerMode, open, settings, profile) {
   const mode = ['ace', 'me', 'ai'].includes(bankerMode) ? bankerMode : (aiBanker ? 'ai' : 'me');
   const exit = EXIT_OPTIONS.includes(Number(settings && settings.exit)) ? Number(settings.exit) : 500;
-  let tournamentMinutes = TOURNAMENT_OPTIONS.includes(Number(settings && settings.tournamentMinutes))
-    ? Number(settings.tournamentMinutes) : 0;
-  const testTournamentSec = ALLOW_TEST_DECK && settings && Number(settings.tournamentSec) > 0
-    ? Math.min(3600, Number(settings.tournamentSec)) : 0;
+  // Турниры пока убраны решением владельца: сервер их не создаёт,
+  // что бы ни прислал клиент. Данные турниров в базе не трогаем.
+  const tournamentMinutes = 0;
+  const testTournamentSec = 0;
   // лимит хода: 20 секунд любому игроку, на «Стуке» — 25 секунд
   // (правило владельца: последний круг, человеку надо покубаторить);
   // в тестах базовый лимит ужимается, «Стук» масштабируется 25/20
@@ -2286,7 +2314,7 @@ function settleDuel(room, opp, result, reason, tag) {
   // ровно свой вклад 1 к 1.
   const primazStakes = (room.primaz && room.primaz.oppId === opp.id)
     ? room.primaz.contributions
-        .map(c => ({ p: room.players.find(x => x.id === c.id), amount: c.amount }))
+        .map(c => ({ p: c.player || room.players.find(x => x.id === c.id), amount: c.amount }))
         .filter(x => x.p && x.amount > 0)
     : [];
   const stakes = [{ p: opp, amount: room.currentBet, hand: true }, ...primazStakes];
@@ -2434,6 +2462,7 @@ function settleDuel(room, opp, result, reason, tag) {
         !botPhrase(room, winner, 'win', 0.5)) botPhrase(room, loser, 'lose', 0.4);
   }
   room.stats.biggestBank = Math.max(room.stats.biggestBank, room.bank);
+  for (const x of stakes) syncProfile(x.p); // ушедший примазчик получит расчёт в профиль
   room.discard.push(...opp.hand);
   opp.hand = [];
   if (bankerCardKept) {
@@ -2578,8 +2607,8 @@ function refundPrimaz(room, why) {
   if (!room.primaz) return 0;
   let refunded = 0;
   for (const c of room.primaz.contributions) {
-    const p = room.players.find(x => x.id === c.id);
-    if (p) { p.balance += c.amount; refunded += c.amount; }
+    const p = c.player || room.players.find(x => x.id === c.id);
+    if (p) { p.balance += c.amount; refunded += c.amount; syncProfile(p); }
   }
   if (refunded > 0) log(room, `Примаз ${money(refunded)} возвращён вкладчикам${why ? ' — ' + why : ''}.`);
   clearPrimazTimers(room); room.primaz = null;
@@ -2759,7 +2788,7 @@ function primazAdd(room, p, amount) {
   p.balance -= amount;
   const existing = room.primaz.contributions.find(c => c.id === p.id);
   if (existing) existing.amount += amount;
-  else room.primaz.contributions.push({ id: p.id, nick: p.nick, amount });
+  else room.primaz.contributions.push({ id: p.id, nick: p.nick, amount, player: p });
   room.primaz.total += amount;
   log(room, `${p.nick} примазался к последней руке на ${money(amount)}` +
     (existing ? ` (всего его вклад ${money(existing.amount)})` : '') +
@@ -2819,12 +2848,15 @@ function bankerTakeExit(room, banker) {
   const plan = planPrimazExit(room.bank, room.currentBet, exit, room.primaz.contributions, room.primaz.total);
   if (!plan.ok) return plan.error;
   for (const refund of plan.refunds) {
-    const contributor = room.players.find(x => x.id === refund.id);
+    const src = room.primaz.contributions.find(x => x.id === refund.id);
+    const contributor = (src && src.player) || room.players.find(x => x.id === refund.id);
     if (!contributor) return 'Участник примаза покинул стол — обнови состояние и повтори действие.';
+    refund.player = contributor;
   }
   for (const refund of plan.refunds) {
-    const contributor = room.players.find(x => x.id === refund.id);
+    const contributor = refund.player;
     contributor.balance += refund.amount;
+    syncProfile(contributor);
     log(room, `Банкир забирает выход — ${refund.nick} получает обратно ${money(refund.amount)} из примаза.`);
   }
   room.primaz.contributions = plan.contributions;
@@ -2920,12 +2952,12 @@ function playerPass(room, opp) {
   if (!Array.isArray(opp.hand) || opp.hand.length !== 1)
     return 'Паснуть можно только первую, ещё неотыгранную карту.';
   const card = opp.hand[0];
-  // Паснутая карта возвращается наверх колоды рубашкой вверх:
-  // её значение не попадает ни в отбой, ни в роспись, ни в просмотр Банкира.
-  room.deck.unshift(card);
+  // Паснутая карта уходит в закрытый отбой (биту), а не наверх колоды:
+  // паснувший не должен знать следующую карту.
+  room.discard.push(card);
   opp.hand = [];
   room.currentBet = 0;
-  log(room, opp.nick + ' объявляет «Пас» — карта возвращена сверху колоды. Карта Банкира остаётся неотыгранной.');
+  log(room, opp.nick + ' объявляет «Пас» — карта ушла в биту. Карта Банкира остаётся неотыгранной.');
   markAfkManual(room, opp);
   advance(room);
   return null;
@@ -2954,9 +2986,12 @@ function playerDark(room, opp, finish = false) {
   if (!room.deck.length && !room.discard.length)
     return 'Колода и отбой пусты — взять карту невозможно.';
 
-  const allInTarget = Math.min(opp.balance, room.bank);
-  if (allInTarget < minBetOf(room))
-    return 'Для игры в тёмную не хватает минимальной ставки.';
+  // В тёмную — только за весь банк целиком и только если хватает денег
+  // его покрыть. Денег меньше банка — тёмной нет, играй в открытую.
+  if (opp.balance < room.bank)
+    return 'В тёмную можно только за весь банк: нужно ' + money(room.bank) +
+      ', у тебя ' + money(Math.max(0, opp.balance)) + '. Играй в открытую.';
+  const allInTarget = room.bank;
 
   // Сначала берём карту, только затем списываем деньги — пустая колода
   // не может изменить баланс или текущую ставку.
@@ -2964,12 +2999,12 @@ function playerDark(room, opp, finish = false) {
   if (!hiddenCard)
     return 'Колода и отбой пусты — взять карту невозможно.';
 
-  if (allInTarget >= room.bank) statEntry(room, opp).allIns += 1;
+  statEntry(room, opp).allIns += 1;
   opp.balance -= allInTarget;
   room.currentBet = allInTarget;
   room.darkHand = { oppId: opp.id, cards: [hiddenCard] };
-  log(room, opp.nick + ' объявляет «В тёмную» и идёт ва-банк: ' +
-    money(allInTarget) + '. Вторая карта остаётся закрытой.');
+  log(room, opp.nick + ' объявляет «В тёмную» за весь банк: ' +
+    money(allInTarget) + '. Вторая карта остаётся закрытой, Банкир играет как обычно.');
   markAfkManual(room, opp);
   log(room, opp.nick + ' передаёт ход Банкиру. Карта остаётся закрытой до команды «Смотри».');
   return bankerTurn(room);
@@ -3368,14 +3403,15 @@ function leavePlayer(room, me) {
   const oppIdx = opponentsOf(room).findIndex(x => x.id === me.id);
   const isCurrent = oppIdx >= 0 && oppIdx === room.turnSeat &&
     ['bet', 'primaz', 'playerDraw', 'banker', 'result'].includes(room.phase);
-  // Ушедший вкладчик получает вклад обратно; адресата предложения и очередь удаляем.
+  // Примазался — отмазаться нельзя: вклад ушедшего не возвращается,
+  // остаётся в ставке и рассчитывается по исходу руки (выигрыш придёт
+  // в профиль, даже если вкладчик уже вышел из-за стола).
   let advancePrimazAfterLeave = false;
   if (room.primaz && room.primaz.oppId !== me.id && me.role !== 'banker') {
     const c = room.primaz.contributions.find(x => x.id === me.id);
     if (c) {
-      me.balance += c.amount; room.primaz.total -= c.amount;
-      room.primaz.contributions = room.primaz.contributions.filter(x => x.id !== me.id);
-      log(room, `${me.nick} ушёл — его примаз ${money(c.amount)} возвращён.`);
+      c.player = me;
+      log(room, `${me.nick} ушёл — его примаз ${money(c.amount)} остаётся в ставке до расчёта руки.`);
     }
     if (Array.isArray(room.primaz.queue))
       room.primaz.queue = room.primaz.queue.filter(id => id !== me.id);
@@ -4290,6 +4326,10 @@ wss.on('connection', (ws, req) => {
   function bind(r, p) {
     room = r; me = p;
     r.lastLiveAt = Date.now();
+    // переподключение к своему месту: прежний сокет места теряет управление
+    if (p.ws && p.ws !== ws && p.ws.readyState === 1) {
+      try { p.ws.close(4001, 'Место перехвачено новым подключением'); } catch (e) {}
+    }
     p.ws = ws; p.connected = true;
     if (p.profile) registerSocket(ws, p.profile);
     ws.send(JSON.stringify({ type: 'joined', code: r.code, playerId: p.id, token: p.token }));
@@ -4335,6 +4375,9 @@ wss.on('connection', (ws, req) => {
           if (auth && auth.error) return sendError(ws, auth.error, auth.code);
           if (auth && isBlockedProfile(auth.profile))
             return sendError(ws, BLOCKED_TEXT, 'blocked');
+          const seatedCreate = seatedRoomOf((auth && auth.profile) ||
+            (visitorId ? profiles['guest:' + visitorId] : null));
+          if (seatedCreate) return sendError(ws, ONE_TABLE_TEXT, 'one_table');
           const testDeck = ALLOW_TEST_DECK && Array.isArray(msg.testDeck) ? msg.testDeck : null;
           const guestExit = Number(msg.settings && msg.settings.exit);
           const guest = auth && auth.profile ? null : ensureGuestProfile(visitorId, msg.nick,
@@ -4384,6 +4427,9 @@ wss.on('connection', (ws, req) => {
             bind(r, existing);
             break;
           }
+          const seatedJoin = seatedRoomOf((auth && auth.profile) || guest);
+          if (seatedJoin && seatedJoin !== r)
+            return sendError(ws, ONE_TABLE_TEXT, 'one_table');
           const maxPlayers = r.maxPlayers || MAX_PLAYERS;
           const replaceBot = !r.duel ? replaceableBotOf(r) : null;
           if (r.players.length >= maxPlayers && !replaceBot)
@@ -4468,6 +4514,9 @@ wss.on('connection', (ws, req) => {
             return sendError(ws, 'Это место закреплено за другим Telegram-профилем.');
           if (isBlockedProfile(p.profile))
             return sendError(ws, BLOCKED_TEXT, 'blocked');
+          const seatedReconnect = seatedRoomOf(p.profile);
+          if (seatedReconnect && seatedReconnect !== r)
+            return sendError(ws, ONE_TABLE_TEXT, 'one_table');
           bind(r, p);
           break;
         }
@@ -4945,4 +4994,4 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
     getProfiles: () => profiles },
   _guest: { ensureGuestProfile, mergeGuestProfileIntoTelegram },
   _admin: { maybeAutoRefill, adminPlayerAction },
-  _test: { resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek, collectionState, playerDark, playerPass, playerSkipRound, markAfkAuto, markAfkManual } };
+  _test: { seatedRoomOf, syncProfile, newRoom, resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek, collectionState, playerDark, playerPass, playerSkipRound, markAfkAuto, markAfkManual } };

@@ -13,6 +13,7 @@ const { test } = require('node:test');
 const WebSocket = require('ws');
 const profileStore = path.join(os.tmpdir(), `o4ko-test-profiles-${process.pid}.json`);
 process.env.PROFILE_DB_PATH = profileStore;
+process.env.DATABASE_URL = ''; // тесты никогда не ходят в боевую БД
 const TEST_TG_TOKEN = 'o4ko-test-bot-token';
 process.env.TELEGRAM_BOT_TOKEN = TEST_TG_TOKEN;
 process.env.OWNER_TG_ID = 'peek-diamond-test,diamond-collection-test';
@@ -48,7 +49,7 @@ test('only explicit public files are served', async t => {
 
   const child = spawn(process.execPath, [path.join(__dirname, 'server.js')], {
     cwd: __dirname,
-    env: { ...process.env, PORT: String(port), PROFILE_DB_PATH: privateFile },
+    env: { ...process.env, PORT: String(port), PROFILE_DB_PATH: privateFile, DATABASE_URL: '' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let output = '';
@@ -640,25 +641,21 @@ test('banker petlya (15) and kazna (17) hand totals are exact', () => {
 });
 
 
-test('portrait bet panel keeps ×2 unique and hidden controls hidden', () => {
+test('bet panel: two equal rows, no fraction buttons, dark explains itself', () => {
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
-  assert.equal((html.match(/id="betDoubleBtn"/g) || []).length, 1);
-  assert.match(html, /#betRow\.hidden\s*,\s*#betFrac\.hidden[\s\S]*?#primazRow\.hidden[\s\S]*?#primazInfo\.hidden\s*\{\s*display:\s*none\s*!important\s*\}/);
-  assert.match(html, /id="betFrac" class="hidden"[\s\S]*?data-frac="double"[^>]*id="betDoubleBtn"[^>]*>×2<\/button>/);
-});
-
-
-test('portrait bet controls are compact and table cards get clarity upgrades', () => {
-  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
-  assert.match(html, /id="betMinus"[^>]*>−<\/button>/);
-  assert.match(html, /id="betPlus"[^>]*>\+<\/button>/);
-  assert.match(html, /data-frac="0\.3333"[^>]*>⅓<\/button>/);
-  assert.match(html, /data-frac="0\.5"[^>]*>½<\/button>/);
-  assert.match(html, /data-frac="1"[^>]*>Весь<\/button>/);
-  assert.match(html, /#panel:has\(#betRow:not\(\.hidden\)\)[\s\S]*?#betFrac button[\s\S]*?flex:1 1 0/);
-  assert.match(html, /\$\('betMinus'\)\.textContent = '−'[\s\S]*?\$\('betPlus'\)\.textContent = '\+'/);
-  assert.match(html, /#seats \.seat \.cards \.card[\s\S]*?box-shadow:0 5px 12px/);
-  assert.match(html, /width:48px!important;height:68px!important/);
+  assert.equal(html.includes('id="betFrac"'), false);
+  assert.equal(html.includes('id="betDoubleBtn"'), false);
+  assert.equal(html.includes('data-frac='), false);
+  assert.match(html, /id="betActions"[\s\S]*?id="betBtn"[\s\S]*?id="darkBtn"/);
+  assert.match(html, /id="betSecondary"[\s\S]*?id="passCardBtn"[^>]*>Пас<\/button>[\s\S]*?id="skipRoundBtn"[^>]*>Пропустить круг<\/button>/);
+  assert.match(html, /#betActions button\.act\{height:62px/);
+  assert.match(html, /#panel\{min-height:238px/);
+  assert.match(html, /В тёмную недоступна[\s\S]*?нужно/);
+  assert.match(html, /Пас — карта уходит в биту/);
+  assert.equal(html.includes('id="tournModes"'), false, 'tournament entry removed from UI');
+  assert.match(html, /Осталось[\s\S]*?₽ банка\. Разрешить другим примазаться на остаток\?/);
+  assert.match(html, /id="primazAllowBtn">Разрешить<\/button>/);
+  assert.match(html, /id="primazDenyBtn">Не разрешать<\/button>/);
 });
 
 
@@ -691,6 +688,13 @@ test('guest profile persists and transfers balance, rank points, stats and histo
   assert.equal(telegram.stats.history.length, 1);
   assert.equal(_guest.mergeGuestProfileIntoTelegram(visitorId, telegram), false);
   assert.equal(telegram.balance, 14700, 'repeat auth must not duplicate guest funds or bonus');
+  // новая cookie = новый гость, но бонус этому Telegram-аккаунту уже выдан
+  const visitor2 = visitorId + '-second-cookie';
+  const guest2 = _guest.ensureGuestProfile(visitor2, 'Гость-2', 20000);
+  assert.ok(guest2);
+  assert.equal(_guest.mergeGuestProfileIntoTelegram(visitor2, telegram), false);
+  assert.equal(telegram.balance, 14700, 'second guest cookie must not print money');
+  delete profiles['guest:' + visitor2];
 
   t.after(async () => {
     delete profiles['guest:' + visitorId];
@@ -701,7 +705,7 @@ test('guest profile persists and transfers balance, rank points, stats and histo
   });
 });
 
-test('second-round pass returns the hidden player card to the top of the deck and preserves the banker card', () => {
+test('second-round pass sends the card to the discard and preserves the banker card', () => {
   const bankerCard = { r: 'К', s: '♠', v: 4 };
   const passedCard = { r: '8', s: '♥', v: 8 };
   const nextCard = { r: '9', s: '♦', v: 9 };
@@ -716,7 +720,8 @@ test('second-round pass returns the hidden player card to the top of the deck an
   };
 
   assert.equal(_test.playerPass(room, first), null);
-  assert.deepEqual(room.deck, [passedCard, nextCard]);
+  assert.deepEqual(room.deck, [nextCard]);
+  assert.deepEqual(room.discard, [passedCard]);
   assert.deepEqual(first.hand, []);
   assert.equal(room.turnSeat, 1);
   assert.equal(room.phase, 'bet');
@@ -752,7 +757,8 @@ test('pass is unavailable in the first round but allowed on the stuk', () => {
   assert.match(_test.playerPass(makeRoom(1, false), player), /со второго круга/);
   const stukRoom = makeRoom(2, true);
   assert.equal(_test.playerPass(stukRoom, player), null);
-  assert.deepEqual(stukRoom.deck, [card]);
+  assert.deepEqual(stukRoom.deck, []);
+  assert.deepEqual(stukRoom.discard, [card]);
   assert.deepEqual(banker.hand, [bankerCard]);
   assert.equal(stukRoom.turnSeat, 1);
 });
@@ -766,7 +772,7 @@ test('dark all-in does not deduct money when both deck and discard are empty', (
     balance: 1200, hand: [{ r: '8', s: '♥', v: 8 }], waiting: false };
   const room = {
     phase: 'bet', turnSeat: 0, players: [banker, player],
-    bank: 1000, currentBet: 0, deck: [], discard: [],
+    bank: 1000, currentBet: 100, deck: [], discard: [],
     settings: { exit: 500 }, log: [], darkHand: null,
   };
 
@@ -801,4 +807,74 @@ test('dark all-in deals exactly one hidden card and passes directly to the banke
   assert.equal(room.deck.length, 0);
   assert.match(playerDark(room, player, true), /Дополнительный добор/);
   assert.equal(room.darkHand.cards.length, 1, 'a second hidden card must not be added');
+});
+
+
+test('dark is rejected when balance is below the whole bank', () => {
+  const { playerDark } = require('./server')._test;
+  const banker = { id: 'dark-poor-banker', nick: 'Банкир', role: 'banker',
+    balance: 2000, hand: [{ r: '7', s: '♠', v: 7 }], waiting: false };
+  const player = { id: 'dark-poor-player', nick: 'Игрок', role: 'opponent',
+    balance: 18000, hand: [{ r: '8', s: '♥', v: 8 }], waiting: false };
+  const room = {
+    phase: 'bet', turnSeat: 0, players: [banker, player],
+    bank: 20000, currentBet: 0, deck: [{ r: '9', s: '♦', v: 9 }], discard: [],
+    settings: { exit: 500 }, log: [], darkHand: null, stats: { players: {} },
+  };
+  const error = playerDark(room, player);
+  assert.match(error, /нужно 20\s000 ₽, у тебя 18\s000 ₽/);
+  assert.equal(player.balance, 18000);
+  assert.equal(room.currentBet, 0);
+  assert.equal(room.darkHand, null);
+  assert.equal(room.deck.length, 1, 'card must not be dealt on rejected dark');
+});
+
+test('primaz contribution is not refunded when contributor leaves', () => {
+  const banker = { id: 'pb', nick: 'Банкир', role: 'banker', balance: 2000,
+    hand: [], connected: true, ws: {} };
+  const opp = { id: 'po', nick: 'Рука', role: 'opponent', balance: 500,
+    hand: [], connected: true, ws: {} };
+  const contributor = { id: 'pc', nick: 'Вкладчик', role: 'opponent', balance: 800,
+    hand: [], connected: true, ws: {} };
+  const room = {
+    code: 'TEST-PRIMAZ-NOREFUND', phase: 'primaz', bank: 20000, currentBet: 18000,
+    turnSeat: 0, settings: { exit: 500 }, players: [banker, opp, contributor],
+    creatorId: banker.id, discard: [], log: [],
+    stats: { biggestBank: 20000, stukCount: 1, cycles: 0, players: {} },
+    primaz: { oppId: opp.id, contributions: [{ id: contributor.id, nick: contributor.nick, amount: 2000, player: contributor }],
+      total: 2000, exitTaken: false, stage: 'offer', allowed: true, queue: [], offerId: null,
+      passed: [], deadline: Date.now() + 25000 },
+    primazTimer: null, primazBotTimers: [], bankRescueOwn: 0, bankRescueOther: 0,
+    tournament: { minutes: 0, testSec: 0, endsAt: null, timeUp: false, finished: false },
+  };
+  _test.leavePlayer(room, contributor);
+  assert.equal(contributor.balance, 800, 'contribution must not come back on leave');
+  assert.equal(room.primaz.total, 2000);
+  assert.equal(room.primaz.contributions.length, 1);
+  assert.equal(room.players.includes(contributor), false);
+  clearTimeout(room.primazTimer);
+});
+
+test('tournaments are disabled server-side and tournament stack never syncs to profile', () => {
+  const profile = { tgId: 'tourn-off-' + process.pid, nick: 'Тестер', balance: 7000, stats: {} };
+  const { room, player } = _test.newRoom('Тестер', false, null, 0, 'me', false,
+    { exit: 500, tournamentMinutes: 30, tournamentSec: 60 }, profile);
+  assert.equal(room.tournament.minutes, 0);
+  assert.equal(room.tournament.testSec, 0);
+  assert.equal(room.settings.tournamentMinutes, 0);
+  player.tournament = true;
+  player.balance = 20000;
+  _test.syncProfile(player);
+  assert.equal(profile.balance, 7000, 'tournament balance must not overwrite profile');
+  _test.leavePlayer(room, player);
+});
+
+test('one profile is seated at only one table', () => {
+  const profile = { tgId: 'one-table-' + process.pid, nick: 'Тестер', balance: 7000, stats: {} };
+  assert.equal(_test.seatedRoomOf(profile), null);
+  const { room, player } = _test.newRoom('Тестер', false, null, 0, 'me', false,
+    { exit: 500 }, profile);
+  assert.equal(_test.seatedRoomOf(profile), room);
+  _test.leavePlayer(room, player);
+  assert.equal(_test.seatedRoomOf(profile), null);
 });
