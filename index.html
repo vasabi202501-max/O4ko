@@ -4577,60 +4577,1013 @@ body{
 }
 
 
-  /* DARK_REVEAL_FX_20261223
-   Запускается только на переходе darkPending: true -> false, то есть
-   после того как сервер разрешил раскрытие скрытой руки. Игровое состояние не меняет. */
-(function installDarkRevealFx(){
-  if (typeof render !== 'function' || window.__darkRevealFxInstalled) return;
-  window.__darkRevealFxInstalled = true;
-  const renderBase = render;
-  render = function(prev){
-    const cur = state;
-    const wasHidden = !!(prev && prev !== cur && prev.darkPending);
-    const isRevealed = !!(cur && !cur.darkPending);
-    const revealedNow = wasHidden && isRevealed &&
-      prev.you && cur.you && prev.you.id === cur.you.id;
-    renderBase.apply(this, arguments);
-    if (!revealedNow) return;
-    const hand = document.getElementById('myHand');
-    if (!hand || (document.body.classList.contains('lite') && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
-    const cards = hand.querySelectorAll('.card');
-    const card = cards.length ? cards[cards.length - 1] : null;
-    if (!card) return;
-    hand.classList.remove('darkRevealActive');
-    hand.querySelectorAll('.darkRevealLabel').forEach(el => el.remove());
-    card.querySelectorAll('.darkRevealCurtain').forEach(el => el.remove());
-    const curtain = document.createElement('div');
-    curtain.className = 'darkRevealCurtain';
-    curtain.setAttribute('aria-hidden','true');
-    curtain.innerHTML = typeof backSVG === 'function' ? backSVG() : '';
-    card.appendChild(curtain);
-    const sd = cur.lastShowdown || {};
-    const specialTag = ['21','golden','beton','banker21','bustOpp','bustBanker','kazna'].includes(sd.tag);
-    const won = sd.oppId === cur.you.id && sd.result === 'opp';
-    const label = document.createElement('div');
-    label.className = 'darkRevealLabel';
-    label.textContent = 'СМОТРИ...';
-    hand.appendChild(label);
-    hand.classList.add('darkRevealActive');
-    if (typeof sndCard === 'function') sndCard();
-    if (typeof buzz === 'function') buzz([22,70,22]);
-    setTimeout(() => {
-      label.remove();
-      const outcome = document.createElement('div');
-      outcome.className = 'darkRevealLabel outcome ' + (specialTag ? 'special' : won ? 'win' : 'lose');
-      outcome.textContent = specialTag
-        ? (sd.tag === 'golden' ? 'ЗОЛОТОЕ 21!' : sd.tag === '21' ? '21!' : won ? 'ВА-БАНК · ПОБЕДА' : 'ВА-БАНК · ИСХОД')
-        : (won ? 'ПОБЕДА' : 'ПРОИГРЫШ');
-      hand.appendChild(outcome);
-      if (typeof buzz === 'function') buzz(won ? [35,55,90] : [25,65,25]);
-      setTimeout(() => outcome.remove(), 1900);
-    }, 2450);
-    setTimeout(() => {
-      hand.classList.remove('darkRevealActive');
-      label.remove();
-      curtain.remove();
-    }, 4450);
+  /* DARK_REVEAL_FX_20261223: интригующее раскрытие ва-банка после команды Банкира */
+  .darkRevealCurtain{position:absolute;inset:0;z-index:25;border-radius:inherit;overflow:hidden;
+    transform-origin:50% 50%;backface-visibility:hidden;-webkit-backface-visibility:hidden;
+    animation:darkCurtainOpen 2.45s cubic-bezier(.42,0,.18,1) forwards;
+    box-shadow:0 0 22px rgba(212,175,55,.34)}
+  .darkRevealCurtain svg{width:100%;height:100%;display:block}
+  @keyframes darkCurtainOpen{
+    0%{transform:rotateY(0deg) scale(1);opacity:1;filter:brightness(.62)}
+    22%{transform:rotateY(-12deg) scale(1.015);filter:brightness(.78)}
+    58%{transform:rotateY(-58deg) scale(1.025);opacity:.94;filter:brightness(1.08)}
+    84%{transform:rotateY(-82deg) scale(1.02);opacity:.45}
+    100%{transform:rotateY(-92deg) scale(.98);opacity:0}
+  }
+  #myHand.darkRevealActive{position:relative;z-index:12;animation:darkRevealGlow 2.5s ease-out both}
+  @keyframes darkRevealGlow{
+    0%,100%{filter:none}
+    28%,68%{filter:drop-shadow(0 0 12px rgba(243,216,130,.75))}
+  }
+  .darkRevealLabel{position:absolute;left:50%;top:-34px;z-index:28;transform:translateX(-50%);
+    white-space:nowrap;padding:6px 15px;border:1px solid #e6c66f;border-radius:999px;
+    background:linear-gradient(180deg,#30220f,#100c08);color:#ffe8a6;
+    font:800 12px/1.2 Manrope,Arial,sans-serif;letter-spacing:.13em;
+    box-shadow:0 4px 18px #000b,0 0 18px #d4af3766;
+    animation:darkLabelReveal 2.9s ease-out forwards;pointer-events:none}
+  .darkRevealLabel.outcome{animation-duration:1.8s}
+  .darkRevealLabel.win{color:#fff0b5;border-color:#ffe08a;box-shadow:0 0 24px #d4af37aa,0 4px 18px #000b}
+  .darkRevealLabel.lose{color:#f2c5c5;border-color:#9c4a4a;box-shadow:0 0 18px #8c2b3466,0 4px 18px #000b}
+  .darkRevealLabel.special{font-size:14px;color:#fff4c9;border-color:#fff0a6}
+  @keyframes darkLabelReveal{
+    0%{opacity:0;transform:translate(-50%,8px) scale(.92)}
+    18%{opacity:1;transform:translate(-50%,0) scale(1)}
+    76%{opacity:1}
+    100%{opacity:0;transform:translate(-50%,-7px) scale(1.02)}
+  }
+  @media(prefers-reduced-motion:reduce){
+    .darkRevealCurtain,.darkRevealLabel,#myHand.darkRevealActive{animation-duration:.01ms!important}
+  }
+
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- Вход -->
+  <div id="login" class="screen">
+    <div class="chetki" aria-hidden="true"></div>
+    <button class="iconbtn soundBtn soundCorner" title="Звук" aria-label="Звук">♪</button>
+    <div class="loginLeft"><div class="hero">
+      <div class="heroGlow" aria-hidden="true"></div>
+      <div class="heroEmblem" aria-hidden="true"></div>
+      <div class="heroKicker"><span></span> КЛУБ <span></span></div>
+      <h1>21</h1>
+      <div class="heroFan" aria-hidden="true">
+        <span class="heroCard hc1">Т♠</span><span class="heroCard hc2 red">9♥</span>
+        <span class="heroCard hc3">К♣</span><span class="heroCard hc4 red">Д♦</span>
+        <span class="heroCard hc5">7♠</span>
+      </div>
+      <div class="heroWord">ДЖЕНТЛЬМЕН</div>
+      <div class="heroEdition">ОЧКО <i>•</i> ИГРА С ХАРАКТЕРОМ</div>
+      <div class="heroChips" aria-hidden="true"><span></span><span></span><span></span></div>
+      <p class="heroTag">Чифир, пайка и баланда встретили ребят</p>
+     <div class="ownerContacts"><span>Связь с владельцем</span><a href="https://t.me/WhiteEscobars" target="_blank" rel="noopener">@WhiteEscobars</a><a href="mailto:vasabi202501@gmail.com">vasabi202501@gmail.com</a></div>
+    </div></div>
+    <div class="loginRight">
+    <div id="inviteBanner" class="hidden"></div>
+    <div class="loginActions"><input id="nick" type="text" maxlength="20" placeholder="Твой ник">
+    <button class="act gold" id="createBtn">Сесть за катран</button></div>
+    <div class="pwaInstallCard" id="pwaInstallCard">
+      <div class="pwaInstallMark" aria-hidden="true">21</div>
+      <div class="pwaInstallCopy"><b>Клуб всегда под рукой</b><span>Установи приложение на экран телефона</span></div>
+      <button type="button" class="pwaInstallBtn" id="pwaInstallBtn">Установить</button>
+    </div>
+    <div class="quickBar" id="quickBar">
+      <div class="quickExits" id="quickExits" aria-label="Быстрый выбор выхода Банкира">
+        <button type="button" data-qexit="200">200 ₽</button>
+        <button type="button" class="sel" data-qexit="500">500 ₽</button>
+        <button type="button" data-qexit="1000">1 000 ₽</button>
+        <button type="button" class="eliteQ" data-qexit="5000">♛ 5 000 ₽</button>
+      </div>
+      <button type="button" id="fastStartBtn">⚡ Быстрая игра · сразу за стол с ботами</button>
+    </div>
+    <div id="profileBox"></div>
+    <!-- обычный браузер: вход через Telegram (тот же профиль, что в боте);
+         в Mini App блок скрыт — там профиль приходит из initData.
+         Без входа игра гостевая, как раньше. -->
+    <div id="tgLoginBox" class="hidden">
+      <div class="tgLoginHint" id="tgLoginHint">Тот же профиль и баланс, что в боте:</div>
+      <div id="tgWidget"></div>
+      <button id="tgLogoutBtn" class="hidden">Выйти из Telegram-профиля</button>
+    </div>
+    <div class="tablesHead">
+      <h2>Катраны сейчас</h2>
+      <button class="iconbtn" id="refreshTables">Обновить</button>
+    </div>
+    <div id="tablesList"></div>
+    <div id="tablesEmpty" class="hidden">Катранов пока нет — твой будет первым.</div>
+    <details class="settings">
+      <summary>⚙ Настройки катрана</summary>
+      <div class="setLabel">Формат стола</div>
+      <div class="modes" id="duelModes">
+        <button class="mode sel" data-duel="0">Обычный катран</button>
+        <button class="mode" data-duel="1">⚔ Один на один</button>
+      </div>
+      <div class="sub" id="duelHint" style="font-size:13px;opacity:.85;margin-top:6px">Дуэль с другом на двоих, без полного стола и ботов. Правила те же: живой Банкир, банк и «Стук».</div>
+      <div class="setLabel" style="margin-top:10px">Кто будет Банкиром</div>
+      <div class="modes" id="modes">
+        <button class="mode sel" data-mode="ace">Банкир — по тузу буби</button>
+        <button class="mode" data-mode="ai">Один против ИИ-Банкира</button>
+        <button class="mode" data-mode="me">Я — Банкир</button>
+      </div>
+      <div class="setLabel" style="margin-top:10px">Доступ к катрану</div>
+      <div class="openRow" id="openModes">
+        <button class="mode sel" data-open="1">Открытый катран</button>
+        <button class="mode" data-open="0">С кодом — только свои</button>
+      </div>
+      <div class="setLabel" style="margin-top:10px">Выход Банкира</div>
+      <div class="chipRow" id="exitModes">
+        <button class="mode" data-exit="200">200 ₽</button>
+        <button class="mode sel" data-exit="500">500 ₽</button>
+        <button class="mode" data-exit="1000">1 000 ₽</button>
+        <button class="mode" data-exit="1500">1 500 ₽</button>
+        <button class="mode" data-exit="2000">2 000 ₽</button>
+        <button class="mode eliteChoice" data-exit="5000">♛ Элитный · 5 000 ₽</button>
+      </div>
+      <div class="sub" id="exitHint" style="font-size:13px;opacity:.85;margin-top:6px">Минимум ставки — 100 ₽; при выходе больше 500 ₽ — 10% выхода (1 500 → 150 ₽, 2 000 → 200 ₽, 5 000 → 500 ₽). Элитный стол: стартовый баланс 20 000 ₽, «Стук» на 15 000 ₽.</div>
+      <div class="setLabel" style="margin-top:10px">Турнир</div>
+      <div class="chipRow" id="tournModes">
+        <button class="mode sel" data-tourn="0">Без турнира</button>
+        <button class="mode" data-tourn="15">15 мин</button>
+        <button class="mode" data-tourn="30">30 мин</button>
+        <button class="mode" data-tourn="60">60 мин</button>
+      </div>
+      <div class="botsRow" id="botsRow" style="margin-top:10px">
+        <span>Боты за столом (всего 6 мест):</span>
+        <button class="chip" id="botsMinus">−</button>
+        <span id="botsCount">3</span>
+        <button class="chip" id="botsPlus">+</button>
+      </div>
+      <div class="helpRow">
+        <button id="rulesBtn">📜 Правила игры</button>
+        <button id="tutorialBtn">🎓 Обучение</button>
+      </div>
+    </details>
+    <div id="err"></div>
+    </div>
+  </div>
+
+  <!-- Лобби -->
+  <div id="lobby" class="screen hidden">
+    <div class="chetki left" aria-hidden="true"></div>
+    <div class="ornament small" aria-hidden="true"></div>
+    <p class="sub" id="lobbyCodeHint">Код комнаты — отправь другу:</p>
+    <div id="roomCode"></div>
+    <ul id="playerList"></ul>
+    <div id="lobbyBotControls" class="hostBotControls hidden">
+      <span class="hostBotTitle">Хозяин стола</span>
+      <button class="socBtn gold" id="lobbyAddBotBtn" type="button">+ Бот</button>
+      <button class="socBtn" id="lobbyRemoveBotBtn" type="button">− Бот</button>
+      <span class="hostBotHint" id="lobbyBotHint"></span>
+    </div>
+    <div class="lobbyInvite">
+      <button class="socBtn gold" id="lobbyShareBtn">Пригласить друга по ссылке</button>
+      <button class="socBtn" id="lobbyCopyBtn">Скопировать</button>
+    </div>
+    <button class="socBtn gold" id="lobbyFriendsBtn">👥 Пригласить друзей за стол</button>
+    <button class="act gold hidden" id="startBtn">Начать игру</button>
+    <button class="act" id="lobbyLeaveBtn">← Выйти в меню</button>
+    <p class="sub" id="lobbyHint"></p>
+  </div>
+
+  <!-- Игра -->
+  <div id="game" class="hidden" style="display:flex;flex-direction:column;flex:1;min-height:0">
+    <div id="topbar">
+      <span id="topInfo"></span>
+      <button id="bankerCardsBtn" class="bankerCardsBtn hidden" type="button">♠ Карты <span id="bankerCardsCount">0</span></button>
+      <button class="iconbtn" id="chatToggleBtn" type="button" title="Чат игрового стола" aria-label="Открыть чат">💬<span id="chatUnread" class="hidden">0</span></button>
+      <button class="iconbtn" id="menuBtn" title="Меню и настройки" aria-label="Меню и настройки" aria-haspopup="true" aria-expanded="false">⋮</button>
+    </div>
+
+    <section id="chatPanel" class="hidden" aria-label="Чат игрового стола">
+      <div id="chatHead"><span>🎩 Общение за столом</span><button id="chatCloseBtn" class="iconbtn" type="button" aria-label="Свернуть чат">×</button></div>
+      <div id="chatTabs"><button type="button" data-chat-tab="messages" class="active">Сообщения</button><button type="button" data-chat-tab="players">Игроки</button></div>
+      <div id="chatMessages"></div><div id="chatPlayers" class="hidden"></div>
+      <div id="chatEmojiBar"><button type="button" data-chat-emoji="👍">👍</button><button type="button" data-chat-emoji="😂">😂</button><button type="button" data-chat-emoji="🤝">🤝</button><button type="button" data-chat-emoji="🎩">🎩</button><button type="button" data-chat-emoji="🔥">🔥</button><button type="button" data-chat-emoji="❤️">❤️</button></div>
+      <form id="chatComposer"><input id="chatInput" type="text" maxlength="300" autocomplete="off" placeholder="Сообщение за столом…"><button id="chatSendBtn" type="submit" aria-label="Отправить">➤</button></form>
+    </section>
+    <div id="statusLine"></div>
+    <div id="tableWrap">
+      <div id="railLayer" aria-hidden="true"></div>
+      <div id="duelShade" aria-hidden="true"></div>
+      <div id="ceremonyFx" aria-hidden="true"></div>
+      <div id="table"></div>
+      <div id="seats"></div>
+      <div id="sparkLayer" aria-hidden="true"></div>
+      <div id="centerInfo">
+        <div id="roseMark" aria-hidden="true"></div>
+        <div id="centerDeck" aria-hidden="true"><i></i><i></i></div>
+        <div id="bankChips" aria-hidden="true"><i class="bc red"></i><i class="bc gold"></i><i class="bc green"></i><i class="bc black"></i></div>
+        <div id="centerMain"><div class="big" id="centerBig">21</div><div class="small" id="centerSmall"></div></div>
+        <div id="bankCoins" aria-hidden="true"></div>
+        <div id="bankHint"></div>
+        <div id="bankBarWrap">
+          <div id="bankBar"><div id="bankFill"></div><div class="mark" id="bankExitMark"></div></div>
+        </div>
+      </div>
+      <div id="bankerCardsPanel" class="bankerCardsPanel hidden"></div>
+      <div id="mySeatRow"></div>
+      <div id="roundBoard" class="hidden" aria-label="Табло отбоя прошлого круга"></div>
+      <div id="cutOverlay" class="hidden"><div class="cutBox"><div class="cutDeck"></div><div class="cutLabel"></div></div></div>
+      <div id="rotateHint">↻ удобнее перевернуть телефон</div>
+      <div id="finishOverlay" class="hidden">
+        <h2>🏆 Турнир окончен</h2>
+        <div class="winner" id="finishWinner"></div>
+        <table id="finishTable"></table>
+        <div class="row">
+          <button class="act gold hidden" id="rematchBtn">Реванш</button>
+          <button class="act" id="finishLeaveBtn">Выйти в меню</button>
+        </div>
+        <div class="sub" id="finishHint" style="font-size:13px;opacity:.85"></div>
+      </div>
+      <div id="aceOverlay" class="hidden">
+        <div class="aceHead">
+          <div class="aceKicker">Катран замер</div>
+          <h2>Определяем Банкира</h2>
+          <div class="aceSub">Карты по очереди каждому по кругу. Последняя — Т♦ — называет Банкира.</div>
+        </div>
+        <div id="aceTable">
+          <div id="aceDeal"></div>
+          <div id="aceCenter">
+            <div id="aceDeck" aria-hidden="true"><i></i><i></i><i></i></div>
+            <div id="aceStage"></div>
+            <div id="aceText"></div><button type="button" class="aceSkipHint" id="aceSkipBtn">⚡ Сразу к делу</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="eventLine"></div>
+    <div id="panel">
+      <div id="myHand"></div>
+      <div id="betRow" class="row hidden">
+        <button class="chip" id="betMinus" data-d="-1" aria-label="Уменьшить ставку" title="Уменьшить ставку">−</button>
+        <div id="betAmount">100 ₽</div>
+        <button class="chip" id="betPlus" data-d="1" aria-label="Увеличить ставку" title="Увеличить ставку">+</button>
+              </div>
+      <div id="primazInfo" class="hidden"></div>
+      <div id="primazRow" class="hidden">
+        <button class="chip" id="primazMinus">−</button>
+        <div id="primazAmount">100 ₽</div>
+        <button class="chip" id="primazPlus">+</button>
+        <button class="act gold hidden" id="primazBtn">Примазаться</button>
+        <button class="act hidden" id="primazPassBtn">Отказаться</button>
+        <button class="act gold hidden" id="primazAllowBtn">Разрешить примаз</button>
+        <button class="act hidden" id="primazDenyBtn">Нет, бью сам</button>
+        <button class="act hidden" id="takeExitBtn">Забрать выход</button>
+        <button class="act hidden" id="primazDoneBtn">Играем</button>
+      </div>
+      <div id="betFrac" class="hidden">
+        <button data-frac="repeat" id="betRepeatBtn" class="hidden" title="Повторить прошлую ставку">Та же</button>
+        <button data-frac="double" id="betDoubleBtn" aria-label="Удвоить ставку" title="Удвоить ставку">×2</button>
+        <button data-frac="0.3333" aria-label="Одна треть банка" title="⅓ банка">⅓</button>
+        <button data-frac="0.5" aria-label="Половина банка" title="½ банка">½</button>
+        <button data-frac="1" aria-label="Весь банк" title="Весь банк">Весь</button>
+      </div>
+      <div class="row">
+        <button class="act gold hidden" id="betBtn">Ставка</button>
+        <button class="act skipRound hidden" id="darkBtn">🌑 В тёмную · ва-банк</button>
+        <button class="act hidden" id="passCardBtn">Пас</button>
+        <button class="act skipRound hidden" id="skipRoundBtn">⏭ Пропустить круг</button>
+        <button class="act hidden" id="hitBtn">Ещё</button>
+        <button class="act hidden" id="standBtn">Хватит</button>
+        <button class="act hidden" id="darkDoneBtn">Банкиру играть</button>
+        <button class="act hidden" id="darkLookBtn">👁 Смотри</button>
+      </div>
+      <div class="row" id="waitLine" style="font-size:14px;opacity:.85"></div>
+      <div id="resultProgress" class="hidden" aria-hidden="true"><i></i></div>
+    </div>
+    <div id="emotePopup" class="hidden" role="menu" aria-label="Реплики">
+      <button data-emote="😏">😏</button>
+      <button data-emote="🔥">🔥</button>
+      <button data-emote="💀">💀</button>
+      <button data-emote="Банкуй!">Банкуй!</button>
+      <button data-emote="Красиво!">Красиво!</button>
+      <button data-emote="Ещё круг!">Ещё!</button>
+      <button data-emote="Не газуй">Не газуй</button>
+      <button data-emote="Покубатурь">Покубатурь</button>
+      <button data-emote="Сам знаю">Сам знаю</button>
+      <button data-emote="Фильтруй базар" class="wide2">Фильтруй базар</button>
+      <button data-emote="По-свойски">По-свойски</button>
+      <button data-emote="Не мороси 😏">Не мороси 😏</button>
+      <button data-emote="Чифир будешь?" class="wide2">Чифир будешь?</button>
+      <button data-emote="Красиво ушёл" class="wide2">Красиво ушёл</button>
+      <button data-emote="Фраерок">Фраерок</button>
+      <button data-emote="Голубчик.." class="wide2">Голубчик..</button>
+      <button data-emote="Эээ Вася..." class="wide2">Эээ Вася...</button>
+      <button data-emote="✨ Гляньте!" id="flexBtn" class="hidden" title="Повыпендриваться на 19–20">✨ Гляньте! (19–20)</button>
+    </div>
+  </div>
+
+  <!-- Социальное: друзья / профиль / история / рейтинг / коллекция -->
+  <div id="socialScreen" class="screen hidden">
+    <div class="socHead">
+      <button class="iconbtn" id="socialBack" title="Назад" aria-label="Назад">←</button>
+      <h2 id="socialTitle">Друзья</h2>
+      <button class="iconbtn soundBtn" title="Звук" aria-label="Звук">♪</button>
+    </div>
+    <div class="socSub" id="socialSub"></div>
+    <div id="socialGameNote" class="hidden"></div>
+    <button class="socBtn gold hidden" id="socialReturnBtn">🃏 Вернуться за стол</button>
+    <div id="socialContent"></div>
+  </div>
+
+  <nav id="mainNav" aria-label="Разделы">
+    <button data-tab="katran" class="sel"><span class="navIco">🃏</span>Катран</button>
+    <button data-tab="friends"><span class="navIco">👥</span>Друзья</button>
+    <button data-tab="profile"><span class="navIco">👤</span>Профиль</button>
+    <button data-tab="history"><span class="navIco">🕘</span>История</button>
+    <button data-tab="rating"><span class="navIco">🏆</span>Рейтинг</button>
+    <button data-tab="collection"><span class="navIco">🎴</span>Коллекция</button>
+  </nav>
+</div>
+
+<div id="toast" role="status"></div>
+
+<div id="leaveModal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="leaveTitle">
+  <div class="leaveCard">
+    <h3 id="leaveTitle">Выйти из-за катрана?</h3>
+    <p>Место освободится, вернуться по этой ссылке уже не получится.</p>
+    <div class="leaveBtns">
+      <button id="leaveStayBtn">Остаться</button>
+      <button id="leaveYesBtn" class="gold">Выйти</button>
+    </div>
+  </div>
+</div>
+
+
+<div id="playerCardModal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="pcNick">
+  <div class="playerCard">
+    <div class="pcAvatar" id="pcAvatar"></div>
+    <h3 id="pcNick"></h3>
+    <div class="pcSub" id="pcSub"></div>
+    <div id="pcBody"></div>
+    <div class="pcBtns">
+      <button id="pcFriendBtn" class="gold" style="display:none">Добавить в друзья</button>
+      <button id="pcCloseBtn">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<div id="onboardModal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="onboardTitle">
+  <div class="onbCard">
+    <h3 id="onboardTitle">Первый раз за катраном?</h3>
+    <p>Вы опытный игрок или никогда не играли в «21 — Очко»?</p>
+    <div class="onbBtns">
+      <button id="onboardNewBtn" class="gold">Никогда не играл — пройти обучение</button>
+      <button id="onboardProBtn">Я опытный — сразу за стол</button>
+    </div>
+  </div>
+</div>
+
+<div id="tutorialModal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="tutTitle">
+  <div class="onbCard">
+    <h3 id="tutTitle"></h3>
+    <div class="tutCards" id="tutCards"></div>
+    <p id="tutText"></p>
+    <div class="tutDots" id="tutDots"></div>
+    <div class="tutNav">
+      <button id="tutBackBtn">Назад</button>
+      <button id="tutNextBtn" class="gold">Дальше</button>
+    </div>
+    <button class="tutSkip" id="tutVoiceBtn">🔊 Голос: включён</button>
+    <button class="tutSkip" id="tutSkipBtn">Пропустить обучение</button>
+  </div>
+</div>
+
+<div id="rulesModal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
+  <div class="rulesCard">
+    <h3 id="rulesTitle">Правила игры «21 — Очко»</h3>
+    <h4>Стол и колода</h4>
+    <ul>
+      <li>За столом до шести: <b>Банкир</b> и до пяти соперников. Руки идут по часовой стрелке: 1-я, 2-я … последняя. Формат <b>«один на один»</b> — та же игра на двоих, без полного стола.</li>
+      <li><b>Честность колоды</b>: перед кругом сервер публикует отпечаток (хэш) запечатанной колоды, после круга раскрывает порядок карт — кнопка «Проверить честность» в панели 📊 пересчитает и покажет, что колоду не подменяли.</li>
+      <li>Колода — <b>32 карты</b>: 7, 8, 9, 10, валет, дама, король, туз. Шестёрок нет.</li>
+      <li>Очки: 7–10 — по номиналу, <b>валет — 2, дама — 3, король — 4, туз — 11</b>.</li>
+      <li>После каждого круга все 32 карты тасуются заново. Если колода закончилась посреди круга, отбой автоматически перетасовывается — карты на руках при этом не дублируются.</li>
+    </ul>
+    <h4>Банк и ставки</h4>
+    <ul>
+      <li>Банкир выходит с <b>выходом</b> — это начальный банк. Выход выбирается при создании стола: <b>200 / 500 / 1 000 / 1 500 / 2 000 / 5 000 ₽</b> (обычно 500 ₽). Баланс соперника на старте — четыре выхода (при выходе 500 ₽ — 2 000 ₽; на элитном столе с выходом 5 000 ₽ — 20 000 ₽). Банкир платит выигрыши только из банка, из кармана не докладывает.</li>
+      <li>Минимальная ставка: при выходе Банкира до 500 ₽ включительно — <b>100 ₽</b>, при выходе больше 500 ₽ — <b>10% выхода</b> (выход 1 500 ₽ → минимум 150 ₽, выход 2 000 ₽ → 200 ₽, 5 000 ₽ → 500 ₽). Все суммы круглые, ставки кратны минимуму, шаг ставки равен минимуму. Бить можно <b>вплоть до всего банка</b>, если позволяет баланс.</li>
+      <li>Первый Банкир определяется <b>по тузу буби</b>: сдача по одной карте по кругу, кому выпал Т♦ — тот Банкир. Дальше право банковать переходит <b>по часовой стрелке через всех</b> после каждого закрытого цикла. Банкир ушёл посреди незакрытого банка — банк целиком переходит следующему Банкиру. Севший посреди круга — наблюдатель до конца круга, в игре со следующего.</li>
+    </ul>
+    <h4>Как идёт круг</h4>
+    <ul>
+      <li>Банкир раздаёт всем по одной карте. Поединки идут <b>один на один против Банкира</b> по часовой стрелке.</li>
+      <li>Свою первую карту ты видишь <b>до ставки</b>. Чужие карты закрыты и вскрываются только в конце твоего поединка.</li>
+      <li><b>Карта Банкира не меняется, пока он её не отыграл.</b> Соперник перебрал или получил 21 / золотое очко без игры Банкира — Банкир продолжает против следующей руки с той же картой, и она не вскрывается. Новая первая карта Банкиру — только после отыгранной руки, со следующим кругом или новым Банкиром.</li>
+      <li>Поставил — добирай кнопкой <b>«Ещё»</b> или вставай кнопкой <b>«Хватит»</b>. Цель — ближе к 21, но не больше.</li>
+      <li>Перебор — ставка уходит в банк. Перебор Банкира — выплата 1 к 1 из банка.</li>
+      <li><b>Равенство очков — победа Банкира</b>, включая 21 против 21.</li>
+      <li>На ход даётся <b>20 секунд</b>, на «Стуке» — <b>25 секунд</b>: последний круг, надо покубаторить. Не успел поставить — минимальная ставка, не успел добрать — «Хватит». Три круга подряд без ручного хода — игрока поднимают из-за стола, место для живых.</li>
+      <li><b>Стол на шестерых</b>: свободные места видны за катраном, плюсик на свободном месте зовёт друга. Хозяин стола кнопками <b>«+ Бот» / «− Бот»</b> в лобби и за столом сажает или убирает одного бота: посреди круга новый бот вступает со следующего круга, а уходящий доигрывает круг и встаёт между кругами.</li>
+    </ul>
+    <h4>Особые правила</h4>
+    <ul>
+      <li><b>21 у игрока — мгновенная победа</b> с выплатой 1 к 1, Банкир против такой руки не играет.</li>
+      <li><b>«Золотое 21»</b> — два туза первыми двумя картами = 21: у игрока автоматическая победа 1 к 1, у Банкира — его мгновенная победа, ставка в банк. Золотое 21 игрока не бьёт даже «Бетон».</li>
+      <li><b>«Петля»</b>: у Банкира ровно 15 — он обязан брать ещё карту. Если после взятия стало 18–19, дальше решает сам.</li>
+      <li><b>«Казна»</b>: у Банкира ровно 17 с любого числа карт — брать больше нельзя: «У меня казна, я больше не могу» — он встаёт, показывает карты и вскрывается.</li>
+      <li><b>«Бетон»</b>: 20 у Банкира — как 21: мгновенная победа Банкира, ставка в банк. 21 у Банкира — тоже мгновенная победа.</li>
+      <li>Туз третьей картой к 12 и больше — обычные 11 очков, то есть перебор.</li>
+    </ul>
+    <h4>«Стук»</h4>
+    <ul>
+      <li>Порог «Стука» — <b>три выхода Банкира</b> (выход 200 ₽ → 600 ₽, 500 ₽ → 1 500 ₽, 1 000 ₽ → 3 000 ₽, 1 500 ₽ → 4 500 ₽, 2 000 ₽ → 6 000 ₽). Это минимальный порог: если банк за круг вырос выше, «Стук» играется на всю накопившуюся сумму.</li>
+      <li>Порог достигнут посреди круга — отметка «Стук со следующего круга!»: круг доигрывается, и «Стук» объявляется в его конце на весь текущий банк. Упал банк до конца круга ниже порога — ложного «Стука» нет.</li>
+      <li>Соперники по часовой ставят вплоть до всего банка, Банкир отбивается до последней руки.</li>
+      <li>Устоял Банкир — забирает весь банк и закрывает цикл. Раздербанили банк — деньги у соперников.</li>
+      <li><b>Примаз к последней руке</b>: на «Стуке», когда последняя рука поставила, сначала <b>сама рука разрешает или запрещает примаз к себе</b> — может, она сама хочет бить за весь банк. Запретила или не ответила — примаза нет. Разрешила — примаз <b>предлагают всем по часовой стрелке</b>: отыгравшие и наблюдатели могут примазаться к её ставке своими деньгами, кто отказывается — предложение дальше по кругу (на ответ 25 секунд, суммы кратные минимуму, примаз — не выше банка минус ставка руки). Выигрыш делится <b>пропорционально вкладам</b>, проигрыш уходит в банк. В момент примаза <b>Банкир может забрать свой выход</b> (выход 500 ₽ — забирает 500 ₽), дальше примаз идёт за оставшийся банк.</li>
+      <li>На «Стуке» <b>Банкир показывает свою первую карту текущему сопернику</b> по очерёдности — только ему и только первую, вторую и следующие добранные не показывает; остальные за столом карту Банкира не видят.</li>
+      <li>Банк опустел — цикл закрыт, следующий Банкир выходит заново.</li>
+      <li><b>Табло отбоя</b> справа показывает прошлый круг только после его завершения: кто какой комбинацией выиграл и какие карты ушли в отбой. Во время круга чужие карты табло не раскрывает.</li>
+      <li>После дуэли <b>победные карты и комбинацию победителя видят все за столом</b> — видно, на что он выиграл. Карты проигравшего видит только Банкир и сам игрок.</li>
+    </ul>
+    <h4>Ранг за «Стуки»</h4>
+    <p>Ранг растёт <b>только от «Стуков»</b>: очки даёт банк, который ты раздербанил на «Стуке», и банк, который довёз Банкиром. Очки пропорциональны размеру банка: полный банк «Стука» — 30 очков при любом выходе. Обычные победы и подъёмные фишки очков не дают.</p>
+    <p>Лестница: <b>Залётный → Гость (10) → Свой человек (25) → Завсегдатай (50) → Бывалый (100) → Уважаемый (250) → Хозяин катрана (500) → Держатель банка (850) → Легенда хаты (1 400)</b>. Выше всей лестницы — <b>💎 Бриллиант</b>, особый ранг.</p>
+    <p style="text-align:center;opacity:.85">Не попадайте в тюрьму. Спешите делать добро.</p>
+    <button class="rulesClose" id="rulesCloseBtn">Понятно, за стол</button>
+  </div>
+</div>
+
+<div id="drawerBackdrop" class="hidden"></div>
+<div id="drawer" class="hidden">
+  <div class="drawerNav">
+    <button data-goto="drawerMenu" class="sel">Меню</button>
+    <button data-goto="drawerProfile">Профиль</button>
+    <button id="statsBtn" title="Статистика" aria-label="Статистика">📊</button>
+    <button id="histBtn" title="Роспись ходов" aria-label="Роспись ходов">☰</button>
+    <button id="drawerClose" title="Закрыть" aria-label="Закрыть панель">✕</button>
+  </div>
+  <h3 id="drawerMenu">Меню стола · настройки</h3>
+  <div class="drawerBtns">
+    <button id="inviteBtn" title="Пригласить друзей">👥 Пригласить друзей</button>
+    <button id="emoteToggleBtn" title="Реплики" aria-haspopup="true" aria-expanded="false">💬 Реплики за столом</button>
+    <button id="menuSoundBtn">♪ Звук: <span id="menuSoundState">включён</span></button>
+    <button data-goto="drawerStats">📊 Статистика вечера</button>
+    <button data-goto="drawerHistory">☰ Роспись ходов</button>
+    <button id="leaveBtn" title="Выйти в меню">← Выйти из-за стола</button>
+  </div>
+  <div id="drawerBotControls" style="margin:10px 0 14px;padding:12px;border:1px solid rgba(212,175,55,.38);border-radius:16px;background:rgba(10,7,5,.55)">
+    <h3 style="margin:0 0 8px">Управление местами</h3>
+    <div id="hostBotBar" class="hostBotControls hidden" aria-label="Управление ботами">
+      <span class="hostBotTitle">Хозяин стола:</span>
+      <button id="tableAddBotBtn" type="button">+ Бот</button>
+      <button id="tableRemoveBotBtn" type="button">− Бот</button>
+      <span id="tableBotHint"></span>
+    </div>
+    <div id="botMenuHint" style="font-size:12px;opacity:.72;margin-top:6px">Добавление и удаление ботов доступно хозяину стола.</div>
+  </div>
+  <h3 id="drawerProfile">Профиль и задания дня</h3>
+  <div id="profileDrawer"></div>
+  <div id="questBox"></div>
+  <div class="drawerBtns">
+    <button data-soc="friends">👥 Друзья</button>
+    <button data-soc="profile">👤 Профиль</button>
+    <button data-soc="rating">🏆 Рейтинг</button>
+    <button data-soc="history">🕘 Предыдущие игры</button>
+    <button data-soc="collection">🎴 Коллекция</button>
+    <button id="shareBtn">📤 Поделиться игрой</button>
+    <button id="fairBtn">🔍 Проверить честность</button>
+    <button id="rulesBtn2">📜 Правила игры</button>
+    <button id="tutorialBtn2">🎓 Обучение</button>
+  </div>
+  <div id="fairBox"></div>
+  <h3 id="drawerStats">Статистика вечера · ранг за «Стуки»</h3>
+  <div id="statsBox"></div>
+  <h3 id="drawerHistory">Роспись ходов</h3>
+  <div id="drawerCode" style="margin:-4px 0 9px;opacity:.85;font-size:14px"></div>
+  <button id="logDetailsBtn" class="drawerBtns" style="display:block;margin:0 0 10px;
+    padding:8px 14px;border-radius:999px;cursor:pointer;font-family:inherit;
+    font-size:13.5px;font-weight:700;color:#f3d882;background:#171b19;
+    border:1px solid rgba(212,175,55,.45)">Подробно: расчёт Банкира и хэш колоды</button>
+  <div id="history"></div>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+let ws = null, state = null, myId = null, bet = 100, primazAmt = 100, bots = 3, mode = 'ace', openTable = true, duelSel = false;
+let exitSumSel = 500, tournamentSel = 0, emoteCooldownUntil = 0, quickEmoteTargetId = null;
+let soundOn = localStorage.getItem('ochko-sound') !== '0', audioCtx = null;
+let tgProfile = null; // профиль Telegram с сервера: ник, баланс, статистика
+let shoutIdSeen = 0, shoutUntil = 0, shoutTimer = null;
+let botReactIdSeen = 0, botReactUntil = 0, botReactTimer = null;
+let playerEmoteIdSeen = 0, playerEmoteUntil = 0, playerEmoteTimer = null;
+let chatBubbleMsg = null, chatBubbleUntil = 0, chatBubbleTimer = null;
+let lastRoundSeen = 0, lastStukSeen = false;
+let bankerPeekData = null; // одноразово полученный приватный журнал текущего круга
+let bankerPeekPending = false; // защита от двойного нажатия и случайной траты двух попыток
+let roundBoardOpen = false, roundBoardSeenRound = null; // табло свёрнуто по умолчанию
+const invitedFriends = new Set(); // кого уже позвали за этот стол: кнопка «Позвал ✓»
+let pendingInviteTg = null; // tgId друга, чей ответ сервера ждём
+let leaving = false, leaveTimer = null;
+let lastMyBet = 0, lastBetRoomCode = null;
+/* защита от двойных нажатий: после «Ставка»/«Ещё»/«Хватит» кнопки хода
+   блокируются до ответа сервера (состояния с изменившейся подписью хода),
+   чтобы при лаге сети не добрать две карты и не поставить дважды.
+   Страховка 2 с — если ответ потерялся, кнопки оживают сами. */
+let actionLock = false, actionLockSig = '', actionLockTimer = null;
+const actionSig = s => s ? [s.phase, s.round, s.turnSeat, s.currentBet,
+  s.you && s.you.hand ? s.you.hand.length : 0, s.you ? s.you.balance : 0,
+  s.darkCardCount || 0, s.you && s.you.isTurn ? 1 : 0,
+  s.you && s.you.isBankerTurn ? 1 : 0].join(':') : '';
+function lockActions() {
+  actionLock = true;
+  actionLockSig = actionSig(state);
+  ['betBtn', 'hitBtn', 'standBtn', 'darkBtn', 'darkDoneBtn', 'darkLookBtn'].forEach(id => { $(id).disabled = true; });
+  clearTimeout(actionLockTimer);
+  actionLockTimer = setTimeout(() => {
+    unlockActions();
+    if (state) render(state);
+  }, 2000);
+}
+function unlockActions() {
+  actionLock = false;
+  clearTimeout(actionLockTimer);
+  $('betBtn').textContent = 'Ставка';
+  $('hitBtn').textContent = 'Ещё';
+  $('standBtn').textContent = 'Хватит';
+  $('skipRoundBtn').textContent = '⏭ Пропустить круг';
+  $('darkBtn').textContent = '🌑 В тёмную';
+  $('darkDoneBtn').textContent = 'Банкиру играть';
+  $('darkLookBtn').textContent = '👁 Смотри';
+}
+/* Telegram Mini App готовность: ник и тема из Telegram, обычная версия не ломается */
+const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+if (tg) { try { tg.ready(); tg.expand();
+  const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
+  if (u && !localStorage.getItem('ochko-nick'))
+    localStorage.setItem('ochko-nick', (u.first_name || u.username || 'Игрок').slice(0, 20));
+} catch (e) {} }
+const tgInitData = () => (tg && tg.initData) ? tg.initData : undefined;
+/* В Telegram нельзя незаметно продолжать как гость: иначе создаётся
+   отдельная пустая личность вместо сохранённого Telegram-профиля. */
+const isTelegramWebView = () =>
+  !!(tg && tg.platform && tg.platform !== 'unknown') ||
+  /Telegram/i.test(navigator.userAgent);
+function requireTelegramAuth() {
+  if (!isTelegramWebView() || hasTelegramAuth()) return false;
+  const message = 'Telegram не передал данные входа. Закрой игру и запусти её кнопкой «Играть» в боте ещё раз. Гостевой профиль не создаём.';
+  const err = $('err');
+  if (err) err.textContent = message;
+  if (typeof showToast === 'function') showToast(message);
+  return true;
+}
+/* режим графики: в Telegram Mini App — лёгкий (меньше теней, blur и анимаций,
+   чтобы не глючило), в обычном браузере — мощный неон */
+const isMiniApp = !!(tg && (tg.initData || (tg.platform && tg.platform !== 'unknown')));
+document.body.classList.add(isMiniApp ? 'lite' : 'power');
+/* вход через Telegram: подпись проверяется сервером один раз при auth,
+   дальше клиент хранит только короткий сессионный токен (7 дней) и шлёт
+   его полем sessionToken — сырой tgLogin с hash в localStorage не лежит
+   и в каждом пакете не гоняется. Данные виджета живут только в памяти до
+   первого auth. Старый ключ ochko-tg-login читается один раз для миграции
+   и стирается после получения сессии. В Mini App initData свежий при
+   каждом запуске и тоже меняется на сессию после auth.
+   Гостевой вход без Telegram сохраняется. */
+const TG_LOGIN_KEY = 'ochko-tg-login'; // старый ключ, только миграция
+const SESSION_KEY = 'ochko-session';
+let pendingTgLogin = null; // данные виджета до первого auth, только в памяти
+function legacyTgLoginData() {
+  if (tgInitData()) return undefined;
+  try {
+    const d = JSON.parse(localStorage.getItem(TG_LOGIN_KEY) || 'null');
+    return d && d.id && d.hash ? d : undefined;
+  } catch (e) { return undefined; }
+}
+const sessionToken = () => localStorage.getItem(SESSION_KEY) || undefined;
+const hasTelegramAuth = () => !!(tgInitData() || sessionToken() ||
+  pendingTgLogin || legacyTgLoginData());
+/* поля входа для create/join/social/...: сессия, если уже выдана;
+   сырые данные — только до первого auth */
+const authFields = () => sessionToken() ? { sessionToken: sessionToken() }
+  : pendingTgLogin ? { tgLogin: pendingTgLogin }
+  : tgInitData() ? { initData: tgInitData() }
+  : legacyTgLoginData() ? { tgLogin: legacyTgLoginData() } : {};
+/* первый auth на соединении: свежий initData / виджет главнее старой сессии */
+const initialAuthFields = () => tgInitData() ? { initData: tgInitData() }
+  : pendingTgLogin ? { tgLogin: pendingTgLogin }
+  : legacyTgLoginData() ? { tgLogin: legacyTgLoginData() }
+  : sessionToken() ? { sessionToken: sessionToken() } : {};
+function syncTgLoginBox() {
+  const box = $('tgLoginBox');
+  if (!box) return;
+  if (tgInitData()) { box.classList.add('hidden'); return; } // Mini App — без виджета
+  box.classList.remove('hidden');
+  const logged = !!(sessionToken() || pendingTgLogin || legacyTgLoginData() || tgProfile);
+  $('tgWidget').classList.toggle('hidden', logged);
+  $('tgLogoutBtn').classList.toggle('hidden', !logged);
+  $('tgLoginHint').textContent = logged
+    ? '✈️ Вход через Telegram выполнен — профиль и баланс как в боте.'
+    : 'Тот же профиль и баланс, что в боте. Или играй гостем — кнопка выше.';
+}
+function clearTgLogin() {
+  localStorage.removeItem(TG_LOGIN_KEY);
+  localStorage.removeItem(SESSION_KEY);
+  pendingTgLogin = null;
+  tgProfile = null;
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'logout' }));
+  syncTgLoginBox();
+  renderProfile();
+}
+/* колбэк виджета: data-onauth="onTelegramAuth(user)" */
+window.onTelegramAuth = user => {
+  if (!user || !user.id || !user.hash) return;
+  const data = {};
+  for (const k of ['id', 'first_name', 'last_name', 'username', 'photo_url', 'auth_date', 'hash'])
+    if (user[k] !== undefined && user[k] !== null && user[k] !== '') data[k] = user[k];
+  pendingTgLogin = data; // сырые данные виджета — только в памяти до auth
+  localStorage.removeItem(TG_LOGIN_KEY);
+  if (!$('nick').value) {
+    const name = [user.first_name, user.last_name].filter(Boolean).join(' ').trim() ||
+      user.username || '';
+    if (name) { $('nick').value = name.slice(0, 20);
+      localStorage.setItem('ochko-nick', $('nick').value); }
+  }
+  $('err').textContent = '';
+  syncTgLoginBox();
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'auth', ...initialAuthFields() }));
+  else connect(); // onopen сам запросит профиль
+};
+if (!tgInitData()) {
+  // виджет грузится только в обычном браузере; заработает на домене из
+  // BotFather /setdomain (o4ko.onrender.com), локально Telegram может
+  // показать ошибку домена вместо кнопки — это ожидаемо
+  const s = document.createElement('script');
+  s.async = true;
+  s.src = 'https://telegram.org/js/telegram-widget.js';
+  s.setAttribute('data-telegram-login', 'o4ko21_game_bot');
+  s.setAttribute('data-size', 'large');
+  s.setAttribute('data-onauth', 'onTelegramAuth(user)');
+  s.onerror = () => { // скрипт Telegram недоступен — честная заглушка вместо пустоты
+    const d = document.createElement('div');
+    d.className = 'tgLoginHint';
+    d.textContent = 'Кнопка Telegram не загрузилась — проверь сеть или играй гостем.';
+    $('tgWidget').appendChild(d);
+  };
+  $('tgWidget').appendChild(s);
+}
+$('tgLogoutBtn').onclick = () => { clearTgLogin(); $('err').textContent = ''; };
+syncTgLoginBox();
+/* ежедневные задания: 3 в день, прогресс по серверным счётчикам, награда — звание */
+const QUESTS = [
+  { id: 'wins', text: 'Выиграй 3 дуэли', goal: 3, key: 'wins' },
+  { id: 'banker', text: 'Сыграй Банкиром 3 дуэли', goal: 3, key: 'bankerDuels' },
+  { id: 'allin', text: 'Поставь ва-банк', goal: 1, key: 'allIns' },
+  { id: 'stuk', text: 'Выиграй дуэль на «Стуке»', goal: 1, key: 'stukWins' },
+];
+function questState(counters) {
+  const today = new Date().toISOString().slice(0, 10);
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem('ochko-quests') || '{}'); } catch (e) {}
+  if (saved.day !== today) {
+    const seed = [...today].reduce((a, c) => a + c.charCodeAt(0), 0);
+    saved = { day: today, ids: [0, 1, 2].map(i => QUESTS[(seed + i * 1) % QUESTS.length].id)
+      .filter((v, i, a) => a.indexOf(v) === i), base: null, title: saved.title || '' };
+    while (saved.ids.length < 3) saved.ids.push(QUESTS.find(q => !saved.ids.includes(q.id)).id);
+  }
+  if (!saved.base && counters) {
+    saved.base = {}; QUESTS.forEach(q => saved.base[q.key] = counters[q.key] || 0);
+  }
+  const rows = saved.ids.map(id => QUESTS.find(q => q.id === id)).map(q => {
+    const done = counters && saved.base ? Math.max(0, (counters[q.key] || 0) - (saved.base[q.key] || 0)) : 0;
+    return { ...q, done: Math.min(q.goal, done), complete: done >= q.goal };
+  });
+  if (rows.every(r => r.complete)) saved.title = 'Свой в хате';
+  localStorage.setItem('ochko-quests', JSON.stringify(saved));
+  return { rows, title: saved.title || '' };
+}
+let pcCard = null;
+function showPlayerCard(card) {
+  if (!card) return;
+  pcCard = card;
+  closeOverlays('playerCard');
+  $('pcAvatar').innerHTML = avatarHTML({ bot: card.bot, nick: card.nick });
+  $('pcNick').textContent = card.nick;
+  const roleText = card.role === 'banker' ? 'Банкир за этим столом' : 'За катраном';
+  if (card.bot) {
+    $('pcSub').textContent = 'Бот · ' + roleText;
+    $('pcBody').innerHTML = '<div class="pcDesc">' + esc(card.desc || '') + '</div>' +
+      '<div class="pcSub">Баланс за столом: <b>' + fmt(card.balance) + ' ₽</b></div>';
+  } else if (card.guest) {
+    $('pcSub').textContent = roleText + (card.honoraryRank ? ' · 👑 ' + card.honoraryRank : '');
+    $('pcBody').innerHTML = '<div class="pcDesc">Гость без Telegram-профиля: ' +
+      'статистики и друзей у него пока нет.</div>' +
+      '<div class="pcSub">Баланс за столом: <b>' + fmt(card.balance) + ' ₽</b></div>';
+  } else {
+    $('pcSub').innerHTML = (card.username ? '@' + esc(card.username) + ' · ' : '') +
+      (card.isOwner ? '💎 Бриллиант'
+        : esc(card.leagueRank || 'Залётный') + ' · ' + (card.leaguePoints || 0) + ' очк. за «Стуки»');
+    $('pcBody').innerHTML = '<div class="pcStats">' +
+      '<div><b>' + (card.duels || 0) + '</b><span>дуэлей</span></div>' +
+      '<div><b>' + (card.wins || 0) + '</b><span>побед</span></div>' +
+      '<div><b>' + (card.net > 0 ? '+' : '') + fmt(card.net || 0) + ' ₽</b><span>итог</span></div></div>' +
+      '<div class="pcSub">Баланс за столом: <b>' + fmt(card.balance) + ' ₽</b></div>';
+  }
+  const fb = $('pcFriendBtn');
+  if (card.canAddFriend) {
+    fb.style.display = ''; fb.disabled = false; fb.textContent = 'Добавить в друзья';
+  } else if (card.isFriend) {
+    fb.style.display = ''; fb.disabled = true; fb.textContent = 'Уже в друзьях';
+  } else fb.style.display = 'none';
+  $('playerCardModal').classList.remove('hidden');
+}
+function closePlayerCard() { $('playerCardModal').classList.add('hidden'); pcCard = null; }
+$('pcCloseBtn').onclick = closePlayerCard;
+$('playerCardModal').onclick = e => { if (e.target === $('playerCardModal')) closePlayerCard(); };
+$('pcFriendBtn').onclick = () => {
+  if (!pcCard || !pcCard.tgId) return;
+  ensureSend({ type: 'friendAdd', tgId: pcCard.tgId, ...authFields() });
+  $('pcFriendBtn').disabled = true;
+  $('pcFriendBtn').textContent = 'Уже в друзьях';
+  showToast('👥 ' + pcCard.nick + ' теперь в друзьях.');
+};
+function renderProfile() {
+  const counters = state && state.you ? state.you.quests : null;
+  const q = questState(counters);
+  const nick = (state && state.you && state.you.nick) || localStorage.getItem('ochko-nick') ||
+    (tgProfile && tgProfile.nick) || 'Игрок';
+  const prof = (state && state.you && state.you.profile) || tgProfile;
+  const rank = prof && prof.isOwner
+    ? '💎 Бриллиант'
+    : prof && prof.leagueRank
+    ? prof.leagueRank + ' · ' + (prof.leaguePoints || 0) + ' очк. за «Стуки»'
+    : counters ? counters.leagueRank + ' · ' + counters.leaguePoints + ' очк. за «Стуки» за этим столом'
+    : 'Залётный · 0 очк. за «Стуки»';
+  const html = '<b>' + esc(nick) + '</b>' + (q.title ? ' · 🏅 ' + esc(q.title) : '') +
+    (prof ? '<br>✈️ Telegram-профиль · баланс: <b>' + prof.balance.toLocaleString('ru-RU') + ' ₽</b>' +
+      '<br>Дуэлей: ' + prof.stats.duels + ' · побед: ' + prof.stats.wins +
+      ' · итог: ' + ((prof.isOwner ? Math.max(0, prof.stats.net) : prof.stats.net) >= 0 ? '+' : '') +
+      (prof.isOwner ? Math.max(0, prof.stats.net) : prof.stats.net).toLocaleString('ru-RU') + ' ₽' : '') +
+    (prof && prof.isOwner
+      ? '<br><b>💎 Бриллиант</b>'
+      : '<br>Ранг за «Стуки»: <b>' + esc(rank) + '</b>') +
+    (counters ? '<br>Игроком: ' + counters.playerWins + '/' + counters.playerDuels +
+      ' · Банкиром: ' + counters.bankerWins + '/' + counters.bankerDuels +
+      (counters.bestCombo ? '<br>Лучшая комбинация: ' + esc(counters.bestCombo) : '') : '');
+  const pb = $('profileBox'); if (pb) pb.innerHTML = html;
+  const pd = $('profileDrawer'); if (pd) pd.innerHTML = html;
+  const qb = $('questBox');
+  if (qb) qb.innerHTML = q.rows.map(r =>
+    '<div class="questRow' + (r.complete ? ' done' : '') + '"><span>' +
+    (r.complete ? '✅ ' : '⬜ ') + esc(r.text) + '</span><b>' + r.done + '/' + r.goal + '</b></div>').join('') +
+    '<div style="font-size:12.5px;opacity:.8;margin-top:5px">Все три — звание «Свой в хате». Награда косметическая, фишек не даёт.</div>';
+}
+async function shareKatka() {
+  const code = state && state.code;
+  const link = code ? inviteLink(code) : location.origin + location.pathname;
+  const text = code
+    ? 'Чифир, пайка и баланда встретили ребят. Садись за мой катран «21 — Очко» — по ссылке сразу за стол: ' + link
+    : '«21 — Очко» — игра с ботами и по сети: ' + link;
+  try {
+    if (tg && tg.openTelegramLink) {
+      tg.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(link) +
+        '&text=' + encodeURIComponent(text));
+    } else if (navigator.share) await navigator.share({ title: '21 — Очко', text, url: link });
+    else { await navigator.clipboard.writeText(text); alert('Скопировано — отправь другу.'); }
+  } catch (e) {}
+}
+async function verifyFair() {
+  const box = $('fairBox');
+  if (!state) { box.textContent = 'Сначала сядь за катран.'; return; }
+  let html = '<b>Как проверяется честность.</b> Перед каждым кругом сервер ' +
+    'тасует колоду и публикует её отпечаток — хэш. Подменить карты после ' +
+    'этого нельзя: отпечаток перестанет сходиться. После круга сервер ' +
+    'раскрывает порядок колоды, и твой телефон сам пересчитывает отпечаток.<br>';
+  if (state.fair) html += 'Круг ' + state.fair.round + ': колода запечатана до раздачи, ' +
+    'отпечаток уже опубликован — карты этого круга подменить нельзя.<br>';
+  const r = state.fairRevealed;
+  if (!r) { box.innerHTML = html + 'Прошлый круг ещё не раскрыт — проверка появится после круга.'; return; }
+  let verdict = '';
+  try {
+    const buf = await crypto.subtle.digest('SHA-256',
+      new TextEncoder().encode(r.seed + ':' + r.deck));
+    const hex = [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+    verdict = hex === r.hash
+      ? '✅ Круг ' + r.round + ': совпало. Колода не менялась после запечатывания — сдача честная.'
+      : '❌ Круг ' + r.round + ': не совпало! Покажи это хозяину стола.';
+  } catch (e) { verdict = 'Не удалось пересчитать на этом устройстве — технические данные ниже.'; }
+  html += '<b>' + verdict + '</b>' +
+    '<details style="margin-top:6px"><summary>Технические данные круга ' + r.round + '</summary>' +
+    'seed: ' + esc(r.seed) + '<br>Порядок колоды: ' + esc(r.deck) +
+    '<br>Хэш: ' + esc(r.hash) + '<br>Проверка вручную: SHA-256 от «seed:порядок колоды».</details>';
+  box.innerHTML = html;
+}
+
+/* ---------- скромные звуки (WebAudio, без файлов) ---------- */
+function ac() {
+  audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+function tone(freq, dur, gain, type, slideTo) {
+  if (!soundOn) return;
+  try {
+    const ctx = ac(), o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(freq, ctx.currentTime);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, ctx.currentTime + dur);
+    g.gain.setValueAtTime(gain, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
+    o.connect(g).connect(ctx.destination);
+    o.start(); o.stop(ctx.currentTime + dur);
+  } catch (e) {}
+}
+function noise(dur, gain, freq, freqEnd) { // шорох карты, с пролётом частоты
+  if (!soundOn) return;
+  try {
+    const ctx = ac(), len = ctx.sampleRate * dur;
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass';
+    f.frequency.setValueAtTime(freq || 1800, ctx.currentTime);
+    if (freqEnd) f.frequency.exponentialRampToValueAtTime(freqEnd, ctx.currentTime + dur);
+    const g = ctx.createGain(); g.gain.value = gain;
+    src.connect(f).connect(g).connect(ctx.destination); src.start();
+  } catch (e) {}
+}
+const sndCard = () => { noise(0.17, 0.055, 650, 2900); // карта вылетает из колоды
+  setTimeout(() => tone(215, 0.05, 0.028, 'triangle', 145), 125); }; // и ложится на сукно
+const sndChip = () => { tone(1500, 0.05, 0.025, 'square'); setTimeout(() => tone(1150, 0.05, 0.02, 'square'), 45); };
+const sndWin = () => { tone(523, 0.16, 0.04); setTimeout(() => tone(659, 0.16, 0.04), 100); setTimeout(() => tone(784, 0.24, 0.045), 200); };
+const sndLose = () => tone(190, 0.3, 0.045, 'sine', 120);
+const sndThud = () => { tone(72, 0.25, 0.1); noise(0.08, 0.03, 300); };
+const sndClank = () => { // лязг решётки на «Стуке» — в меру
+  tone(620, 0.35, 0.02, 'square', 590); tone(930, 0.28, 0.015, 'square', 880);
+  setTimeout(() => tone(540, 0.3, 0.018, 'square', 515), 90);
+};
+const sndAce = () => { sndThud(); setTimeout(sndWin, 160); };
+const sndYourTurn = () => { // сигнал твоего хода: две мягкие ноты вверх
+  tone(660, 0.09, 0.035); setTimeout(() => tone(880, 0.12, 0.035), 90);
+};
+/* тактильные звуки хаты: короткие эффекты, не музыка */
+const sndKnock = () => { // стук костяшками по дереву на «Хватит»
+  const knock = () => { tone(138, 0.09, 0.13, 'sine', 88); noise(0.045, 0.05, 420); };
+  knock(); setTimeout(knock, 115);
+};
+const sndBills = () => { // шелест купюр при ставке
+  noise(0.13, 0.045, 4200, 2600);
+  setTimeout(() => noise(0.11, 0.04, 3400, 4800), 70);
+  setTimeout(() => noise(0.09, 0.032, 4600, 3000), 145);
+};
+const sndMug = () => { // стук кружки о стол — акцент быстрого чата
+  tone(318, 0.13, 0.085, 'triangle', 205);
+  tone(1240, 0.07, 0.02, 'sine', 980);
+  noise(0.05, 0.035, 520);
+};
+const sndPrimaz = () => { // акцент открытия примаза: очередь не пропустить
+  tone(740, 0.12, 0.04, 'triangle'); setTimeout(() => tone(988, 0.16, 0.04, 'triangle'), 110);
+};
+const sndGolden = () => { // торжественный звон золотого очка
+  [1568, 2093, 2637, 3136].forEach((f, i) =>
+    setTimeout(() => tone(f, 0.34, 0.038, 'triangle'), i * 85));
+  noise(0.3, 0.018, 6200, 8800);
+};
+const sndTripleSeven = () => { // фирменный торжественный сигнал трёх семёрок
+  tone(196, 0.24, 0.075, 'sine', 392);
+  [784, 1175, 1568, 2093].forEach((f, i) =>
+    setTimeout(() => tone(f, 0.42, 0.045, 'triangle'), 150 + i * 105));
+  setTimeout(() => noise(0.34, 0.025, 5200, 9800), 180);
+};
+const sndMetal = () => { // металлический значок Банкира / часы на сукно
+  tone(742, 0.3, 0.035, 'square', 715);
+  tone(1187, 0.24, 0.026, 'square', 1140);
+  tone(1763, 0.18, 0.018, 'square', 1700);
+  noise(0.06, 0.03, 2400);
+};
+const sndBust = () => { // глухой стук упавшей карты при переборе
+  tone(64, 0.36, 0.15, 'sine', 44);
+  noise(0.13, 0.055, 230);
+};
+const EMOTE_TEXTS = [...document.querySelectorAll('#emotePopup button')]
+  .map(b => b.dataset.emote).filter(Boolean);
+/* звук ставки зависит от размера: мелкая — монеты, средняя — купюры,
+   весь банк — тяжёлый стук пачки о стол */
+const sndCoins = () => { // пара монет на сукно
+  tone(2637, 0.09, 0.030, 'triangle');
+  setTimeout(() => tone(3520, 0.08, 0.024, 'triangle'), 55);
+  setTimeout(() => tone(2093, 0.10, 0.020, 'triangle'), 115);
+};
+const sndPack = () => { // пачка денег: глухой удар, шелест, звон фишек следом
+  tone(56, 0.34, 0.17, 'sine', 38);
+  noise(0.17, 0.075, 460);
+  setTimeout(() => noise(0.20, 0.05, 3600, 2200), 60);
+  [1318, 1568, 1175, 1760].forEach((f, i) =>
+    setTimeout(() => tone(f, 0.06, 0.022, 'square'), 130 + i * 55));
+};
+function sndBet(amount, bank) {
+  const min = (state && state.minBet) || 100;
+  if (bank > 0 && amount >= bank) sndPack();               // весь банк
+  else if (bank > 0 && amount >= bank * 0.3) { sndBills(); setTimeout(sndChip, 150); } // ⅓–½ банка
+  else if (amount <= min * 2) sndCoins();                  // мелкая ставка
+  else sndBills();
+}
+/* виброотклик: привязан к кнопке звука ♪ (отключил звук — нет и вибрации);
+   мощные импульсы не бьют при prefers-reduced-motion */
+function buzz(pattern, strong) {
+  if (!soundOn || !navigator.vibrate) return;
+  if (strong && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  try { navigator.vibrate(pattern); } catch (e) {}
+}
+function syncSoundBtn() { document.querySelectorAll('.soundBtn').forEach(b => b.textContent = soundOn ? '♪' : '✕'); }
+document.querySelectorAll('.soundBtn').forEach(b => b.onclick = () => {
+  soundOn = !soundOn;
+  localStorage.setItem('ochko-sound', soundOn ? '1' : '0');
+  syncSoundBtn();
+  if (soundOn) { sndChip(); maybeStartMusic(); } else stopMusic();
+});
+syncSoundBtn();
+document.addEventListener('pointerdown', () => { if (soundOn) try { ac(); } catch (e) {} }, { once: true });
+
+/* ---------- фоновая музыка в меню: классика по очереди ----------
+   Никакого синтеза и полифонии: только настоящие записи из
+   общественного достояния (Wikimedia Commons, Public domain / CC0,
+   лицензии проверены по API Commons 20.12.2026):
+   Бетховен «Лунная» I (Paul Pitman, Musopen, PD),
+   Бах ХТК I прелюдия и фуга до мажор BWV 846 (Musopen, CC0),
+   Моцарт соната №16 K.545 I (Robin Alciatore, Musopen, PD),
+   Шопен ноктюрн ми минор op. posth. 72 (Peter Johnston, Musopen, CC0),
+   Бах партита №3 BWV 1006 прелюдия (Gordon Rowland, Musopen, PD).
+   Бинарные mp3 в репозиторий не пушатся, поэтому прямые mp3 с
+   upload.wikimedia.org; для «Лунной» сначала локальный music.mp3,
+   если он лежит рядом с сервером. */
+function inMenu() {
+  if (!$('login').classList.contains('hidden') ||
+      !$('lobby').classList.contains('hidden')) return true;
+  // соцраздел из главного меню или из лобби — та же менюшная музыка;
+  // за столом (state и фаза не lobby) классика не играет
+  return !$('socialScreen').classList.contains('hidden') &&
+    (!state || state.phase === 'lobby');
+}
+const CLASSICS = (() => {
+  const tracks = [
+    { title: 'Бетховен — «Лунная соната», I часть', local: 'music.mp3',
+      url: 'https://upload.wikimedia.org/wikipedia/commons/transcoded/4/48/Ludwig_van_Beethoven_-_sonata_no._14_in_c_sharp_minor_%27moonlight%27%2C_op._27_no._2_-_i._adagio_sostenuto.ogg/Ludwig_van_Beethoven_-_sonata_no._14_in_c_sharp_minor_%27moonlight%27%2C_op._27_no._2_-_i._adagio_sostenuto.ogg.mp3' },
+    { title: 'Бах — ХТК I, прелюдия и фуга до мажор BWV 846',
+      url: 'https://upload.wikimedia.org/wikipedia/commons/transcoded/a/ac/JS_Bach_-_Well_Tempered_Clavier_-_Prelude_in_Fugue_No.1_in_C_major.ogg/JS_Bach_-_Well_Tempered_Clavier_-_Prelude_in_Fugue_No.1_in_C_major.ogg.mp3' },
+    { title: 'Моцарт — соната №16 K.545, I часть',
+      url: 'https://upload.wikimedia.org/wikipedia/commons/transcoded/3/38/Wolfgang_Amadeus_Mozart_-_sonata_no._16_in_c_major%2C_k.545_%27sonata_facile%27_-_i._allegro.ogg/Wolfgang_Amadeus_Mozart_-_sonata_no._16_in_c_major%2C_k.545_%27sonata_facile%27_-_i._allegro.ogg.mp3' },
+    { title: 'Шопен — ноктюрн ми минор, op. posth. 72',
+      url: 'https://upload.wikimedia.org/wikipedia/commons/transcoded/c/cd/Chopin_Nocturne_in_Em%2C_Op._posth._72.ogg/Chopin_Nocturne_in_Em%2C_Op._posth._72.ogg.mp3' },
+    { title: 'Бах — партита №3 BWV 1006, прелюдия',
+      url: 'https://upload.wikimedia.org/wikipedia/commons/transcoded/9/97/Johann_Sebastian_Bach_-_partita_no._3_in_e_major%2C_bwv_1006_-_1._preludio.ogg/Johann_Sebastian_Bach_-_partita_no._3_in_e_major%2C_bwv_1006_-_1._preludio.ogg.mp3' },
+  ];
+  let audio = null, idx = 0, errors = 0, dead = false, attempt = 0, loadTimer = null;
+  function load(i, useLocal) {
+    idx = ((i % tracks.length) + tracks.length) % tracks.length;
+    const t = tracks[idx];
+    audio.src = (useLocal && t.local) ? t.local : t.url;
+    audio.title = t.title;
+  }
+  /* Wikimedia недоступна/тормозит: не перебираем все 5 треков с задержками.
+     Трек не заиграл за 4 секунды — быстрый пропуск к следующему; второй
+     сбой подряд — тишина до конца сессии, без зависаний и циклов ошибок. */
+  function fail(myAttempt) {
+    if (dead || myAttempt !== attempt) return;
+    clearTimeout(loadTimer); loadTimer = null;
+    const t = tracks[idx];
+    if (t.local && audio.src.indexOf(t.local) !== -1) {
+      load(idx, false); // локального файла нет — тот же трек с Commons, не ошибка
+      tryPlay();
+      return;
+    }
+    if (++errors >= 2) {
+      dead = true;
+      try { audio.pause(); audio.removeAttribute('src'); audio.load(); } catch (e) {}
+      return;
+    }
+    load(idx + 1);
+    tryPlay();
+  }
+  function tryPlay() {
+    if (dead || !soundOn || !inMenu()) return;
+    const myAttempt = ++attempt;
+    clearTimeout(loadTimer);
+    loadTimer = setTimeout(() => {
+      if (audio.paused || audio.readyState < 2) fail(myAttempt);
+    }, 4000);
+    const pr = audio.play();
+    if (pr && pr.catch) pr.catch(() => fail(myAttempt));
+  }
+  function ensure() {
+    if (audio) return;
+    audio = new Audio();
+    audio.preload = 'none';
+    audio.volume = 0.28; // скромно, фоном
+    audio.addEventListener('playing', () => {
+      errors = 0; clearTimeout(loadTimer); loadTimer = null;
+    });
+    audio.addEventListener('ended', () => { errors = 0; load(idx + 1); tryPlay(); });
+    audio.addEventListener('error', () => fail(attempt));
+    load(0, true);
+  }
+  return {
+    start() { ensure(); if (!dead && audio.paused) tryPlay(); },
+    stop() { clearTimeout(loadTimer); loadTimer = null; attempt++;
+      if (audio && !audio.paused) audio.pause(); },
+    playing: () => !!(audio && !audio.paused),
   };
 })();
 function maybeStartMusic() {
