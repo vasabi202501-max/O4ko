@@ -2907,8 +2907,8 @@ function playerHit(room, opp) {
 }
 
 function playerPass(room, opp) {
-  if (room.phase !== 'bet' || room.round < 2 || room.stuk)
-    return 'Пас доступен со второго круга до «Стука».';
+  if (room.phase !== 'bet' || (room.round < 2 && !room.stuk))
+    return 'Пас доступен со второго круга и на «Стуке».';
   if (!opp || currentOpponent(room)?.id !== opp.id)
     return 'Сейчас пас не твой.';
   if (!Array.isArray(opp.hand) || opp.hand.length !== 1)
