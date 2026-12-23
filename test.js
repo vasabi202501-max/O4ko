@@ -1124,11 +1124,11 @@ test('tasks: streak, daily claim once, guest blocked, cap, day reset', () => {
   assert.equal(res.reward, 1500); assert.equal(prof.balance, 2500);
   res = _tasks.claimTask(prof, 'streak', now);
   assert.ok(res.error); assert.equal(prof.balance, 2500);
-  // вчера забрал день 1 — сегодня день 2 на 2 100
+  // вчера забрал день 1 — сегодня день 2 на 3 000 (лестница +1 500)
   const prof2 = mk('task-user-2');
   prof2.stats.tasks.streakDay = 1; prof2.stats.tasks.streakLastClaim = yesterday;
   assert.equal(_tasks.tasksState(prof2, now).streak.todayDay, 2);
-  assert.equal(_tasks.claimTask(prof2, 'streak', now).reward, 2100);
+  assert.equal(_tasks.claimTask(prof2, 'streak', now).reward, 3000);
   // пропуск дня сбрасывает серию на день 1
   const prof3 = mk('task-user-3');
   prof3.stats.tasks.streakDay = 5;
@@ -1156,10 +1156,12 @@ test('tasks: streak, daily claim once, guest blocked, cap, day reset', () => {
   assert.equal(_tasks.tasksState(guest, now).guest, true);
   assert.ok(_tasks.claimTask(guest, 'streak', now).error);
   assert.equal(guest.balance, 1000);
-  // дневной потолок 15 000
+  // дневной потолок 25 000; день 7 (10 500) сам в потолок не упирается
+  assert.deepEqual(_tasks.TASK_STREAK_REWARDS, [1500, 3000, 4500, 6000, 7500, 9000, 10500]);
+  assert.equal(_tasks.TASK_DAILY_CAP, 25000);
   const prof5 = mk('task-user-5');
   _tasks.tasksState(prof5, now);
-  prof5.stats.tasks.earned.total = 14000;
+  prof5.stats.tasks.earned.total = 24000;
   assert.ok(_tasks.claimTask(prof5, 'streak', now).error);
   assert.equal(prof5.balance, 1000);
 });
@@ -1182,4 +1184,37 @@ test('tasks: referral pays both after first hand, once, no self-invite', () => {
   assert.equal(_tasks.payReferralIfFirstHand(friend), false); // второй раз не платит
   assert.equal(friend.balance, 65000);
   assert.equal(referrer.balance, 65000);
+});
+
+test('i18n: dictionaries complete, autodetect, switcher, mic permission UX', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  const m = html.match(/window\.__I18N_DICT__=(\{.*?\});<\/script>/s);
+  assert.ok(m, 'i18n dict embedded');
+  const dict = JSON.parse(m[1]);
+  const langs = ['en', 'es', 'de', 'fr', 'pt', 'tr'];
+  assert.deepEqual(Object.keys(dict).sort(), [...langs].sort());
+  const keySets = langs.map(l => new Set(Object.keys(dict[l])));
+  for (let i = 1; i < langs.length; i++)
+    assert.deepEqual([...keySets[i]].sort(), [...keySets[0]].sort(),
+      langs[i] + ' keys match en');
+  for (const l of langs) {
+    assert.ok(Object.keys(dict[l]).length > 1200, l + ' dictionary size');
+    assert.ok(Object.values(dict[l]).every(v => String(v).trim()), l + ' no empty');
+    for (const term of ['Банк', 'Стук', 'Петля', 'В тёмную', 'Пас', 'Банкир',
+                        'Держатель банка', 'Задания', 'Приведи друга', 'Язык'])
+      assert.ok(dict[l][term], l + ' has ' + term);
+  }
+  assert.equal(dict.en['Банк'], 'Pot');
+  // автоопределение: Telegram language_code -> navigator -> fallback,
+  // ручной выбор в localStorage важнее авто
+  assert.match(html, /language_code/);
+  assert.match(html, /navigator\.language/);
+  assert.match(html, /ochko-lang/);
+  assert.match(html, /class="langSwitcher"/);
+  assert.doesNotMatch(html, /'ar'/); // арабский владелец отменил
+  // микрофон: разрешение заранее кнопкой, отпускание диалог не отменяет
+  assert.match(html, /id="voiceEnableBtn"/);
+  assert.match(html, /voice\.micPromise/);
+  assert.match(html, /Микрофон разрешён\. Зажми аватарку и говори/);
+  assert.match(html, /if \(!voice\.micPromise\) voice\.startToken\+\+/);
 });

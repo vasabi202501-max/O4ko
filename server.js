@@ -5,6 +5,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const zlib = require('zlib');
 const { WebSocketServer } = require('ws');
 
 const PORT = process.env.PORT || 3000;
@@ -66,8 +67,9 @@ catch (e) { profiles = {}; }
    Прогресс считает сервер по реальным событиям дуэлей, клейм идемпотентный,
    состояние — в stats.tasks (JSONB, без миграции). Календарный день —
    Europe/Samara (часовой пояс владельца). Дневной потолок начислений с
-   заданий 15 000 ₽, рефералка в потолок не входит. */
-const TASK_STREAK_REWARDS = [1500, 2100, 3000, 3600, 4500, 5100, 6000];
+   заданий 25 000 ₽ (день 7 серии — 10 500, в потолок сам не упирается),
+   рефералка в потолок не входит. */
+const TASK_STREAK_REWARDS = [1500, 3000, 4500, 6000, 7500, 9000, 10500]; // ровная лестница +1 500 (владелец 23.12.2026)
 const TASK_DAILY = {
   hands10: { target: 10, reward: 3000 },
   stukWin: { target: 1, reward: 3000 },
@@ -75,7 +77,7 @@ const TASK_DAILY = {
   inviteTable: { target: 1, reward: 3000 },
 };
 const TASK_REFERRAL_REWARD = 15000;
-const TASK_DAILY_CAP = 15000;
+const TASK_DAILY_CAP = 25000;
 const emptyTasks = () => ({
   streakDay: 0, streakLastClaim: '',
   daily: { date: '', hands10: 0, stukWin: 0, got21: 0, inviteTable: 0, claimed: {} },
@@ -4485,6 +4487,7 @@ const PUBLIC_FILES = new Map([
   ['/icon.svg', 'icon.svg'],
   ['/bots.svg', 'bots.svg'],
 ]);
+const gzipCache = new Map();
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
   if (url === '/admin' || url.startsWith('/admin/')) {
@@ -4521,9 +4524,20 @@ const server = http.createServer((req, res) => {
   fs.readFile(fp, (err, data) => {
     if (err) { res.writeHead(404); return res.end('Not found'); }
     const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.mp3': 'audio/mpeg', '.webmanifest': 'application/manifest+json; charset=utf-8', '.svg': 'image/svg+xml; charset=utf-8', '.webp': 'image/webp' };
-    res.writeHead(200, { 'Content-Type': types[path.extname(fp)] || 'application/octet-stream',
-      'Cache-Control': (path.extname(fp) === '.mp3' || path.basename(fp) === 'bots.svg' || path.basename(fp) === 'voice.js') ? 'public, max-age=86400' : 'no-cache' });
-    res.end(req.method === 'HEAD' ? undefined : data);
+    const headers = { 'Content-Type': types[path.extname(fp)] || 'application/octet-stream',
+      'Cache-Control': (path.extname(fp) === '.mp3' || path.basename(fp) === 'bots.svg' || path.basename(fp) === 'voice.js') ? 'public, max-age=86400' : 'no-cache' };
+    // словари языков раздули index.html — отдаём gzip, телефон качает в разы меньше
+    let body = data;
+    if (data.length > 10240 && /gzip/.test(req.headers['accept-encoding'] || '') &&
+        ['.html', '.js', '.svg', '.webmanifest'].includes(path.extname(fp))) {
+      const key = fp + ':' + data.length;
+      if (!gzipCache.has(key)) gzipCache.set(key, zlib.gzipSync(data));
+      body = gzipCache.get(key);
+      headers['Content-Encoding'] = 'gzip';
+      headers['Vary'] = 'Accept-Encoding';
+    }
+    res.writeHead(200, headers);
+    res.end(req.method === 'HEAD' ? undefined : body);
   });
 });
 
