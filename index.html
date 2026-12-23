@@ -4841,11 +4841,11 @@ body{
       </div>
       <div class="row">
         <button class="act gold hidden" id="betBtn">Ставка</button>
+        <button class="act skipRound hidden" id="darkBtn">🌑 В тёмную · ва-банк</button>
         <button class="act hidden" id="passCardBtn">Пас</button>
         <button class="act skipRound hidden" id="skipRoundBtn">⏭ Пропустить круг</button>
         <button class="act hidden" id="hitBtn">Ещё</button>
         <button class="act hidden" id="standBtn">Хватит</button>
-        <button class="act skipRound hidden" id="darkBtn">🌑 В тёмную</button>
         <button class="act hidden" id="darkDoneBtn">Банкиру играть</button>
         <button class="act hidden" id="darkLookBtn">👁 Смотри</button>
       </div>
@@ -8364,8 +8364,8 @@ function render(prev) {
   $('skipRoundBtn').classList.toggle('hidden', !(myBet && s.round >= 2));
   const myLastHand = !!((s.players || []).find(p => p.id === myId) || {}).isLastHand;
   const myDarkPending = !!s.darkPending;
-  $('darkBtn').classList.toggle('hidden', !(myDraw && (!myDarkPending || myLastHand)));
-  $('darkBtn').textContent = myDarkPending ? '🌑 Ещё в тёмную' : '🌑 В тёмную · ва-банк';
+  $('darkBtn').classList.toggle('hidden', !(myBet || (myDraw && myLastHand && myDarkPending)));
+  $('darkBtn').textContent = myBet ? '🌑 В тёмную · ва-банк' : '🌑 Ещё в тёмную';
   $('darkDoneBtn').classList.toggle('hidden', !(myDraw && myLastHand && myDarkPending));
   $('darkLookBtn').classList.toggle('hidden', !s.darkLookAvailable);
   $('darkLookBtn').disabled = !!actionLock || !s.darkLookAvailable;
