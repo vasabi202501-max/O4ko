@@ -3687,6 +3687,9 @@
     border:1px solid rgba(228,196,119,.16);
     background:rgba(255,255,255,.045);
   }
+  .tableCard.joinable{cursor:pointer;transition:transform .14s ease,border-color .14s ease,filter .14s ease}
+  .tableCard.joinable:active{transform:scale(.99);filter:brightness(1.12)}
+  .tableCard.joinable:focus-visible{outline:2px solid #e4c477;outline-offset:3px}
   .mode,.tableCard{
     border-color:rgba(228,196,119,.22);
     background:linear-gradient(145deg,rgba(34,43,51,.88),rgba(13,19,26,.94));
@@ -5649,6 +5652,10 @@ function renderTables(list) {
   list.forEach(r => {
     const card = document.createElement('div');
     card.className = 'tableCard' + (r.bankerExit === 5000 ? ' eliteTable' : '');
+    card.setAttribute('role', 'button');
+    card.setAttribute('tabindex', r.isFull ? '-1' : '0');
+    card.setAttribute('aria-label', r.isFull ? 'Катран полон' : 'Сесть за катран ' + (r.creatorNick || ''));
+    card.classList.toggle('joinable', !r.isFull);
     const players = r.players.map(p =>
       (p.isBanker ? '👑 ' : '') + esc(p.nick) +
       (p.bot ? ' · бот' : p.ai ? ' · ИИ' : '') +
@@ -5668,11 +5675,27 @@ function renderTables(list) {
     btn.className = 'act gold';
     btn.textContent = r.isFull ? 'Катран полон' : 'Сесть за катран';
     btn.disabled = r.isFull;
-    btn.onclick = () => {
+    const joinPublicTable = () => {
+      if (r.isFull) return;
+      if (!$('nick').value.trim() && !tgProfile) {
+        $('nick').focus();
+        showToast('Укажи игровой ник — и можно садиться за катран.');
+        return;
+      }
       sndChip();
       const saved = JSON.parse(localStorage.getItem('ochko-room') || 'null');
       ensureSend({ type: 'join', nick: myNick(), code: r.code, ...authFields(),
         token: saved && saved.code === r.code ? saved.token : undefined });
+    };
+    btn.onclick = e => { e.stopPropagation(); joinPublicTable(); };
+    card.onclick = e => {
+      if (e.target.closest('button')) return;
+      joinPublicTable();
+    };
+    card.onkeydown = e => {
+      if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest('button')) {
+        e.preventDefault(); joinPublicTable();
+      }
     };
     card.appendChild(btn);
     box.appendChild(card);
