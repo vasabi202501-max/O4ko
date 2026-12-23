@@ -4391,7 +4391,7 @@
 const $ = id => document.getElementById(id);
 let ws = null, state = null, myId = null, bet = 100, primazAmt = 100, bots = 3, mode = 'ace', openTable = true, duelSel = false;
 let voiceIceServers = [{ urls: 'stun:stun.l.google.com:19302' }];
-let voicePeers = new Map(), voiceStream = null, voiceMicPromise = null;
+let voicePeers = new Map(), voiceStream = null, voiceMicPromise = null, voiceAllowedIds = new Set();
 let voiceHeld = false, voiceTargetId = null, voiceSuppressQuickEmoteUntil = 0;
 let exitSumSel = 500, tournamentSel = 0, emoteCooldownUntil = 0, quickEmoteTargetId = null;
 let soundOn = localStorage.getItem('ochko-sound') !== '0', audioCtx = null;
@@ -5001,7 +5001,7 @@ function voiceClosePeer(id, notify) {
   voicePeers.delete(String(id));
 }
 function voiceReset() {
-  voiceHeld = false; voiceTargetId = null;
+  voiceHeld = false; voiceTargetId = null; voiceAllowedIds.clear();
   [...voicePeers.keys()].forEach(id => voiceClosePeer(id, false));
   if (voiceStream) voiceStream.getTracks().forEach(t => t.stop());
   voiceStream = null; voiceMicPromise = null;
@@ -5070,7 +5070,7 @@ function voiceAttachLocalTrack(peer) {
 function voiceSyncPeers(s) {
   if (!voiceAvailable() || !s || !Array.isArray(s.players) || !myId) return;
   const active = new Set(s.players
-    .filter(p => p && p.id && String(p.id) !== String(myId) && p.connected && !p.bot && !p.ai)
+    .filter(p => p && p.id && String(p.id) !== String(myId) && p.connected && !p.bot && !p.ai && voiceAllowedIds.has(String(p.id)))
     .map(p => String(p.id)));
   for (const id of [...voicePeers.keys()]) if (!active.has(id)) voiceClosePeer(id, true);
   active.forEach(id => {
@@ -5190,11 +5190,21 @@ function connect(onOpen) {
     const msg = JSON.parse(ev.data);
     if (msg.type === 'voiceSignal') {
       voiceHandleSignal(msg);
+    } else if (msg.type === 'voicePeers') {
+      voiceAllowedIds = new Set((msg.ids || []).map(String));
+      voiceSyncPeers(state);
+    } else if (msg.type === 'voicePeerAvailable') {
+      voiceAllowedIds.add(String(msg.id)); voiceSyncPeers(state);
+    } else if (msg.type === 'voicePeerGone') {
+      voiceAllowedIds.delete(String(msg.id)); voiceClosePeer(String(msg.id), false);
     } else if (msg.type === 'voiceConfig') {
       voiceApplyConfig(msg.iceServers);
     } else if (msg.type === 'joined') {
       myId = msg.playerId;
-      ws.send(JSON.stringify({ type: 'voiceConfig' }));
+      if (voiceAvailable()) {
+        ws.send(JSON.stringify({ type: 'voiceHello' }));
+        ws.send(JSON.stringify({ type: 'voiceConfig' }));
+      }
       localStorage.setItem('ochko-room', JSON.stringify({ code: msg.code, token: msg.token }));
     } else if (msg.type === 'social') {
       onSocial(msg);
