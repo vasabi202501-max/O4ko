@@ -1837,12 +1837,23 @@ function stateFor(room, me) {
       chatMuted: !!room.chatMuted[p.id],
       leaveAfterRound: !!p.leaveAfterRound,
       cardCount: p.hand.length,
+      handTotal: me && (p.id === me.id || (me.id !== room.bankerId && room.primaz &&
+        room.primaz.oppId === p.id && (room.primaz.contributions || []).some(c =>
+          c.id === me.id && Number(c.amount) > 0) &&
+        ['primaz', 'playerDraw', 'banker', 'darkReveal'].includes(room.phase)))
+        ? handTotal(p.hand) : null,
+      primazSharedHand: !!(me && me.id !== room.bankerId && room.primaz &&
+        room.primaz.oppId === p.id && (room.primaz.contributions || []).some(c =>
+          c.id === me.id && Number(c.amount) > 0)),
       // свои карты — только себе. Исключение владельца: на «Стуке» Банкир
       // показывает первую карту текущему сопернику по очерёдности — только
       // ему, остальным сервер карту Банкира не отправляет.
       // на «Стуке» текущий соперник видит только ПЕРВУЮ карту Банкира,
       // вторую и следующие добранные Банкир не показывает
       hand: me && p.id === me.id ? p.hand
+        : (me && me.id !== room.bankerId && room.primaz && room.primaz.oppId === p.id &&
+           (room.primaz.contributions || []).some(c => c.id === me.id && Number(c.amount) > 0) &&
+           ['primaz', 'playerDraw', 'banker', 'darkReveal'].includes(room.phase)) ? p.hand
         : (me && room.stuk && p.role === 'banker' && cur &&
            ['bet', 'primaz', 'playerDraw', 'banker'].includes(room.phase) && p.hand.length &&
            (me.id === cur.id || (room.primaz && room.primaz.oppId === cur.id &&
@@ -2283,6 +2294,8 @@ function settleDuel(room, opp, result, reason, tag) {
   recordBankerCycleNet(room, banker, stakes, result);
   const primazTotal = bet - room.currentBet;
   clearPrimazTimers(room); room.primaz = null;
+  const wasDarkBet = !!room.darkRevealResult;
+  room.darkRevealResult = false;
   const oppTotal = handTotal(opp.hand);
   const bankerTotal = handTotal(banker.hand);
   // короткий заголовок итога: не обрезается на узких экранах,
@@ -2325,6 +2338,7 @@ function settleDuel(room, opp, result, reason, tag) {
     bankerTotal: bankerCardKept ? null : bankerTotal,
     bankerCardKept,
     result, reason, bet, headline, tag: tag || null,
+    darkBet: wasDarkBet,
     oppBet: room.currentBet,
     primaz: primazStakes.map(x => ({ id: x.p.id, nick: x.p.nick, amount: x.amount })),
   };
@@ -2436,7 +2450,7 @@ function settleDuel(room, opp, result, reason, tag) {
     room.resultTimer = null;
     advance(room);
     broadcast(room);
-  }, pace(3000));
+  }, pace(wasDarkBet ? 4800 : 3000));
 }
 
 function advance(room) {
@@ -3004,6 +3018,8 @@ function resolveDarkHand(room, bankerTag) {
   opp.hand.push(...hiddenCards);
   room.darkHand = null;
   const ot = handTotal(opp.hand), bt = handTotal(banker.hand);
+  // Флаг переносится в lastShowdown, чтобы проигравший успел увидеть свою карту.
+  room.darkRevealResult = true;
   log(room, opp.nick + ' открывает «Тёмную»: ' + handStr(opp.hand) + ' = ' + ot + '.');
   if (isGolden(opp.hand)) {
     settleDuel(room, opp, 'opp', '«Золотое 21» в тёмную — мгновенная победа.', 'golden');
