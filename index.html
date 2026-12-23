@@ -5622,6 +5622,135 @@ body{
     #betSecondary button.act,#drawActions button.act{height:46px!important;min-height:46px!important}
     #betRow button.chip,#betAmount{height:46px!important;min-height:46px!important}
   }
+
+  /* ===== Рассадка по кругу и чистка наложений (23.12.2026) =====
+     Места по овалу явными слотами из JS: верхнее у кромки, боковые
+     по краям, центр со звездой и банком свободный. */
+  #seats .seat:not(.freeSeat){
+    width:104px!important;max-width:104px!important;
+    padding:14px 2px 2px!important;
+  }
+  #seats .seat.posTop{
+    top:2px!important;left:50%!important;
+    transform:translateX(-50%)!important;
+  }
+  #seats .seat .cards{min-height:38px!important;margin:1px 0!important}
+  #seats .seat .cards .card{width:28px!important;height:38px!important}
+  #seats .seat .cards .card + .card{margin-left:-9px!important}
+  #seats .seat .plate{gap:3px!important;padding:1px 6px 1px 1px!important;max-width:100%!important}
+  #seats .seat .avatar{width:18px!important;height:18px!important;font-size:10px!important}
+  #seats .seat .nick{font-size:11px!important}
+  #seats .seat .bal{font-size:11px!important}
+  #seats .seat .order{font-size:8.5px!important}
+  #seats .seat .statusTag{top:1px!important;font-size:8.5px!important;padding:1px 8px!important}
+  #seats .seat .balRow{min-height:13px!important;margin-top:0!important}
+  #seats .seat.freeSeat{
+    width:68px!important;max-width:68px!important;min-width:68px!important;
+    min-height:62px!important;padding:5px 3px!important;opacity:.82;
+  }
+  #seats .seat.freeSeat .freePlus{width:22px!important;height:22px!important;font-size:16px!important}
+  #seats .seat.freeSeat .freeSeatText{font-size:9px!important}
+  #seats .seat.freeSeat .freeSeatSub{font-size:8px!important}
+  /* центр: звезда и банк читаются, места его не перекрывают */
+  #centerInfo:not(.result){
+    top:48%!important;left:50%!important;transform:translate(-50%,-50%)!important;
+    width:min(38%,148px)!important;z-index:4!important;
+  }
+  #centerInfo.result{
+    top:48%!important;width:min(44%,168px)!important;z-index:12!important;
+  }
+  /* реплики: верхнее место — сбоку, боковые — над местом у своего края,
+     не на заголовок, не в центр и не за экран */
+  #seats .seat .shoutBubble,#seats .seat .reactBubble{
+    max-width:min(118px,34vw)!important;font-size:11px!important;
+    line-height:1.25!important;white-space:normal!important;z-index:18!important;
+  }
+  #seats .seat.posTop .shoutBubble,#seats .seat.posTop .reactBubble{
+    left:calc(100% + 4px)!important;right:auto!important;
+    top:10px!important;bottom:auto!important;transform:none!important;
+    text-align:left!important;
+  }
+  #seats .seat.posSideLeft .shoutBubble,#seats .seat.posSideLeft .reactBubble{
+    left:0!important;right:auto!important;top:auto!important;
+    bottom:calc(100% + 3px)!important;transform:none!important;text-align:left!important;
+  }
+  #seats .seat.posSideRight .shoutBubble,#seats .seat.posSideRight .reactBubble{
+    left:auto!important;right:0!important;top:auto!important;
+    bottom:calc(100% + 3px)!important;transform:none!important;text-align:right!important;
+  }
+  #seats .seat.posBottomSide .shoutBubble,#seats .seat.posBottomSide .reactBubble{
+    bottom:auto!important;top:calc(100% + 3px)!important;
+  }
+  #seats .seat.me .shoutBubble,#seats .seat.me .reactBubble{
+    left:0!important;right:auto!important;bottom:calc(100% + 3px)!important;
+    top:auto!important;transform:none!important;text-align:left!important;
+  }
+  /* верхняя строка и статус не обрезаются */
+  #topInfo{font-size:12px!important;white-space:nowrap!important}
+  #statusLine{
+    white-space:normal!important;overflow:visible!important;
+    text-overflow:clip!important;height:auto!important;min-height:20px!important;
+    line-height:1.25!important;font-size:13px!important;
+  }
+  /* определение Банкира: компактные стопки, подписи в одну строку с обрезкой внутри своей плашки */
+  #aceDeal .aceItem{width:66px!important;padding:3px 2px!important}
+  #aceDeal .aceItem .card{width:30px!important;height:42px!important}
+  #aceDeal .aceNick{
+    max-width:62px!important;margin:1px auto 0!important;
+    white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
+    font-size:10.5px!important;
+  }
+  @media (orientation:landscape) and (max-height:540px){
+    #seats .seat:not(.freeSeat){
+      width:98px!important;max-width:98px!important;padding-top:12px!important;
+    }
+    #seats .seat .cards{min-height:32px!important}
+    #seats .seat .cards .card{width:24px!important;height:32px!important}
+    #seats .seat .cards .card + .card{margin-left:-8px!important}
+    #seats .seat .nick{font-size:10.5px!important}
+    #seats .seat .bal{font-size:10.5px!important}
+    #seats .seat.freeSeat{
+      width:62px!important;max-width:62px!important;min-width:62px!important;
+      min-height:54px!important;
+    }
+    #centerInfo:not(.result){top:47%!important;width:min(24%,128px)!important}
+    #centerInfo.result{top:47%!important;width:min(28%,150px)!important}
+    #statusLine{font-size:11.5px!important;min-height:17px!important}
+    #aceDeal .aceItem{width:60px!important}
+    #aceDeal .aceItem .card{width:26px!important;height:36px!important}
+
+    /* альбомный: своё место компактнее и ниже, центр не накрывает;
+       реплика нижнего бокового места внутрь стола, а не за кромку */
+    #game{grid-template-rows:auto auto auto minmax(0,1fr) auto!important}
+    #statusLine{grid-row:3!important}
+    #tableWrap{grid-row:4!important}
+    #eventLine{grid-row:5!important}
+    #panel{grid-row:2/6!important}
+    #statusLine{
+      white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
+      font-size:10.5px!important;letter-spacing:.02em!important;min-height:16px!important;
+      align-self:start!important;height:auto!important;max-height:24px!important;padding:2px 8px!important;
+    }
+    #seats .seat.me{
+      top:82%!important;width:118px!important;max-width:118px!important;
+      padding:12px 3px 1px!important;
+      transform:translate(-50%,-50%) scale(.84)!important;
+    }
+    #centerInfo:not(.result){top:45%!important}
+    #centerInfo.result{top:45%!important}
+    #seats .seat.me .cards{min-height:34px!important}
+    #seats .seat.me .cards .card{width:25px!important;height:34px!important}
+    #seats .seat.posSideLeft.posBottomSide .shoutBubble,
+    #seats .seat.posSideLeft.posBottomSide .reactBubble{
+      left:calc(100% + 2px)!important;right:auto!important;
+      top:16px!important;bottom:auto!important;text-align:left!important;max-width:104px!important;
+    }
+    #seats .seat.posSideRight.posBottomSide .shoutBubble,
+    #seats .seat.posSideRight.posBottomSide .reactBubble{
+      right:calc(100% + 4px)!important;left:auto!important;
+      top:0!important;bottom:auto!important;text-align:right!important;
+    }
+  }
 </style>
 </head>
 <body>
@@ -8545,8 +8674,7 @@ function render(prev) {
   const tournText = tournLeft === null ? '' : ' · ⏱ ' +
     Math.floor(tournLeft / 60000) + ':' + String(Math.floor(tournLeft / 1000) % 60).padStart(2, '0');
   $('topInfo').innerHTML = '<b>Банк ' + fmt(bank) + ' ₽' +
-    (s.stuk || bank >= stukSum ? ' • СТУК!' : ' / ' + fmt(stukSum) + ' ₽') + '</b>' +
-    ' · ' + fmt(s.you.balance) + ' ₽' + tournText;
+    (s.stuk || bank >= stukSum ? ' • СТУК!' : ' · Стук ' + fmt(stukSum) + ' ₽') + '</b>' + tournText;
   // Идентификация игрока вынесена в отдельную верхнюю строку;
   // бейдж больше не конкурирует с картами и нижним местом.
   const ownerStrip = $('ownerStrip');
@@ -8773,12 +8901,18 @@ function render(prev) {
       nick.className = 'aceNick';
       nick.textContent = pile.nick + (pile.nick === s.you.nick ? ' (ты)' : '');
       item.appendChild(nick);
-      const ang = (90 + pi * 360 / Math.max(1, orderedPiles.length)) * Math.PI / 180;
-      // альбомный стол широкий и низкий: овал шире и ниже, чтобы
-      // верхнее и нижнее места не уезжали за край и под заголовок
-      const aceRx = isLandscape() ? 37 : 36, aceRy = isLandscape() ? 30 : 35;
-      item.style.left = (50 + aceRx * Math.cos(ang)) + '%';
-      item.style.top = (50 + aceRy * Math.sin(ang)) + '%';
+      // стопки по тем же слотам овала, что и места: подписи не налезают
+      const aceSlotsByN = {
+        2: [[50,84],[50,14]],
+        3: [[50,84],[16,28],[84,28]],
+        4: [[50,84],[14,50],[50,14],[86,50]],
+        5: [[50,84],[15,68],[15,28],[85,28],[85,68]],
+        6: [[50,84],[15,68],[15,28],[50,13],[85,28],[85,68]]
+      };
+      const aceSlots = aceSlotsByN[Math.min(6, Math.max(2, orderedPiles.length))];
+      const aceSlot = aceSlots[Math.min(pi, aceSlots.length - 1)];
+      item.style.left = aceSlot[0] + '%';
+      item.style.top = aceSlot[1] + '%';
       $('aceDeal').appendChild(item);
     });
     // подпись в две строки узкой плашкой: длинная строка одним рядом
@@ -8988,28 +9122,29 @@ function render(prev) {
   // стрелке от меня (следующий после меня — слева внизу, дальше вверх по кругу)
   const total = Math.max(rotated.length, s.maxPlayers || 6);
   const placeSeat = (el, i) => {
-    const ang = (90 + i * 360 / Math.max(1, total)) * Math.PI / 180;
-    // альбомный: места компактными плашками по широкому овалу
-    // (rx 39.5, ry 37) — боковые соседи разнесены по высоте,
-    // медальон банка по центру свободен;
-    // портрет на шестерых шире (rx 37) — нижние места не касаются моего
-    const rx = isLandscape() ? 41 : (total >= 5 ? 42.5 : 39),
-      ry = isLandscape() ? 39 : (total >= 5 ? 41.5 : 43.5); // расширенный овал для 5–6 мест
-    // верхнее держит padTop от заголовка, нижнее остаётся ниже медальона банка
-    el.style.left = (50 + rx * Math.cos(ang)) + '%';
-    el.style.top = (49 + ry * Math.sin(ang)) + '%';
-    // строго верхнее место — пузырь вниз в свободный центр; боковые —
-    // пузырь вверх и к центру, чтобы не накрывал нижнего соседа
-    if (Math.sin(ang) < -0.65) el.classList.add('posTop');
-    else if (Math.cos(ang) < -0.35) el.classList.add('posSideLeft');
-    else if (Math.cos(ang) > 0.35) el.classList.add('posSideRight');
-    // пузырь фразы у края стола сдвигаем внутрь, чтобы не обрезался
-    const bubbleCls = Math.cos(ang) < -0.35 ? 'bubbleRight'
-      : Math.cos(ang) > 0.35 ? 'bubbleLeft' : '';
-    if (bubbleCls) el.querySelectorAll('.shoutBubble,.reactBubble')
-      .forEach(b => b.classList.add(bubbleCls));
-    if (i > 0 && Math.sin(ang) > 0.2) el.querySelectorAll('.shoutBubble,.reactBubble')
-      .forEach(b => b.classList.add('bubbleAbove'));
+    // Рассадка владельца: места равномерно по овалу, верхнее поднято
+    // к кромке, боковые разнесены по краям, центр (звезда и банк)
+    // свободный. Явные слоты вместо эллипса: эллипс опускал верхнее
+    // место картами в центр и жал боковых соседей друг к другу.
+    const land = isLandscape();
+    const slots6 = land
+      ? [[50,86],[13,72],[13,27],[50,4],[87,27],[87,72]]
+      : [[50,86],[15.5,69],[15.5,31],[50,3],[84.5,31],[84.5,69]];
+    const slotsByTotal = {
+      2: [[50,86],[50,3]],
+      3: [[50,86],[16,30],[84,30]],
+      4: [[50,86],[15,50],[50,3],[85,50]],
+      5: [[50,86],[15.5,69],[15.5,30],[84.5,30],[84.5,69]],
+      6: slots6
+    };
+    const slots = slotsByTotal[Math.min(6, Math.max(2, total))] || slots6;
+    const slot = slots[Math.min(i, slots.length - 1)];
+    el.style.left = slot[0] + '%';
+    el.style.top = slot[1] + '%';
+    if (i > 0 && slot[0] === 50 && slot[1] < 20) el.classList.add('posTop');
+    else if (slot[0] < 35) el.classList.add('posSideLeft');
+    else if (slot[0] > 65) el.classList.add('posSideRight');
+    if (i > 0 && slot[1] > 55) el.classList.add('posBottomSide');
     seats.appendChild(el);
     // жёсткий зазор от кромок стола: верхний бейдж не задевает заголовок
     // хода, нижний баланс — строку события

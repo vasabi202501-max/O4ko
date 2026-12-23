@@ -658,6 +658,21 @@ test('bet panel: two equal rows, no fraction buttons, dark explains itself', () 
   assert.match(html, /id="primazDenyBtn">Не разрешать<\/button>/);
 });
 
+test('seating: oval slots keep top seat at edge and center free', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  // явные слоты на шестерых: верхнее место у кромки, боковые по краям
+  assert.match(html, /\[15\.5,69\],\[15\.5,31\],\[50,3\],\[84\.5,31\],\[84\.5,69\]/);
+  assert.match(html, /#seats \.seat\.posTop\{[^}]*top:2px!important/);
+  assert.match(html, /#centerInfo:not\(\.result\)\{[^}]*top:48%!important/);
+  // свободные места меньше и бледнее занятых, приглашение сохранено
+  assert.match(html, /#seats \.seat\.freeSeat\{[^}]*width:68px!important/);
+  assert.match(html, /позвать друга/);
+  // реплики верхнего места сбоку, а не в центр и не на заголовок
+  assert.match(html, /#seats \.seat\.posTop \.shoutBubble,[^}]*left:calc\(100% \+ 4px\)!important/);
+  // верхняя строка короткая, без обрезки баланса
+  assert.match(html, /Банк ' \+ fmt\(bank\) \+ ' ₽' \+\s*\(s\.stuk \|\| bank >= stukSum \? ' • СТУК!' : ' · Стук '/);
+});
+
 
 test('guest profile persists and transfers balance, rank points, stats and history once', async t => {
   const { _guest, _profileDb } = require('./server');
