@@ -725,6 +725,19 @@ test('second-round pass returns the hidden player card to the top of the deck an
   assert.equal(room.log.some(x => /8♥|8 of|8\s*♥/.test(x.text)), false);
 });
 
+test('two consecutive unanswered turns lift a player from the table; a manual turn resets the count', () => {
+  const { markAfkAuto, markAfkManual } = require('./server')._test;
+  const room = { round: 4 };
+  const player = { id: 'afk-player', role: 'opponent' };
+  assert.equal(markAfkAuto(room, player), false);
+  assert.equal(player.afkMisses, 1);
+  assert.equal(markAfkAuto(room, player), true);
+  assert.equal(player.afkMisses, 2);
+  markAfkManual(room, player);
+  assert.equal(player.afkMisses, 0);
+  assert.equal(markAfkAuto(room, player), false);
+});
+
 test('pass is unavailable in the first round but allowed on the stuk', () => {
   const card = { r: '8', s: '♥', v: 8 };
   const bankerCard = { r: 'К', s: '♠', v: 4 };
