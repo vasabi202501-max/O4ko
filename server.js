@@ -4503,6 +4503,7 @@ const PUBLIC_FILES = new Map([
   ['/sw.js', 'sw.js'],
   ['/icon.svg', 'icon.svg'],
   ['/bots.svg', 'bots.svg'],
+  ['/owner.svg', 'owner.svg'],
 ]);
 const gzipCache = new Map();
 const server = http.createServer((req, res) => {
@@ -4540,9 +4541,9 @@ const server = http.createServer((req, res) => {
   const fp = path.join(root, file);
   fs.readFile(fp, (err, data) => {
     if (err) { res.writeHead(404); return res.end('Not found'); }
-    const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.mp3': 'audio/mpeg', '.webmanifest': 'application/manifest+json; charset=utf-8', '.svg': 'image/svg+xml; charset=utf-8', '.webp': 'image/webp' };
+    const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.mp3': 'audio/mpeg', '.webmanifest': 'application/manifest+json; charset=utf-8', '.svg': 'image/svg+xml; charset=utf-8', '.webp': 'image/webp', '.jpg': 'image/jpeg' };
     const headers = { 'Content-Type': types[path.extname(fp)] || 'application/octet-stream',
-      'Cache-Control': (path.extname(fp) === '.mp3' || path.basename(fp) === 'bots.svg' || path.basename(fp) === 'voice.js') ? 'public, max-age=86400' : 'no-cache' };
+      'Cache-Control': (path.extname(fp) === '.mp3' || path.basename(fp) === 'bots.svg' || path.basename(fp) === 'owner.svg' || path.basename(fp) === 'voice.js') ? 'public, max-age=86400' : 'no-cache' };
     // словари языков раздули index.html — отдаём gzip, телефон качает в разы меньше
     let body = data;
     if (data.length > 10240 && /gzip/.test(req.headers['accept-encoding'] || '') &&

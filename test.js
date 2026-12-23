@@ -1333,9 +1333,40 @@ test('tidy menu, clean table, bank medallion (owner video 23.12.2026)', () => {
   assert.match(html, /const evDup =/);
   assert.match(html, /classList\.toggle\('evEmpty', evDup\)/);
   assert.doesNotMatch(html, /waitLine'\)\.textContent = botTurnShown \? '' : activeStatus/);
-  // своё добавление: медальон банка, свечение на Стуке без надписи в центре
-  assert.match(html, /медальон банка/);
+  // своё добавление: большая звезда-роза ветров под игроками, медальона нет
+  // (владелец 23.12.2026: «квадрат на круге» убрать, звезду ещё больше,
+  //  под картами и балансами, пусть крутится под ними)
+  assert.match(html, /большая звезда-роза ветров под игроками/);
+  assert.doesNotMatch(html, /от себя: медальон банка/);
   assert.match(html, /classList\.toggle\('stuk', !!s\.stuk && !isResult\)/);
-  assert.match(html, /#centerInfo\.stuk\{/);
+  // звезда — отдельный слой в tableWrap ДО мест, а не внутри centerInfo
+  assert.ok(html.indexOf('id="roseMark"') > 0 &&
+    html.indexOf('id="roseMark"') < html.indexOf('id="seats"') &&
+    html.indexOf('id="seats"') < html.indexOf('id="centerInfo"'),
+    'roseMark must sit before seats and outside centerInfo');
+  // звезда на весь стол, под местами (z-index ниже #seats), крутится transform-ом
+  assert.match(html, /#tableWrap>#roseMark\{[^}]*width:min\(96vw,72dvh,560px\)!important/);
+  assert.match(html, /#tableWrap>#roseMark\{[^}]*z-index:1!important/);
+  assert.match(html, /#seats\{[^}]*z-index:14!important/);
+  assert.match(html, /#tableWrap>#roseMark svg\{[^}]*animation:roseSpin 60s linear infinite!important/);
+  assert.match(html, /prefers-reduced-motion:reduce\)\{\s*#tableWrap>#roseMark svg\{animation:none!important\}/);
+  // центр без плашки: прозрачный, без рамки и тени-коробки, текст поверх звезды
+  assert.match(html, /#tableWrap>#centerInfo,#tableWrap>#centerInfo\.result,#tableWrap>#centerInfo\.stuk\{\s*background:transparent!important;border:none!important/);
+  // на Стуке звезда теплее светится, надписи в центре нет
+  assert.match(html, /#tableWrap:has\(>#centerInfo\.stuk\)>#roseMark\{/);
   assert.match(html, /#seats \.seat\.active \.plate\{/);
+  // оповещения над розой — только буквы без рамок/плашек (владелец 23.12.2026)
+  assert.match(html, /оповещения над розой — только буквы, без рамок/);
+  assert.match(html, /#toast,#voiceBar,#voiceHint,#statusLine,#eventLine,\s*#seats \.seat \.shoutBubble,#seats \.seat \.reactBubble,\s*#cutOverlay \.cutBox,#cutOverlay \.cutLabel\{\s*background:transparent!important/);
+  assert.match(html, /#seats \.seat \.shoutBubble::before,#seats \.seat \.reactBubble::before\{\s*content:none!important/);
+  // аватарка владельца — только по isOwner (сервер: OWNER_TG_ID), не по нику
+  assert.match(html, /if \(p\.isOwner\)\s*return '<span class="ownerAvatar"/);
+  assert.match(html, /avatarHTML\(\{ bot: card\.bot, nick: card\.nick, isOwner: card\.isOwner \}\)/);
+  assert.match(html, /me\.isOwner \? avatarHTML\(\{ nick: me\.nick, isOwner: true \}\)/);
+  const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+  assert.match(srv, /\['\/owner\.svg', 'owner\.svg'\]/);
+  assert.match(srv, /function isOwnerProfile\(prof\) \{\s*return !!\(prof && prof\.tgId && OWNER_TG_IDS\.has\(String\(prof\.tgId\)\)\);/);
+  assert.ok(fs.existsSync(path.join(__dirname, 'owner.svg')), 'owner.svg in repo');
+  // кнопки действий в тосте остаются кнопками
+  assert.match(html, /#toast button\{[^}]*border-radius:999px/);
 });
