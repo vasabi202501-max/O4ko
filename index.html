@@ -3963,6 +3963,65 @@
   #seats .seat .avatar{box-shadow:0 0 0 2px rgba(212,175,55,.20),0 3px 9px #000b!important}
   #seats .seat .plate{box-shadow:0 5px 13px #000c!important}
 
+
+/* ============================================================
+   ПАТЧ ИСПРАВЛЕНИЯ НАЛОЖЕНИЙ ИНТЕРФЕЙСА (портрет / Telegram)
+   ============================================================ */
+.shoutBubble, .reactBubble {
+  z-index: 16 !important;
+  max-width: min(145px, 44vw) !important;
+  font-size: 10.5px !important;
+  line-height: 1.25 !important;
+}
+#cutOverlay {
+  padding-top: 46px !important;
+  z-index: 18 !important;
+}
+#cutOverlay .cutBox {
+  max-width: min(82vw, 290px) !important;
+  padding: 8px 12px !important;
+}
+@media (orientation: portrait) {
+  #statusLine {
+    height: auto !important;
+    min-height: 22px;
+    line-height: 1.2 !important;
+    font-size: 12px !important;
+    white-space: normal !important;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    padding: 3px 8px !important;
+  }
+  #centerInfo, #centerInfo.result {
+    width: min(38%, 144px) !important;
+    padding: 5px 8px 7px !important;
+    top: 48.5% !important;
+  }
+  #centerInfo .big { font-size: 15.5px !important; }
+  #centerInfo .small {
+    font-size: 10px !important;
+    line-height: 1.2 !important;
+  }
+  #bankHint {
+    font-size: 9px !important;
+    line-height: 1.2 !important;
+  }
+  .betTag, .primazTag {
+    font-size: 10.5px !important;
+    padding: 1px 6px !important;
+    margin: 2px auto 1px !important;
+    max-width: 96% !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #seats .seat.me:has(.betTag),
+  #seats .seat.me:has(.diamondTag) {
+    transform: translate(-50%, -50%) !important;
+  }
+  #seats .seat.me { padding-top: 20px !important; }
+}
+
 </style>
 </head>
 <body>
@@ -7468,7 +7527,7 @@ function render(prev) {
     // (rx 39.5, ry 37) — боковые соседи разнесены по высоте,
     // медальон банка по центру свободен;
     // портрет на шестерых шире (rx 37) — нижние места не касаются моего
-    const rx = isLandscape() ? 41.5 : (total >= 6 ? 42.5 : 40),
+    const rx = isLandscape() ? 41 : (total >= 6 ? 41 : 39),
       ry = isLandscape() ? 39 : 43.5; // расширенный овал: верхнее и нижнее места не наезжают на банк
     // верхнее держит padTop от заголовка, нижнее остаётся ниже медальона банка
     el.style.left = (50 + rx * Math.cos(ang)) + '%';
