@@ -2942,6 +2942,12 @@ function playerDark(room, opp, finish = false) {
     markAfkManual(room, opp);
     return bankerTurn(room);
   }
+  // Сначала проверяем возможность добора. Иначе при пустой колоде и отбое
+  // ниже могло списаться всё доступное на «В тёмную», а карта не выдавалась.
+  // Проверка безопасна: игровая логика синхронная, между ней и drawCard
+  // другая операция не может изменить колоду.
+  if (!room.deck.length && !room.discard.length)
+    return 'Колода и отбой пусты — взять карту невозможно.';
   // «В тёмную» — игра на весь доступный игроку кон: забираем весь
   // оставшийся баланс в ставку руки, но не больше доступного остатка банка.
   // Уже внесённая ставка учитывается, чтобы не списать её повторно.
@@ -4934,4 +4940,4 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
     getProfiles: () => profiles },
   _guest: { ensureGuestProfile, mergeGuestProfileIntoTelegram },
   _admin: { maybeAutoRefill, adminPlayerAction },
-  _test: { resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek, collectionState, playerPass, playerSkipRound, markAfkAuto, markAfkManual } };
+  _test: { resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek, collectionState, playerDark, playerPass, playerSkipRound, markAfkAuto, markAfkManual } };
