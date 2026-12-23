@@ -1237,7 +1237,7 @@ function applyProfileDuel(room, p, isWin, role, foe, banker, bet, ratedBet, tag,
     foeNick: foe.nick, bankerNick: banker.nick, result: isWin ? 'win' : 'loss',
     bet, net: isWin ? bet : -bet, ratedNet: isWin ? ratedBet : -ratedBet,
     myTotal, foeTotal,
-    tag: tag || '', stuk: !!room.stuk, round: room.round });
+    tag: tag || '', stuk: !!room.stuk, round: bankerRoundOf(room) });
   if (st.history.length > 100) st.history.length = 100;
   refreshAchievements(prof);
   prof.updatedAt = Date.now();
@@ -1511,7 +1511,7 @@ const deckCode = deck => deck.map(c => c.r + c.s).join(' ');
 const fairHash = (seed, deck) => crypto.createHash('sha256').update(seed + ':' + deckCode(deck)).digest('hex');
 function revealFair(room) {
   if (!room.fair || !room.fair.seed) return;
-  room.fairRevealed = { round: room.fair.round, hash: room.fair.hash, seed: room.fair.seed, deck: room.fair.deck };
+  room.fairRevealed = { round: room.fair.round, bankerRound: bankerRoundOf(room), hash: room.fair.hash, seed: room.fair.seed, deck: room.fair.deck };
   room.fair = null;
 }
 /* Ранг — только за «Стуки», очки пропорциональны размеру честного банка:
@@ -1599,7 +1599,7 @@ function newRoom(creatorNick, aiBanker, testDeck, bots, bankerMode, open, settin
     players: [],          // {id, token, nick, role:'banker'|'opponent', balance, connected, ws, hand:[]}
     creatorId: null,
     phase: 'lobby',       // lobby | bet | playerDraw | banker | pause
-    bank: 0, bankRescueOwn: 0, bankRescueOther: 0, round: 0, stuk: false, stukPending: false,
+    bank: 0, bankRescueOwn: 0, bankRescueOther: 0, round: 0, bankerRound: 0, bankerRoundBankerId: null, stuk: false, stukPending: false,
     deck: [], discard: [],
     turnSeat: 0,          // индекс в opponents()
     currentBet: 0,
@@ -1945,6 +1945,17 @@ function shoutFor(hand, role, tag) {
                            : 'Очко! Двадцать одно — всё моё!';
 }
 
+/* Круги у каждого Банкира свои: наружу показываем круг текущего
+   Банкира (новый Банкир/новый цикл — снова круг 1), а room.round —
+   внутренний общий счёт стола для механики и честности колоды. */
+function bankerRoundOf(room) {
+  return room && room.bankerRound !== undefined ? room.bankerRound : (room ? room.round : 0);
+}
+function resetBankerRound(room, banker) {
+  room.bankerRound = 0;
+  room.bankerRoundBankerId = banker ? banker.id : null;
+}
+
 /* ---------- публичное состояние (персонально для каждого) ---------- */
 function stateFor(room, me) {
   const cur = currentOpponent(room);
@@ -1964,9 +1975,10 @@ function stateFor(room, me) {
       finished: room.tournament.finished, winnerNick: room.tournament.winnerNick,
       standings: room.tournament.standings },
     stats: statsState(room, me && me.id), lastSummary: room.lastSummary,
-    fair: room.fair ? { round: room.fair.round, hash: room.fair.hash } : null,
+    fair: room.fair ? { round: room.fair.round, bankerRound: bankerRoundOf(room), hash: room.fair.hash } : null,
     fairRevealed: room.fairRevealed,
     round: room.round,
+    bankerRound: bankerRoundOf(room),
     stuk: room.stuk,
     currentBet: room.currentBet,
     seatsFree: Math.max(0, (room.maxPlayers || MAX_PLAYERS) - room.players.length),
@@ -2243,7 +2255,7 @@ function startGame(room) {
     if (tournament || !p.profile) p.balance = startBalanceOf(room);
     statEntry(room, p);
   }
-  room.round = 0; room.roundDuels = []; room.lastRoundBoard = null;
+  room.round = 0; resetBankerRound(room, bankerOf(room)); room.roundDuels = []; room.lastRoundBoard = null;
   room.tournament.finished = false; room.tournament.timeUp = false;
   room.tournament.winnerNick = null; room.tournament.standings = null;
   const durMs = room.tournament.testSec ? room.tournament.testSec * 1000
@@ -2374,6 +2386,7 @@ function newCycle(room, first, keepBanker) {
     return false;
   }
   resetBankerCycleNet(room, banker);
+  resetBankerRound(room, banker); // новый цикл/Банкир — его круги с первого
   banker.balance -= exitOf(room);
   room.bank = exitOf(room);
   // выход подъёмными помечен в банке: выигрыш соперника из него — не рейтинговый
@@ -2423,6 +2436,9 @@ function newRound(room) {
   }
   revealFair(room); // прошлый круг раскрываем: seed и порядок колоды — в проверку
   room.round += 1;
+  { const bp0 = bankerOf(room);
+    if (!bp0 || room.bankerRoundBankerId !== bp0.id) resetBankerRound(room, bp0);
+    room.bankerRound += 1; }
   // тестовая колода: плоский массив — только первый круг; массив массивов —
   // колода на каждый круг (нужно детерминированно дойти до «Стука»)
   const testDeckRound = room.testDeck
@@ -2437,7 +2453,7 @@ function newRound(room) {
     room.deck = seededShuffle(freshDeck(), seed);
     room.fair = { round: room.round, seed, deck: deckCode(room.deck), hash: fairHash(seed, room.deck) };
   }
-  log(room, `Колода круга ${room.round} запечатана: хэш ${room.fair.hash.slice(0, 12)}… (проверка после круга).`, 'fair');
+  log(room, `Колода круга ${bankerRoundOf(room)} запечатана: хэш ${room.fair.hash.slice(0, 12)}… (проверка после круга).`, 'fair');
   room.discard = [];
   room.lastShowdown = null;
   room.roundDuels = [];
@@ -2462,7 +2478,7 @@ function newRound(room) {
   room.phase = 'bet';
   const cur = currentOpponent(room);
   if (!cur) return endRoundWithoutEligibleOpponents(room);
-  log(room, (room.stuk ? '«Стук»! Решающий круг за весь банк. ' : `Новый круг — ${room.round}. `) +
+  log(room, (room.stuk ? '«Стук»! Решающий круг за весь банк. ' : `Новый круг — ${bankerRoundOf(room)}. `) +
     `Банк: ${money(room.bank)}. Ход: ${cur.nick} (1-я рука) — смотрит свою карту и ставит.`);
 }
 
@@ -2515,6 +2531,7 @@ function finalizeRoundBoard(room) {
   for (const p of room.players) (p.hand || []).forEach(addCard);
   room.lastRoundBoard = {
     round: room.round,
+    bankerRound: bankerRoundOf(room),
     stuk: !!room.stuk,
     entries: room.roundDuels.map(e => ({ ...e,
       oppHand: (e.oppHand || []).map(c => ({ r: c.r, s: c.s, v: c.v })),
@@ -3167,7 +3184,7 @@ function playerHit(room, opp) {
 function playerSkipRound(room, opp) {
   if (room.phase !== 'bet' || !opp || currentOpponent(room)?.id !== opp.id)
     return 'Пропустить круг можно только в свой ход.';
-  if (Number(room.round) < 2)
+  if (Number(bankerRoundOf(room)) < 2)
     return 'В первом круге пропускать раздачу нельзя.';
   if (opp.role !== 'opponent' || opp.bot || opp.ai)
     return 'Эта кнопка доступна только обычному игроку.';
@@ -3184,7 +3201,7 @@ function playerSkipRound(room, opp) {
 }
 
 function playerPass(room, opp) {
-  if (room.phase !== 'bet' || Number(room.round) < 2)
+  if (room.phase !== 'bet' || Number(bankerRoundOf(room)) < 2)
     return 'Пас доступен только со второго круга и на «Стуке».';
   if (!opp || currentOpponent(room)?.id !== opp.id)
     return 'Сейчас пас не твой.';
@@ -3621,7 +3638,7 @@ function toLobby(room) {
   clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer);
   clearTimeout(room.reactTimer); clearTurnTimer(room);
   refundPrimaz(room, 'стол вернулся в лобби');
-  room.phase = 'lobby'; room.bank = 0; room.round = 0;
+  room.phase = 'lobby'; room.bank = 0; room.round = 0; resetBankerRound(room, null);
   room.stuk = false; room.stukPending = false; room.currentBet = 0;
   room.tournament.endsAt = null; room.tournament.timeUp = false; room.tournament.finished = false;
   room.lastShowdown = null; room.roundDuels = []; room.lastRoundBoard = null;
@@ -3866,7 +3883,7 @@ function publicRoom(room) {
       room.players.filter(p => !(p.bot && p.leaveAfterRound)).length),
     isFull: room.players.filter(p => !(p.bot && p.leaveAfterRound)).length >= (room.maxPlayers || MAX_PLAYERS)
       && !replaceableBotOf(room),
-    bank: room.bank, round: room.round,
+    bank: room.bank, round: bankerRoundOf(room),
     bankerExit: exitOf(room), minBet: minBetOf(room), stukBank: stukOf(room),
     tournamentMinutes: room.tournament.minutes,
     phase: room.phase, phaseLabel: phaseLabel(room), stuk: !!room.stuk,
@@ -3937,7 +3954,7 @@ setInterval(() => {
 function adminRoomsData() {
   const now = Date.now();
   return [...rooms.values()].map(room => ({
-    code:room.code, open:!!room.open, phaseLabel:phaseLabel(room), round:room.round||0,
+    code:room.code, open:!!room.open, phaseLabel:phaseLabel(room), round:bankerRoundOf(room)||0,
     bank:Math.round(room.bank||0), seatsTaken:room.players.length,
     maxPlayers:room.maxPlayers||MAX_PLAYERS, createdAt:room.createdAt||0,
     live:room.players.some(p=>!p.bot&&!p.ai&&p.connected),
@@ -3947,7 +3964,7 @@ function adminRoomsData() {
 function adminRoomDetail(code) {
   const room=rooms.get(String(code||'').toUpperCase()); if(!room)return null;
   const banker=bankerOf(room), current=currentOpponent(room);
-  return {code:room.code,open:!!room.open,phaseLabel:phaseLabel(room),round:room.round||0,
+  return {code:room.code,open:!!room.open,phaseLabel:phaseLabel(room),round:bankerRoundOf(room)||0,
     bank:room.bank||0,currentBet:room.currentBet||0,deckLeft:room.deck.length,
     bankerNick:banker?banker.nick:null,currentNick:current?current.nick:null,
     players:room.players.map(p=>({nick:p.nick||'Игрок',role:p.role,balance:Math.round(p.balance||0),
@@ -5314,4 +5331,4 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
   _guest: { ensureGuestProfile, mergeGuestProfileIntoTelegram },
   _admin: { maybeAutoRefill, adminPlayerAction },
   _tasks: { tasksState, claimTask, recordTaskProgress, attachReferral, payReferralIfFirstHand, taskDayKey, TASK_STREAK_REWARDS, TASK_DAILY, TASK_DAILY_CAP, TASK_REFERRAL_REWARD },
-  _test: { seatedRoomOf, syncProfile, newRoom, voiceRecipients, turnIceServersFromEnv, resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek, collectionState, playerDark, playerPass, playerSkipRound, markAfkAuto, markAfkManual } };
+  _test: { bankerRoundOf, newRound, newCycle, stateFor, seatedRoomOf, syncProfile, newRoom, voiceRecipients, turnIceServersFromEnv, resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek, collectionState, playerDark, playerPass, playerSkipRound, markAfkAuto, markAfkManual } };

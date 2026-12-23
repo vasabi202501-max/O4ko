@@ -728,6 +728,79 @@ test('seating: oval slots keep top seat at edge and center free', () => {
   assert.match(html, /Банк ' \+ fmt\(bank\) \+ ' ₽' \+\s*\(s\.stuk \|\| bank >= stukSum \? ' • СТУК!' : ' · Стук '/);
 });
 
+
+test('banker rounds are per banker: new banker starts again from round 1', () => {
+  const { room, player } = _test.newRoom('Сергей', false, null, 3, 'ace', false,
+    { exit: 500 }, null);
+  const [molchun, batya] = room.players.filter(p => p.bot);
+  for (const p of room.players) { p.balance = 50000; p.waiting = false; }
+  molchun.role = 'banker';
+  _test.newCycle(room, true);
+  assert.equal(room.bankerRound, 1, 'Molchun first round');
+  _test.newRound(room);
+  assert.equal(room.bankerRound, 2);
+  _test.newRound(room);
+  assert.equal(room.bankerRound, 3);
+  assert.equal(room.round, 3, 'internal table round keeps counting');
+  // банк забрали/цикл закрыт: следующий Банкир по часовой — круги с первого
+  _test.newCycle(room, false);
+  const second = room.players.find(p => p.role === 'banker');
+  assert.notEqual(second.id, molchun.id);
+  assert.equal(room.bankerRound, 1, 'new banker starts from round 1');
+  assert.equal(room.round, 4, 'internal round is not reset');
+  assert.equal(_test.stateFor(room, player).bankerRound, 1,
+    'client sees banker round, not table total');
+  _test.newRound(room);
+  assert.equal(room.bankerRound, 2);
+  _test.newCycle(room, false);
+  assert.equal(room.bankerRound, 1, 'third banker also from round 1');
+  assert.ok(batya);
+  _test.leavePlayer(room, player);
+});
+
+test('notify queue: one at a time, chat beats bots, error beats chat, chat resumes, stale dropped', async () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  const start = html.indexOf('const NOTIFY_PRIO');
+  const end = html.indexOf('function toastPrio');
+  assert.ok(start > 0 && end > start);
+  const shown = [];
+  const sandbox = { window: {}, console, setTimeout, clearTimeout,
+    overlaySwitching: false, anyOverlayOpen: () => false,
+    state: null, render: () => {}, $: () => ({ classList: { remove() {} } }) };
+  vm.createContext(sandbox);
+  vm.runInContext(html.slice(start, end), sandbox);
+  const q = sandbox.window.__notifyQ;
+  const item = (key, prio, ms, ttl) => ({ key, kind: 'test', prio, ms, ttl,
+    show: () => shown.push(key), hide: () => {} });
+  // реплика бота, затем чат живого игрока перекрывает её,
+  // затем ошибка перекрывает чат; после ошибки чат показывается снова,
+  // после чата — бот ещё на мгновение
+  sandbox.enqueueNotify(item('bot', q.PRIO.bot, 900));
+  await delay(10);
+  sandbox.enqueueNotify(item('chat', q.PRIO.chat, 900));
+  await delay(10);
+  assert.equal(q.snapshot().current.key, 'chat', 'chat preempts bot replica');
+  sandbox.enqueueNotify(item('error', q.PRIO.error, 200));
+  await delay(10);
+  assert.equal(q.snapshot().current.key, 'error', 'error preempts chat');
+  await delay(2400); // возобновление после перекрытия — ещё на мгновение (~0,9 c)
+  assert.deepEqual(shown, ['bot', 'chat', 'error', 'chat', 'bot'],
+    'chat resumes after critical, bot resumes after chat');
+  // устаревшее второстепенное не показывается
+  shown.length = 0;
+  sandbox.enqueueNotify(item('result', q.PRIO.result, 70));
+  sandbox.enqueueNotify(item('newRound', q.PRIO.newRound, 40, 30));
+  await delay(160);
+  assert.deepEqual(shown, ['result'], 'stale new-round banner dropped');
+  assert.equal(q.snapshot().current, null);
+  // чат подряд — по очереди, каждое видно
+  shown.length = 0;
+  sandbox.enqueueNotify(item('chat1', q.PRIO.chat, 40));
+  sandbox.enqueueNotify(item('chat2', q.PRIO.chat, 40));
+  await delay(140);
+  assert.deepEqual(shown, ['chat1', 'chat2']);
+});
+
 test('clean table: no stuk inscription, otboy and voice only in drawer menu', () => {
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   // центральная надпись Стука убрана: в центре только банк и круг,

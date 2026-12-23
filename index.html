@@ -6057,6 +6057,26 @@ body{
 #roundBoard:not(.collapsed){width:auto!important}
 #roundBoardHead{width:100%;font-size:13px;padding:10px 12px}
 #roundBoardBody{max-height:38dvh}
+
+/* уведомления по одному 23.12.2026: пузырь целиком внутри стола,
+   текст не режется краем и стрелкой, центр/банк не перекрывает */
+#seats .seat .shoutBubble,#seats .seat .reactBubble{
+  box-sizing:border-box!important;max-width:min(132px,36vw)!important;
+  padding:6px 10px!important;overflow-wrap:break-word!important;
+  white-space:normal!important;text-align:left!important}
+#seats .seat.posTop .shoutBubble,#seats .seat.posTop .reactBubble{
+  max-width:min(112px,32vw)!important}
+#seats .seat.posSideRight .shoutBubble,#seats .seat.posSideRight .reactBubble{
+  right:2px!important;left:auto!important}
+#seats .seat.posSideLeft .shoutBubble,#seats .seat.posSideLeft .reactBubble{
+  left:2px!important;right:auto!important}
+
+#seats .seat.posSideRight .shoutBubble,#seats .seat.posSideRight .reactBubble,
+#seats .seat.posSideLeft .shoutBubble,#seats .seat.posSideLeft .reactBubble{
+  text-align:left!important;padding:6px 10px!important}
+#seats .seat.posSideRight .shoutBubble::before,#seats .seat.posSideRight .reactBubble::before,
+#seats .seat.posSideLeft .shoutBubble::before,#seats .seat.posSideLeft .reactBubble::before{
+  display:none!important}
 </style>
 </head>
 <body>
@@ -6715,7 +6735,7 @@ let tgProfile = null; // профиль Telegram с сервера: ник, ба
 let shoutIdSeen = 0, shoutUntil = 0, shoutTimer = null;
 let botReactIdSeen = 0, botReactUntil = 0, botReactTimer = null;
 let playerEmoteIdSeen = 0, playerEmoteUntil = 0, playerEmoteTimer = null;
-let chatBubbleMsg = null, chatBubbleUntil = 0, chatBubbleTimer = null;
+let chatBubbleMsg = null, chatBubbleUntil = 0, chatBubbleTimer = null, chatIdSeen = 0;
 let lastRoundSeen = 0, lastStukSeen = false;
 let bankerPeekData = null; // одноразово полученный приватный журнал текущего круга
 let bankerPeekPending = false; // защита от двойного нажатия и случайной траты двух попыток
@@ -7020,7 +7040,7 @@ async function verifyFair() {
     'тасует колоду и публикует её отпечаток — хэш. Подменить карты после ' +
     'этого нельзя: отпечаток перестанет сходиться. После круга сервер ' +
     'раскрывает порядок колоды, и твой телефон сам пересчитывает отпечаток.<br>';
-  if (state.fair) html += 'Круг ' + state.fair.round + ': колода запечатана до раздачи, ' +
+  if (state.fair) html += 'Круг ' + (state.fair.bankerRound ?? state.fair.round) + ': колода запечатана до раздачи, ' +
     'отпечаток уже опубликован — карты этого круга подменить нельзя.<br>';
   const r = state.fairRevealed;
   if (!r) { box.innerHTML = html + 'Прошлый круг ещё не раскрыт — проверка появится после круга.'; return; }
@@ -7030,11 +7050,11 @@ async function verifyFair() {
       new TextEncoder().encode(r.seed + ':' + r.deck));
     const hex = [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
     verdict = hex === r.hash
-      ? '✅ Круг ' + r.round + ': совпало. Колода не менялась после запечатывания — сдача честная.'
-      : '❌ Круг ' + r.round + ': не совпало! Покажи это хозяину стола.';
+      ? '✅ Круг ' + (r.bankerRound ?? r.round) + ': совпало. Колода не менялась после запечатывания — сдача честная.'
+      : '❌ Круг ' + (r.bankerRound ?? r.round) + ': не совпало! Покажи это хозяину стола.';
   } catch (e) { verdict = 'Не удалось пересчитать на этом устройстве — технические данные ниже.'; }
   html += '<b>' + verdict + '</b>' +
-    '<details style="margin-top:6px"><summary>Технические данные круга ' + r.round + '</summary>' +
+    '<details style="margin-top:6px"><summary>Технические данные круга ' + (r.bankerRound ?? r.round) + '</summary>' +
     'seed: ' + esc(r.seed) + '<br>Порядок колоды: ' + esc(r.deck) +
     '<br>Хэш: ' + esc(r.hash) + '<br>Проверка вручную: SHA-256 от «seed:порядок колоды».</details>';
   box.innerHTML = html;
@@ -8256,13 +8276,102 @@ function applyCollection(sel) {
 }
 applyCollection(collectionSel);
 let toastTimer = null, currentToast = null, pendingToast = null;
-function showToast(text, actions, ms) {
-  // тост не ложится поверх панели/раздела/модалки и не спорит с другим
-  // тостом: ждёт в очереди, пока стол не освободится
-  if (anyOverlayOpen() || currentToast) {
-    pendingToast = { text, actions, ms };
+/* ===== Единая очередь уведомлений стола =====
+   В один момент поверх стола видно только одно уведомление: тост,
+   баннер пересдачи/банка, пузырь реплики/чата не налезают друг на друга.
+   Приоритеты (больше = важнее):
+     50 ошибка действия · 45 результат дуэли / банк забран / Стук ·
+     42 приглашение с кнопками · 40 ЧАТ ЖИВОГО ИГРОКА (выше ботов,
+     подсказок и «нового круга»; важнее только критичное для хода,
+     и после него чат показывается, а не пропадает) ·
+     35 выкрик комбинации · 30 обычный тост · 25 эмоция игрока ·
+     15 «новый круг» · 10 реплика бота.
+   Важное перекрывает второстепенное: то прячется и после важного
+   показывается ещё на мгновение, если не устарело. Устаревшее из
+   очереди не показывается. Сообщения чата подряд идут по очереди,
+   каждое видно достаточно долго, чтобы прочитать. */
+const NOTIFY_PRIO = { error: 50, result: 45, bank: 45, invite: 42,
+  chat: 40, shout: 35, toast: 30, emote: 25, newRound: 15, bot: 10 };
+let notifyCurrent = null, notifyQueue = [], notifyTimer = null, notifySeq = 0;
+const notifyBubble = { shout: 0, bot: 0, emote: 0, chat: 0 };
+function notifySort() {
+  notifyQueue.sort((a, b) => b.prio - a.prio || a.seq - b.seq);
+}
+function enqueueNotify(item) {
+  item.seq = ++notifySeq;
+  item.enqueuedAt = Date.now();
+  item.ttl = item.ttl || (item.prio >= 40 ? 20000 : 6000);
+  if (notifyCurrent && notifyCurrent.key === item.key) return;
+  notifyQueue = notifyQueue.filter(x => x.key !== item.key);
+  if (notifyCurrent && item.prio > notifyCurrent.prio) {
+    // важное перекрывает: второстепенное прячется и вернётся после
+    const cur = notifyCurrent;
+    clearTimeout(notifyTimer);
+    notifyCurrent = null;
+    try { cur.hide && cur.hide(); } catch (e) {}
+    const remain = (cur.endsAt || 0) - Date.now();
+    if (!cur.noResume && remain > 350) {
+      cur.ms = Math.max(900, Math.min(2000, remain));
+      cur.enqueuedAt = Date.now();
+      cur.ttl = Math.max(cur.ttl || 0, 12000);
+      cur.seq = ++notifySeq;
+      notifyQueue.push(cur);
+    }
+  }
+  notifyQueue.push(item);
+  notifySort();
+  pumpNotify();
+}
+function pumpNotify() {
+  if (notifyCurrent || overlaySwitching) return;
+  clearTimeout(notifyTimer);
+  while (notifyQueue.length) {
+    const item = notifyQueue[0];
+    if (Date.now() - item.enqueuedAt > item.ttl) { notifyQueue.shift(); continue; }
+    if (anyOverlayOpen()) {
+      notifyTimer = setTimeout(pumpNotify, 350);
+      return;
+    }
+    notifyQueue.shift();
+    notifyCurrent = item;
+    item.endsAt = Date.now() + item.ms;
+    try { item.show && item.show(); } catch (e) {}
+    notifyTimer = setTimeout(() => finishNotify(item.key), item.ms);
     return;
   }
+}
+function finishNotify(key) {
+  if (!notifyCurrent || (key && notifyCurrent.key !== key)) return;
+  const cur = notifyCurrent;
+  notifyCurrent = null;
+  clearTimeout(notifyTimer);
+  try { cur.hide && cur.hide(); } catch (e) {}
+  pumpNotify();
+}
+function enqueueBubble(kind, key, ms, prio, onShow) {
+  enqueueNotify({ key: 'bubble:' + kind + ':' + key, kind: 'bubble', prio, ms,
+    ttl: kind === 'chat' ? 25000 : 7000,
+    show: () => { notifyBubble[kind] = key;
+      if (onShow) onShow();
+      setTimeout(() => { if (state) render(state); }, 0); },
+    hide: () => { if (notifyBubble[kind] === key) notifyBubble[kind] = 0;
+      setTimeout(() => { if (state) render(state); }, 0); } });
+}
+window.__notifyQ = { enqueueNotify, PRIO: NOTIFY_PRIO,
+  snapshot: () => ({ current: notifyCurrent
+      ? { key: notifyCurrent.key, kind: notifyCurrent.kind, prio: notifyCurrent.prio } : null,
+    queue: notifyQueue.map(x => ({ key: x.key, kind: x.kind, prio: x.prio })) }),
+  reset: () => { clearTimeout(notifyTimer);
+    if (notifyCurrent) { try { notifyCurrent.hide && notifyCurrent.hide(); } catch (e) {} }
+    notifyCurrent = null; notifyQueue = []; } };
+function toastPrio(text, actions) {
+  if (actions && actions.length) return NOTIFY_PRIO.invite;
+  if (/не удалось|нет доступа|не умеет|ошиб|закрыто|сервер не ответил|укажи|напиши @|сначала войди|сначала сядь|сначала создай/i.test(text))
+    return NOTIFY_PRIO.error;
+  if (/микрофон разрешён|достижение|банк забран|стук/i.test(text)) return 38;
+  return NOTIFY_PRIO.toast;
+}
+function displayToast(text, actions, ms) {
   currentToast = { text, actions, ms };
   const t = $('toast'); t.innerHTML = '';
   t.appendChild(document.createTextNode(text));
@@ -8274,27 +8383,39 @@ function showToast(text, actions, ms) {
       row.appendChild(b); });
     t.appendChild(row);
   }
-  // за столом тост — выше всей нижней панели и строки события, кнопки не накрывает
   const panelH = $('panel') ? $('panel').offsetHeight : 0;
   const eventH = $('eventLine') ? $('eventLine').offsetHeight : 0;
   t.style.bottom = !$('game').classList.contains('hidden')
     ? (panelH + eventH + 34) + 'px' : '86px';
   t.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => hideToast(), ms || 3200);
+}
+function showToast(text, actions, ms) {
+  const prio = toastPrio(text, actions);
+  enqueueNotify({ key: 'toast:' + text, kind: 'toast', prio,
+    ms: ms || 3200, ttl: prio >= 40 ? 15000 : 7000,
+    show: () => displayToast(text, actions, ms),
+    hide: () => { currentToast = null; $('toast').classList.remove('show'); } });
 }
 function hideToast(requeue) {
-  if (currentToast && requeue && !pendingToast) pendingToast = currentToast;
-  currentToast = null;
-  clearTimeout(toastTimer);
-  $('toast').classList.remove('show');
-  if (!requeue) flushToast();
+  if (notifyCurrent && notifyCurrent.kind === 'toast') {
+    const cur = notifyCurrent;
+    notifyCurrent = null;
+    clearTimeout(notifyTimer);
+    try { cur.hide && cur.hide(); } catch (e) {}
+    if (requeue) {
+      cur.ms = Math.max(900, Math.min(2500, (cur.endsAt || 0) - Date.now()));
+      cur.enqueuedAt = Date.now();
+      cur.ttl = Math.max(cur.ttl || 0, 15000);
+      cur.seq = ++notifySeq;
+      notifyQueue.push(cur); notifySort();
+    }
+  } else {
+    currentToast = null;
+    $('toast').classList.remove('show');
+  }
+  if (!requeue) pumpNotify();
 }
-function flushToast() {
-  if (overlaySwitching || currentToast || !pendingToast || anyOverlayOpen()) return;
-  const p = pendingToast; pendingToast = null;
-  showToast(p.text, p.actions, p.ms);
-}
+function flushToast() { pumpNotify(); }
 /* приглашение по ссылке: ?room=CODE на сайте, start=katran_CODE в боте */
 function inviteLink(code) {
   // веб-ссылка с кодом: открывается и сажает сразу за стол (в боте ?start=
@@ -9488,7 +9609,7 @@ function renderRoundBoard(s) {
       board.discardCards.map(c => esc(boardCardText(c))).join(' ') + '</div>' : '';
   box.innerHTML = '<button id="roundBoardHead" type="button" aria-expanded="' +
     (roundBoardOpen ? 'true' : 'false') + '">🂠 Отбой: ' +
-    ((board.discardCards && board.discardCards.length) || 0) + ' карт · круг ' + board.round +
+    ((board.discardCards && board.discardCards.length) || 0) + ' карт · круг ' + (board.bankerRound ?? board.round) +
     (board.stuk ? ' · Стук' : '') + ' ' + (roundBoardOpen ? '▾' : '▸') + '</button>' +
     '<div id="roundBoardBody">' + rows + discard + '</div>';
   $('roundBoardHead').onclick = () => {
@@ -9596,48 +9717,46 @@ function render(prev) {
   $('login').classList.add('hidden'); $('lobby').classList.add('hidden');
   $('game').classList.toggle('hidden', socOpen);
   if (!socOpen) { $('socialScreen').classList.add('hidden'); $('mainNav').classList.add('hidden'); }
-  // новый выкрик: пузырь у места на ~3 секунды
+  // новый выкрик: пузырь у места через единую очередь уведомлений
   if (s.shout && s.shout.id !== shoutIdSeen) {
     shoutIdSeen = s.shout.id;
-    shoutUntil = Date.now() + 3000;
-    if (EMOTE_TEXTS.includes(s.shout.text)) sndMug(); else tone(880, 0.09, 0.025, 'triangle');
-    clearTimeout(shoutTimer);
-    shoutTimer = setTimeout(() => { if (state) render(state); }, 3050);
+    if (prev) {
+      if (EMOTE_TEXTS.includes(s.shout.text)) sndMug(); else tone(880, 0.09, 0.025, 'triangle');
+      enqueueBubble('shout', s.shout.id, 3000, NOTIFY_PRIO.shout);
+    }
   }
   // реакция бота облачком у его иконки (~2.8 секунды)
   if (s.botReact && s.botReact.id !== botReactIdSeen) {
     const firstState = !prev;
     botReactIdSeen = s.botReact.id;
     if (!firstState) {
-      botReactUntil = Date.now() + 2800;
       tone(740, 0.07, 0.016, 'triangle');
-      clearTimeout(botReactTimer);
-      botReactTimer = setTimeout(() => { if (state) render(state); }, 2850);
+      enqueueBubble('bot', s.botReact.id, 2800, NOTIFY_PRIO.bot);
     }
   }
   if (s.playerEmote && s.playerEmote.id !== playerEmoteIdSeen) {
     const firstState = !prev;
     playerEmoteIdSeen = s.playerEmote.id;
     if (!firstState) {
-      playerEmoteUntil = Date.now() + 4000;
       tone(740, 0.07, 0.016, 'triangle');
-      clearTimeout(playerEmoteTimer);
-      playerEmoteTimer = setTimeout(() => { if (state) render(state); }, 4050);
+      enqueueBubble('emote', s.playerEmote.id, 3500, NOTIFY_PRIO.emote);
     }
   }
-  // Новое сообщение игрового чата показываем облачком над автором на 4.5 секунды.
+  // Чат живых игроков — высокий приоритет: каждое новое сообщение
+  // облачком над автором через очередь, подряд — по очереди, каждое
+  // видно достаточно долго, чтобы прочитать; боты и плашки его не топят.
   if (s.chatMessages && s.chatMessages.length) {
-    const lastChat = s.chatMessages[s.chatMessages.length - 1];
-    if (lastChat && !lastChat.system && lastChat.playerId &&
-        (!chatBubbleMsg || Number(lastChat.id) > Number(chatBubbleMsg.id))) {
-      const firstState = !prev;
-      chatBubbleMsg = lastChat;
-      if (!firstState) {
-        chatBubbleUntil = Date.now() + 4500;
-        sndMug();
-        clearTimeout(chatBubbleTimer);
-        chatBubbleTimer = setTimeout(() => { if (state) render(state); }, 4550);
-      }
+    const firstState = !prev;
+    for (const m of s.chatMessages) {
+      if (!m || m.system || !m.playerId) continue;
+      if (Number(m.id) <= chatIdSeen) continue;
+      chatIdSeen = Number(m.id);
+      if (firstState) continue;
+      const msg = m;
+      const ms = Math.max(3500, Math.min(7000, 3000 + String(msg.text || '').length * 70));
+      enqueueBubble('chat', msg.id, ms, NOTIFY_PRIO.chat,
+        () => { chatBubbleMsg = msg; });
+      sndMug();
     }
   }
   // банк — единый источник истины: шапка, центр и результат читают
@@ -9820,7 +9939,7 @@ function render(prev) {
       : 'Банк ' + fmt(bank) + ' ₽';
     // ставка теперь под аватаром поставившего, в медальоне её не дублируем
     $('centerSmall').innerHTML = s.phase === 'ace' ? 'сдача на Банкира'
-      : 'круг ' + s.round;
+      : 'круг ' + (s.bankerRound ?? s.round);
   }
   $('statusLine').textContent =
     s.phase === 'ace' ? 'Определяем Банкира по тузу буби…'
@@ -10070,15 +10189,15 @@ function render(prev) {
       tt.innerHTML = '<div class="turnTimerFill"></div><span></span>';
       seat.appendChild(tt);
     }
-    if (s.shout && s.shout.playerId === p.id && Date.now() < shoutUntil) {
+    if (s.shout && s.shout.playerId === p.id && notifyBubble.shout === s.shout.id) {
       const bubble = document.createElement('div');
       bubble.className = 'shoutBubble';
       bubble.textContent = s.shout.text;
       seat.appendChild(bubble);
     }
     const hasPlayerEmote = s.playerEmote && s.playerEmote.playerId === p.id &&
-      Date.now() < playerEmoteUntil;
-    if (!hasPlayerEmote && s.botReact && s.botReact.playerId === p.id && Date.now() < botReactUntil) {
+      notifyBubble.emote === s.playerEmote.id;
+    if (!hasPlayerEmote && s.botReact && s.botReact.playerId === p.id && notifyBubble.bot === s.botReact.id) {
       const bubble = document.createElement('div');
       bubble.className = 'reactBubble';
       bubble.textContent = s.botReact.text;
@@ -10091,7 +10210,7 @@ function render(prev) {
       seat.appendChild(bubble);
     }
     if (!hasPlayerEmote && chatBubbleMsg && chatBubbleMsg.playerId === p.id &&
-        Date.now() < chatBubbleUntil) {
+        notifyBubble.chat === chatBubbleMsg.id) {
       const bubble = document.createElement('div');
       bubble.className = 'shoutBubble';
       bubble.textContent = chatBubbleMsg.text;
@@ -10490,11 +10609,17 @@ function render(prev) {
           : bankerChanged
             ? 'Цикл закрыт — ' + prevBanker.nick + ' удержал банк ' +
               fmt(prev.bank) + ' ₽. Новый Банкир ' + bankerP.nick
-            : 'Новый круг ' + s.round + ' — карты пересданы всем';
-      // баннер пересдачи не ложится поверх панели/раздела/модалки
-      cut.classList.toggle('hidden', anyOverlayOpen());
-      clearTimeout(cut._hideTimer);
-      cut._hideTimer = setTimeout(() => cut.classList.add('hidden'), 1500);
+            : 'Новый круг ' + (s.bankerRound ?? s.round) + ' — карты пересданы всем';
+      // баннер пересдачи — через очередь уведомлений: банк забран/новый
+      // Банкир — важное, обычный «новый круг» — второстепенное
+      const cutText = cut.querySelector('.cutLabel').textContent;
+      const cutPrio = prev.bank <= 0 ? NOTIFY_PRIO.bank
+        : bankerChanged ? 35 : NOTIFY_PRIO.newRound;
+      enqueueNotify({ key: 'cut:' + s.round, kind: 'cut', prio: cutPrio,
+        ms: cutPrio >= 35 ? 2200 : 1500, ttl: 6000,
+        show: () => { cut.querySelector('.cutLabel').textContent = cutText;
+          cut.classList.remove('hidden'); },
+        hide: () => cut.classList.add('hidden') });
       sndCard();
     }
   }
@@ -10508,8 +10633,8 @@ function render(prev) {
   $('flexBtn').classList.toggle('on', flexMine);
   $('flexBtn').textContent = flexMine ? '✨ Светится' : '✨ Гляньте!';
   $('betBtn').classList.toggle('hidden', !myBet);
-  $('passCardBtn').classList.toggle('hidden', !(myBet && s.round >= 2));
-  $('skipRoundBtn').classList.toggle('hidden', !(myBet && s.round >= 2));
+  $('passCardBtn').classList.toggle('hidden', !(myBet && (s.bankerRound ?? s.round) >= 2));
+  $('skipRoundBtn').classList.toggle('hidden', !(myBet && (s.bankerRound ?? s.round) >= 2));
   const myDarkPending = !!s.darkPending;
   $('darkBtn').classList.toggle('hidden', !myBet);
   $('darkDoneBtn').classList.add('hidden');
@@ -10519,6 +10644,15 @@ function render(prev) {
   $('standBtn').classList.toggle('hidden', !(myDraw || myBanker) || myDarkPending);
   // полоса до следующего хода: пауза результата на сервере 3 секунды
   const rp = $('resultProgress');
+  // результат дуэли — важное уведомление: пока он на столе, реплики
+  // ботов и плашки ждут в очереди и покажутся после, чат не пропадает
+  if (prev && prev !== s && prev.phase !== 'result' &&
+      s.phase === 'result' && s.lastShowdown) {
+    enqueueNotify({ key: 'result:' + s.round + ':' + (s.lastShowdown.oppId || ''),
+      kind: 'result', prio: NOTIFY_PRIO.result,
+      ms: s.lastShowdown.darkBet ? 4800 : 3000, ttl: 3000, noResume: true,
+      show: () => {}, hide: () => {} });
+  }
   if (s.phase === 'result' && s.lastShowdown) {
     if (rp.classList.contains('hidden') || !prev || prev.phase !== 'result') {
       rp.classList.remove('hidden');
@@ -10563,7 +10697,7 @@ function render(prev) {
       : 'Тянем карты до туза буби…';
   } else if (myBet) {
     syncBetControls(s);
-    $('waitLine').textContent = (s.round >= 2 || s.stuk)
+    $('waitLine').textContent = ((s.bankerRound ?? s.round) >= 2 || s.stuk)
       ? 'Пас — карта уходит в биту'
       : 'Первая карта — от неё отталкивайся.';
   } else if (myBanker) {
@@ -10591,8 +10725,8 @@ function render(prev) {
     $('standBtn').disabled = true;
   } else if (myBet) {
     $('betBtn').disabled = false;
-    $('passCardBtn').disabled = !(s.round >= 2);
-    $('skipRoundBtn').disabled = !(s.round >= 2);
+    $('passCardBtn').disabled = !((s.bankerRound ?? s.round) >= 2);
+    $('skipRoundBtn').disabled = !((s.bankerRound ?? s.round) >= 2);
   } else {
     $('passCardBtn').disabled = true;
     $('skipRoundBtn').disabled = true;
