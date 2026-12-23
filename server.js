@@ -3830,7 +3830,6 @@ async function load(){try{
  document.getElementById('logout').style.display='';
  startRooms();
  const guests=d.visitors||[];
- const guests=d.visitors||[];
  const guestBlock='<details class="guest-fold"><summary><span>♟ Гости и посетители · '+((d.visitorTotals||{}).total||0)+'<small style="display:block;font-size:12px;font-weight:500;color:#b9ac8f;margin-top:3px">Отдельная база · нажмите, чтобы развернуть список</small></span></summary>'+
  '<div class="guest-content"><div class="guest-stats">Сегодня: '+((d.visitorTotals||{}).visitedToday||0)+' · Пробовали играть: '+((d.visitorTotals||{}).triedPlaying||0)+'</div>'+
  (guests.length?'<div class="cards">'+guests.map(g=>'<div class="pcard"><div class="nick">'+esc(g.nick)+'</div>'+
