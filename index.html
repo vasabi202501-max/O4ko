@@ -4163,6 +4163,22 @@
     padding-top: 20px !important;
   }
 }
+
+/* RELEASE PATCH: Telegram WebView, badges, repeat bet and owner contacts */
+@media (orientation:portrait){
+ #seats .seat.me .avatar{display:flex!important;width:22px!important;height:22px!important;flex:none!important}
+ #seats .seat.me .plate{padding:2px 9px 2px 3px!important;gap:5px!important}
+ .seat.posTop .shoutBubble,.seat.posTop .reactBubble{left:auto!important;right:-18px!important;top:calc(100% + 4px)!important;transform:none!important;max-width:min(142px,42vw)!important;text-align:right!important}
+ .seat.posTop .shoutBubble::before,.seat.posTop .reactBubble::before{left:auto!important;right:26px!important}
+}
+.outcomeBadge{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;font:800 11px 'Oswald',sans-serif;letter-spacing:.05em;vertical-align:middle;text-transform:uppercase}
+.outcomeBadge.gold{background:linear-gradient(180deg,#ffe9a8,#d4af37);color:#211605;border:1px solid #fff5d6}
+.outcomeBadge.red{background:linear-gradient(180deg,#a82834,#5e1116);color:#ffe6e8;border:1px solid #ff8590}
+#betRepeatBtn{border-color:#e5be5c!important;color:#ffe999!important;background:linear-gradient(180deg,#332512,#171108)!important}
+.card.keptBankerCard{position:relative}
+.card.keptBankerCard::after{content:'В ИГРЕ';position:absolute;bottom:2px;left:50%;transform:translateX(-50%);padding:1px 4px;border-radius:4px;background:rgba(16,12,7,.92);border:1px solid #e5be5c;color:#ffe999;font:800 7.5px 'Oswald',sans-serif;letter-spacing:.04em;white-space:nowrap;z-index:3}
+.ownerContacts{display:flex;flex-wrap:wrap;justify-content:center;gap:5px 12px;margin:10px auto 0;font-size:11px;color:#d9d2c2;position:relative}
+.ownerContacts span{flex-basis:100%;opacity:.72}.ownerContacts a{color:#f3d882;text-decoration:none}
 </style>
 </head>
 <body>
@@ -4183,6 +4199,7 @@
       </div>
       <div class="heroChips" aria-hidden="true"><span></span><span></span><span></span></div>
       <p class="heroTag">Чифир, пайка и баланда встретили ребят</p>
+     <div class="ownerContacts"><span>Связь с владельцем</span><a href="https://t.me/WhiteEscobars" target="_blank" rel="noopener">@WhiteEscobars</a><a href="mailto:vasabi202501@gmail.com">vasabi202501@gmail.com</a></div>
     </div></div>
     <div class="loginRight">
     <div id="inviteBanner" class="hidden"></div>
@@ -4378,6 +4395,7 @@
         <button class="act hidden" id="primazDoneBtn">Играем</button>
       </div>
       <div id="betFrac" class="hidden">
+        <button data-frac="repeat" id="betRepeatBtn" class="hidden" title="Повторить прошлую ставку">Та же</button>
         <button data-frac="double" id="betDoubleBtn" aria-label="Удвоить ставку" title="Удвоить ставку">×2</button>
         <button data-frac="0.3333" aria-label="Одна треть банка" title="⅓ банка">⅓</button>
         <button data-frac="0.5" aria-label="Половина банка" title="½ банка">½</button>
@@ -4619,6 +4637,7 @@ let roundBoardOpen = false, roundBoardSeenRound = null; // табло свёрн
 const invitedFriends = new Set(); // кого уже позвали за этот стол: кнопка «Позвал ✓»
 let pendingInviteTg = null; // tgId друга, чей ответ сервера ждём
 let leaving = false, leaveTimer = null;
+let lastMyBet = 0;
 /* защита от двойных нажатий: после «Ставка»/«Ещё»/«Хватит» кнопки хода
    блокируются до ответа сервера (состояния с изменившейся подписью хода),
    чтобы при лаге сети не добрать две карты и не поставить дважды.
@@ -4640,6 +4659,9 @@ function lockActions() {
 function unlockActions() {
   actionLock = false;
   clearTimeout(actionLockTimer);
+  $('betBtn').textContent = 'Ставка';
+  $('hitBtn').textContent = 'Ещё';
+  $('standBtn').textContent = 'Хватит';
 }
 /* Telegram Mini App готовность: ник и тема из Telegram, обычная версия не ломается */
 const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
@@ -5310,6 +5332,13 @@ $('createBtn').onclick = () => { sndChip();
   settings: { exit: exitSumSel, tournamentMinutes: tournamentSel, duel: duelSel } }); };
 function leaveToMenu() {
   closeOverlays('leave');
+  const hasActiveBet = state && state.currentId === myId && state.currentBet > 0 && ['primaz','playerDraw','banker'].includes(state.phase);
+  const p = $('leaveModal').querySelector('p'), yesBtn = $('leaveYesBtn');
+  if (hasActiveBet) {
+    p.innerHTML = '<b style="color:#ff8590">Внимание: у тебя стоит ставка ' + fmt(state.currentBet) + ' ₽! Если выйдешь сейчас, она уйдёт в банк.</b>';
+    yesBtn.disabled = true; yesBtn.textContent = 'Подожди…';
+    setTimeout(() => { if (!$('leaveModal').classList.contains('hidden')) { yesBtn.disabled = false; yesBtn.textContent = 'Выйти и потерять'; } }, 1000);
+  } else { p.textContent = 'Место освободится, вернуться по этой ссылке уже не получится.'; yesBtn.disabled = false; yesBtn.textContent = 'Выйти'; }
   $('leaveModal').classList.remove('hidden');
 }
 function closeLeaveModal() { $('leaveModal').classList.add('hidden'); flushToast(); }
@@ -5356,6 +5385,8 @@ $('lobbyLeaveBtn').onclick = leaveToMenu;
 $('startBtn').onclick = () => { sndChip(); send({ type: 'start' }); };
 $('betBtn').onclick = () => {
   if (actionLock) return;
+  lastMyBet = bet;
+  $('betBtn').textContent = 'Ставлю…';
   lockActions();
   sndBet(bet, state ? state.bank : 0);
   buzz(state && bet >= state.bank ? [45, 35, 80] : 22, state && bet >= state.bank);
@@ -5398,12 +5429,14 @@ $('passCardBtn').onclick = () => {
 };
 $('hitBtn').onclick = () => {
   if (actionLock) return;
+  $('hitBtn').textContent = 'Беру…';
   lockActions();
   sndCard();
   if (!send({ type: 'hit' })) unlockActions();
 };
 $('standBtn').onclick = () => {
   if (actionLock) return;
+  $('standBtn').textContent = 'Пас…';
   lockActions();
   sndKnock(); buzz([28, 50, 28]);
   if (!send({ type: 'stand' })) unlockActions();
@@ -5426,9 +5459,17 @@ function syncBetControls(s) {
   $('betAmount').textContent = bet.toLocaleString('ru-RU') + ' ₽';
   $('betMinus').disabled = bet <= step;
   $('betPlus').disabled = bet >= cap;
+  const repBtn = $('betRepeatBtn');
+  if (repBtn) {
+    const canRepeat = lastMyBet >= step && lastMyBet <= cap && lastMyBet !== bet;
+    repBtn.classList.toggle('hidden', !canRepeat);
+    if (canRepeat) repBtn.textContent = 'Та же (' + fmt(lastMyBet) + ' ₽)';
+    repBtn.disabled = !canRepeat;
+  }
   document.querySelectorAll('#betFrac button').forEach(btn => {
     const f = btn.dataset.frac;
-    if (f === 'double') btn.disabled = bet * 2 > cap || bet >= cap;
+    if (f === 'repeat') btn.disabled = !(lastMyBet >= step && lastMyBet <= cap);
+    else if (f === 'double') btn.disabled = bet * 2 > cap || bet >= cap;
     else if (f === '1') {
       btn.textContent = s.you.balance < s.bank && cap > 0 ? 'Ва-банк' : 'Весь';
       btn.title = s.you.balance < s.bank && cap > 0
@@ -5445,6 +5486,7 @@ document.querySelectorAll('#betFrac button').forEach(b => b.onclick = () => {
   const step = state.minBet || 100;
   const cap = maxBetNow();
   if (b.dataset.frac === 'double') bet = Math.min(cap, bet * 2);
+  else if (b.dataset.frac === 'repeat') bet = Math.max(step, Math.min(cap, lastMyBet));
   else bet = Math.max(step, Math.min(cap,
     Math.floor(state.bank * Number(b.dataset.frac) / step) * step));
   syncBetControls(state);
@@ -7049,7 +7091,7 @@ function render(prev) {
     Math.floor(tournLeft / 60000) + ':' + String(Math.floor(tournLeft / 1000) % 60).padStart(2, '0');
   $('topInfo').innerHTML = '<b>Банк ' + fmt(bank) + ' ₽' +
     (s.stuk || bank >= stukSum ? ' • СТУК!' : ' / ' + fmt(stukSum) + ' ₽') + '</b>' +
-    ' · Ты ' + fmt(s.you.balance) + tournText;
+    ' · ' + fmt(s.you.balance) + ' ₽' + tournText;
   const betStepLabel = fmt(s.minBet || 100) + ' ₽';
   $('betMinus').textContent = '−';
   $('betPlus').textContent = '+';
@@ -7527,7 +7569,7 @@ function render(prev) {
     free.setAttribute('aria-label', 'Свободное место — пригласить друга');
     free.innerHTML = '<span class="freePlus">+</span><span class="freeSeatText">Свободно</span>' +
       '<span class="freeSeatSub">позвать друга</span>';
-    free.onclick = () => { sndCard(); showSocial('friends'); };
+    free.onclick = () => { sndCard(); if (state && state.phase !== 'lobby') copyInvite(state.code); else showSocial('friends'); };
     placeSeat(free, i);
   }
 
