@@ -4715,7 +4715,7 @@ const actionSig = s => s ? [s.phase, s.round, s.turnSeat, s.currentBet,
 function lockActions() {
   actionLock = true;
   actionLockSig = actionSig(state);
-  ['betBtn', 'hitBtn', 'standBtn'].forEach(id => { $(id).disabled = true; });
+  ['betBtn', 'hitBtn', 'standBtn', 'darkBtn'].forEach(id => { $(id).disabled = true; });
   clearTimeout(actionLockTimer);
   actionLockTimer = setTimeout(() => {
     unlockActions();
