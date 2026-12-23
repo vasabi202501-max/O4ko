@@ -2919,16 +2919,17 @@ function playerPass(room, opp) {
   room.deck.unshift(card);
   opp.hand = [];
   room.currentBet = 0;
-  log(room, \`${opp.nick} объявляет «Пас» — карта возвращена сверху колоды. Карта Банкира остаётся неотыгранной.\`, 'stuk');
+  log(room, opp.nick + ' объявляет «Пас» — карта возвращена сверху колоды. Карта Банкира остаётся неотыгранной.', 'stuk');
   advance(room);
   return null;
 }
 
 function playerStand(room, opp) {
-  log(room, \`${opp.nick} говорит «Хватит» (\`${opp.hand.length} карт). Ход Банкира.\`);
+  log(room, opp.nick + ' говорит «Хватит» (' + opp.hand.length + ' карт). Ход Банкира.');
   if (opp.bot) botPhrase(room, opp, 'stand', 0.3);
   return bankerTurn(room);
 }
+
 /* ---------- ход Банкира ---------- */
 function bankerTurn(room) {
   room.phase = 'banker';
