@@ -1,29 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
 <defs>
-  <radialGradient id="bg"><stop stop-color="#26382c"/><stop offset="1" stop-color="#080e0b"/></radialGradient>
-  <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff8d9"/><stop offset=".28" stop-color="#f1d27b"/><stop offset=".62" stop-color="#b88732"/><stop offset="1" stop-color="#fff0b5"/></linearGradient>
-  <linearGradient id="face" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".48" stop-color="#f4d989"/><stop offset="1" stop-color="#946523"/></linearGradient>
-  <radialGradient id="halo"><stop stop-color="#ffe9a0" stop-opacity=".72"/><stop offset=".55" stop-color="#d4af37" stop-opacity=".18"/><stop offset="1" stop-color="#d4af37" stop-opacity="0"/></radialGradient>
-  <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="10" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <radialGradient id="bg"><stop stop-color="#294735"/><stop offset="1" stop-color="#070d0a"/></radialGradient>
+  <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff8d9"/><stop offset=".3" stop-color="#edcf79"/><stop offset=".68" stop-color="#a9782b"/><stop offset="1" stop-color="#fff0b5"/></linearGradient>
+  <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
 </defs>
 <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-<rect x="18" y="18" width="476" height="476" rx="100" fill="none" stroke="url(#gold)" stroke-width="5"/>
-<circle cx="256" cy="256" r="196" fill="url(#halo)"/>
-<circle cx="256" cy="256" r="177" fill="#0b120f" stroke="url(#gold)" stroke-width="5"/>
-<circle cx="256" cy="256" r="158" fill="none" stroke="#f3d882" stroke-opacity=".55" stroke-width="2"/>
-<g filter="url(#glow)" stroke="#fff4c9" stroke-width="3" stroke-linejoin="round">
- <path d="M256 65 282 222 256 256 230 222Z" fill="url(#face)"/>
- <path d="M390.9 121.1 290 231 256 256 281 222Z" fill="url(#gold)"/>
- <path d="M447 256 290 282 256 256 290 230Z" fill="url(#face)"/>
- <path d="M390.9 390.9 281 290 256 256 290 281Z" fill="url(#gold)"/>
- <path d="M256 447 230 290 256 256 282 290Z" fill="url(#face)"/>
- <path d="M121.1 390.9 222 281 256 256 230 290Z" fill="url(#gold)"/>
- <path d="M65 256 222 230 256 256 222 282Z" fill="url(#face)"/>
- <path d="M121.1 121.1 230 222 256 256 222 230Z" fill="url(#gold)"/>
+<rect x="17" y="17" width="478" height="478" rx="98" fill="none" stroke="url(#gold)" stroke-width="7"/>
+<rect x="31" y="31" width="450" height="450" rx="84" fill="none" stroke="#e9cf87" stroke-opacity=".28" stroke-width="2"/>
+<circle cx="256" cy="235" r="184" fill="#d9b45c" opacity=".06"/>
+<g filter="url(#glow)">
+  <path d="M112 180Q256 145 400 180L374 213H138Z" fill="url(#gold)" stroke="#fff3c9" stroke-width="5"/>
+  <path d="M154 170 169 91Q256 60 343 91L358 170Z" fill="#101a13" stroke="url(#gold)" stroke-width="9"/>
+  <path d="M137 218Q256 249 375 218L358 244Q256 278 154 244Z" fill="url(#gold)"/>
 </g>
-<path d="M256 211 301 256 256 301 211 256Z" fill="url(#gold)" stroke="#fff5cf" stroke-width="4" filter="url(#glow)"/>
-<path d="M256 220V292M220 256H292" stroke="#fff" stroke-opacity=".68" stroke-width="2"/>
-<circle cx="256" cy="256" r="8" fill="#fff9df"/>
-<g fill="#fff4c9" filter="url(#glow)"><path d="M256 35 261 52 278 57 261 62 256 79 251 62 234 57 251 52Z"/><path d="M468 244 471 253 480 256 471 259 468 268 465 259 456 256 465 253Z"/></g>
-<text x="256" y="365" text-anchor="middle" fill="#f3d882" font-family="Georgia,serif" font-size="70" font-weight="bold" letter-spacing="8">21</text>
+<path d="M82 287Q256 250 430 287L401 414Q256 462 111 414Z" fill="#0c140f" stroke="url(#gold)" stroke-width="7"/>
+<path d="M105 302Q256 275 407 302" fill="none" stroke="#f8e7ae" stroke-opacity=".55" stroke-width="3"/>
+<text x="256" y="397" text-anchor="middle" fill="url(#gold)" font-family="Georgia,serif" font-size="126" font-weight="bold" letter-spacing="5">21</text>
+<path d="M64 256H101M411 256H448M256 49V75M256 437V463" stroke="url(#gold)" stroke-width="5" stroke-linecap="round"/>
+<circle cx="256" cy="256" r="7" fill="#fff8db"/>
 </svg>
