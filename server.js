@@ -4330,6 +4330,7 @@ wss.on('connection', (ws, req) => {
           if (room.phase === 'bet' && currentOpponent(room)?.id === me.id) {
             const err = playerPass(room, me);
             if (err) sendError(ws, err);
+            else markAfkManual(room, me);
           } else return sendError(ws, 'Сейчас пас недоступен.');
           broadcast(room);
           break;
