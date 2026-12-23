@@ -2906,12 +2906,29 @@ function playerHit(room, opp) {
   return null;
 }
 
+function playerPass(room, opp) {
+  if (room.phase !== 'bet' || room.round < 2 || room.stuk)
+    return 'Пас доступен со второго круга до «Стука».';
+  if (!opp || currentOpponent(room)?.id !== opp.id)
+    return 'Сейчас пас не твой.';
+  if (!Array.isArray(opp.hand) || opp.hand.length !== 1)
+    return 'Паснуть можно только первую, ещё неотыгранную карту.';
+  const card = opp.hand[0];
+  // Паснутая карта возвращается наверх колоды рубашкой вверх:
+  // её значение не попадает ни в отбой, ни в роспись, ни в просмотр Банкира.
+  room.deck.unshift(card);
+  opp.hand = [];
+  room.currentBet = 0;
+  log(room, \`${opp.nick} объявляет «Пас» — карта возвращена сверху колоды. Карта Банкира остаётся неотыгранной.\`, 'stuk');
+  advance(room);
+  return null;
+}
+
 function playerStand(room, opp) {
-  log(room, `${opp.nick} говорит «Хватит» (${opp.hand.length} карт). Ход Банкира.`);
+  log(room, \`${opp.nick} говорит «Хватит» (\`${opp.hand.length} карт). Ход Банкира.\`);
   if (opp.bot) botPhrase(room, opp, 'stand', 0.3);
   return bankerTurn(room);
 }
-
 /* ---------- ход Банкира ---------- */
 function bankerTurn(room) {
   room.phase = 'banker';
@@ -4225,6 +4242,16 @@ wss.on('connection', (ws, req) => {
             if (err) return sendError(ws, err);
           } else closePrimaz(room);
           markAfkManual(room, me);
+          broadcast(room);
+          break;
+        }
+        case 'passCard': {
+          if (!room) return;
+          if (room.phase === 'bet' && currentOpponent(room)?.id === me.id) {
+            const err = playerPass(room, me);
+            if (err) sendError(ws, err);
+            else markAfkManual(room, me);
+          } else return sendError(ws, 'Сейчас пас недоступен.');
           broadcast(room);
           break;
         }
