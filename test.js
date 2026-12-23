@@ -677,12 +677,12 @@ test('guest profile persists and transfers balance, rank points, stats and histo
   _profileDb.saveProfiles(guest);
   assert.equal(_guest.ensureGuestProfile(visitorId, 'Другой ник', 9000).balance, 2700);
 
-  const telegram = {
-    tgId, nick: 'Telegram-тестер', username: '',
-    balance: 2000, stats: _profileDb.emptyStats(),
-    createdAt: Date.now(), updatedAt: Date.now(),
-  };
-  profiles[tgId] = telegram;
+  const telegramAuth = require('./server').profileFromInitData(signedInitData({
+    user: JSON.stringify({ id: tgId, first_name: 'Telegram-тестер' }),
+    auth_date: String(Math.floor(Date.now() / 1000)),
+  }));
+  assert.ok(telegramAuth && telegramAuth.profile);
+  const telegram = telegramAuth.profile;
   assert.equal(_guest.mergeGuestProfileIntoTelegram(visitorId, telegram), true);
   assert.equal(telegram.balance, 14700); // 2 000 existing + 2 700 guest + 10 000 signup bonus
   assert.equal(telegram.stats.wins, 3);
