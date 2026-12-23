@@ -6299,6 +6299,38 @@ details.settings{margin:10px 0!important}
 #login .heroEmblem{width:104px!important;height:104px!important;margin:2px auto 4px!important;filter:drop-shadow(0 6px 18px rgba(240,210,122,.35))}
 body.lite #roseMark .medInner{animation-duration:160s!important}body.lite #roseMark .medOuter{animation-duration:220s!important}body.lite #roseMark .medTicks{animation-duration:190s!important}body.lite #roseMark .medCenter{animation-duration:140s!important}
 body.lite.scene-stuk #tableWrap{animation:none!important}
+
+/* ===== срочная правка меню: столы сразу, установка внизу, без наложений ===== */
+#login{display:flex!important;flex-direction:column!important;overflow-y:auto!important;overflow-x:hidden!important;gap:8px!important;padding:8px 10px 20px!important;flex:1 1 auto!important;min-height:0!important}
+.loginLeft,.loginRight{display:contents!important}
+#login>*{flex:0 0 auto!important;position:relative!important}
+.hero{padding:2px 0 0!important;text-align:center}
+#login .heroEmblem{width:104px!important;height:104px!important;margin:0 auto 0!important}
+.heroKicker{font-size:12px!important}
+.hero h1{font-size:38px!important;line-height:1!important;margin:0!important;padding:0!important}
+.heroFan{height:52px!important;margin:2px auto 0!important}
+#login .heroCard{width:38px!important;height:54px!important;font-size:16px!important}
+.heroWord{font-size:17px!important}
+.heroEdition{font-size:11px!important}
+.heroChips{display:none!important}
+.heroTag{font-size:12px!important;margin:3px 0 0!important}
+.ownerContacts{font-size:12px!important;margin-top:2px!important}
+.tablesHead{margin:4px 0 0!important;display:flex;align-items:center;justify-content:space-between}
+.tablesHead h2{margin:0!important;font-size:20px!important}
+#tablesList{display:flex;flex-direction:column;gap:6px}
+#tablesEmpty{padding:10px!important;text-align:center}
+.pwaInstallCard{margin:14px 0 8px!important}
+#mainNav{flex:0 0 auto!important;position:relative!important;z-index:6!important}
+.langSwitcher{position:relative!important}
+</style><style>
+/* ник только при регистрации: после неё большого поля в меню нет */
+#nickRegHint{display:none;font-size:13px;opacity:.85;text-align:center;margin:2px 0 6px}
+body.nick-register #nickRegHint{display:block}
+body:not(.nick-register) #login #nick{display:none!important}
+body:not(.nick-register) .loginActions #createBtn{flex:1 1 100%!important;width:100%!important}
+.profileNickRow{display:flex;gap:8px;margin-top:10px}
+.profileNickRow input{flex:1;min-width:0;padding:13px 14px;border-radius:14px;border:1px solid rgba(240,210,122,.35);background:#080e0b;color:#fff1ca;font-size:16px}
+.profileNickRow button{flex:0 0 auto!important;width:auto!important;padding:13px 18px!important}
 </style></head>
 <body>
 <div id="app">
@@ -6325,6 +6357,13 @@ body.lite.scene-stuk #tableWrap{animation:none!important}
     <div class="loginRight">
     <div id="inviteBanner" class="hidden"></div>
     <div id="profileBox"></div>
+    <div class="tablesHead">
+      <h2>Катраны сейчас</h2>
+      <button class="iconbtn" id="refreshTables">Обновить</button>
+    </div>
+    <div id="tablesList"></div>
+    <div id="tablesEmpty" class="hidden">Катранов пока нет — твой будет первым.</div>
+    <div id="nickRegHint">Придумай ник — зарегистрировался, и всё. Потом сменишь в профиле.</div>
     <div class="loginActions"><input id="nick" type="text" maxlength="20" placeholder="Твой ник">
     <button class="act gold" id="createBtn">Сесть за катран</button></div>
     <div class="quickBar" id="quickBar">
@@ -6388,12 +6427,6 @@ body.lite.scene-stuk #tableWrap{animation:none!important}
       <div id="tgWidget"></div>
       <button id="tgLogoutBtn" class="hidden">Выйти из Telegram-профиля</button>
     </div>
-    <div class="tablesHead">
-      <h2>Катраны сейчас</h2>
-      <button class="iconbtn" id="refreshTables">Обновить</button>
-    </div>
-    <div id="tablesList"></div>
-    <div id="tablesEmpty" class="hidden">Катранов пока нет — твой будет первым.</div>
     <div class="pwaInstallCard" id="pwaInstallCard">
       <div class="pwaInstallMark" aria-hidden="true">21</div>
       <div class="pwaInstallCopy"><b>📱 УСТАНОВИТЬ ПРИЛОЖЕНИЕ</b><span>Клуб всегда под рукой — на экране твоего телефона</span></div>
@@ -7598,6 +7631,7 @@ function connect(onOpen) {
         $('nick').value = tgProfile.nick;
         localStorage.setItem('ochko-nick', tgProfile.nick);
       }
+      syncNickField();
       renderProfile();
     } else if (msg.type === 'bankerPeek') {
       bankerPeekPending = false;
@@ -7954,11 +7988,23 @@ document.addEventListener('click', e => {
 document.addEventListener('contextmenu', e => {
   if (e.target.closest && e.target.closest('#seats .seat .avatar')) e.preventDefault();
 });
+function syncNickField() {
+  // Поле ника — только регистрация/первый вход. Дальше ник живёт
+  // в профиле (привязка по Telegram ID), в меню большого поля нет.
+  const pendingAuth = !!(localStorage.getItem(SESSION_KEY) ||
+    localStorage.getItem(TG_LOGIN_KEY));
+  const chosen = tgProfile
+    ? !!(tgProfile.stats && tgProfile.stats.nickChosen)
+    : (pendingAuth || localStorage.getItem('ochko-nick-chosen') === '1');
+  document.body.classList.toggle('nick-register', !chosen);
+}
 const myNick = () => {
   // пустое поле не должно стирать ник Telegram-профиля на «Игрок»
   const fallback = (tgProfile && tgProfile.nick) || 'Игрок';
   const nick = $('nick').value.trim() || fallback;
   localStorage.setItem('ochko-nick', nick);
+  localStorage.setItem('ochko-nick-chosen', '1');
+  syncNickField();
   return nick;
 };
 $('createBtn').onclick = () => { sndChip();
@@ -8372,6 +8418,7 @@ $('shareBtn').onclick = e => { e.stopPropagation(); shareKatka(); };
 $('fairBtn').onclick = e => { e.stopPropagation(); verifyFair(); };
 
 $('nick').value = localStorage.getItem('ochko-nick') || '';
+syncNickField();
 
 /* ---------- публичные столы на входе ---------- */
 async function loadTables() {
@@ -8878,6 +8925,12 @@ function renderProfileTab(d) {
     cell(st.stukWins + '/' + (st.stukHolds || 0), '«Стуки» взято/отбито') +
     cell(st.goldenWins, 'золотых очков') + cell(st.allIns, 'ва-банков выиграно') +
     cell(fmt(st.bestWin) + ' ₽', 'лучший выигрыш') + '</div>';
+  h += '<div class="socCard"><h3>⚙ Настройки профиля</h3>' +
+    '<p>Ник можно поменять в любой момент — назовись как угодно. ' +
+    'Аккаунт привязан к твоему Telegram ID, ник личность не определяет.</p>' +
+    '<div class="profileNickRow"><input id="profileNickInput" type="text" maxlength="20" value="' +
+    esc(me.nick) + '" placeholder="Твой ник">' +
+    '<button class="socBtn gold" id="profileNickSaveBtn">Сохранить</button></div></div>';
   h += '<div class="socCard"><h3>🔔 Напоминание своим</h3>' +
     '<p>Когда друг откроет катран, бот напишет тебе в Telegram: ' +
     '«За катраном собираются, заходи». Только если сам включишь, ' +
@@ -9162,6 +9215,16 @@ function bindSocial() {
   document.querySelectorAll('[data-gotable]').forEach(b => b.onclick = () => {
     sndCard(); hideSocial();
     if (!state) showToast('Сядь за катран — задание засчитается по игре.');
+  });
+  on('profileNickSaveBtn', () => {
+    const nick = $('profileNickInput').value.trim().slice(0, 20);
+    if (!nick) { showToast('Напиши ник.'); return; }
+    localStorage.setItem('ochko-nick', nick);
+    localStorage.setItem('ochko-nick-chosen', '1');
+    if ($('nick')) $('nick').value = nick;
+    syncNickField();
+    ensureSend({ type: 'setNick', nick, ...authFields() });
+    showToast('Ник сохранён: ' + nick);
   });
   on('notifyToggleBtn', () => {
     const onNow = !(socialCache.me && socialCache.me.notifyGather);

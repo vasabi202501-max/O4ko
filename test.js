@@ -1320,10 +1320,10 @@ test('tidy menu, clean table, bank medallion (owner video 23.12.2026)', () => {
   // почта владельца в меню не светится, контакт одной строкой
   assert.doesNotMatch(html, /mailto:vasabi202501@gmail\.com/);
   assert.match(html, /Связь с владельцем<\/span><a href="https:\/\/t\.me\/WhiteEscobars"/);
-  // порядок меню: профиль -> сесть -> быстрая игра -> настройки у верха ->
-  // задания -> языки -> катраны -> установка приложения в самом низу
-  const order = ['id="profileBox"', 'id="createBtn"', 'id="quickBar"',
-                 'details class="settings"', 'id="tasksBtn"', 'class="tablesHead"',
+  // порядок меню: профиль -> катраны сразу -> сесть -> быстрая игра ->
+  // настройки у верха -> задания -> языки -> установка приложения в самом низу
+  const order = ['id="profileBox"', 'class="tablesHead"', 'id="createBtn"',
+                 'id="quickBar"', 'details class="settings"', 'id="tasksBtn"',
                  'id="pwaInstallCard"']
     .map(x => html.indexOf(x));
   assert.ok(order.every((v, i) => v > 0 && (i === 0 || v > order[i - 1])),
@@ -1431,4 +1431,24 @@ test('menu without room code, club crest, faster bots', () => {
   // lite легче: вращения медленнее, пульсация Стука выключена
   assert.match(html, /body\.lite #roseMark \.medInner\{animation-duration:160s/);
   assert.match(html, /body\.lite\.scene-stuk #tableWrap\{animation:none/);
+});
+
+test('menu tables first, install bottom, nick only at registration, no shield crest', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+  // столы сразу под профилем, до кнопки старта; установка внизу меню
+  assert.ok(html.indexOf('id="tablesList"') > html.indexOf('id="profileBox"'));
+  assert.ok(html.indexOf('id="tablesList"') < html.indexOf('id="createBtn"'));
+  assert.ok(html.indexOf('id="pwaInstallCard"') > html.indexOf('id="tablesList"'));
+  assert.match(html, /#login\{display:flex!important;flex-direction:column!important;overflow-y:auto/);
+  // ник только при регистрации, смена в профиле, личность по Telegram ID
+  assert.match(html, /body:not\(\.nick-register\) #login #nick\{display:none!important\}/);
+  assert.match(html, /profileNickSaveBtn/);
+  assert.match(html, /type: 'setNick'/);
+  assert.match(srv, /case 'setNick':/);
+  assert.match(srv, /stats\.nickChosen = 0; \/\/ ник напишет сам при регистрации/);
+  // герб-щит не внедрён, прежняя шапка как в live
+  assert.doesNotMatch(html, /Герб-щит клуба/);
+  assert.doesNotMatch(html, /shFlourish/);
+  assert.match(html, /Герб клуба 21 Джентльмен/);
 });

@@ -247,7 +247,7 @@ const emptyStats = () => ({ duels: 0, wins: 0, losses: 0, net: 0, bankerDuels: 0
   // и «При деньгах» считаются без них — слить подъёмные другу и накрутить
   // рейтинг/баланс нельзя, бесплатные фишки помечены долгом до отыгрыша.
   rescueDebt: 0, rescueTotal: 0, rescueCount: 0, lastRescueAt: 0, balanceRounded100: 0,
-  autoRefillTarget: 0, registrationBonusGranted: 0, guestBonusMerged: 0,
+  autoRefillTarget: 0, registrationBonusGranted: 0, guestBonusMerged: 0, nickChosen: 1,
   startBalanceGrant: 0,
   ratedDuels: 0, ratedWins: 0, ratedBankerDuels: 0, ratedStukWins: 0,
   ratedGoldenWins: 0, ratedAllIns: 0,
@@ -715,6 +715,7 @@ function ensureGuestProfile(visitorId, nick, initialBalance) {
     const stats = emptyStats();
     stats.registrationBonusGranted = 1;
     stats.startBalanceGrant = NEW_PLAYER_BALANCE;
+    stats.nickChosen = 1; // гость уже написал ник при входе
     prof = profiles[key] = { tgId:key, nick:String(nick || 'Гость').slice(0,20), username:'',
       balance:NEW_PLAYER_BALANCE, stats, isGuest:true, visitorId:String(visitorId),
       linkedTgId:'', createdAt:now, updatedAt:now };
@@ -730,6 +731,7 @@ function profileFromTelegramUser(user, verified, refCode) {
     const stats = emptyStats();
     stats.registrationBonusGranted = 1;
     stats.startBalanceGrant = NEW_PLAYER_BALANCE;
+    stats.nickChosen = 0; // ник напишет сам при регистрации
     prof = profiles[tgId] = {
       tgId, nick: String(fullName || user.username || 'Игрок').slice(0, 20),
       username: user.username || '', balance: NEW_PLAYER_BALANCE,
@@ -4667,6 +4669,10 @@ wss.on('connection', (ws, req) => {
           if (seatedCreate) return sendError(ws, ONE_TABLE_TEXT, 'one_table');
           const testDeck = ALLOW_TEST_DECK && Array.isArray(msg.testDeck) ? msg.testDeck : null;
           const guestExit = Number(msg.settings && msg.settings.exit);
+          if (auth && auth.profile && !normalizeProfile(auth.profile).stats.nickChosen && msg.nick) {
+            auth.profile.nick = String(msg.nick).trim().slice(0, 20) || auth.profile.nick;
+            auth.profile.stats.nickChosen = 1; saveProfiles(auth.profile);
+          }
           const guest = auth && auth.profile ? null : ensureGuestProfile(visitorId, msg.nick,
             [200,500,1000,1500,2000,5000].includes(guestExit) ? guestExit * 4 : 2000);
           if ((!auth || !auth.profile) && !guest) return sendError(ws, 'Не удалось восстановить гостевой профиль. Обнови страницу.');
@@ -4697,6 +4703,10 @@ wss.on('connection', (ws, req) => {
           // зная ник из открытого списка столов, можно перехватить чужое место
           // Авторизованный игрок возвращается под своим первым сохранённым ником.
           // Переданный клиентом msg.nick не может переименовать Telegram-профиль.
+          if (auth && auth.profile && !normalizeProfile(auth.profile).stats.nickChosen && msg.nick) {
+            auth.profile.nick = String(msg.nick).trim().slice(0, 20) || auth.profile.nick;
+            auth.profile.stats.nickChosen = 1; saveProfiles(auth.profile);
+          }
           const nick = String((auth && auth.profile && auth.profile.nick) || msg.nick || 'Игрок').slice(0, 20);
           const authTgId = auth && auth.profile ? String(auth.profile.tgId) : null;
           const guest = auth && auth.profile ? null : ensureGuestProfile(visitorId, nick, startBalanceOf(r));
@@ -5209,6 +5219,25 @@ wss.on('connection', (ws, req) => {
             return sendError(ws, 'Ещё закрыто: ' + item.hint + '.');
           prof.stats.collection[kind] = item.id;
           prof.updatedAt = Date.now(); saveProfiles(prof);
+          ws.send(JSON.stringify(socialData(prof)));
+          ws.send(JSON.stringify({ type: 'profile',
+            profile: publicProfile(prof, auth.verified),
+            sessionToken: issueSessionToken(prof, auth.verified) }));
+          break;
+        }
+        case 'setNick': {
+          // смена ника в настройках профиля; личность — Telegram ID,
+          // ник её не определяет и привилегий не даёт
+          const auth = resolveProfile(msg, ws);
+          if (!auth || auth.error) return sendError(ws, 'Ник меняется после входа через Telegram.', auth && auth.code);
+          const prof = normalizeProfile(auth.profile);
+          const nick = String(msg.nick || '').trim().slice(0, 20);
+          if (!nick) return sendError(ws, 'Напиши ник.');
+          prof.nick = nick; prof.stats.nickChosen = 1;
+          prof.updatedAt = Date.now(); saveProfiles(prof);
+          if (me && me.profile && String(me.profile.tgId) === String(prof.tgId)) {
+            me.nick = nick; if (room) broadcast(room);
+          }
           ws.send(JSON.stringify(socialData(prof)));
           ws.send(JSON.stringify({ type: 'profile',
             profile: publicProfile(prof, auth.verified),
