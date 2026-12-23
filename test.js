@@ -1452,3 +1452,16 @@ test('menu tables first, install bottom, nick only at registration, no shield cr
   assert.doesNotMatch(html, /shFlourish/);
   assert.match(html, /Герб клуба 21 Джентльмен/);
 });
+
+test('splash wind rose like table, nav pinned bottom, screens truly hidden', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  // заставка — роза ветров как на столе, кольца в разные стороны
+  assert.match(html, /id="splash"/);
+  assert.match(html, /#splash \.splInner\{[^}]*animation:splSpin 70s/);
+  assert.match(html, /#splash \.splOuter\{[^}]*animation:splSpinR 110s/);
+  assert.match(html, /КЛУБ <b>21<\/b> ДЖЕНТЛЬМЕН/);
+  // навигация закреплена строго снизу
+  assert.match(html, /#mainNav\{position:fixed!important;left:0!important;right:0!important;bottom:0!important/);
+  // экраны прячутся по-настоящему, меню и лобби не накладываются
+  assert.match(html, /#login\.hidden,#lobby\.hidden,#socialScreen\.hidden,#game\.hidden\{display:none!important\}/);
+});
