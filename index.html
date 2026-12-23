@@ -5338,6 +5338,185 @@ body{
     #seats .seat .cards .card{transition:none}
   }
 
+
+/* CLUB21_FINAL_LAYOUT_PATCH_20261223
+   ЕДИНЫЙ КОМПЛЕКСНЫЙ ПАТЧ ВЁРСТКИ «КЛУБ 21 ДЖЕНТЛЬМЕН» (ПОРТРЕТ + АЛЬБОМ)
+   ===================================================================== */
+
+/* 1. Шапка: текст слева не наезжает на кнопку «♠ Карты» и чат */
+#topbar {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  min-width: 0 !important;
+}
+#topInfo {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+.bankerCardsBtn, #chatToggleBtn, #menuBtn {
+  flex: 0 0 auto !important;
+}
+
+/* 2. Единая вертикальная структура для всех мест за столом */
+#seats .seat:not(.freeSeat) {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 1px !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+#seats .seat .plate {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  width: auto !important;
+  max-width: 100% !important;
+  margin: 0 auto !important;
+  padding: 2px 7px 2px 3px !important;
+}
+#seats .seat .plateText {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 0 !important;
+  gap: 1px !important;
+}
+
+/* 3. Портретный режим (телефоны и Telegram Mini App) */
+@media (orientation: portrait) {
+  #topInfo { font-size: 11.5px !important; }
+
+  #seats .seat.me,
+  #seats .seat.me:has(.diamondTag),
+  #seats .seat.me:has(.betTag) {
+    top: auto !important;
+    bottom: 3px !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    width: 146px !important;
+    max-width: 146px !important;
+    padding: 17px 4px 1px !important;
+    z-index: 10 !important;
+  }
+  #seats .seat.me .avatar {
+    display: flex !important;
+    width: 20px !important;
+    height: 20px !important;
+    font-size: 11px !important;
+  }
+  #seats .seat.me .cards { min-height: 46px !important; margin: 1px 0 !important; }
+  #seats .seat.me .cards .card { width: 34px !important; height: 46px !important; }
+  #seats .seat.me .cards .card + .card { margin-left: -12px !important; }
+
+  #seats .seat:not(.me):not(.freeSeat) {
+    width: 102px !important;
+    max-width: 102px !important;
+    padding: 17px 2px 1px !important;
+  }
+  #seats .seat.posTop { top: 2px !important; transform: translateX(-50%) !important; }
+  #seats .seat .cards { min-height: 42px !important; margin: 1px 0 !important; }
+  #seats .seat .cards .card { width: 31px !important; height: 42px !important; }
+  #seats .seat .cards .card + .card { margin-left: -10px !important; }
+  #seats .seat .balRow { margin-top: 1px !important; min-height: 13px !important; }
+  .cycleNetTag { margin-top: 1px !important; font-size: 9px !important; padding: 1px 5px !important; }
+
+  #centerInfo:not(.result),
+  #centerInfo.stuk:not(.result) {
+    top: 47.5% !important;
+    left: 50% !important;
+    transform: translate(-50%, -50%) !important;
+    width: min(40%, 152px) !important;
+    z-index: 3 !important;
+  }
+  #centerInfo:not(.result) #roseMark {
+    width: 136px !important;
+    height: 136px !important;
+    min-width: 136px !important;
+    min-height: 136px !important;
+  }
+  #centerInfo:not(.result)::before { width: 108px !important; height: 108px !important; }
+  #centerInfo.result {
+    top: 47.5% !important;
+    width: min(46%, 172px) !important;
+    padding: 7px 10px !important;
+    z-index: 12 !important;
+  }
+
+  #seats .seat.posTop .shoutBubble,
+  #seats .seat.posTop .reactBubble {
+    left: calc(100% - 10px) !important;
+    right: auto !important;
+    top: 18px !important;
+    bottom: auto !important;
+    transform: none !important;
+    max-width: min(122px, 34vw) !important;
+    text-align: left !important;
+    z-index: 18 !important;
+  }
+  #seats .seat.posTop .shoutBubble::before,
+  #seats .seat.posTop .reactBubble::before {
+    left: -5px !important;
+    right: auto !important;
+    top: 10px !important;
+    bottom: auto !important;
+    transform: rotate(45deg) !important;
+    border: none !important;
+    border-left: 1px solid #d4af37 !important;
+    border-bottom: 1px solid #d4af37 !important;
+    background: #14100c !important;
+  }
+  #seats .seat.posSideLeft .shoutBubble,
+  #seats .seat.posSideLeft .reactBubble {
+    left: 2px !important; right: auto !important; top: auto !important;
+    bottom: calc(100% + 4px) !important; transform: none !important;
+    max-width: min(136px, 40vw) !important;
+  }
+  #seats .seat.posSideRight .shoutBubble,
+  #seats .seat.posSideRight .reactBubble {
+    left: auto !important; right: 2px !important; top: auto !important;
+    bottom: calc(100% + 4px) !important; transform: none !important;
+    max-width: min(136px, 40vw) !important;
+  }
+
+  #roundBoard.collapsed {
+    top: 4px !important; right: 4px !important;
+    max-width: 112px !important; z-index: 15 !important;
+  }
+  #roundBoard:not(.collapsed) {
+    top: 4px !important; right: 4px !important;
+    width: min(168px, 46vw) !important; z-index: 20 !important;
+  }
+
+  #seats .seat.freeSeat {
+    min-width: 66px !important; min-height: 66px !important;
+    width: 72px !important; max-width: 72px !important;
+    padding: 6px 4px !important;
+  }
+  #seats .seat.freeSeat .freePlus { width: 24px !important; height: 24px !important; font-size: 18px !important; }
+  #seats .seat.freeSeat .freeSeatText { font-size: 9px !important; }
+  #seats .seat.freeSeat .freeSeatSub { font-size: 8px !important; }
+
+  #aceDeal .aceItem { width: 74px !important; padding: 4px 2px !important; }
+  #aceDeal .aceItem .card { width: 34px !important; height: 48px !important; }
+  #aceDeal .aceNick { font-size: 11.5px !important; }
+}
+
+/* 4. Альбомный режим: возвращаем горизонтальную сетку карточек */
+@media (orientation: landscape) and (max-height: 540px) {
+  #seats .seat:not(.freeSeat) { display: grid !important; }
+}
+
+/* Конец комплексного патча: существующая CSS-структура файла сохранена. */
+
 </style>
 </head>
 <body>
@@ -8729,8 +8908,8 @@ function render(prev) {
     // (rx 39.5, ry 37) — боковые соседи разнесены по высоте,
     // медальон банка по центру свободен;
     // портрет на шестерых шире (rx 37) — нижние места не касаются моего
-    const rx = isLandscape() ? 41 : (total >= 6 ? 41 : 39),
-      ry = isLandscape() ? 39 : 43.5; // расширенный овал: верхнее и нижнее места не наезжают на банк
+    const rx = isLandscape() ? 41 : (total >= 5 ? 42.5 : 39),
+      ry = isLandscape() ? 39 : (total >= 5 ? 41.5 : 43.5); // расширенный овал для 5–6 мест
     // верхнее держит padTop от заголовка, нижнее остаётся ниже медальона банка
     el.style.left = (50 + rx * Math.cos(ang)) + '%';
     el.style.top = (49 + ry * Math.sin(ang)) + '%';
