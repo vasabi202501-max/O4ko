@@ -1358,6 +1358,7 @@ function newRoom(creatorNick, aiBanker, testDeck, bots, bankerMode, open, settin
       timeUp: false, finished: false, winnerNick: null, standings: null },
     stats: { biggestBank: 0, stukCount: 0, cycles: 0, players: {} },
     emoteAt: {},
+    chat: [], chatSeq: 0, chatMuted: Object.create(null), chatRateAt: Object.create(null),
     playerEmote: null,    // адресная реакция не сбрасывается на границе круга
     bankerCycleId: null,
     bankerCycleNet: {},
@@ -1739,6 +1740,8 @@ function stateFor(room, me) {
     stuk: room.stuk,
     currentBet: room.currentBet,
     seatsFree: Math.max(0, (room.maxPlayers || MAX_PLAYERS) - room.players.length),
+    chatMessages: room.chat.slice(-80),
+    chatMutedIds: Object.keys(room.chatMuted).filter(id => room.chatMuted[id]),
     hostBots: {
       canManage: !!(me && me.id === room.creatorId && !room.duel),
       bots: room.players.filter(p => p.bot).length,
@@ -1822,6 +1825,7 @@ function stateFor(room, me) {
       isLastHand: (() => { const o = opponentsOf(room);
         return o.length > 1 && o[o.length - 1].id === p.id; })(),
       connected: p.connected, ai: !!p.ai, bot: !!p.bot,
+      chatMuted: !!room.chatMuted[p.id],
       leaveAfterRound: !!p.leaveAfterRound,
       cardCount: p.hand.length,
       // свои карты — только себе. Исключение владельца: на «Стуке» Банкир
@@ -4053,7 +4057,6 @@ const wss = new WebSocketServer({
   },
 });
 
-let voiceIceCache = null, voiceIceCacheUntil = 0;
 wss.on('connection', (ws, req) => {
   const visitorId = visitorFromRequest(req);
   const visitorIpHash = ipHashFromRequest(req);
@@ -4413,73 +4416,45 @@ wss.on('connection', (ws, req) => {
           break;
         }
 
-        case 'voiceHello': {
-          if (!room || !me || !room.players.includes(me) || !ws || ws.readyState !== 1) return;
-          const mode = msg.mode === 'listen' ? 'listen' : 'talk';
-          ws.voiceEnabled = true;
-          ws.voiceReceiveOnly = mode === 'listen';
-          const peers = room.players.filter(p => p !== me && !p.bot && !p.ai && p.connected &&
-            p.ws && p.ws.readyState === 1 && p.ws.voiceEnabled);
-          ws.send(JSON.stringify({ type: 'voicePeers', ids: peers.map(p => p.id) }));
-          for (const p of peers) p.ws.send(JSON.stringify({ type: 'voicePeerAvailable', id: me.id }));
-          break;
-        }
-        case 'voiceConfig': {
-          // ICE/TURN credentials выдаём только участнику активного стола,
-          // который уже зарегистрировал голосовой транспорт.
-          if (!room || !me || !room.players.includes(me) || !ws.voiceEnabled) return;
-          // Metered API key — scoped credential, секрет приложения остаётся на сервере.
-          let iceServers = [{ urls: 'stun:stun.l.google.com:19302' }];
-          const appName = String(process.env.METERED_APP_NAME || '').trim();
-          const apiKey = String(process.env.METERED_TURN_API_KEY || '').trim();
-          if (appName && apiKey && /^[a-z0-9-]+$/i.test(appName)) {
-            if (!voiceIceCache || Date.now() >= voiceIceCacheUntil) {
-              try {
-                const url = 'https://' + appName + '.metered.live/api/v1/turn/credentials?apiKey=' +
-                  encodeURIComponent(apiKey) + '&region=europe';
-                const response = await fetch(url, { signal: AbortSignal.timeout(8000) });
-                if (!response.ok) throw new Error('Metered HTTP ' + response.status);
-                const data = await response.json();
-                if (!Array.isArray(data) || !data.length) throw new Error('Metered вернул пустой ICE список');
-                voiceIceCache = data;
-                voiceIceCacheUntil = Date.now() + 10 * 60 * 1000;
-              } catch (e) {
-                console.error('Voice TURN config unavailable:', e.message);
-                voiceIceCache = null; voiceIceCacheUntil = 0;
-              }
-            }
-            if (voiceIceCache) iceServers = voiceIceCache;
-          }
-          ws.send(JSON.stringify({ type: 'voiceConfig', iceServers }));
-          break;
-        }
-        case 'voiceSignal': {
+        case 'chatSend': {
           if (!room || !me || !room.players.includes(me)) return;
-          const kind = String(msg.kind || '');
-          if (!['description', 'candidate', 'bye'].includes(kind)) return;
-          const toId = String(msg.to || '');
-          if (!toId || toId === String(me.id)) return;
-          if (!ws.voiceEnabled) return;
-          const target = room.players.find(p => String(p.id) === toId &&
-            !p.bot && !p.ai && p.connected && p.ws && p.ws.readyState === 1 && p.ws.voiceEnabled);
-          if (!target) return;
-          if (kind === 'description') {
-            if (!msg.data || !['offer', 'answer'].includes(msg.data.type) ||
-                typeof msg.data.sdp !== 'string' || msg.data.sdp.length > 10000) return;
-            // Telegram-клиент только принимает голос: от него допустим лишь SDP answer.
-            if (ws.voiceReceiveOnly && msg.data.type !== 'answer') return;
-            // На Telegram-приёмник WEB-клиент может присылать только offer.
-            if (target.ws.voiceReceiveOnly && msg.data.type !== 'offer') return;
-          } else if (kind === 'candidate') {
-            if (msg.data && (typeof msg.data.candidate !== 'string' ||
-                msg.data.candidate.length > 3000)) return;
-          }
-          let packed;
-          try { packed = JSON.stringify(msg.data || null); } catch (e) { return; }
-          if (packed.length > 12000) return;
-          target.ws.send(JSON.stringify({
-            type: 'voiceSignal', from: me.id, kind, data: msg.data || null
-          }));
+          if (room.chatMuted[me.id]) return sendError(ws, 'Банкир ограничил тебе сообщения в чате.');
+          const text = String(msg.text || '').replace(/[\\r\\n\\t]+/g, ' ').trim().slice(0, 300);
+          if (!text) return;
+          if (now - (room.chatRateAt[me.id] || 0) < 900) return;
+          room.chatRateAt[me.id] = now;
+          room.chat.push({ id: ++room.chatSeq, playerId: me.id, nick: me.nick, text, at: now, reactions: {}, system: false });
+          if (room.chat.length > 100) room.chat.splice(0, room.chat.length - 100);
+          broadcast(room);
+          break;
+        }
+        case 'chatReact': {
+          if (!room || !me || !room.players.includes(me)) return;
+          const emoji = String(msg.emoji || '');
+          if (!['👍', '😂', '🤝', '🎩', '🔥', '❤️'].includes(emoji)) return;
+          const item = room.chat.find(x => x.id === Number(msg.messageId));
+          if (!item) return;
+          const ids = item.reactions[emoji] || [];
+          const at = ids.indexOf(me.id);
+          if (at >= 0) ids.splice(at, 1); else ids.push(me.id);
+          if (ids.length) item.reactions[emoji] = ids; else delete item.reactions[emoji];
+          broadcast(room);
+          break;
+        }
+        case 'chatModerate': {
+          if (!room || !me || !room.players.includes(me)) return;
+          const banker = bankerOf(room);
+          if (!banker || banker.id !== me.id) return sendError(ws, 'Управлять чатом может только действующий Банкир.');
+          const targetId = String(msg.playerId || '');
+          const target = room.players.find(p => p.id === targetId);
+          if (!target || target.id === me.id || target.bot || target.ai) return sendError(ws, 'Нельзя ограничить этого участника.');
+          const muted = msg.mute === true;
+          if (muted) room.chatMuted[target.id] = true; else delete room.chatMuted[target.id];
+          room.chat.push({ id: ++room.chatSeq, playerId: null, nick: 'Система',
+            text: muted ? (target.nick + ' ограничен в чате банкиром.') : (target.nick + ' снова может писать в чат.'),
+            at: now, reactions: {}, system: true });
+          if (room.chat.length > 100) room.chat.splice(0, room.chat.length - 100);
+          broadcast(room);
           break;
         }
         case 'social': {
@@ -4639,10 +4614,6 @@ wss.on('connection', (ws, req) => {
   });
 
   ws.on('close', () => {
-    if (ws.voiceEnabled && room && me) {
-      for (const p of room.players) if (p !== me && p.ws && p.ws.voiceEnabled && p.ws.readyState === 1)
-        p.ws.send(JSON.stringify({ type: 'voicePeerGone', id: me.id }));
-    }
     unregisterSocket(ws);
     if (room && me && me.ws === ws) {
       room.lastLiveAt = Date.now();
