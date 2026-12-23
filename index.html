@@ -4971,10 +4971,15 @@ syncBotsSel();
 /* ---------- сеть ---------- */
 
 /* ---------- голосовой чат (только WEB, WebRTC mesh до 6 игроков) ---------- */
-function voiceAvailable() {
+function voiceCanTalk() {
   return !isTelegramWebView() && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) &&
     typeof RTCPeerConnection !== 'undefined';
 }
+function voiceTransportAvailable() {
+  // Telegram не включает микрофон, но принимает и воспроизводит входящий звук.
+  return typeof RTCPeerConnection !== 'undefined';
+}
+function voiceAvailable() { return voiceCanTalk(); }
 function voiceSend(to, kind, data) {
   if (ws && ws.readyState === 1)
     ws.send(JSON.stringify({ type: 'voiceSignal', to: String(to), kind, data: data || null }));
@@ -5009,11 +5014,12 @@ function voiceReset() {
 }
 function voiceEnsurePeer(id) {
   id = String(id);
-  if (!voiceAvailable() || !myId || !id || id === String(myId)) return null;
+  if (!voiceTransportAvailable() || !myId || !id || id === String(myId)) return null;
   let peer = voicePeers.get(id);
   if (peer) return peer;
   const pc = new RTCPeerConnection({ iceServers: voiceIceServers });
-  const transceiver = pc.addTransceiver('audio', { direction: 'sendrecv' });
+  const canTalk = voiceCanTalk();
+  const transceiver = pc.addTransceiver('audio', { direction: canTalk ? 'sendrecv' : 'recvonly' });
   peer = {
     id, pc, sender: transceiver.sender, localTrack: null, audio: null,
     pendingCandidates: [], makingOffer: false, ignoreOffer: false,
@@ -5023,6 +5029,8 @@ function voiceEnsurePeer(id) {
   voicePeers.set(id, peer);
   pc.onicecandidate = ev => { if (ev.candidate) voiceSend(id, 'candidate', ev.candidate.toJSON ? ev.candidate.toJSON() : ev.candidate); };
   pc.onnegotiationneeded = async () => {
+    // Telegram — только слушатель: ждёт offer от WEB и не инициирует переговоры.
+    if (!canTalk) return;
     try {
       peer.makingOffer = true;
       await pc.setLocalDescription();
@@ -5046,7 +5054,13 @@ function voiceEnsurePeer(id) {
       ev.track.onunmute = () => mark(true);
       ev.track.onmute = () => mark(false);
       ev.track.onended = () => mark(false);
-      audio.play().catch(() => {});
+      audio.play().catch(() => {
+        // Некоторые WebView блокируют autoplay до первого касания экрана.
+        const resume = () => {
+          if (peer.audio) peer.audio.play().catch(() => {});
+        };
+        document.addEventListener('pointerdown', resume, { once: true, capture: true });
+      });
     } else if (ev.streams && ev.streams[0]) peer.audio.srcObject = ev.streams[0];
   };
   pc.onconnectionstatechange = () => {
@@ -5068,7 +5082,7 @@ function voiceAttachLocalTrack(peer) {
   peer.sender.replaceTrack(peer.localTrack).catch(e => console.warn('Voice track attach failed:', e));
 }
 function voiceSyncPeers(s) {
-  if (!voiceAvailable() || !s || !Array.isArray(s.players) || !myId) return;
+  if (!voiceTransportAvailable() || !s || !Array.isArray(s.players) || !myId) return;
   const active = new Set(s.players
     .filter(p => p && p.id && String(p.id) !== String(myId) && p.connected && !p.bot && !p.ai && voiceAllowedIds.has(String(p.id)))
     .map(p => String(p.id)));
@@ -5171,6 +5185,11 @@ function voiceApplyConfig(servers) {
 }
 document.addEventListener('pointerup', voiceStop, true);
 document.addEventListener('pointercancel', voiceStop, true);
+document.addEventListener('pointerdown', () => {
+  // Возобновить уже полученный входящий звук после жеста пользователя в WebView.
+  for (const peer of voicePeers.values()) if (peer.audio && peer.audio.paused)
+    peer.audio.play().catch(() => {});
+}, true);
 window.addEventListener('pagehide', voiceReset);
 
 function connect(onOpen) {
@@ -5201,8 +5220,8 @@ function connect(onOpen) {
       voiceApplyConfig(msg.iceServers);
     } else if (msg.type === 'joined') {
       myId = msg.playerId;
-      if (voiceAvailable()) {
-        ws.send(JSON.stringify({ type: 'voiceHello' }));
+      if (voiceTransportAvailable()) {
+        ws.send(JSON.stringify({ type: 'voiceHello', mode: voiceCanTalk() ? 'talk' : 'listen' }));
         ws.send(JSON.stringify({ type: 'voiceConfig' }));
       }
       localStorage.setItem('ochko-room', JSON.stringify({ code: msg.code, token: msg.token }));
