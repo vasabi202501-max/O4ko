@@ -203,7 +203,8 @@ async function loadVisitorsFromDb(pool) {
   for (const x of r.rows) visitors.set(x.visitor_id, {
     id:x.visitor_id, firstSeen:Number(x.first_seen), lastSeen:Number(x.last_seen),
     visits:Number(x.visits)||1, nick:x.nickname||'', createdTables:Number(x.created_tables)||0,
-    joinedTables:Number(x.joined_tables)||0, lastAction:x.last_action||'visit'
+    joinedTables:Number(x.joined_tables)||0, lastAction:x.last_action||'visit',
+    ipHash:x.ip_hash||'', linkedTgId:x.linked_tg_id||''
   });
 }
 function visitorToken(id) {
@@ -484,7 +485,7 @@ function mergeGuestProfileIntoTelegram(visitorId, telegramProfile) {
   if (visitor) trackVisitor(visitorId, 'registered', target.nick, visitor.ipHash);
   return true;
 }
-function ensureGuestProfile(visitorId, nick) {
+function ensureGuestProfile(visitorId, nick, initialBalance) {
   if (!visitorId) return null;
   const key = 'guest:' + String(visitorId);
   let prof = normalizeProfile(profiles[key]);
@@ -492,7 +493,7 @@ function ensureGuestProfile(visitorId, nick) {
   if (!prof) {
     const now = Date.now();
     prof = profiles[key] = { tgId:key, nick:String(nick || 'Гость').slice(0,20), username:'',
-      balance:2000, stats:emptyStats(), isGuest:true, visitorId:String(visitorId),
+      balance:Math.max(0, Math.round(Number(initialBalance) || 2000)), stats:emptyStats(), isGuest:true, visitorId:String(visitorId),
       linkedTgId:'', createdAt:now, updatedAt:now };
     saveProfiles(prof);
   }
@@ -3999,7 +4000,9 @@ wss.on('connection', (ws, req) => {
           if (auth && isBlockedProfile(auth.profile))
             return sendError(ws, BLOCKED_TEXT, 'blocked');
           const testDeck = ALLOW_TEST_DECK && Array.isArray(msg.testDeck) ? msg.testDeck : null;
-          const guest = auth && auth.profile ? null : ensureGuestProfile(visitorId, msg.nick);
+          const guestExit = Number(msg.settings && msg.settings.exit);
+          const guest = auth && auth.profile ? null : ensureGuestProfile(visitorId, msg.nick,
+            [200,500,1000,1500,2000,5000].includes(guestExit) ? guestExit * 4 : 2000);
           if ((!auth || !auth.profile) && !guest) return sendError(ws, 'Не удалось восстановить гостевой профиль. Обнови страницу.');
           const { room: r, player } = newRoom(msg.nick, msg.aiBanker, testDeck, msg.bots, msg.bankerMode, msg.open, msg.settings, (auth && auth.profile) || guest);
           if (!auth || !auth.profile) trackVisitor(visitorId,'create',player.nick,visitorIpHash);
@@ -4030,7 +4033,7 @@ wss.on('connection', (ws, req) => {
           // Переданный клиентом msg.nick не может переименовать Telegram-профиль.
           const nick = String((auth && auth.profile && auth.profile.nick) || msg.nick || 'Игрок').slice(0, 20);
           const authTgId = auth && auth.profile ? String(auth.profile.tgId) : null;
-          const guest = auth && auth.profile ? null : ensureGuestProfile(visitorId, nick);
+          const guest = auth && auth.profile ? null : ensureGuestProfile(visitorId, nick, startBalanceOf(r));
           if ((!auth || !auth.profile) && !guest) return sendError(ws, 'Гостевой профиль уже привязан к Telegram. Войди через Telegram.');
           if (!auth || !auth.profile) trackVisitor(visitorId,'join',nick,visitorIpHash);
           const existing = r.players.find(x => !x.bot && !x.ai && (
