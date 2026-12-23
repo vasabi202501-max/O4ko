@@ -4637,7 +4637,7 @@ let roundBoardOpen = false, roundBoardSeenRound = null; // табло свёрн
 const invitedFriends = new Set(); // кого уже позвали за этот стол: кнопка «Позвал ✓»
 let pendingInviteTg = null; // tgId друга, чей ответ сервера ждём
 let leaving = false, leaveTimer = null;
-let lastMyBet = 0;
+let lastMyBet = 0, lastBetRoomCode = null;
 /* защита от двойных нажатий: после «Ставка»/«Ещё»/«Хватит» кнопки хода
    блокируются до ответа сервера (состояния с изменившейся подписью хода),
    чтобы при лаге сети не добрать две карты и не поставить дважды.
@@ -5734,7 +5734,9 @@ document.querySelectorAll('#betFrac button').forEach(b => b.onclick = () => {
   if (!state) return;
   const step = state.minBet || 100;
   const cap = maxBetNow();
-  bet = Math.max(step, Math.min(cap, Math.floor(state.bank * Number(b.dataset.frac) / step) * step));
+  if (b.dataset.frac === 'repeat') bet = Math.max(step, Math.min(cap, lastMyBet));
+  else if (b.dataset.frac === 'double') bet = Math.min(cap, bet * 2);
+  else bet = Math.max(step, Math.min(cap, Math.floor(state.bank * Number(b.dataset.frac) / step) * step));
   syncBetControls(state);
   sndChip();
 });
@@ -6967,6 +6969,7 @@ function prettyHand(cards, total) {
 }
 function render(prev) {
   const s = state;
+  if (s && s.code && s.code !== lastBetRoomCode) { lastBetRoomCode = s.code; lastMyBet = 0; }
   renderChat(s, prev);
   if (quickEmoteTargetId && !s.players.some(p => p.id === quickEmoteTargetId))
     closeQuickEmoteTray();
