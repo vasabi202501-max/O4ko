@@ -1788,6 +1788,9 @@ function stateFor(room, me) {
     // приватным ответом после серверной проверки ранга и лимита.
     bankerPeekInfo: me && banker && me.id === banker.id
       ? bankerPeekStatus(me, room) : null,
+    darkPending: !!(room.darkHand && me && room.darkHand.oppId === me.id),
+    darkCardCount: room.darkHand && me && room.darkHand.oppId === me.id
+      ? (room.darkHand.cards || (room.darkHand.card ? [room.darkHand.card] : [])).length : 0,
     shout: room.shout,
     flexId: room.flexId || null,
     botReact: room.botReact || null,
@@ -2915,18 +2918,35 @@ function playerStand(room, opp) {
   return bankerTurn(room);
 }
 
-function playerDark(room, opp) {
+function isLastOpponent(room, opp) {
+  const opponents = opponentsOf(room);
+  return !!(opponents.length && opponents[opponents.length - 1].id === opp.id);
+}
+function playerDark(room, opp, finish = false) {
   if (room.phase !== 'playerDraw' || !opp || currentOpponent(room)?.id !== opp.id)
     return '«В тёмную» можно сыграть только в свой ход.';
-  const opponents = opponentsOf(room);
-  if (!opponents.length || opponents[opponents.length - 1].id !== opp.id)
-    return '«В тёмную» доступна только последней руке.';
-  if (room.darkHand) return 'Тёмная карта уже взята.';
+  const lastHand = isLastOpponent(room, opp);
+  if (room.darkHand && room.darkHand.oppId !== opp.id)
+    return 'Сначала должна завершиться текущая тёмная рука.';
+  if (room.darkHand && !lastHand)
+    return 'Обычная рука может взять только одну карту в тёмную.';
+  if (finish) {
+    if (!lastHand || !room.darkHand || room.darkHand.oppId !== opp.id)
+      return 'Сейчас нечего передавать Банкиру.';
+    log(room, opp.nick + ' завершает добор в тёмную (' + room.darkHand.cards.length + ' карт). Банкир играет вслепую.');
+    markAfkManual(room, opp);
+    return bankerTurn(room);
+  }
   const card = drawCard(room);
   if (!card) return 'Колода и отбой пусты — взять карту невозможно.';
-  room.darkHand = { oppId: opp.id, card };
-  log(room, opp.nick + ' берёт одну карту в тёмную. Банкир играет первым; карта откроется после его хода.');
+  if (!room.darkHand) room.darkHand = { oppId: opp.id, cards: [] };
+  room.darkHand.cards.push(card);
   markAfkManual(room, opp);
+  if (lastHand) {
+    log(room, opp.nick + ' берёт карту в тёмную. Банкир не видит добор; последняя рука может взять ещё или передать ход.');
+    return null;
+  }
+  log(room, opp.nick + ' берёт одну карту в тёмную. Банкир играет вслепую; карта откроется после его хода.');
   return bankerTurn(room);
 }
 
@@ -2936,22 +2956,20 @@ function resolveDarkHand(room, bankerTag) {
   const opp = room.players.find(p => p.id === hidden.oppId);
   const banker = bankerOf(room);
   if (!opp || !banker) { room.darkHand = null; return false; }
-  // Карта остаётся неизвестной обеим сторонам до завершения хода Банкира.
-  opp.hand.push(hidden.card);
+  const hiddenCards = hidden.cards || (hidden.card ? [hidden.card] : []);
+  opp.hand.push(...hiddenCards);
   room.darkHand = null;
   const ot = handTotal(opp.hand), bt = handTotal(banker.hand);
+  log(room, opp.nick + ' открывает «Тёмную»: ' + handStr(opp.hand) + ' = ' + ot + '.');
   if (isGolden(opp.hand)) {
-    log(room, 'Последняя рука открывает «Тёмную»: Золотое 21 — мгновенная победа.');
     settleDuel(room, opp, 'opp', '«Золотое 21» в тёмную — мгновенная победа.', 'golden');
   } else if (ot === 21) {
-    log(room, 'Последняя рука открывает «Тёмную»: 21 — мгновенная победа.');
     settleDuel(room, opp, 'opp', '21 в тёмную — мгновенная победа.', '21');
   } else if (ot > 21) {
-    log(room, 'Последняя рука открывает «Тёмную» и перебирает (' + ot + '). Она проигрывает независимо от перебора Банкира.');
-    settleDuel(room, opp, 'banker', 'Перебор последней руки в тёмную (' + ot + ').', 'bustOpp');
+    log(room, 'Перебор в тёмную — рука проигрывает, даже если Банкир тоже перебрал.');
+    settleDuel(room, opp, 'banker', 'Перебор руки в тёмную (' + ot + ').', 'bustOpp');
   } else if (bankerTag === 'bustBanker') {
-    log(room, 'Банкир перебрал, но последняя рука не перебрала — победа последней руки.');
-    settleDuel(room, opp, 'opp', 'Перебор Банкира после тёмной карты.', 'bustBanker');
+    settleDuel(room, opp, 'opp', 'Перебор Банкира после тёмного добора.', 'bustBanker');
   } else if (bankerTag === 'golden' || bankerTag === 'beton' || bankerTag === 'banker21') {
     settleDuel(room, opp, 'banker',
       bankerTag === 'golden' ? '«Золотое 21» Банкира после тёмной карты.' :
@@ -4486,7 +4504,14 @@ wss.on('connection', (ws, req) => {
         }
         case 'dark': {
           if (!room || !me) return;
-          const err = playerDark(room, me);
+          const err = playerDark(room, me, false);
+          if (err) return sendError(ws, err);
+          broadcast(room);
+          break;
+        }
+        case 'darkDone': {
+          if (!room || !me) return;
+          const err = playerDark(room, me, true);
           if (err) return sendError(ws, err);
           broadcast(room);
           break;
