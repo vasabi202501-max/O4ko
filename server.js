@@ -1791,6 +1791,8 @@ function stateFor(room, me) {
     darkPending: !!(room.darkHand && me && room.darkHand.oppId === me.id),
     darkCardCount: room.darkHand && me && room.darkHand.oppId === me.id
       ? (room.darkHand.cards || (room.darkHand.card ? [room.darkHand.card] : [])).length : 0,
+    darkLookAvailable: !!(me && banker && banker.id === me.id &&
+      room.phase === 'darkReveal' && room.darkHand && !room.darkRevealRequested),
     shout: room.shout,
     flexId: room.flexId || null,
     botReact: room.botReact || null,
@@ -2894,8 +2896,8 @@ function playerSkipRound(room, opp) {
 }
 
 function playerPass(room, opp) {
-  if (room.phase !== 'bet' || (room.round < 2 && !room.stuk))
-    return 'Пас доступен со второго круга и на «Стуке».';
+  if (room.phase !== 'bet' || Number(room.round) < 2)
+    return 'Пас доступен только со второго круга и на «Стуке».';
   if (!opp || currentOpponent(room)?.id !== opp.id)
     return 'Сейчас пас не твой.';
   if (!Array.isArray(opp.hand) || opp.hand.length !== 1)
@@ -2970,6 +2972,32 @@ function playerDark(room, opp, finish = false) {
   return bankerTurn(room);
 }
 
+function beginDarkReveal(room, bankerTag) {
+  if (!room.darkHand) return false;
+  room.phase = 'darkReveal';
+  room.darkRevealTag = bankerTag || null;
+  room.darkRevealRequested = false;
+  log(room, 'Банкир завершил свою руку. Последняя карта остаётся закрытой — нажми «Смотри», чтобы открыть её.');
+  return true;
+}
+function requestDarkLook(room, banker) {
+  const currentBanker = bankerOf(room);
+  if (!room || room.phase !== 'darkReveal' || !room.darkHand ||
+      !banker || !currentBanker || currentBanker.id !== banker.id)
+    return 'Команда «Смотри» сейчас недоступна.';
+  if (room.darkRevealRequested) return 'Раскрытие уже началось.';
+  room.darkRevealRequested = true;
+  log(room, 'Банкир говорит: «Смотри». Карта раскрывается…');
+  const tag = room.darkRevealTag || null;
+  setTimeout(() => {
+    if (room.phase !== 'darkReveal' || !room.darkHand || !room.darkRevealRequested) return;
+    room.darkRevealRequested = false;
+    room.darkRevealTag = null;
+    resolveDarkHand(room, tag);
+    broadcast(room);
+  }, 2450);
+  return null;
+}
 function resolveDarkHand(room, bankerTag) {
   const hidden = room.darkHand;
   if (!hidden) return false;
@@ -3022,25 +3050,25 @@ function bankerCheck(room) {
   const t = handTotal(banker.hand);
   if (isGolden(banker.hand)) {
     log(room, `«Золотое 21» у Банкира: ${handStr(banker.hand)} = 21 — мгновенная победа Банкира.`, 'win', [opp.id, banker.id]);
-    if (room.darkHand && resolveDarkHand(room, 'golden')) return true;
+    if (room.darkHand && beginDarkReveal(room, 'golden')) return true;
     settleDuel(room, opp, 'banker', '«Золотое 21» Банкира из двух тузов.', 'golden');
     return true;
   }
   if (banker.hand.length >= 2 && t === 20) {
     log(room, `«Бетон»! У Банкира 20: ${handStr(banker.hand)} — банкирское очко, мгновенная победа.`, 'beton', [opp.id, banker.id]);
-    if (room.darkHand && resolveDarkHand(room, 'beton')) return true;
+    if (room.darkHand && beginDarkReveal(room, 'beton')) return true;
     settleDuel(room, opp, 'banker', '«Бетон» 20 — мгновенная победа Банкира.', 'beton');
     return true;
   }
   if (banker.hand.length >= 2 && t === 21) {
     log(room, `21 у Банкира: ${handStr(banker.hand)} — мгновенная победа.`, 'beton', [opp.id, banker.id]);
-    if (room.darkHand && resolveDarkHand(room, 'banker21')) return true;
+    if (room.darkHand && beginDarkReveal(room, 'banker21')) return true;
     settleDuel(room, opp, 'banker', '21 у Банкира — мгновенная победа.', 'banker21');
     return true;
   }
   if (t > 21) {
     log(room, `Банкир перебрал: ${handStr(banker.hand)} = ${t}.`, '', [opp.id, banker.id]);
-    if (room.darkHand && resolveDarkHand(room, 'bustBanker')) return true;
+    if (room.darkHand && beginDarkReveal(room, 'bustBanker')) return true;
     settleDuel(room, opp, 'opp', `Перебор Банкира (${t}).`, 'bustBanker');
     return true;
   }
@@ -3058,7 +3086,7 @@ function bankerCheck(room) {
 function showdown(room, tag) {
   const banker = bankerOf(room);
   const opp = currentOpponent(room);
-  if (room.darkHand && resolveDarkHand(room, tag)) return;
+  if (room.darkHand && beginDarkReveal(room, tag)) return;
   const bt = handTotal(banker.hand), ot = handTotal(opp.hand);
   log(room, `Вскрытие: ${opp.nick} — ${handStr(opp.hand)} = ${ot}; Банкир — ${handStr(banker.hand)} = ${bt}.`, '', [opp.id, banker.id]);
   if (ot > bt) settleDuel(room, opp, 'opp', `${ot} против ${bt}.`, tag);
@@ -4556,6 +4584,13 @@ wss.on('connection', (ws, req) => {
         case 'darkDone': {
           if (!room || !me) return;
           const err = playerDark(room, me, true);
+          if (err) return sendError(ws, err);
+          broadcast(room);
+          break;
+        }
+        case 'darkLook': {
+          if (!room || !me) return;
+          const err = requestDarkLook(room, me);
           if (err) return sendError(ws, err);
           broadcast(room);
           break;
