@@ -11261,91 +11261,36 @@ $('logDetailsBtn').onclick = () => {
 };
 syncLogDetailsBtn();
 
-/* Роза ветров «Клуб 21» — своя гравированная звезда по мотивам двух
-   референсов владельца 23.12.2026 («улучши до неузнаваемости»):
-   тату-роза (лепестки-листья, искры, россыпь точек) + двенадцатиконечная
-   звезда-астерия в кольце эрцгаммы (12 гранёных лучей, узлы на кольце,
-   розетка в центре). Рисуется вектором, чужих картинок и водяных знаков нет. */
+/* фирменная восьмиконечная звезда «Клуб 21 Джентльмен»: бриллиантовая огранка */
 function roseMarkSVG() {
-  const P = (a, r) => (50 + r * Math.cos(a)).toFixed(2) + ',' + (50 + r * Math.sin(a)).toFixed(2);
-  let rays = '', petals = '', spark = '', dots = '', stipple = '', nodes = '', rosette = '';
-  for (let i = 0; i < 12; i++) {
-    const a = -Math.PI / 2 + i * Math.PI / 6;
-    const cardinal = i % 3 === 0;
-    const r = cardinal ? 45.5 : (i % 2 === 0 ? 41 : 37.5);
-    const w = cardinal ? 4.4 : 3.4;
-    const base = 8;
-    const bx1 = 50 + base * Math.cos(a) + w * Math.cos(a + Math.PI / 2);
-    const by1 = 50 + base * Math.sin(a) + w * Math.sin(a + Math.PI / 2);
-    const bx2 = 50 + base * Math.cos(a) + w * Math.cos(a - Math.PI / 2);
-    const by2 = 50 + base * Math.sin(a) + w * Math.sin(a - Math.PI / 2);
+  let rays = '';
+  for (let i = 0; i < 8; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 4;
+    const r = i % 2 === 0 ? 47.5 : 36;
+    const w = i % 2 === 0 ? 5.2 : 4.0;
+    const bx = 50 + w * Math.cos(a + Math.PI / 2);
+    const by = 50 + w * Math.sin(a + Math.PI / 2);
+    const cx = 50 + w * Math.cos(a - Math.PI / 2);
+    const cy = 50 + w * Math.sin(a - Math.PI / 2);
     const tx = 50 + r * Math.cos(a), ty = 50 + r * Math.sin(a);
-    const mx = 50 + (r * .52) * Math.cos(a), my = 50 + (r * .52) * Math.sin(a);
-    rays += '<polygon points="' + bx1.toFixed(2) + ',' + by1.toFixed(2) + ' ' + tx.toFixed(2) + ',' + ty.toFixed(2) + ' ' + mx.toFixed(2) + ',' + my.toFixed(2) + '" fill="url(#gStarLight)"/>' +
-      '<polygon points="' + bx2.toFixed(2) + ',' + by2.toFixed(2) + ' ' + tx.toFixed(2) + ',' + ty.toFixed(2) + ' ' + mx.toFixed(2) + ',' + my.toFixed(2) + '" fill="url(#gStarDark)"/>' +
-      '<polygon points="50,50 ' + bx1.toFixed(2) + ',' + by1.toFixed(2) + ' ' + mx.toFixed(2) + ',' + my.toFixed(2) + ' ' + bx2.toFixed(2) + ',' + by2.toFixed(2) + '" fill="url(#gStarGold)" opacity=".95"/>' +
-      '<line x1="' + (50 + 10 * Math.cos(a)).toFixed(2) + '" y1="' + (50 + 10 * Math.sin(a)).toFixed(2) +
-      '" x2="' + (50 + (r - 3) * Math.cos(a)).toFixed(2) + '" y2="' + (50 + (r - 3) * Math.sin(a)).toFixed(2) +
-      '" stroke="#fff6cf" stroke-opacity=".55" stroke-width=".45"/>';
-    for (let s = 0; s < 4; s++) {
-      const rr = 15 + s * (r - 19) / 3;
-      stipple += '<circle cx="' + (50 + rr * Math.cos(a) + (s % 2 ? .85 : -.85) * Math.cos(a + Math.PI / 2)).toFixed(2) +
-        '" cy="' + (50 + rr * Math.sin(a) + (s % 2 ? .85 : -.85) * Math.sin(a + Math.PI / 2)).toFixed(2) +
-        '" r=".36" fill="#3a2a0c" opacity=".5"/>';
-    }
-    // лепесток-лист между лучами (мотив тату-розы)
-    const pa = a + Math.PI / 12;
-    petals += '<path d="M' + P(pa, 9) + ' Q' + P(pa - .13, 21) + ' ' + P(pa, 25.5) + ' Q' + P(pa + .13, 21) + ' ' + P(pa, 9) + 'Z" fill="url(#gStarLeaf)" stroke="#e9ce83" stroke-opacity=".65" stroke-width=".45"/>' +
-      '<path d="M' + P(pa, 10.5) + ' L' + P(pa, 23.5) + '" stroke="#ffeeb2" stroke-opacity=".6" stroke-width=".45" fill="none"/>';
-    // искра между лучами у кольца
-    const sr = 42.5, sx = 50 + sr * Math.cos(pa), sy = 50 + sr * Math.sin(pa), ss = cardinal ? 2.7 : 2.0;
-    spark += '<path d="M' + sx.toFixed(2) + ' ' + (sy - ss).toFixed(2) +
-      ' L' + (sx + ss * .22).toFixed(2) + ' ' + (sy - ss * .22).toFixed(2) +
-      ' L' + (sx + ss).toFixed(2) + ' ' + sy.toFixed(2) +
-      ' L' + (sx + ss * .22).toFixed(2) + ' ' + (sy + ss * .22).toFixed(2) +
-      ' L' + sx.toFixed(2) + ' ' + (sy + ss).toFixed(2) +
-      ' L' + (sx - ss * .22).toFixed(2) + ' ' + (sy + ss * .22).toFixed(2) +
-      ' L' + (sx - ss).toFixed(2) + ' ' + sy.toFixed(2) +
-      ' L' + (sx - ss * .22).toFixed(2) + ' ' + (sy - ss * .22).toFixed(2) +
-      'Z" fill="#ffeeb2" opacity=".9"/>';
-    // узел эрцгаммы на кольце: ромб на кардинальных, бусина на остальных
-    const nx = 50 + 47.6 * Math.cos(a), ny = 50 + 47.6 * Math.sin(a);
-    nodes += cardinal
-      ? '<path d="M' + P(a, 50.6) + ' L' + P(a + .055, 47.6) + ' L' + P(a, 44.8) + ' L' + P(a - .055, 47.6) + 'Z" fill="url(#gStarGold)" stroke="#fff0b8" stroke-width=".5"/>'
-      : '<circle cx="' + nx.toFixed(2) + '" cy="' + ny.toFixed(2) + '" r="1.35" fill="url(#gStarCore)" stroke="#8a5f1d" stroke-width=".4"/>';
-    // лепесток центральной розетки
-    rosette += '<path d="M' + P(a, 2.2) + ' Q' + P(a - .20, 6.4) + ' ' + P(a, 9.6) + ' Q' + P(a + .20, 6.4) + ' ' + P(a, 2.2) + 'Z" fill="url(#gStarLeaf)" stroke="#ffeeb2" stroke-opacity=".55" stroke-width=".4"/>';
+    const mx = 50 + (r * .48) * Math.cos(a), my = 50 + (r * .48) * Math.sin(a);
+    rays += '<polygon points="' + bx.toFixed(2)+','+by.toFixed(2)+' '+tx.toFixed(2)+','+ty.toFixed(2)+' '+cx.toFixed(2)+','+cy.toFixed(2)+'" fill="url(#gStarGold)" stroke="#fff0b8" stroke-width=".8" stroke-linejoin="round"/>' +
+      '<polygon points="50,50 '+bx.toFixed(2)+','+by.toFixed(2)+' '+mx.toFixed(2)+','+my.toFixed(2)+' '+cx.toFixed(2)+','+cy.toFixed(2)+'" fill="url(#gStarLight)" opacity=".92"/>';
   }
-  let seed = 21;
-  const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
-  for (let i = 0; i < 110; i++) {
-    const a = rnd() * Math.PI * 2, r = 18 + rnd() * 27;
-    dots += '<circle cx="' + (50 + r * Math.cos(a)).toFixed(2) + '" cy="' + (50 + r * Math.sin(a)).toFixed(2) +
-      '" r="' + (0.32 + rnd() * 0.7).toFixed(2) + '" fill="#f2d783" opacity="' + (0.3 + rnd() * 0.55).toFixed(2) + '"/>';
-  }
-  return '<svg viewBox="0 0 100 100" role="img" aria-label="Двенадцатиконечная роза ветров клуба 21">' +
+  return '<svg viewBox="0 0 100 100" role="img" aria-label="Восьмиконечная бриллиантовая звезда">' +
     '<defs>' +
-      '<radialGradient id="gStarHalo"><stop stop-color="#fff3bd" stop-opacity=".38"/><stop offset=".45" stop-color="#e4bd5b" stop-opacity=".14"/><stop offset="1" stop-color="#d4af37" stop-opacity="0"/></radialGradient>' +
+      '<radialGradient id="gStarHalo"><stop stop-color="#fff3bd" stop-opacity=".42"/><stop offset=".42" stop-color="#e4bd5b" stop-opacity=".16"/><stop offset="1" stop-color="#d4af37" stop-opacity="0"/></radialGradient>' +
       '<linearGradient id="gStarGold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff9dc"/><stop offset=".24" stop-color="#f2d783"/><stop offset=".58" stop-color="#b98932"/><stop offset="1" stop-color="#fff0b5"/></linearGradient>' +
-      '<linearGradient id="gStarLight" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffffff"/><stop offset=".5" stop-color="#f8e6a5"/><stop offset="1" stop-color="#c79a3f"/></linearGradient>' +
-      '<linearGradient id="gStarDark" x1="1" y1="0" x2="0" y2="1"><stop stop-color="#8a5f1d"/><stop offset=".55" stop-color="#6e4a12"/><stop offset="1" stop-color="#a97828"/></linearGradient>' +
-      '<linearGradient id="gStarLeaf" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e7c56e"/><stop offset=".6" stop-color="#9b6b24"/><stop offset="1" stop-color="#5f420f"/></linearGradient>' +
+      '<linearGradient id="gStarLight" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffffff"/><stop offset=".48" stop-color="#f8e6a5"/><stop offset="1" stop-color="#9c7027"/></linearGradient>' +
       '<radialGradient id="gStarCore"><stop stop-color="#fff"/><stop offset=".35" stop-color="#f9e9b0"/><stop offset="1" stop-color="#a97828"/></radialGradient>' +
     '</defs>' +
-    '<circle cx="50" cy="50" r="49.5" fill="url(#gStarHalo)"/>' +
-    // кольцо эрцгаммы: толстое, с гравированной насечкой
-    '<circle cx="50" cy="50" r="47.6" fill="none" stroke="url(#gStarGold)" stroke-opacity=".85" stroke-width="2.6"/>' +
-    '<circle cx="50" cy="50" r="47.6" fill="none" stroke="#5f420f" stroke-opacity=".55" stroke-width="2.6" stroke-dasharray=".7 1.9"/>' +
-    '<circle cx="50" cy="50" r="45.9" fill="none" stroke="#f8e5a0" stroke-opacity=".5" stroke-width=".45"/>' +
-    '<circle cx="50" cy="50" r="29" fill="none" stroke="#d7b45f" stroke-opacity=".26" stroke-width=".4"/>' +
-    '<g>' + dots + '</g>' +
-    '<g>' + petals + '</g>' +
-    '<g>' + rays + stipple + '</g>' +
-    '<g>' + spark + '</g>' +
-    '<g>' + nodes + '</g>' +
-    '<circle cx="50" cy="50" r="10.6" fill="rgba(20,14,4,.55)" stroke="#e9ce83" stroke-opacity=".7" stroke-width=".6"/>' +
-    '<g>' + rosette + '</g>' +
-    '<circle cx="50" cy="50" r="2.4" fill="url(#gStarCore)" stroke="#fff4c8" stroke-width=".5"/>' +
+    '<circle cx="50" cy="50" r="49" fill="url(#gStarHalo)"/>' +
+    '<circle cx="50" cy="50" r="48.5" fill="none" stroke="#d7b45f" stroke-opacity=".8" stroke-width=".9"/>' +
+    '<circle cx="50" cy="50" r="45" fill="none" stroke="#f8e5a0" stroke-opacity=".45" stroke-width=".5"/>' +
+    '<g>' + rays + '</g>' +
+    '<path d="M50 38 62 50 50 62 38 50Z" fill="url(#gStarCore)" stroke="#fff4c8" stroke-width="1"/>' +
+    '<path d="M50 41 50 59M41 50 59 50" stroke="#fff" stroke-opacity=".75" stroke-width=".7"/>' +
+    '<path d="M50 1.5V8M50 92V98.5M1.5 50H8M92 50H98.5" stroke="#fff0b8" stroke-width="1.1" stroke-linecap="round" opacity=".9"/>' +
     '</svg>';
 }
 $('roseMark').innerHTML = roseMarkSVG();

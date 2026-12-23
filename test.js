@@ -1354,14 +1354,6 @@ test('tidy menu, clean table, bank medallion (owner video 23.12.2026)', () => {
   assert.match(html, /#tableWrap>#centerInfo,#tableWrap>#centerInfo\.result,#tableWrap>#centerInfo\.stuk\{\s*background:transparent!important;border:none!important/);
   // на Стуке звезда теплее светится, надписи в центре нет
   assert.match(html, /#tableWrap:has\(>#centerInfo\.stuk\)>#roseMark\{/);
-  // звезда по референсу владельца 23.12.2026 «до неузнаваемости»: лепестки,
-  // искры, россыпь точек, грани лучей; водяного знака референса нет
-  assert.match(html, /улучши до неузнаваемости/);
-  assert.match(html, /gStarLeaf/);
-  assert.match(html, /gStarDark/);
-  assert.match(html, /астерия/);
-  assert.match(html, /эрцгаммы/);
-  assert.doesNotMatch(html, /WIZARD/);
   assert.match(html, /#seats \.seat\.active \.plate\{/);
   // оповещения над розой — только буквы без рамок/плашек (владелец 23.12.2026)
   assert.match(html, /оповещения над розой — только буквы, без рамок/);
