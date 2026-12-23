@@ -5461,7 +5461,7 @@ function syncBetControls(s) {
   $('betPlus').disabled = bet >= cap;
   const repBtn = $('betRepeatBtn');
   if (repBtn) {
-    const canRepeat = lastMyBet >= step && lastMyBet <= cap && lastMyBet !== bet;
+    const canRepeat = lastMyBet >= step && lastMyBet <= cap;
     repBtn.classList.toggle('hidden', !canRepeat);
     if (canRepeat) repBtn.textContent = 'Та же (' + fmt(lastMyBet) + ' ₽)';
     repBtn.disabled = !canRepeat;
