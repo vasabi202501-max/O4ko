@@ -1836,8 +1836,10 @@ function stateFor(room, me) {
       // на «Стуке» текущий соперник видит только ПЕРВУЮ карту Банкира,
       // вторую и следующие добранные Банкир не показывает
       hand: me && p.id === me.id ? p.hand
-        : (me && room.stuk && p.role === 'banker' && cur && me.id === cur.id &&
-           ['bet', 'primaz', 'playerDraw', 'banker'].includes(room.phase) && p.hand.length)
+        : (me && room.stuk && p.role === 'banker' && cur &&
+           ['bet', 'primaz', 'playerDraw', 'banker'].includes(room.phase) && p.hand.length &&
+           (me.id === cur.id || (room.primaz && room.primaz.oppId === cur.id &&
+             (room.primaz.contributions || []).some(c => c.id === me.id && c.amount > 0))))
           ? p.hand.slice(0, 1) : null,
       isTurn: !!(cur && p.id === cur.id && (room.phase === 'bet' || room.phase === 'playerDraw')),
       isBankerTurn: !!(banker && p.id === banker.id && room.phase === 'banker'),
