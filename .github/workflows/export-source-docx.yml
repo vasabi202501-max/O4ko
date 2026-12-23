@@ -49,3 +49,5 @@ jobs:
           name: klub-21-backup-docx
           path: Klub_21_backup_source.docx
           retention-days: 7
+
+# trigger export
