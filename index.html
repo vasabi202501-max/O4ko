@@ -3,6 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#101812">
+<meta name="application-name" content="Клуб 21 Джентльмен">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Клуб 21">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon.svg">
 <title>21 — Очко · хата</title>
 <!-- версия: неоновый круглый стол (на одобрении), без потолка ставки, классика по очереди (Бах, Моцарт, Бетховен, Шопен), ротация Банкира по часовой -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4106,6 +4114,24 @@
   .chatMuteBtn{border:1px solid #d4af5f66;border-radius:99px;padding:5px 8px;background:#ffffff0b;color:#f3d882;font-size:10px}
   @media (max-width:520px){#chatPanel{right:5px;width:calc(100vw - 10px);max-height:calc(100% - 205px)}}
 
+
+  /* Установка PWA — фирменная карточка клуба */
+  .pwaInstallCard{display:flex;align-items:center;gap:11px;padding:11px 12px;margin:2px 0 4px;
+    border:1px solid #d4af5f66;border-radius:15px;
+    background:linear-gradient(115deg,#18251e 0%,#101712 58%,#2b2111 100%);
+    box-shadow:inset 0 1px 0 #ffffff12,0 8px 22px #0005}
+  .pwaInstallMark{width:42px;height:42px;flex:none;display:grid;place-items:center;border-radius:12px;
+    border:1px solid #e6c56e;background:radial-gradient(circle at 35% 25%,#3b4a37,#0a100c 72%);
+    color:#f3d882;font:700 19px Georgia,serif;text-shadow:0 0 10px #d4af3788}
+  .pwaInstallCopy{min-width:0;flex:1;text-align:left;display:flex;flex-direction:column;gap:3px}
+  .pwaInstallCopy b{font-size:13px;color:#f3d882;letter-spacing:.02em}
+  .pwaInstallCopy span{font-size:11.5px;line-height:1.3;color:#d9d2c2;opacity:.9}
+  .pwaInstallBtn{border:1px solid #f0d48b;border-radius:999px;padding:9px 13px;white-space:nowrap;
+    background:linear-gradient(135deg,#f0d48b,#b98f3e);color:#201808;font:800 12px inherit;
+    box-shadow:0 3px 12px #0005;cursor:pointer}
+  .pwaInstallBtn:active{transform:translateY(1px);filter:brightness(1.08)}
+  .pwaInstallCard.installed{display:none!important}
+  @media(max-width:380px){.pwaInstallCard{gap:8px;padding:9px}.pwaInstallMark{width:36px;height:36px}.pwaInstallCopy span{font-size:10.5px}.pwaInstallBtn{padding:8px 10px}}
 </style>
 </head>
 <body>
@@ -4131,6 +4157,11 @@
     <div id="inviteBanner" class="hidden"></div>
     <div class="loginActions"><input id="nick" type="text" maxlength="20" placeholder="Твой ник">
     <button class="act gold" id="createBtn">Сесть за катран</button></div>
+    <div class="pwaInstallCard" id="pwaInstallCard">
+      <div class="pwaInstallMark" aria-hidden="true">21</div>
+      <div class="pwaInstallCopy"><b>Клуб всегда под рукой</b><span>Установи приложение на экран телефона</span></div>
+      <button type="button" class="pwaInstallBtn" id="pwaInstallBtn">Установить</button>
+    </div>
     <div class="quickBar" id="quickBar">
       <div class="quickExits" id="quickExits" aria-label="Быстрый выбор выхода Банкира">
         <button type="button" data-qexit="200">200 ₽</button>
@@ -8273,6 +8304,38 @@ $('chatEmojiBar').addEventListener('click',e=>{
   const input=$('chatInput'); input.value=(input.value+b.dataset.chatEmoji).slice(0,300); input.focus();
 });
 
+
+/* Установка приложения «Клуб 21 Джентльмен» (PWA) */
+(function setupPwaInstall(){
+  const card=document.getElementById('pwaInstallCard');
+  const btn=document.getElementById('pwaInstallBtn');
+  if(!card||!btn)return;
+  let installPrompt=null;
+  const isStandalone=()=>window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
+  const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)&&!window.MSStream;
+  if(isStandalone()){card.classList.add('installed');return;}
+  window.addEventListener('beforeinstallprompt',event=>{
+    event.preventDefault();installPrompt=event;btn.textContent='Установить';
+  });
+  window.addEventListener('appinstalled',()=>{card.classList.add('installed');installPrompt=null;});
+  btn.addEventListener('click',async()=>{
+    if(isStandalone()){card.classList.add('installed');return;}
+    if(installPrompt){
+      installPrompt.prompt();
+      try{const choice=await installPrompt.userChoice;if(choice&&choice.outcome==='accepted')card.classList.add('installed');}
+      catch(e){}
+      installPrompt=null;return;
+    }
+    if(isIOS()){
+      alert('Чтобы установить Клуб 21 на iPhone:\\n1. Нажми «Поделиться» в Safari.\\n2. Выбери «На экран Домой».\\n3. Нажми «Добавить».');
+    }else{
+      alert('Открой меню браузера (⋮) и выбери «Установить приложение» или «Добавить на главный экран».');
+    }
+  });
+  if('serviceWorker' in navigator){
+    window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(err=>console.warn('PWA service worker:',err)));
+  }
+})();
 </script>
 </body>
 </html>
