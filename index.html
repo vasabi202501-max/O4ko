@@ -5022,6 +5022,271 @@ body{
   html.site-web #mainNav button.sel { color: #f4d990; background: rgba(216,174,83,.10); }
 }
 
+
+
+/* =====================================================================
+   ЕДИНЫЙ ФИНАЛЬНЫЙ ПАТЧ ИСПРАВЛЕНИЙ И УЛУЧШЕНИЙ (Клуб 21 Джентльмен)
+   ===================================================================== */
+
+/* 1. КОМПАКТНАЯ КАРТОЧКА ИГРОКА: баланс и тег цикла всегда прижаты к картам */
+#seats .seat {
+  z-index: 7 !important;
+  padding-top: 17px !important;
+  padding-bottom: 2px !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+#seats .seat .plate {
+  margin: 0 auto 1px !important;
+  padding: 2px 6px 2px 3px !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+#seats .seat .nick {
+  font-size: 11.5px !important;
+  font-weight: 800 !important;
+  color: #fff !important;
+  text-shadow: 0 2px 4px #000, 0 0 8px rgba(0, 0, 0, 0.98) !important;
+}
+
+#seats .seat .order {
+  font-size: 9.5px !important;
+  color: #e8dbb8 !important;
+  text-shadow: 0 2px 4px #000, 0 0 8px rgba(0, 0, 0, 0.98) !important;
+}
+
+/* Ставка и Примаз — аккуратно под ником, не раздувают высоту */
+.betTag, .primazTag {
+  margin: 1px auto !important;
+  padding: 1px 7px !important;
+  font-size: 10.5px !important;
+  line-height: 1.2 !important;
+  z-index: 9 !important;
+}
+
+/* Карты в плашках: чёткие, с тенью, без лишних отступов сверху и снизу */
+#seats .seat .cards {
+  min-height: 50px !important;
+  margin: 1px 0 !important;
+}
+
+#seats .seat .cards .card {
+  width: 36px !important;
+  height: 50px !important;
+  border: 1px solid rgba(212, 175, 55, 0.48) !important;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.85) !important;
+}
+
+#seats .seat .cards .card + .card {
+  margin-left: -11px !important;
+}
+
+/* Баланс игрока — вплотную под картами */
+#seats .seat .balRow {
+  min-height: 14px !important;
+  margin-top: 1px !important;
+  line-height: 1.1 !important;
+  gap: 3px !important;
+}
+
+#seats .seat .bal {
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+  font-size: 11.5px !important;
+  font-weight: 800 !important;
+  color: #ffe494 !important;
+  text-shadow: 0 2px 4px #000, 0 0 9px rgba(0, 0, 0, 0.98) !important;
+}
+
+/* Итог цикла (минус/плюс у игроков против Банкира) — компактно под балансом */
+.cycleNetTag {
+  display: inline-block !important;
+  margin-top: 1px !important;
+  padding: 1px 6px !important;
+  border-radius: 6px !important;
+  font-size: 9.5px !important;
+  font-weight: 800 !important;
+  line-height: 1.15 !important;
+  background: rgba(10, 13, 12, 0.92) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+}
+
+.cycleNetTag.neg::before,
+.cycleNetTag.pos::before {
+  content: 'цикл: ';
+  opacity: 0.78;
+}
+
+/* Таймер хода — тонкая полоска, не толкает элементы вверх/вниз */
+.seat .turnTimer {
+  height: 11px !important;
+  margin: 2px auto 0 !important;
+  max-width: 96px !important;
+}
+
+.seat .turnTimer span {
+  font-size: 9px !important;
+  line-height: 10px !important;
+}
+
+/* 2. ЦЕНТР СТОЛА: чистая роза ветров + читаемый банк без наложений */
+#centerInfo:not(.result),
+#centerInfo.stuk:not(.result) {
+  top: 51% !important;
+  width: min(44%, 168px) !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  z-index: 4 !important;
+  overflow: visible !important;
+}
+
+#centerInfo:not(.result)::before {
+  content: '' !important;
+  display: block !important;
+  position: absolute !important;
+  left: 50% !important;
+  top: 50% !important;
+  width: 122px !important;
+  height: 122px !important;
+  transform: translate(-50%, -50%) !important;
+  border-radius: 50% !important;
+  background: radial-gradient(circle, rgba(7, 11, 9, 0.92) 0%, rgba(7, 11, 9, 0.72) 58%, transparent 80%) !important;
+  z-index: 1 !important;
+  pointer-events: none !important;
+}
+
+#centerInfo:not(.result)::after {
+  display: none !important;
+}
+
+#centerInfo:not(.result) #roseMark {
+  width: 158px !important;
+  height: 158px !important;
+  min-width: 158px !important;
+  min-height: 158px !important;
+  opacity: 0.95 !important;
+  z-index: 0 !important;
+  filter: drop-shadow(0 0 12px rgba(212, 175, 55, 0.55)) drop-shadow(0 6px 16px rgba(0, 0, 0, 0.9)) !important;
+}
+
+#centerMain, #bankHint, #bankBarWrap {
+  position: relative !important;
+  z-index: 3 !important;
+}
+
+#centerInfo .big {
+  font-size: 18px !important;
+  font-weight: 800 !important;
+  color: #ffe999 !important;
+  text-shadow: 0 2px 5px #000, 0 0 10px #000 !important;
+}
+
+#centerInfo.stuk .big {
+  color: #ff8590 !important;
+}
+
+#centerInfo .small, #bankHint {
+  font-size: 10.5px !important;
+  line-height: 1.2 !important;
+  color: #f3e5bd !important;
+  text-shadow: 0 1px 4px #000, 0 0 8px #000 !important;
+}
+
+/* 3. ПЛАШКА РЕЗУЛЬТАТА ДУЭЛИ: компактная, не наезжает на верхних игроков */
+#centerInfo.result {
+  top: 49% !important;
+  width: min(46%, 174px) !important;
+  padding: 7px 10px 8px !important;
+  border-radius: 16px !important;
+  background: linear-gradient(180deg, #1d150e 0%, #0b0806 100%) !important;
+  border: 1.5px solid rgba(212, 175, 55, 0.85) !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.95) !important;
+  z-index: 12 !important;
+}
+
+#centerInfo.result .big {
+  font-size: 15.5px !important;
+  white-space: normal !important;
+}
+
+#centerInfo.result .small {
+  font-size: 11px !important;
+  margin-top: 2px !important;
+}
+
+/* 4. ПОРТРЕТНЫЙ РЕЖИМ: нижний игрок (ты) не приклеен к нижнему краю, баланс на месте */
+@media (orientation: portrait) {
+  #seats .seat {
+    width: 102px !important;
+    max-width: 102px !important;
+  }
+
+  #seats .seat.me,
+  #seats .seat.me:has(.diamondTag),
+  #seats .seat.me:has(.betTag) {
+    width: 132px !important;
+    max-width: 132px !important;
+    top: 84.5% !important;
+    bottom: auto !important;
+    transform: translate(-50%, -50%) !important;
+    padding-top: 17px !important;
+  }
+
+  #seats .seat.me .cards {
+    min-height: 56px !important;
+  }
+
+  #seats .seat.me .cards .card {
+    width: 40px !important;
+    height: 56px !important;
+  }
+
+  #seats .seat.me .cards .card + .card {
+    margin-left: -13px !important;
+  }
+
+  /* Реплики ботов: уводим вверх от центра стола, чтобы не закрывали банк */
+  #seats .seat.posSideLeft .shoutBubble,
+  #seats .seat.posSideLeft .reactBubble {
+    left: 0 !important;
+    right: auto !important;
+    top: auto !important;
+    bottom: calc(100% + 4px) !important;
+    transform: none !important;
+    max-width: min(142px, 42vw) !important;
+  }
+
+  #seats .seat.posSideRight .shoutBubble,
+  #seats .seat.posSideRight .reactBubble {
+    left: auto !important;
+    right: 0 !important;
+    top: auto !important;
+    bottom: calc(100% + 4px) !important;
+    transform: none !important;
+    max-width: min(142px, 42vw) !important;
+  }
+}
+
+/* 5. ПЛОТНЫЕ МОДАЛЬНЫЕ ОКНА И МЕНЮ (без просвечивания стола) */
+#drawer, #drawer .drawerNav {
+  background: #121513 !important;
+}
+
+.leaveCard, .onbCard, .rulesCard, .playerCard, #freeSeatActionCard {
+  background: #14110d !important;
+}
+
+/* =====================================================================
+   КОНЕЦ ЕДИНОГО ФИНАЛЬНОГО CSS-ПАТЧА
+   ===================================================================== */
 </style>
 </head>
 <body>
