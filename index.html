@@ -10040,6 +10040,8 @@ function prettyHand(cards, total) {
 }
 function render(prev) {
   const s = state;
+  if (s && s.you && s.you.balanceWarning && !(prev && prev.you && prev.you.balanceWarning))
+    showToast('Осталось две минимальные ставки. Пополни баланс, чтобы продолжить играть за этим столом.', null, 5200);
   if (s && s.code && s.code !== lastBetRoomCode) { lastBetRoomCode = s.code; lastMyBet = 0; }
   renderChat(s, prev);
   if (quickEmoteTargetId && !s.players.some(p => p.id === quickEmoteTargetId))
