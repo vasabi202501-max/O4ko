@@ -2525,6 +2525,10 @@ function newRound(room) {
     if (p.balance > minimum * 2) p.balanceWarning = false;
     else if (p.balance >= minimum) p.balanceWarning = true;
   }
+  if (!room.players.some(p => p.id === room.creatorId)) {
+    const replacementCreator = humanPlayers(room)[0];
+    if (replacementCreator) room.creatorId = replacementCreator.id;
+  }
   room.bots = room.players.filter(p => p.bot).length;
   revealFair(room); // прошлый круг раскрываем: seed и порядок колоды — в проверку
   room.round += 1;
@@ -3788,6 +3792,7 @@ function refreshBalanceSeatStatus(room) {
       p.balanceWarning = false;
     }
   }
+  room.bots = room.players.filter(p => p.bot).length;
 }
 
 function leavePlayer(room, me, reason) {
