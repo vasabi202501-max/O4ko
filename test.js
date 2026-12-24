@@ -1462,7 +1462,7 @@ test('splash wind rose like table, nav pinned bottom, screens truly hidden', () 
   assert.match(html, /id="splash"/);
   assert.match(html, /#splash \.splInner\{[^}]*animation:splSpin 70s/);
   assert.match(html, /#splash \.splOuter\{[^}]*animation:splSpinR 110s/);
-  assert.match(html, /КЛУБ <b>21<\/b> ДЖЕНТЛЬМЕН/);
+  assert.match(html, /splash21">21</); assert.match(html, /КЛУБ ДЖЕНТЛЬМЕН/);
   // навигация закреплена строго снизу
   assert.match(html, /#mainNav\{position:fixed!important;left:0!important;right:0!important;bottom:0!important/);
   // экраны прячутся по-настоящему, меню и лобби не накладываются
@@ -1908,4 +1908,13 @@ test('purchase owner notification and admin purchases totals', async t => {
   assert.match(srv, /OWNER_TG_IDS/);
   assert.match(srv, /Покупки фишек:/);
   assert.match(srv, /звёзд за фишки/);
+});
+
+test('app video fixes: shop outside Telegram leads to bot, splash contrast, no fake rank', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  assert.match(html, /В приложении и в браузере звёзды не тратятся/);
+  assert.match(html, /https:\/\/t\.me\/o4ko21_game_bot/);
+  assert.match(html, /splash21/);
+  assert.match(html, /загружаю профиль/);
+  assert.match(html, /ochko-profile-cache/);
 });
