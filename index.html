@@ -6740,7 +6740,7 @@ body.lite #roseMark .medInner{animation-duration:240s!important}
 
   <nav id="mainNav" aria-label="Разделы">
     <button data-tab="katran" class="sel"><span class="navIco">🃏</span>Катран</button>
-    <button data-tab="friends"><span class="navIco">👥</span>Друзья</button>
+    <button data-tab="friends"><span class="navIco">👥</span>Друзья<span id="friendsBadge"></span></button>
     <button data-tab="profile"><span class="navIco">👤</span>Профиль</button>
     <button data-tab="history"><span class="navIco">🕘</span>История</button>
     <button data-tab="rating"><span class="navIco">🏆</span>Рейтинг</button>
@@ -6771,6 +6771,23 @@ body.lite #roseMark .medInner{animation-duration:240s!important}
     <div class="pcBtns">
       <button id="pcFriendBtn" class="gold" style="display:none">Добавить в друзья</button>
       <button id="pcCloseBtn">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+
+<div id="friendChatModal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="friendChatNick">
+  <div class="friendChatCard">
+    <div class="friendChatHead">
+      <div class="friendAva" id="friendChatAva">?</div>
+      <div class="friendChatTitle"><b id="friendChatNick">Друг</b><span id="friendChatStatus"></span></div>
+      <button class="friendChatClose" id="friendChatClose" type="button" aria-label="Закрыть">×</button>
+    </div>
+    <div id="friendChatMessages"></div>
+    <button class="socBtn gold friendChatInvite hidden" id="friendChatInvite" type="button">Позвать за стол</button>
+    <div class="friendChatForm">
+      <input id="friendChatInput" type="text" maxlength="500" placeholder="Сообщение другу" autocomplete="off">
+      <button id="friendChatSend" type="button">Отправить</button>
     </div>
   </div>
 </div>
@@ -6928,6 +6945,10 @@ var add={"en":"Stars must already be on your Telegram balance: if you have none 
 "pt":"As Stars já devem estar no teu saldo do Telegram: se não tiveres ou não chegarem, toca em \u00abComprar Stars\u00bb — o Fragment abre, as Stars compram-se lá na hora, depois volta pelas fichas. Comprar Stars dentro da fatura pode não funcionar.",
 "tr":"Stars zaten Telegram bakiyende olmalı: hiç yoksa veya yetmiyorsa \u201cStars satın al\u201d düğmesine bas — Fragment açılır, Stars orada hemen satın alınır, sonra fişler için geri dön. Fatura içinde Stars satın almak çalışmayabilir."};
 Object.keys(add).forEach(function(l){d[l]=d[l]||{};d[l][k]=add[l]});window.__I18N_DICT__=d;})();</script>
+<script>/* i18n друзей: запросы и личные сообщения */
+(function(){var d=window.__I18N_DICT__||{};var add={"en": {"Запросы, сообщения и свои за катраном": "Requests, messages and your people at the table", "Запросить": "Send request", "Дружба по согласию: друг получит запрос и сам примет его. После принятия можно писать личные сообщения и звать за стол.": "Friendship by consent: your friend gets a request and accepts it. Then you can send private messages and invite them to a table.", "Запросы в друзья": "Friend requests", "Хочет добавиться в друзья": "Wants to add you as a friend", "Принять": "Accept", "Отклонить": "Decline", "Ждут принятия": "Waiting for acceptance", "Запрос отправлен": "Request sent", "Отменить запрос": "Cancel request", "Пока пусто. Отправь запрос по @username — друг должен хоть раз зайти в игру через Telegram и принять запрос.": "Empty for now. Send a request by @username — your friend must have opened the game via Telegram at least once and accept it.", "Написать": "Message", "Сообщение другу": "Message to friend", "Отправить": "Send", "Пока тихо. Напиши другу первое сообщение.": "Quiet for now. Write your friend the first message.", "Загружаю переписку…": "Loading conversation…", "Запросить в друзья": "Request as friend", "Принять в друзья": "Accept as friend", "Написать другу": "Message friend", "прочитано": "read"}, "es": {"Запросы, сообщения и свои за катраном": "Solicitudes, mensajes y los tuyos en la mesa", "Запросить": "Enviar solicitud", "Дружба по согласию: друг получит запрос и сам примет его. После принятия можно писать личные сообщения и звать за стол.": "Amistad con consentimiento: tu amigo recibe la solicitud y la acepta. Después podrás escribirle mensajes privados e invitarlo a la mesa.", "Запросы в друзья": "Solicitudes de amistad", "Хочет добавиться в друзья": "Quiere agregarte como amigo", "Принять": "Aceptar", "Отклонить": "Rechazar", "Ждут принятия": "Esperando aceptación", "Запрос отправлен": "Solicitud enviada", "Отменить запрос": "Cancelar solicitud", "Пока пусто. Отправь запрос по @username — друг должен хоть раз зайти в игру через Telegram и принять запрос.": "Vacío por ahora. Envía una solicitud por @username: tu amigo debe haber entrado al juego por Telegram al menos una vez y aceptarla.", "Написать": "Escribir", "Сообщение другу": "Mensaje para tu amigo", "Отправить": "Enviar", "Пока тихо. Напиши другу первое сообщение.": "Silencio por ahora. Escribe el primer mensaje a tu amigo.", "Загружаю переписку…": "Cargando conversación…", "Запросить в друзья": "Solicitar amistad", "Принять в друзья": "Aceptar como amigo", "Написать другу": "Escribir al amigo", "прочитано": "leído"}, "de": {"Запросы, сообщения и свои за катраном": "Anfragen, Nachrichten und deine Leute am Tisch", "Запросить": "Anfrage senden", "Дружба по согласию: друг получит запрос и сам примет его. После принятия можно писать личные сообщения и звать за стол.": "Freundschaft mit Zustimmung: Dein Freund erhält eine Anfrage und nimmt sie an. Danach kannst du private Nachrichten schreiben und ihn an den Tisch einladen.", "Запросы в друзья": "Freundschaftsanfragen", "Хочет добавиться в друзья": "Möchte dich als Freund hinzufügen", "Принять": "Annehmen", "Отклонить": "Ablehnen", "Ждут принятия": "Warten auf Annahme", "Запрос отправлен": "Anfrage gesendet", "Отменить запрос": "Anfrage abbrechen", "Пока пусто. Отправь запрос по @username — друг должен хоть раз зайти в игру через Telegram и принять запрос.": "Noch leer. Sende eine Anfrage per @username — dein Freund muss das Spiel mindestens einmal über Telegram geöffnet haben und sie annehmen.", "Написать": "Schreiben", "Сообщение другу": "Nachricht an den Freund", "Отправить": "Senden", "Пока тихо. Напиши другу первое сообщение.": "Noch still. Schreib deinem Freund die erste Nachricht.", "Загружаю переписку…": "Unterhaltung wird geladen…", "Запросить в друзья": "Als Freund anfragen", "Принять в друзья": "Als Freund annehmen", "Написать другу": "Freund schreiben", "прочитано": "gelesen"}, "fr": {"Запросы, сообщения и свои за катраном": "Demandes, messages et les tiens à la table", "Запросить": "Envoyer la demande", "Дружба по согласию: друг получит запрос и сам примет его. После принятия можно писать личные сообщения и звать за стол.": "Amitié avec accord : ton ami reçoit la demande et l’accepte. Ensuite, tu pourras lui écrire en privé et l’inviter à la table.", "Запросы в друзья": "Demandes d’ami", "Хочет добавиться в друзья": "Veut t’ajouter en ami", "Принять": "Accepter", "Отклонить": "Refuser", "Ждут принятия": "En attente d’acceptation", "Запрос отправлен": "Demande envoyée", "Отменить запрос": "Annuler la demande", "Пока пусто. Отправь запрос по @username — друг должен хоть раз зайти в игру через Telegram и принять запрос.": "Vide pour l’instant. Envoie une demande par @username : ton ami doit avoir ouvert le jeu via Telegram au moins une fois et l’accepter.", "Написать": "Écrire", "Сообщение другу": "Message à ton ami", "Отправить": "Envoyer", "Пока тихо. Напиши другу первое сообщение.": "Silence pour l’instant. Écris le premier message à ton ami.", "Загружаю переписку…": "Chargement de la conversation…", "Запросить в друзья": "Demander en ami", "Принять в друзья": "Accepter en ami", "Написать другу": "Écrire à l’ami", "прочитано": "lu"}, "pt": {"Запросы, сообщения и свои за катраном": "Pedidos, mensagens e os teus na mesa", "Запросить": "Enviar pedido", "Дружба по согласию: друг получит запрос и сам примет его. После принятия можно писать личные сообщения и звать за стол.": "Amizade com consentimento: o amigo recebe o pedido e aceita. Depois podes enviar mensagens privadas e convidá-lo para a mesa.", "Запросы в друзья": "Pedidos de amizade", "Хочет добавиться в друзья": "Quer adicionar-te como amigo", "Принять": "Aceitar", "Отклонить": "Recusar", "Ждут принятия": "A aguardar aceitação", "Запрос отправлен": "Pedido enviado", "Отменить запрос": "Cancelar pedido", "Пока пусто. Отправь запрос по @username — друг должен хоть раз зайти в игру через Telegram и принять запрос.": "Vazio por agora. Envia um pedido por @username — o amigo deve ter aberto o jogo pelo Telegram pelo menos uma vez e aceitá-lo.", "Написать": "Escrever", "Сообщение другу": "Mensagem para o amigo", "Отправить": "Enviar", "Пока тихо. Напиши другу первое сообщение.": "Silêncio por agora. Escreve a primeira mensagem ao amigo.", "Загружаю переписку…": "A carregar conversa…", "Запросить в друзья": "Pedir amizade", "Принять в друзья": "Aceitar como amigo", "Написать другу": "Escrever ao amigo", "прочитано": "lido"}, "tr": {"Запросы, сообщения и свои за катраном": "İstekler, mesajlar ve masadaki adamların", "Запросить": "İstek gönder", "Дружба по согласию: друг получит запрос и сам примет его. После принятия можно писать личные сообщения и звать за стол.": "Arkadaşlık onayladır: arkadaşın isteği alır ve kabul eder. Sonra özel mesaj yazabilir ve masaya çağırabilirsin.", "Запросы в друзья": "Arkadaşlık istekleri", "Хочет добавиться в друзья": "Seni arkadaş olarak eklemek istiyor", "Принять": "Kabul et", "Отклонить": "Reddet", "Ждут принятия": "Kabul bekleniyor", "Запрос отправлен": "İstek gönderildi", "Отменить запрос": "İsteği iptal et", "Пока пусто. Отправь запрос по @username — друг должен хоть раз зайти в игру через Telegram и принять запрос.": "Şimdilik boş. @username ile istek gönder — arkadaşın oyunu en az bir kez Telegram üzerinden açmış olmalı ve isteği kabul etmeli.", "Написать": "Yaz", "Сообщение другу": "Arkadaşa mesaj", "Отправить": "Gönder", "Пока тихо. Напиши другу первое сообщение.": "Şimdilik sessiz. Arkadaşına ilk mesajı yaz.", "Загружаю переписку…": "Konuşma yükleniyor…", "Запросить в друзья": "Arkadaşlık isteği gönder", "Принять в друзья": "Arkadaş olarak kabul et", "Написать другу": "Arkadaşa yaz", "прочитано": "okundu"}};Object.keys(add).forEach(function(l){d[l]=Object.assign(d[l]||{},add[l])});window.__I18N_DICT__=d;})();</script>
+<script>/* i18n статуса друзей */
+(function(){var d=window.__I18N_DICT__||{};var add={"en": {"онлайн": "online", "офлайн": "offline", "в игре": "in game", "за катраном": "at a table"}, "es": {"онлайн": "en línea", "офлайн": "sin conexión", "в игре": "en el juego", "за катраном": "en una mesa"}, "de": {"онлайн": "online", "офлайн": "offline", "в игре": "im Spiel", "за катраном": "am Tisch"}, "fr": {"онлайн": "en ligne", "офлайн": "hors ligne", "в игре": "en jeu", "за катраном": "à une table"}, "pt": {"онлайн": "online", "офлайн": "offline", "в игре": "no jogo", "за катраном": "numa mesa"}, "tr": {"онлайн": "çevrimiçi", "офлайн": "çevrimdışı", "в игре": "oyunda", "за катраном": "masada"}};Object.keys(add).forEach(function(l){d[l]=Object.assign(d[l]||{},add[l])});window.__I18N_DICT__=d;})();</script>
 <script>
 /* i18n: языки с автоопределением. Русский — исходный, остальные — словари
    по русским фразам интерфейса (включая серверные сообщения: сервер шлёт
@@ -7145,6 +7166,7 @@ let bankerPeekPending = false; // защита от двойного нажат�
 let roundBoardOpen = false, roundBoardSeenRound = null; // табло свёрнуто по умолчанию
 const invitedFriends = new Set(); // кого уже позвали за этот стол: кнопка «Позвал ✓»
 let pendingInviteTg = null; // tgId друга, чей ответ сервера ждём
+let friendChatId = null, friendChatFriend = null, pendingFriendChatId = null;
 let leaving = false, leaveTimer = null;
 let lastMyBet = 0, lastBetRoomCode = null;
 /* защита от двойных нажатий: после «Ставка»/«Ещё»/«Хватит» кнопки хода
@@ -7259,6 +7281,7 @@ function clearTgLogin() {
   localStorage.removeItem(SESSION_KEY);
   pendingTgLogin = null;
   tgProfile = null;
+  if (typeof updateFriendsBadge === 'function') updateFriendsBadge(0);
   if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'logout' }));
   syncTgLoginBox();
   renderProfile();
@@ -7379,9 +7402,13 @@ function showPlayerCard(card) {
   }
   const fb = $('pcFriendBtn');
   if (card.canAddFriend) {
-    fb.style.display = ''; fb.disabled = false; fb.textContent = 'Добавить в друзья';
+    fb.style.display = ''; fb.disabled = false; fb.textContent = 'Запросить в друзья';
+  } else if (card.requestIn) {
+    fb.style.display = ''; fb.disabled = false; fb.textContent = 'Принять в друзья';
+  } else if (card.requestOut) {
+    fb.style.display = ''; fb.disabled = true; fb.textContent = 'Запрос отправлен';
   } else if (card.isFriend) {
-    fb.style.display = ''; fb.disabled = true; fb.textContent = 'Уже в друзьях';
+    fb.style.display = ''; fb.disabled = false; fb.textContent = 'Написать другу';
   } else fb.style.display = 'none';
   $('playerCardModal').classList.remove('hidden');
 }
@@ -7390,10 +7417,18 @@ $('pcCloseBtn').onclick = closePlayerCard;
 $('playerCardModal').onclick = e => { if (e.target === $('playerCardModal')) closePlayerCard(); };
 $('pcFriendBtn').onclick = () => {
   if (!pcCard || !pcCard.tgId) return;
-  ensureSend({ type: 'friendAdd', tgId: pcCard.tgId, ...authFields() });
+  const card = pcCard;
+  if (card.isFriend) {
+    closePlayerCard();
+    openFriendChat(card.tgId, card);
+    return;
+  }
+  if (card.requestIn)
+    ensureSend({ type: 'friendRespond', tgId: card.tgId, accept: true, ...authFields() });
+  else
+    ensureSend({ type: 'friendRequest', tgId: card.tgId, ...authFields() });
   $('pcFriendBtn').disabled = true;
-  $('pcFriendBtn').textContent = 'Уже в друзьях';
-  showToast('👥 ' + pcCard.nick + ' теперь в друзьях.');
+  $('pcFriendBtn').textContent = card.requestIn ? 'Принимаю…' : 'Запрос отправлен';
 };
 function renderProfile() {
   const counters = state && state.you ? state.you.quests : null;
@@ -7765,6 +7800,12 @@ function connect(onOpen) {
       ensureSend({ type: 'tasks', ...authFields() });
       if (!$('socialScreen').classList.contains('hidden') && socialTab === 'tasks')
         renderSocial();
+    } else if (msg.type === 'friendNotice') {
+      sndChip(); showToast(msg.text);
+    } else if (msg.type === 'friendEvent') {
+      onFriendEvent(msg);
+    } else if (msg.type === 'friendThread') {
+      onFriendThread(msg);
     } else if (msg.type === 'invite') {
       sndMug(); buzz([35, 40, 35]);
       showToast('👥 ' + msg.fromNick + ' зовёт за свой катран!',
@@ -7778,6 +7819,7 @@ function connect(onOpen) {
         invitedFriends.add(tgId);
         if (btn) { btn.disabled = true; btn.classList.add('invited');
           btn.classList.remove('gold'); btn.textContent = 'Позвал ✓'; }
+        syncFriendChatInvite();
         showToast(msg.via === 'bot'
           ? '👥 Приглашение отправлено через бота — друг офлайн, увидит в Telegram.'
           : '👥 Приглашение отправлено — друг получил зов за стол.');
@@ -7814,6 +7856,8 @@ function connect(onOpen) {
       }
       syncNickField();
       renderProfile();
+      if (tgProfile) ensureSend({ type: 'social', ...authFields() });
+      else updateFriendsBadge(0);
     } else if (msg.type === 'bankerPeek') {
       bankerPeekPending = false;
       bankerPeekData = { round: msg.round, cards: Array.isArray(msg.cards) ? msg.cards : [],
@@ -8568,6 +8612,7 @@ function anyOverlayOpen() {
     !$('tutorialModal').classList.contains('hidden') ||
     !$('onboardModal').classList.contains('hidden') ||
     !$('playerCardModal').classList.contains('hidden') ||
+    !$('friendChatModal').classList.contains('hidden') ||
     !$('leaveModal').classList.contains('hidden');
 }
 function closeOverlays(except) {
@@ -8582,6 +8627,7 @@ function closeOverlays(except) {
     if (except !== 'onboard') $('onboardModal').classList.add('hidden');
     if (except !== 'leave') $('leaveModal').classList.add('hidden');
     if (except !== 'playerCard') $('playerCardModal').classList.add('hidden');
+    if (except !== 'friendChat') closeFriendChat();
     if (except !== 'social' && socialOpen()) hideSocial();
     if (except !== 'toast') hideToast(true);
   } finally { overlaySwitching = false; }
@@ -8950,7 +8996,7 @@ function maybeAutoInvite() {
   autoInviteDone = true;
   setTimeout(() => { if (pendingInvite) joinByCode(pendingInvite); }, 350);
 }
-const SOC_TITLES = { tasks: ['Задания и фишки', 'Фишки за дело и за звёзды — серия дней, друзья и стол'], friends: ['Друзья', 'Свои за катраном — зови по ссылке'],
+const SOC_TITLES = { tasks: ['Задания и фишки', 'Фишки за дело и за звёзды — серия дней, друзья и стол'], friends: ['Друзья', 'Запросы, сообщения и свои за катраном'],
   profile: ['Профиль', 'Баланс, ранг и достижения'],
   history: ['История', 'Твои дуэли и итоги'],
   rating: ['Рейтинг', 'Только живые игроки, без ботов'],
@@ -9020,8 +9066,127 @@ document.querySelectorAll('[data-soc]').forEach(b => b.onclick = e => {
 $('lobbyShareBtn').onclick = () => shareInvite(state && state.code);
 $('lobbyCopyBtn').onclick = () => copyInvite(state && state.code);
 let knownAchievements = null;
+
+function updateFriendsBadge(count) {
+  const b = $('friendsBadge'); if (!b) return;
+  const n = Math.max(0, Number(count) || 0);
+  b.textContent = n > 99 ? '99+' : String(n);
+  b.classList.toggle('show', n > 0);
+}
+function friendBadgeCount(d) {
+  if (!d || d.guest) return 0;
+  return (d.friendRequestsIn || []).length + (d.friendUnreadTotal || 0);
+}
+function openFriendChat(tgId, friend) {
+  friendChatId = String(tgId || '');
+  friendChatFriend = friend || (socialCache && (socialCache.friends || [])
+    .find(f => String(f.tgId) === friendChatId)) || null;
+  if (!friendChatId) return;
+  closeOverlays('friendChat');
+  $('friendChatModal').classList.remove('hidden');
+  renderFriendChatHead();
+  $('friendChatMessages').innerHTML = '<div class="dmEmpty">Загружаю переписку…</div>';
+  syncFriendChatInvite();
+  ensureSend({ type: 'friendThread', tgId: friendChatId, ...authFields() });
+  setTimeout(() => { const i = $('friendChatInput'); if (i) i.focus(); }, 80);
+}
+function closeFriendChat() {
+  const m = $('friendChatModal');
+  if (m) m.classList.add('hidden');
+  friendChatId = null; friendChatFriend = null;
+}
+function renderFriendChatHead() {
+  const f = friendChatFriend || {};
+  $('friendChatAva').innerHTML = esc((f.nick || '?').charAt(0).toUpperCase()) +
+    '<span class="dot' + (f.online ? ' on' : '') + '"></span>';
+  $('friendChatNick').textContent = f.nick || 'Друг';
+  $('friendChatStatus').textContent = f.online
+    ? (f.roomCode ? '● онлайн · за катраном' : '● онлайн · в игре')
+    : '○ офлайн' + (f.username ? ' · @' + f.username : '');
+}
+function syncFriendChatInvite() {
+  const b = $('friendChatInvite'); if (!b) return;
+  const code = currentRoomCode();
+  const atSame = friendChatFriend && code && friendChatFriend.roomCode === code;
+  b.classList.toggle('hidden', !code || !!atSame);
+  b.textContent = invitedFriends.has(String(friendChatId)) ? 'Позвал ✓' : 'Позвать за стол';
+  b.disabled = invitedFriends.has(String(friendChatId));
+}
+function onFriendThread(msg) {
+  if (!msg.friend) return;
+  friendChatFriend = msg.friend;
+  if (!friendChatId) friendChatId = String(msg.friend.tgId);
+  if (String(msg.friend.tgId) !== String(friendChatId)) return;
+  $('friendChatModal').classList.remove('hidden');
+  renderFriendChatHead(); syncFriendChatInvite();
+  const box = $('friendChatMessages');
+  const rows = msg.messages || [];
+  box.innerHTML = rows.length ? rows.map(x =>
+    '<div class="dmRow' + (x.mine ? ' mine' : '') + '"><div class="dmBubble">' +
+    esc(x.text) + '<span class="dmTime">' +
+    new Date(x.at).toLocaleString('ru-RU', { day: 'numeric', month: 'short',
+      hour: '2-digit', minute: '2-digit' }) +
+    (x.mine && x.readAt ? ' · прочитано' : '') + '</span></div></div>').join('')
+    : '<div class="dmEmpty">Пока тихо. Напиши другу первое сообщение.</div>';
+  box.scrollTop = box.scrollHeight;
+  const send = $('friendChatSend'); if (send) send.disabled = false;
+}
+function onFriendEvent(msg) {
+  const fromId = String(msg.fromId || '');
+  if (msg.kind === 'message') {
+    if (friendChatId && fromId === String(friendChatId) &&
+        !$('friendChatModal').classList.contains('hidden')) {
+      ensureSend({ type: 'friendThread', tgId: fromId, ...authFields() });
+      return;
+    }
+    sndMug(); buzz([35, 40, 35]);
+    showToast('💬 ' + msg.fromNick + ': ' +
+      String((msg.message && msg.message.text) || '').slice(0, 90),
+      [{ label: 'Открыть', fn: () => {
+          pendingFriendChatId = fromId; showSocial('friends');
+        } }, { label: 'Позже', fn: () => {} }], 12000);
+    return;
+  }
+  if (msg.kind === 'request') {
+    sndMug(); buzz([35, 40, 35]);
+    showToast('👥 ' + msg.fromNick + ' хочет добавиться в друзья.',
+      [{ label: 'Посмотреть', fn: () => showSocial('friends') },
+       { label: 'Позже', fn: () => {} }], 12000);
+  } else if (msg.kind === 'accepted') {
+    sndGolden(); showToast('🤝 ' + msg.fromNick + ' принял запрос — теперь вы друзья.');
+  } else if (msg.kind === 'removed' && friendChatId === fromId) {
+    closeFriendChat();
+    showToast(msg.fromNick + ' убрал тебя из друзей.');
+  }
+}
+function sendFriendChatMessage() {
+  const input = $('friendChatInput');
+  const text = input.value.trim().slice(0, 500);
+  if (!friendChatId || !text) return;
+  $('friendChatSend').disabled = true;
+  ensureSend({ type: 'friendMessage', tgId: friendChatId, text, ...authFields() });
+  input.value = '';
+  setTimeout(() => { const b = $('friendChatSend'); if (b) b.disabled = false; }, 2500);
+}
+$('friendChatClose').onclick = closeFriendChat;
+$('friendChatModal').onclick = e => {
+  if (e.target === $('friendChatModal')) closeFriendChat();
+};
+$('friendChatSend').onclick = sendFriendChatMessage;
+$('friendChatInput').onkeydown = e => {
+  if (e.key === 'Enter') { e.preventDefault(); sendFriendChatMessage(); }
+};
+$('friendChatInvite').onclick = () => {
+  const code = currentRoomCode();
+  if (!code || !friendChatId) { showToast('Сначала сядь за катран — звать будет куда.'); return; }
+  pendingInviteTg = String(friendChatId);
+  $('friendChatInvite').disabled = true;
+  $('friendChatInvite').textContent = 'Зову…';
+  ensureSend({ type: 'inviteFriend', tgId: friendChatId, code, ...authFields() });
+};
 function onSocial(msg) {
   socialCache = msg;
+  updateFriendsBadge(friendBadgeCount(msg));
   if (msg.collection && msg.collection.selected && !msg.guest)
     applyCollection(msg.collection.selected);
   const opened = (msg.achievements || []).filter(a => a.unlockedAt);
@@ -9032,6 +9197,11 @@ function onSocial(msg) {
   }
   knownAchievements = opened.length;
   if (!$('socialScreen').classList.contains('hidden')) renderSocial();
+  if (pendingFriendChatId && !msg.guest) {
+    const id = pendingFriendChatId; pendingFriendChatId = null;
+    const f = (msg.friends || []).find(x => String(x.tgId) === String(id));
+    if (f) openFriendChat(id, f);
+  }
 }
 const moneyFmt = n => (n > 0 ? '+' : n < 0 ? '−' : '') + fmt(Math.abs(n)) + ' ₽';
 const agoFmt = t => {
@@ -9053,6 +9223,9 @@ function renderSocial() {
     box.innerHTML = renderTasks(); bindSocial(); return; }
   if (!d) return;
   box.dataset.tab = socialTab;
+  const oldQuery = $('friendQuery');
+  const savedQuery = oldQuery ? oldQuery.value : '';
+  const queryFocused = oldQuery && document.activeElement === oldQuery;
   if (socialTab === 'friends') box.innerHTML = renderFriends(d);
   else if (socialTab === 'profile') box.innerHTML = renderProfileTab(d);
   else if (socialTab === 'history') box.innerHTML = renderHistoryTab(d);
@@ -9060,6 +9233,10 @@ function renderSocial() {
   else if (socialTab === 'collection') box.innerHTML = renderCollectionTab(d);
   else if (socialTab === 'tasks') box.innerHTML = renderTasks();
   bindSocial();
+  if (socialTab === 'friends' && savedQuery) {
+    const q = $('friendQuery');
+    if (q) { q.value = savedQuery; if (queryFocused) q.focus(); }
+  }
 }
 function currentRoomCode() {
   if (state && state.code) return state.code;
@@ -9081,31 +9258,63 @@ function renderFriends(d) {
   }
   h += '</div>';
   if (d.guest) return h + '</div>' + guestNote();
-  h += '<div class="socSection">Добавить своего</div>' +
-    '<div class="addFriendRow"><input id="friendQuery" type="text" ' +
-    'placeholder="@username или ник друга"><button id="friendAddBtn">Добавить</button></div>' +
-    '</div><div class="friendsRight"><div class="socSection">Свои люди</div>';
-  if (!d.friends.length)
-    h += '<div class="socCard"><p>Пока пусто. Добавь друга по @username — он должен ' +
-      'хоть раз зайти в игру через Telegram. Или позови по ссылке выше: ' +
-      'севший за твой стол сам станет своим.</p></div>';
-  const freeSeats = state && state.seatsFree !== undefined ? state.seatsFree : null;
-  if (code && freeSeats !== null)
-    h += '<div class="socSection">Свободных мест за твоим столом: ' + freeSeats +
-      ' — друзья онлайн сверху, зови одним нажатием</div>';
-  const friendsSorted = [...d.friends].sort((a, b) =>
-    (b.online ? 1 : 0) - (a.online ? 1 : 0));
-  h += friendsSorted.map(f =>
-    '<div class="friendRow"><div class="friendAva">' + esc((f.nick || '?').charAt(0).toUpperCase()) +
+  const personHead = f =>
+    '<div class="friendAva">' + esc((f.nick || '?').charAt(0).toUpperCase()) +
     '<span class="dot' + (f.online ? ' on' : '') + '"></span></div>' +
     '<div class="friendMain"><b>' + (f.isOwner ? '💎 ' : '') + esc(f.nick) +
-    (f.username ? ' <span style="color:#8b7d5c">@' + esc(f.username) + '</span>' : '') + '</b>' +
+    (f.username ? ' <span style="color:#8b7d5c">@' + esc(f.username) + '</span>' : '') +
+    (f.unread ? '<span class="friendUnread">' + f.unread + '</span>' : '') + '</b>';
+  const personStatus = f =>
     '<span><span class="onLabel ' + (f.online ? 'on">● онлайн' : 'off">○ офлайн') +
     '</span> · ' + (f.leagueRank ? (f.honoraryRank ? '👑 ' : '') + esc(f.leagueRank) + ' · ' : '') +
     (f.roomCode ? 'За катраном · банк ' + fmt(f.bank) + ' ₽'
       : f.online ? 'В игре · свободен'
-      : agoFmt(f.updatedAt) + ' · итог ' + moneyFmt(f.net)) + '</span></div>' +
-    (code && f.roomCode === code
+      : agoFmt(f.updatedAt)) + '</span>';
+  h += '<div class="socSection">Добавить своего</div>' +
+    '<div class="addFriendRow"><input id="friendQuery" type="text" ' +
+    'placeholder="@username или ник друга"><button id="friendAddBtn">Запросить</button></div>' +
+    '<div class="socCard"><p>Дружба по согласию: друг получит запрос и сам примет его. ' +
+    'После принятия можно писать личные сообщения и звать за стол.</p></div></div>' +
+    '<div class="friendsRight">';
+  const incoming = d.friendRequestsIn || [];
+  if (incoming.length) {
+    h += '<div class="socSection">Запросы в друзья · ' + incoming.length + '</div>' +
+      incoming.map(f =>
+        '<div class="friendRow">' + personHead(f) +
+        '<span class="friendRequestNote">Хочет добавиться в друзья</span>' +
+        personStatus(f) + '</div>' +
+        '<div class="friendActions">' +
+        '<button class="friendBtn gold" data-friend-accept="' + esc(f.tgId) + '">Принять</button>' +
+        '<button class="friendBtn" data-friend-decline="' + esc(f.tgId) + '">Отклонить</button>' +
+        '</div></div>').join('');
+  }
+  const outgoing = d.friendRequestsOut || [];
+  if (outgoing.length) {
+    h += '<div class="socSection">Ждут принятия · ' + outgoing.length + '</div>' +
+      outgoing.map(f =>
+        '<div class="friendRow">' + personHead(f) +
+        '<span class="friendRequestNote">Запрос отправлен</span>' +
+        personStatus(f) + '</div>' +
+        '<div class="friendActions">' +
+        '<button class="friendBtn" data-friend-cancel="' + esc(f.tgId) + '">Отменить запрос</button>' +
+        '</div></div>').join('');
+  }
+  h += '<div class="socSection">Свои люди' +
+    (d.friends.length ? ' · ' + d.friends.length : '') + '</div>';
+  if (!d.friends.length)
+    h += '<div class="socCard"><p>Пока пусто. Отправь запрос по @username — друг должен ' +
+      'хоть раз зайти в игру через Telegram и принять запрос.</p></div>';
+  const freeSeats = state && state.seatsFree !== undefined ? state.seatsFree : null;
+  if (code && freeSeats !== null && d.friends.length)
+    h += '<div class="socSection">Свободных мест за твоим столом: ' + freeSeats +
+      ' — друзья онлайн сверху</div>';
+  const friendsSorted = [...d.friends].sort((a, b) =>
+    (b.unread || 0) - (a.unread || 0) ||
+    (b.online ? 1 : 0) - (a.online ? 1 : 0) ||
+    ((b.lastMessage && b.lastMessage.at) || 0) -
+      ((a.lastMessage && a.lastMessage.at) || 0));
+  h += friendsSorted.map(f => {
+    const inviteBtn = code && f.roomCode === code
       ? '<button class="friendBtn" disabled>За столом</button>'
       : invitedFriends.has(String(f.tgId))
       ? '<button class="friendBtn invited" disabled>Позвал ✓</button>'
@@ -9113,9 +9322,19 @@ function renderFriends(d) {
       ? '<button class="friendBtn gold" data-call="' + esc(f.tgId) + '">Позвать за стол</button>'
       : f.roomCode
       ? '<button class="friendBtn gold" data-seat="' + esc(f.roomCode) + '">Сесть рядом</button>'
-      : '<button class="friendBtn" data-call="' + esc(f.tgId) + '">Позвать</button>') +
-    '<button class="friendDel" data-del="' + esc(f.tgId) + '" title="Убрать из своих">×</button></div>'
-  ).join('');
+      : '<button class="friendBtn" data-call="' + esc(f.tgId) + '">Позвать</button>';
+    return '<div class="friendRow">' + personHead(f) + personStatus(f) +
+      (f.lastMessage
+        ? '<span class="friendPreview">' + (f.lastMessage.mine ? 'Ты: ' : '') +
+          esc(f.lastMessage.text) + '</span>'
+        : '<span>Итог ' + moneyFmt(f.net) + ' · побед ' + (f.wins || 0) +
+          '/' + (f.duels || 0) + '</span>') +
+      '</div><div class="friendActions">' +
+      '<button class="friendBtn gold" data-friend-chat="' + esc(f.tgId) + '">💬 Написать' +
+      (f.unread ? ' · ' + f.unread : '') + '</button>' + inviteBtn +
+      '<button class="friendDel" data-del="' + esc(f.tgId) +
+      '" title="Убрать из друзей" aria-label="Убрать из друзей">×</button></div></div>';
+  }).join('');
   return h + '</div>';
 }
 function renderProfileTab(d) {
@@ -9531,7 +9750,28 @@ function bindSocial() {
   on('friendAddBtn', () => {
     const q = $('friendQuery').value.trim();
     if (!q) { showToast('Напиши @username или ник друга.'); return; }
-    ensureSend({ type: 'friendAdd', query: q, ...authFields() });
+    $('friendAddBtn').disabled = true;
+    ensureSend({ type: 'friendRequest', query: q, ...authFields() });
+    setTimeout(() => { const b = $('friendAddBtn'); if (b) b.disabled = false; }, 2500);
+  });
+  document.querySelectorAll('[data-friend-accept]').forEach(b => b.onclick = () => {
+    b.disabled = true;
+    ensureSend({ type: 'friendRespond', tgId: b.dataset.friendAccept,
+      accept: true, ...authFields() });
+  });
+  document.querySelectorAll('[data-friend-decline]').forEach(b => b.onclick = () => {
+    b.disabled = true;
+    ensureSend({ type: 'friendRespond', tgId: b.dataset.friendDecline,
+      accept: false, ...authFields() });
+  });
+  document.querySelectorAll('[data-friend-cancel]').forEach(b => b.onclick = () => {
+    b.disabled = true;
+    ensureSend({ type: 'friendCancel', tgId: b.dataset.friendCancel, ...authFields() });
+  });
+  document.querySelectorAll('[data-friend-chat]').forEach(b => b.onclick = () => {
+    const f = socialCache && (socialCache.friends || [])
+      .find(x => String(x.tgId) === String(b.dataset.friendChat));
+    openFriendChat(b.dataset.friendChat, f);
   });
   const fq = $('friendQuery');
   if (fq) fq.onkeydown = e => { if (e.key === 'Enter') $('friendAddBtn').click(); };
@@ -12821,6 +13061,66 @@ html,body{background:#07120c!important}
 #login .heroKicker{margin-top:2px!important}
 @media (max-height:700px){
   #login .heroEmblem{width:min(168px,58vw)!important}
+}
+</style>
+
+<style>
+/* ===== друзья: запросы, онлайн, личные сообщения (строгая тема) ===== */
+#mainNav button{position:relative}
+#friendsBadge{position:absolute;top:2px;right:calc(50% - 24px);min-width:19px;height:19px;
+  padding:0 5px;border-radius:999px;display:none;align-items:center;justify-content:center;
+  background:linear-gradient(180deg,#f3d882,#b68a2e);color:#171106;border:1px solid #ffe9a8;
+  font-size:11px;font-weight:900;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.55)}
+#friendsBadge.show{display:inline-flex}
+.friendRow{flex-wrap:wrap}
+.friendActions{flex:1 1 100%;display:flex;gap:7px;align-items:center}
+.friendActions .friendBtn{flex:1;min-height:40px;padding:8px 7px;white-space:normal;line-height:1.15}
+.friendActions .friendDel{flex:none;width:38px;height:40px;border:1px solid var(--gold-dim);
+  border-radius:999px;background:#101312}
+.friendMain>b>span{display:inline!important}
+.friendUnread{display:inline-flex!important;align-items:center;justify-content:center;
+  min-width:20px;height:20px;padding:0 6px;margin-left:6px;border-radius:999px;
+  background:linear-gradient(180deg,#f3d882,#b68a2e);color:#171106!important;
+  font-size:11px!important;font-weight:900;vertical-align:1px}
+.friendPreview{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.friendRequestNote{color:#f3d882!important;font-weight:800}
+#friendChatModal{position:fixed;inset:0;z-index:70;display:flex;align-items:flex-end;
+  justify-content:center;background:rgba(2,6,4,.72);padding:10px;box-sizing:border-box}
+#friendChatModal.hidden{display:none!important}
+.friendChatCard{width:min(560px,100%);height:min(82dvh,720px);display:flex;flex-direction:column;
+  border:1px solid rgba(212,175,55,.65);border-radius:22px;overflow:hidden;
+  background:linear-gradient(180deg,#142019,#08110c);box-shadow:0 18px 48px rgba(0,0,0,.75)}
+.friendChatHead{display:flex;align-items:center;gap:10px;padding:12px 14px;
+  border-bottom:1px solid rgba(212,175,55,.35);background:rgba(0,0,0,.24)}
+.friendChatHead .friendAva{width:42px;height:42px}
+.friendChatTitle{flex:1;min-width:0}
+.friendChatTitle b{display:block;color:#fff3cf;font-size:17px;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.friendChatTitle span{display:block;color:#cbbd93;font-size:12.5px}
+.friendChatClose{flex:none;width:40px;height:40px;border-radius:50%;cursor:pointer;
+  border:1px solid var(--gold-dim);background:#101312;color:#f3d882;font-size:19px}
+#friendChatMessages{flex:1;min-height:0;overflow-y:auto;padding:14px 12px;
+  display:flex;flex-direction:column;gap:8px;overscroll-behavior:contain}
+.dmEmpty{margin:auto;text-align:center;color:#cbbd93;font-size:14px;line-height:1.5;max-width:280px}
+.dmRow{display:flex}
+.dmRow.mine{justify-content:flex-end}
+.dmBubble{max-width:82%;padding:9px 12px;border-radius:16px;border:1px solid rgba(212,175,55,.35);
+  background:#101914;color:#f3efe6;font-size:15px;line-height:1.4;overflow-wrap:anywhere;
+  white-space:pre-wrap}
+.dmRow.mine .dmBubble{background:linear-gradient(180deg,#3a2d12,#241b08);border-color:rgba(243,216,130,.65)}
+.dmTime{display:block;margin-top:4px;color:#a99a73;font-size:10.5px;text-align:right}
+.friendChatInvite{margin:0 12px 8px}
+.friendChatForm{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+  border-top:1px solid rgba(212,175,55,.35);background:rgba(0,0,0,.28)}
+#friendChatInput{flex:1;min-width:0;text-align:left;border-radius:999px;padding:12px 15px;
+  font-size:15px}
+#friendChatSend{flex:none;min-width:96px;border-radius:999px;cursor:pointer;font-family:inherit;
+  font-weight:900;border:1px solid #f3d57b;background:linear-gradient(180deg,#e5be5c,#b68a2e);
+  color:#141008}
+#friendChatSend:disabled{opacity:.5}
+@media (max-width:380px){
+  .friendActions .friendBtn{font-size:12.5px;padding:8px 4px}
+  #friendChatSend{min-width:82px}
 }
 </style>
 <style>

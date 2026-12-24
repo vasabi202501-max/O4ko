@@ -18,7 +18,7 @@ const TEST_TG_TOKEN = 'o4ko-test-bot-token';
 process.env.TELEGRAM_BOT_TOKEN = TEST_TG_TOKEN;
 process.env.OWNER_TG_ID = 'peek-diamond-test,diamond-collection-test';
 process.env.TELEGRAM_API_BASE = 'http://127.0.0.1:1'; // тесты без сети к Telegram
-const { verifyTelegramInitData, _admin, _profileDb, _test, _tasks, _shop } = require('./server');
+const { verifyTelegramInitData, _admin, _profileDb, _social, _test, _tasks, _shop } = require('./server');
 
 function signedInitData(fields) {
   const params = new URLSearchParams(fields);
@@ -2003,4 +2003,96 @@ test('admin conveniences: country, last seen, online, search, sort, summary', as
   assert.match(srv, /покупок звёзд/);
   assert.match(srv, /новых игроков за день/);
   assert.match(srv, /api\.country\.is/);
+});
+
+
+test('friends: request, accept, private messages, online, mutual remove', async t => {
+  const profiles = _profileDb.getProfiles();
+  const mk = (tgId, nick, username) => {
+    const prof = { tgId, nick, username, balance: 50000,
+      stats: _profileDb.emptyStats(), createdAt: Date.now(), updatedAt: Date.now() };
+    profiles[tgId] = prof; return prof;
+  };
+  const a = mk('881001', 'АлисаДруг', 'alicefriend21');
+  const b = mk('881002', 'БорисДруг', 'borisfriend21');
+  const c = mk('881003', 'ЧужойДруг', 'outsider21');
+  const guest = { tgId: 'guest:friendtest', nick: 'Гость', username: '',
+    balance: 50000, isGuest: true, stats: _profileDb.emptyStats() };
+  profiles[guest.tgId] = guest;
+  _admin.onlineSockets.set(b.tgId, new Set([{ readyState: 1 }]));
+  t.after(async () => {
+    _admin.onlineSockets.delete(b.tgId);
+    await _profileDb.flushProfiles();
+    for (const p of [a, b, c, guest]) delete profiles[p.tgId];
+  });
+
+  // гостям недоступно в обе стороны
+  assert.match(_social.sendFriendRequest(guest, a).error, /только Telegram-профилям/);
+  assert.match(_social.sendFriendRequest(a, guest).error, /зарегистрированного игрока/);
+  assert.match(_social.sendDirectMessage(guest, a, 'привет').error, /только Telegram-профилям/);
+
+  // запрос сам по себе дружбу не создаёт и писать ещё нельзя
+  const sent = _social.sendFriendRequest(a, b);
+  assert.equal(sent.ok, true); assert.equal(sent.kind, 'sent');
+  assert.equal(_social.areFriends(a, b), false);
+  assert.equal(_social.sendFriendRequest(a, b).kind, 'alreadySent');
+  assert.match(_social.sendDirectMessage(a, b, 'рано').error, /только друзьям/);
+  let socialB = _social.socialData(b);
+  assert.equal(socialB.friendRequestsIn.length, 1);
+  assert.equal(socialB.friendRequestsIn[0].tgId, a.tgId);
+  assert.equal(_social.socialData(a).friendRequestsOut[0].tgId, b.tgId);
+  assert.equal(_social.socialData(a).friendRequestsOut[0].online, true);
+
+  // отклонение убирает запрос, повторный запрос можно принять
+  assert.equal(_social.respondFriendRequest(b, a.tgId, false).kind, 'declined');
+  assert.equal(_social.socialData(b).friendRequestsIn.length, 0);
+  assert.equal(_social.sendFriendRequest(a, b).kind, 'sent');
+  assert.equal(_social.respondFriendRequest(b, a.tgId, true).kind, 'accepted');
+  assert.equal(_social.areFriends(a, b), true);
+  assert.equal(_social.socialData(a).friends[0].online, true);
+
+  // личные сообщения только друзьям, видны обоим, непрочитанные считаются
+  assert.match(_social.sendDirectMessage(c, a, 'чужой').error, /только друзьям/);
+  assert.match(_social.directThreadData(c, a).error, /только друзьям/);
+  const dm = _social.sendDirectMessage(a, b, '  Садись   за катран  ');
+  assert.equal(dm.ok, true);
+  assert.equal(dm.message.text, 'Садись за катран');
+  socialB = _social.socialData(b);
+  assert.equal(socialB.friendUnreadTotal, 1);
+  assert.equal(socialB.friends[0].unread, 1);
+  assert.equal(socialB.friends[0].lastMessage.text, 'Садись за катран');
+  const threadB = _social.directThreadData(b, a, true);
+  assert.equal(threadB.messages.length, 1);
+  assert.equal(threadB.messages[0].mine, false);
+  assert.ok(threadB.messages[0].readAt > 0);
+  assert.equal(_social.socialData(b).friendUnreadTotal, 0);
+  const threadA = _social.directThreadData(a, b, false);
+  assert.equal(threadA.messages[0].mine, true);
+  assert.ok(threadA.messages[0].readAt > 0, 'отправитель видит прочитанность');
+
+  // отмена исходящего и встречный запрос как принятие
+  assert.equal(_social.sendFriendRequest(a, c).kind, 'sent');
+  assert.equal(_social.cancelFriendRequest(a, c.tgId).kind, 'cancelled');
+  assert.equal(_social.socialData(c).friendRequestsIn.length, 0);
+  assert.equal(_social.sendFriendRequest(c, a).kind, 'sent');
+  assert.equal(_social.sendFriendRequest(a, c).kind, 'accepted');
+  assert.equal(_social.areFriends(a, c), true);
+
+  // удаление взаимное: писать и звать как друга больше нельзя
+  assert.equal(_social.removeFriend(a, b.tgId).kind, 'removed');
+  assert.equal(_social.areFriends(a, b), false);
+  assert.equal(_social.socialData(b).friends.some(f => f.tgId === a.tgId), false);
+  assert.match(_social.sendDirectMessage(a, b, 'после удаления').error, /только друзьям/);
+
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  assert.match(html, /Запросы в друзья/);
+  assert.match(html, /data-friend-accept/);
+  assert.match(html, /data-friend-chat/);
+  assert.match(html, /id="friendChatModal"/);
+  assert.match(html, /id="friendsBadge"/);
+  assert.match(html, /friendRequest/);
+  assert.match(html, /friendMessage/);
+  const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+  assert.match(srv, /За стол можно позвать только друга/);
+  assert.doesNotMatch(srv, /addMutualFriends\(auth\.profile, creatorP\.profile\)/);
 });

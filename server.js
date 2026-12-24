@@ -252,7 +252,7 @@ const emptyStats = () => ({ duels: 0, wins: 0, losses: 0, net: 0, bankerDuels: 0
   startBalanceGrant: 0,
   ratedDuels: 0, ratedWins: 0, ratedBankerDuels: 0, ratedStukWins: 0,
   ratedGoldenWins: 0, ratedAllIns: 0,
-  friends: [], history: [], achievements: {},
+  friends: [], friendRequestsIn: [], directMessages: {}, history: [], achievements: {},
   collection: { back: 'carved', felt: 'green' },
   // напоминание «за катраном собираются» в Telegram: только по явному
   // включению самим игроком, по умолчанию выключено; lastNotifyAt — антиспам
@@ -340,6 +340,40 @@ function normalizeProfile(prof) {
   st.stukHolds = Math.max(0, Number(st.stukHolds) || 0);
   st.ratedStukHolds = Math.max(0, Number(st.ratedStukHolds) || 0);
   if (!Array.isArray(st.friends)) st.friends = [];
+  // Друзья — только зарегистрированные Telegram-профили и только взаимно:
+  // гостевые id и дубли из старых профилей в список не попадают.
+  st.friends = [...new Set(st.friends.map(x => String(x || ''))
+    .filter(id => /^\d+$/.test(id) && id !== String(prof.tgId || '')))].slice(0, 200);
+  if (!Array.isArray(st.friendRequestsIn)) st.friendRequestsIn = [];
+  const reqSeen = new Set();
+  st.friendRequestsIn = st.friendRequestsIn
+    .map(x => x && typeof x === 'object'
+      ? { from: String(x.from || ''), at: Math.max(0, Number(x.at) || 0) }
+      : { from: String(x || ''), at: 0 })
+    .filter(x => /^\d+$/.test(x.from) && x.from !== String(prof.tgId || '') &&
+      !st.friends.includes(x.from) && !reqSeen.has(x.from) && reqSeen.add(x.from))
+    .slice(-100);
+  if (!st.directMessages || typeof st.directMessages !== 'object' ||
+      Array.isArray(st.directMessages)) st.directMessages = {};
+  const dmDialogs = [];
+  for (const [fid, rows] of Object.entries(st.directMessages)) {
+    if (!/^\d+$/.test(String(fid)) || String(fid) === String(prof.tgId || '') ||
+        !Array.isArray(rows)) continue;
+    const clean = rows.filter(x => x && typeof x === 'object').map(x => ({
+      id: String(x.id || '').slice(0, 80),
+      from: String(x.from || ''), to: String(x.to || ''),
+      text: String(x.text || '').slice(0, 500),
+      at: Math.max(0, Number(x.at) || 0),
+      readAt: Math.max(0, Number(x.readAt) || 0),
+    })).filter(x => x.id && x.text &&
+      ((x.from === String(prof.tgId) && x.to === String(fid)) ||
+       (x.from === String(fid) && x.to === String(prof.tgId))))
+      .slice(-100);
+    if (clean.length) dmDialogs.push([String(fid), clean]);
+  }
+  dmDialogs.sort((a, b) => (b[1][b[1].length - 1].at || 0) -
+    (a[1][a[1].length - 1].at || 0));
+  st.directMessages = Object.fromEntries(dmDialogs.slice(0, 100));
   if (!Array.isArray(st.history)) st.history = [];
   if (!st.achievements || typeof st.achievements !== 'object') st.achievements = {};
   st.collection = Object.assign({ back: 'carved', felt: 'green' }, st.collection || {});
@@ -808,7 +842,7 @@ function mergeGuestProfileIntoTelegram(visitorId, telegramProfile) {
   for (const k of additive) ts[k] = (Number(ts[k]) || 0) + (Number(gs[k]) || 0);
   ts.history = [...(Array.isArray(ts.history) ? ts.history : []), ...(Array.isArray(gs.history) ? gs.history : [])]
     .sort((a,b) => (Number(b.at)||0) - (Number(a.at)||0)).slice(0,100);
-  ts.friends = [...new Set([...(ts.friends||[]), ...(gs.friends||[])])];
+  // друзья/запросы/личные сообщения гостю недоступны и не переносятся
   ts.achievements = Object.assign({}, gs.achievements || {}, ts.achievements || {});
   ts.collection = Object.assign({}, gs.collection || {}, ts.collection || {});
   if (gs.weekly && gs.weekly.key) {
@@ -1081,7 +1115,10 @@ function maybeAutoRefill(player) {
 const publicProfile = (prof, verified) => prof ? {
   tgId: prof.tgId, nick: prof.nick,
   balance: (ensureOwnerMoney(prof), prof.balance),
-  stats: prof.stats,
+  // личные сообщения и входящие запросы не гоняем в каждом профиле:
+  // они отдаются только в social/friendThread самому владельцу
+  stats: (() => { const st = { ...normalizeProfile(prof).stats };
+    delete st.directMessages; delete st.friendRequestsIn; return st; })(),
   collection: normalizeProfile(prof).stats.collection,
   isOwner: isOwnerProfile(prof),
   honoraryRank: (honoraryTitleOf(prof) || {}).rank || null,
@@ -1526,6 +1563,208 @@ async function setupTelegramWebhook() {
   else console.error('Не удалось установить Telegram webhook: оплата звёздами может не начислять фишки.');
   return !!ok;
 }
+
+/* ---------- друзья: запрос -> принятие, личные сообщения, онлайн ----------
+   Дружба только взаимная и только между Telegram-профилями. Запрос лежит
+   у получателя (friendRequestsIn), исходящие вычисляются по профилям.
+   Личные сообщения дублируются в stats обоих друзей (JSONB, без новой
+   таблицы): диалог виден только им, гостям и чужим не отдаётся. */
+const FRIEND_LIMIT = 200;
+const FRIEND_REQUEST_LIMIT = 100;
+const DM_TEXT_LIMIT = 500;
+const dmRate = new Map(); // tgId -> [timestamps]: антиспам личных сообщений
+function areFriends(a, b) {
+  if (!a || !b || !isTelegramProfile(a) || !isTelegramProfile(b)) return false;
+  normalizeProfile(a); normalizeProfile(b);
+  return a.stats.friends.includes(String(b.tgId)) &&
+    b.stats.friends.includes(String(a.tgId));
+}
+function friendSummary(fp, me) {
+  normalizeProfile(fp);
+  const on = onlineInfo(fp.tgId);
+  const rows = me ? (normalizeProfile(me).stats.directMessages[String(fp.tgId)] || []) : [];
+  const last = rows.length ? rows[rows.length - 1] : null;
+  return { tgId: String(fp.tgId), nick: fp.nick, username: fp.username || '',
+    isOwner: isOwnerProfile(fp), leagueRank: rankOfProfile(fp),
+    honoraryRank: (honoraryTitleOf(fp) || {}).rank || null,
+    leaguePoints: effectiveLeaguePoints(fp), balance: fp.balance,
+    net: isOwnerProfile(fp) ? Math.max(0, fp.stats.net || 0) : (fp.stats.net || 0),
+    duels: fp.stats.duels || 0, wins: fp.stats.wins || 0,
+    updatedAt: fp.updatedAt || 0,
+    unread: me ? rows.filter(x => x.from === String(fp.tgId) && !x.readAt).length : 0,
+    lastMessage: last ? { text: last.text, at: last.at,
+      mine: me ? last.from === String(me.tgId) : false } : null,
+    ...on };
+}
+function friendRequestsOutOf(prof) {
+  const meId = String(prof.tgId), out = [];
+  for (const fp of Object.values(profiles)) {
+    if (!isTelegramProfile(fp) || String(fp.tgId) === meId) continue;
+    normalizeProfile(fp);
+    const req = fp.stats.friendRequestsIn.find(x => x.from === meId);
+    if (req) out.push({ ...friendSummary(fp, prof), at: req.at || 0 });
+  }
+  return out.sort((a, b) => (b.at || 0) - (a.at || 0));
+}
+function friendRelation(me, target) {
+  if (!me || !target || !isTelegramProfile(me) || !isTelegramProfile(target) ||
+      String(me.tgId) === String(target.tgId))
+    return { isFriend: false, requestIn: false, requestOut: false, canAddFriend: false };
+  normalizeProfile(me); normalizeProfile(target);
+  const isFriend = areFriends(me, target);
+  const requestIn = me.stats.friendRequestsIn.some(x => x.from === String(target.tgId));
+  const requestOut = target.stats.friendRequestsIn.some(x => x.from === String(me.tgId));
+  return { isFriend, requestIn, requestOut,
+    canAddFriend: !isFriend && !requestIn && !requestOut && !isBlockedProfile(target) };
+}
+function clearFriendRequestsBetween(a, b) {
+  normalizeProfile(a); normalizeProfile(b);
+  a.stats.friendRequestsIn = a.stats.friendRequestsIn
+    .filter(x => x.from !== String(b.tgId));
+  b.stats.friendRequestsIn = b.stats.friendRequestsIn
+    .filter(x => x.from !== String(a.tgId));
+}
+function addMutualFriends(a, b) {
+  if (!a || !b || String(a.tgId) === String(b.tgId)) return false;
+  normalizeProfile(a); normalizeProfile(b);
+  if (!a.stats.friends.includes(String(b.tgId))) a.stats.friends.push(String(b.tgId));
+  if (!b.stats.friends.includes(String(a.tgId))) b.stats.friends.push(String(a.tgId));
+  clearFriendRequestsBetween(a, b);
+  refreshAchievements(a); refreshAchievements(b);
+  return true;
+}
+function sendFriendRequest(prof, target) {
+  if (!isTelegramProfile(prof))
+    return { error: 'Друзья доступны только Telegram-профилям — войди через Telegram.' };
+  if (!target || !isTelegramProfile(target))
+    return { error: 'Такого зарегистрированного игрока не нашлось. Друг должен хоть раз зайти в игру через Telegram.' };
+  if (String(target.tgId) === String(prof.tgId))
+    return { error: 'Себя в друзья не добавить.' };
+  if (isBlockedProfile(prof)) return { error: BLOCKED_TEXT };
+  if (isBlockedProfile(target)) return { error: 'Этому игроку запрос отправить нельзя.' };
+  normalizeProfile(prof); normalizeProfile(target);
+  if (areFriends(prof, target)) return { ok: true, kind: 'already', target };
+  // встречный запрос = оба согласны: принимаем сразу, без второго круга
+  if (prof.stats.friendRequestsIn.some(x => x.from === String(target.tgId))) {
+    addMutualFriends(prof, target);
+    prof.updatedAt = target.updatedAt = Date.now();
+    saveProfiles(prof, target);
+    return { ok: true, kind: 'accepted', target };
+  }
+  if (target.stats.friendRequestsIn.some(x => x.from === String(prof.tgId)))
+    return { ok: true, kind: 'alreadySent', target };
+  if (prof.stats.friends.length >= FRIEND_LIMIT)
+    return { error: 'Список друзей полон.' };
+  if (target.stats.friendRequestsIn.length >= FRIEND_REQUEST_LIMIT)
+    return { error: 'У этого игрока слишком много входящих запросов. Попробуй позже.' };
+  target.stats.friendRequestsIn.push({ from: String(prof.tgId), at: Date.now() });
+  target.updatedAt = Date.now();
+  saveProfiles(target);
+  return { ok: true, kind: 'sent', target };
+}
+function respondFriendRequest(prof, fromId, accept) {
+  if (!isTelegramProfile(prof))
+    return { error: 'Друзья доступны только Telegram-профилям — войди через Telegram.' };
+  const target = profiles[String(fromId || '')];
+  if (!target || !isTelegramProfile(target))
+    return { error: 'Такого зарегистрированного игрока не нашлось.' };
+  normalizeProfile(prof); normalizeProfile(target);
+  if (!prof.stats.friendRequestsIn.some(x => x.from === String(target.tgId)))
+    return { error: 'Запроса от этого игрока уже нет.' };
+  prof.stats.friendRequestsIn = prof.stats.friendRequestsIn
+    .filter(x => x.from !== String(target.tgId));
+  if (accept) {
+    if (prof.stats.friends.length >= FRIEND_LIMIT ||
+        target.stats.friends.length >= FRIEND_LIMIT)
+      return { error: 'Список друзей полон.' };
+    addMutualFriends(prof, target);
+  }
+  prof.updatedAt = target.updatedAt = Date.now();
+  saveProfiles(prof, target);
+  return { ok: true, kind: accept ? 'accepted' : 'declined', target };
+}
+function cancelFriendRequest(prof, targetId) {
+  if (!isTelegramProfile(prof))
+    return { error: 'Друзья доступны только Telegram-профилям — войди через Telegram.' };
+  const target = profiles[String(targetId || '')];
+  if (!target || !isTelegramProfile(target))
+    return { error: 'Такого зарегистрированного игрока не нашлось.' };
+  normalizeProfile(target);
+  const before = target.stats.friendRequestsIn.length;
+  target.stats.friendRequestsIn = target.stats.friendRequestsIn
+    .filter(x => x.from !== String(prof.tgId));
+  if (target.stats.friendRequestsIn.length === before)
+    return { error: 'Исходящего запроса этому игроку уже нет.' };
+  target.updatedAt = Date.now(); saveProfiles(target);
+  return { ok: true, kind: 'cancelled', target };
+}
+function removeFriend(prof, targetId) {
+  if (!isTelegramProfile(prof))
+    return { error: 'Друзья доступны только Telegram-профилям — войди через Telegram.' };
+  const target = profiles[String(targetId || '')];
+  if (!target || !isTelegramProfile(target))
+    return { error: 'Такого зарегистрированного игрока не нашлось.' };
+  normalizeProfile(prof); normalizeProfile(target);
+  prof.stats.friends = prof.stats.friends.filter(id => id !== String(target.tgId));
+  target.stats.friends = target.stats.friends.filter(id => id !== String(prof.tgId));
+  clearFriendRequestsBetween(prof, target);
+  prof.updatedAt = target.updatedAt = Date.now();
+  saveProfiles(prof, target);
+  return { ok: true, kind: 'removed', target };
+}
+function directThreadData(prof, target, markRead = true) {
+  if (!isTelegramProfile(prof))
+    return { error: 'Личные сообщения доступны только Telegram-профилям — войди через Telegram.' };
+  if (!target || !isTelegramProfile(target))
+    return { error: 'Такого зарегистрированного игрока не нашлось.' };
+  if (!areFriends(prof, target))
+    return { error: 'Писать можно только друзьям. Сначала отправь запрос и дождись принятия.' };
+  normalizeProfile(prof); normalizeProfile(target);
+  const myRows = prof.stats.directMessages[String(target.tgId)] || [];
+  if (markRead) {
+    const now = Date.now(); let changed = false;
+    for (const x of myRows)
+      if (x.from === String(target.tgId) && !x.readAt) { x.readAt = now; changed = true; }
+    const theirRows = target.stats.directMessages[String(prof.tgId)] || [];
+    for (const x of theirRows)
+      if (x.from === String(target.tgId) && !x.readAt) { x.readAt = now; changed = true; }
+    if (changed) saveProfiles(prof, target);
+  }
+  return { ok: true, type: 'friendThread', friend: friendSummary(target, prof),
+    messages: myRows.map(x => ({ ...x, mine: x.from === String(prof.tgId) })) };
+}
+function sendDirectMessage(prof, target, rawText) {
+  if (!isTelegramProfile(prof))
+    return { error: 'Личные сообщения доступны только Telegram-профилям — войди через Telegram.' };
+  if (!target || !isTelegramProfile(target))
+    return { error: 'Такого зарегистрированного игрока не нашлось.' };
+  if (isBlockedProfile(prof)) return { error: BLOCKED_TEXT };
+  if (!areFriends(prof, target))
+    return { error: 'Писать можно только друзьям. Сначала отправь запрос и дождись принятия.' };
+  const text = String(rawText || '').replace(/\s+/g, ' ').trim().slice(0, DM_TEXT_LIMIT);
+  if (!text) return { error: 'Напиши сообщение.' };
+  const now = Date.now(), key = String(prof.tgId);
+  const recent = (dmRate.get(key) || []).filter(t => now - t < 60e3);
+  if (recent.length >= 30) return { error: 'Слишком много сообщений подряд. Подожди минуту.' };
+  recent.push(now); dmRate.set(key, recent);
+  normalizeProfile(prof); normalizeProfile(target);
+  const message = { id: now.toString(36) + '-' +
+      crypto.randomBytes(5).toString('hex'),
+    from: String(prof.tgId), to: String(target.tgId), text, at: now, readAt: 0 };
+  for (const [owner, other] of [[prof, target], [target, prof]]) {
+    const rows = owner.stats.directMessages[String(other.tgId)] || [];
+    rows.push({ ...message });
+    owner.stats.directMessages[String(other.tgId)] = rows.slice(-100);
+  }
+  prof.updatedAt = target.updatedAt = now;
+  saveProfiles(prof, target);
+  return { ok: true, message, target };
+}
+function pushFriendEvent(target, event) {
+  if (!target || !isTelegramProfile(target)) return;
+  pushToProfile(target, { type: 'friendEvent', ...event });
+  pushToProfile(target, socialData(target));
+}
 function notifyGatherFriends(room, creatorProf) {
   if (!creatorProf) return 0;
   normalizeProfile(creatorProf);
@@ -1534,6 +1773,7 @@ function notifyGatherFriends(room, creatorProf) {
   for (const id of creatorProf.stats.friends || []) {
     const fp = profiles[String(id)];
     if (!fp || String(fp.tgId) === String(creatorProf.tgId)) continue;
+    if (!areFriends(creatorProf, fp)) continue;
     normalizeProfile(fp);
     if (!fp.stats.notifyGather) continue; // сам не включил — не пишем
     if (now - (fp.stats.lastNotifyAt || 0) < 30 * 60e3) continue; // антиспам
@@ -1549,17 +1789,20 @@ function socialData(prof) {
   normalizeProfile(prof);
   if (refreshAchievements(prof).length) saveProfiles(prof);
   const st = prof.stats;
-  const friends = (st.friends || []).map(id => profiles[String(id)]).filter(Boolean)
-    .map(fp => { normalizeProfile(fp); const on = onlineInfo(fp.tgId);
-      return { tgId: String(fp.tgId), nick: fp.nick, username: fp.username || '',
-        isOwner: isOwnerProfile(fp), leagueRank: rankOfProfile(fp),
-        honoraryRank: (honoraryTitleOf(fp) || {}).rank || null,
-        leaguePoints: effectiveLeaguePoints(fp),
-        balance: fp.balance,
-        net: isOwnerProfile(fp) ? Math.max(0, fp.stats.net || 0) : (fp.stats.net || 0),
-        duels: fp.stats.duels || 0,
-        wins: fp.stats.wins || 0, updatedAt: fp.updatedAt || 0, ...on }; })
-    .sort((a, b) => (b.online - a.online) || (b.updatedAt - a.updatedAt));
+  const friends = (st.friends || []).map(id => profiles[String(id)])
+    .filter(fp => fp && areFriends(prof, fp))
+    .map(fp => friendSummary(fp, prof))
+    .sort((a, b) => (b.online - a.online) ||
+      ((b.lastMessage && b.lastMessage.at) || 0) -
+        ((a.lastMessage && a.lastMessage.at) || 0) ||
+      (b.updatedAt - a.updatedAt));
+  const friendRequestsIn = (st.friendRequestsIn || [])
+    .map(req => { const fp = profiles[String(req.from)];
+      return fp && isTelegramProfile(fp) && !areFriends(prof, fp)
+        ? { ...friendSummary(fp, prof), at: req.at || 0 } : null; })
+    .filter(Boolean).sort((a, b) => (b.at || 0) - (a.at || 0));
+  const friendRequestsOut = friendRequestsOutOf(prof);
+  const friendUnreadTotal = friends.reduce((sum, f) => sum + (f.unread || 0), 0);
   const owner = isOwnerProfile(prof);
   if (owner) ensureOwnerMoney(prof);
   const rankPts = effectiveLeaguePoints(prof);
@@ -1583,7 +1826,7 @@ function socialData(prof) {
       notifyGather: !!st.notifyGather,
       leaguePoints: rankPts, leagueRank: rankOfProfile(prof),
       nextRank: nextRank ? { name: nextRank[1], points: nextRank[0] } : null },
-    friends,
+    friends, friendRequestsIn, friendRequestsOut, friendUnreadTotal,
     achievements: ACHIEVEMENTS.map(a => ({ id: a.id, icon: a.icon, title: a.title,
       text: a.text, unlockedAt: st.achievements[a.id] || null })),
     history,
@@ -1594,17 +1837,10 @@ function socialData(prof) {
     collection: collectionState(prof),
   };
 }
-function addMutualFriends(a, b) {
-  if (!a || !b || String(a.tgId) === String(b.tgId)) return;
-  normalizeProfile(a); normalizeProfile(b);
-  if (!a.stats.friends.includes(String(b.tgId))) a.stats.friends.push(String(b.tgId));
-  if (!b.stats.friends.includes(String(a.tgId))) b.stats.friends.push(String(a.tgId));
-  refreshAchievements(a); refreshAchievements(b);
-}
 function findProfileByQuery(query) {
   const q = String(query || '').trim().replace(/^@/, '').toLowerCase();
   if (!q) return null;
-  const all = Object.values(profiles);
+  const all = Object.values(profiles).filter(isTelegramProfile);
   return all.find(p => String(p.tgId) === q) ||
     all.find(p => (p.username || '').toLowerCase() === q) ||
     all.find(p => (p.nick || '').toLowerCase() === q) || null;
@@ -5336,11 +5572,8 @@ wss.on('connection', (ws, req) => {
           const replaceBot = !r.duel ? replaceableBotOf(r) : null;
           if (r.players.length >= maxPlayers && !replaceBot)
             return sendError(ws, r.duel ? 'Дуэль уже идёт: за столом двое.' : 'Стол полон (6 участников).');
-          const creatorP = r.players.find(x => x.id === r.creatorId);
-          if (auth && auth.profile && creatorP && creatorP.profile) {
-            addMutualFriends(auth.profile, creatorP.profile);
-            saveProfiles(auth.profile, creatorP.profile);
-          }
+          // посадка за стол сама друзей не создаёт: дружба — только
+          // запросом и принятием во вкладке «Друзья» / карточке игрока
           if (r.phase === 'lobby') {
             const bot = replaceBot;
             let seatIndex = -1;
@@ -5756,6 +5989,7 @@ wss.on('connection', (ws, req) => {
           if (auth && auth.error) return sendError(ws, auth.error, auth.code);
           if (!auth) { // гость: рейтинг виден, личное — после входа через Telegram
             ws.send(JSON.stringify({ type: 'social', guest: true, me: null, friends: [],
+              friendRequestsIn: [], friendRequestsOut: [], friendUnreadTotal: 0,
               achievements: ACHIEVEMENTS.map(a => ({ id: a.id, icon: a.icon, title: a.title,
                 text: a.text, unlockedAt: null })),
               history: [], tables: [], bankerWeek: bankerOfWeek(null),
@@ -5784,7 +6018,7 @@ wss.on('connection', (ws, req) => {
           } else if (target.profile) {
             const prof = normalizeProfile(target.profile), st = prof.stats;
             const owner = isOwnerProfile(prof);
-            const myFriends = me.profile ? (normalizeProfile(me.profile).stats.friends || []) : [];
+            const rel = friendRelation(me.profile, prof);
             card = { bot: false, guest: false, nick: target.nick,
               username: prof.username || '', tgId: String(prof.tgId),
               role: target.role, balance: target.balance, isOwner: owner,
@@ -5793,9 +6027,8 @@ wss.on('connection', (ws, req) => {
               leaguePoints: effectiveLeaguePoints(prof),
               duels: st.duels || 0, wins: st.wins || 0,
               net: owner ? Math.max(0, st.net || 0) : (st.net || 0),
-              isFriend: myFriends.includes(String(prof.tgId)),
-              canAddFriend: !!(me.profile && String(me.profile.tgId) !== String(prof.tgId) &&
-                !myFriends.includes(String(prof.tgId))) };
+              isFriend: rel.isFriend, requestIn: rel.requestIn,
+              requestOut: rel.requestOut, canAddFriend: rel.canAddFriend };
           } else {
             card = { bot: false, guest: true, nick: target.nick, role: target.role,
               balance: target.balance,
@@ -5804,25 +6037,108 @@ wss.on('connection', (ws, req) => {
           ws.send(JSON.stringify({ type: 'playerCard', card }));
           break;
         }
-        case 'friendAdd': {
+        case 'friendAdd':
+        case 'friendRequest': {
           const auth = resolveProfile(msg, ws);
-          if (!auth || auth.error) return sendError(ws, 'Сначала войди через Telegram.', auth && auth.code);
-          const prof = normalizeProfile(auth.profile);
+          if (auth && auth.error) return sendError(ws, auth.error, auth.code);
+          if (!auth || !isTelegramProfile(auth.profile))
+            return sendError(ws, 'Друзья доступны только Telegram-профилям — войди через Telegram.');
+          registerSocket(ws, auth.profile);
           const target = msg.tgId ? profiles[String(msg.tgId)] : findProfileByQuery(msg.query);
-          if (!target) return sendError(ws, 'Такого игрока не нашлось. Друг должен хоть раз зайти в игру через Telegram.');
-          if (String(target.tgId) === String(prof.tgId)) return sendError(ws, 'Себя в друзья не добавить.');
-          addMutualFriends(prof, target); // дружба взаимная
-          prof.updatedAt = Date.now(); saveProfiles(prof, target);
-          ws.send(JSON.stringify(socialData(prof)));
+          const res = sendFriendRequest(auth.profile, target);
+          if (res.error) return sendError(ws, res.error);
+          ws.send(JSON.stringify(socialData(auth.profile)));
+          ws.send(JSON.stringify({ type: 'friendNotice', ok: true,
+            text: res.kind === 'accepted'
+              ? '🤝 ' + res.target.nick + ' теперь в друзьях.'
+              : res.kind === 'already'
+              ? '🤝 ' + res.target.nick + ' уже в друзьях.'
+              : res.kind === 'alreadySent'
+              ? '👥 Запрос ' + res.target.nick + ' уже отправлен — ждём принятия.'
+              : '👥 Запрос в друзья отправлен: ' + res.target.nick + '.' }));
+          if (res.kind === 'sent')
+            pushFriendEvent(res.target, { kind: 'request',
+              fromId: String(auth.profile.tgId), fromNick: auth.profile.nick });
+          if (res.kind === 'accepted')
+            pushFriendEvent(res.target, { kind: 'accepted',
+              fromId: String(auth.profile.tgId), fromNick: auth.profile.nick });
+          break;
+        }
+        case 'friendRespond': {
+          const auth = resolveProfile(msg, ws);
+          if (auth && auth.error) return sendError(ws, auth.error, auth.code);
+          if (!auth || !isTelegramProfile(auth.profile))
+            return sendError(ws, 'Друзья доступны только Telegram-профилям — войди через Telegram.');
+          registerSocket(ws, auth.profile);
+          const res = respondFriendRequest(auth.profile, msg.tgId, msg.accept === true);
+          if (res.error) return sendError(ws, res.error);
+          ws.send(JSON.stringify(socialData(auth.profile)));
+          ws.send(JSON.stringify({ type: 'friendNotice', ok: true,
+            text: res.kind === 'accepted'
+              ? '🤝 ' + res.target.nick + ' теперь в друзьях.'
+              : 'Запрос ' + res.target.nick + ' отклонён.' }));
+          pushFriendEvent(res.target, { kind: res.kind,
+            fromId: String(auth.profile.tgId), fromNick: auth.profile.nick });
+          break;
+        }
+        case 'friendCancel': {
+          const auth = resolveProfile(msg, ws);
+          if (auth && auth.error) return sendError(ws, auth.error, auth.code);
+          if (!auth || !isTelegramProfile(auth.profile))
+            return sendError(ws, 'Друзья доступны только Telegram-профилям — войди через Telegram.');
+          registerSocket(ws, auth.profile);
+          const res = cancelFriendRequest(auth.profile, msg.tgId);
+          if (res.error) return sendError(ws, res.error);
+          ws.send(JSON.stringify(socialData(auth.profile)));
+          ws.send(JSON.stringify({ type: 'friendNotice', ok: true,
+            text: 'Запрос ' + res.target.nick + ' отменён.' }));
+          pushFriendEvent(res.target, { kind: 'cancelled',
+            fromId: String(auth.profile.tgId), fromNick: auth.profile.nick });
           break;
         }
         case 'friendRemove': {
           const auth = resolveProfile(msg, ws);
-          if (!auth || auth.error) return sendError(ws, 'Сначала войди через Telegram.', auth && auth.code);
-          const prof = normalizeProfile(auth.profile);
-          prof.stats.friends = prof.stats.friends.filter(id => id !== String(msg.tgId));
-          saveProfiles(prof);
-          ws.send(JSON.stringify(socialData(prof)));
+          if (auth && auth.error) return sendError(ws, auth.error, auth.code);
+          if (!auth || !isTelegramProfile(auth.profile))
+            return sendError(ws, 'Друзья доступны только Telegram-профилям — войди через Telegram.');
+          registerSocket(ws, auth.profile);
+          const res = removeFriend(auth.profile, msg.tgId);
+          if (res.error) return sendError(ws, res.error);
+          ws.send(JSON.stringify(socialData(auth.profile)));
+          ws.send(JSON.stringify({ type: 'friendNotice', ok: true,
+            text: res.target.nick + ' убран из друзей.' }));
+          pushFriendEvent(res.target, { kind: 'removed',
+            fromId: String(auth.profile.tgId), fromNick: auth.profile.nick });
+          break;
+        }
+        case 'friendThread': {
+          const auth = resolveProfile(msg, ws);
+          if (auth && auth.error) return sendError(ws, auth.error, auth.code);
+          if (!auth || !isTelegramProfile(auth.profile))
+            return sendError(ws, 'Личные сообщения доступны только Telegram-профилям — войди через Telegram.');
+          registerSocket(ws, auth.profile);
+          const target = profiles[String(msg.tgId || '')];
+          const res = directThreadData(auth.profile, target, true);
+          if (res.error) return sendError(ws, res.error);
+          ws.send(JSON.stringify(res));
+          ws.send(JSON.stringify(socialData(auth.profile)));
+          break;
+        }
+        case 'friendMessage': {
+          const auth = resolveProfile(msg, ws);
+          if (auth && auth.error) return sendError(ws, auth.error, auth.code);
+          if (!auth || !isTelegramProfile(auth.profile))
+            return sendError(ws, 'Личные сообщения доступны только Telegram-профилям — войди через Telegram.');
+          registerSocket(ws, auth.profile);
+          const target = profiles[String(msg.tgId || '')];
+          const res = sendDirectMessage(auth.profile, target, msg.text);
+          if (res.error) return sendError(ws, res.error);
+          const thread = directThreadData(auth.profile, target, false);
+          if (!thread.error) ws.send(JSON.stringify(thread));
+          ws.send(JSON.stringify(socialData(auth.profile)));
+          pushFriendEvent(target, { kind: 'message',
+            fromId: String(auth.profile.tgId), fromNick: auth.profile.nick,
+            message: { ...res.message, mine: false } });
           break;
         }
         case 'collectionSet': {
@@ -5877,12 +6193,13 @@ wss.on('connection', (ws, req) => {
           const reply = (sent, via, reason) => ws.send(JSON.stringify(
             { type: 'inviteSent', tgId: String(msg.tgId || ''), sent, via, reason: reason || null }));
           const auth = resolveProfile(msg, ws);
-          if (!auth || auth.error) { reply(0, 'none', 'Сначала войди через Telegram — звать могут только свои.'); break; }
+          if (!auth || auth.error || !isTelegramProfile(auth.profile)) { reply(0, 'none', 'Сначала войди через Telegram — звать могут только свои.'); break; }
           const code = String(msg.code || (room && room.code) || '').toUpperCase().trim();
           if (!code || !rooms.has(code)) { reply(0, 'none', 'Сначала сядь за катран — звать некуда.'); break; }
           const friendId = String(msg.tgId || '');
           const friendProf = profiles[friendId];
-          if (!friendProf) { reply(0, 'none', 'Такого игрока в игре ещё нет — отправь ему ссылку-приглашение.'); break; }
+          if (!friendProf || !isTelegramProfile(friendProf)) { reply(0, 'none', 'Такого зарегистрированного игрока в игре ещё нет — отправь ему ссылку-приглашение.'); break; }
+          if (!areFriends(auth.profile, friendProf)) { reply(0, 'none', 'За стол можно позвать только друга. Сначала отправь запрос во вкладке «Друзья».'); break; }
           // антиспам: одного друга зовём не чаще раза в минуту
           const now = Date.now();
           const key = String(auth.profile.tgId) + '>' + friendId;
@@ -5984,7 +6301,10 @@ if (require.main === module) {
 module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshDeck, pickPhrase, primazBotAllows,
   profileFromInitData, profileFromTelegramLogin, resolveProfile,
   issueSessionToken, profileFromSessionToken, SESSION_TTL_MS,
-  _social: { tablesHistory, bankerOfWeek, COLLECTION, notifyGatherFriends },
+  _social: { tablesHistory, bankerOfWeek, COLLECTION, notifyGatherFriends,
+    socialData, areFriends, friendRelation, sendFriendRequest,
+    respondFriendRequest, cancelFriendRequest, removeFriend,
+    directThreadData, sendDirectMessage },
   _profileDb: { ensureProfileTable, loadProfilesFromDb, upsertProfilesToDb,
     profileFromRow, emptyStats, PROFILE_TABLE_SQL, PROFILE_UPSERT_SQL,
     markProfilesDirty, saveProfiles, flushProfiles, dirtyProfileIds,
