@@ -1646,11 +1646,12 @@ test('main page hero: emblem whole, captions visible, no cut header', () => {
   assert.ok(html.lastIndexOf('герб целиком') > html.lastIndexOf('max-height:104px'));
 });
 
-test('fix-club21 patch by meaning: afk thrice, drawer, mic hint, short labels, stuk last hand', () => {
+test('fix-club21 patch by meaning: AFK twice, drawer, mic hint, short labels, stuk last hand', () => {
   const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
-  assert.equal((srv.match(/трижды не ответил вовремя/g) || []).length, 3);
-  assert.doesNotMatch(srv, /дважды не ответил|событий не ответил/);
+  assert.match(srv, /два раза подряд не ответил в отведённое время/);
+  assert.match(srv, /дважды не ответил вовремя/);
+  assert.doesNotMatch(srv, /трижды не ответил|три круга подряд/);
   assert.match(html, /#drawer\{position:fixed;inset:auto 0 0 0;max-height:74dvh/);
   assert.match(html, /Разреши микрофон для Telegram в настройках телефона/);
   assert.match(html, /замок в адресной строке → Микрофон → Разрешить\.',\n      null, 3600\)/);
@@ -1659,4 +1660,21 @@ test('fix-club21 patch by meaning: afk thrice, drawer, mic hint, short labels, s
   assert.match(html, /Стук, последняя рука: ставь сколько есть — откроется примаз\./);
   assert.match(html, /#betActions button\.act\{font-size:13.5px!important/);
   assert.match(html, /mySeatNow\.isLastHand && s\.you\.balance < s\.bank/);
+});
+
+
+test('AFK: second consecutive timeout removes only from current table; manual action resets; bots exempt', () => {
+  const human = { id: 'afk-human', bot: false, ai: false, afkMisses: 0 };
+  assert.equal(_test.markAfkAuto({}, human), false);
+  assert.equal(human.afkMisses, 1);
+  assert.equal(_test.markAfkAuto({}, human), true);
+  assert.equal(human.afkMisses, 2);
+
+  _test.markAfkManual({}, human);
+  assert.equal(human.afkMisses, 0);
+  assert.equal(_test.markAfkAuto({}, human), false);
+
+  const bot = { id: 'afk-bot', bot: true, ai: false, afkMisses: 0 };
+  assert.equal(_test.markAfkAuto({}, bot), false);
+  assert.equal(bot.afkMisses, 0);
 });
