@@ -1618,7 +1618,7 @@ function newRoom(creatorNick, aiBanker, testDeck, bots, bankerMode, open, settin
     botReacted: {},       // botId -> ключ дуэли, в которой бот уже реагировал
     botReactAt: 0, reactTimer: null,
     testDeck: testDeck || null, fair: null, fairRevealed: null,
-    aiTimer: null, botTimer: null, resultTimer: null, bots: 0, aceDeal: [], aceWinner: null,
+    aiTimer: null, botTimer: null, resultTimer: null, darkRevealTimer: null, bots: 0, aceDeal: [], aceWinner: null,
   };
   rooms.set(room.code, room);
   const creator = addPlayer(room, creatorNick, mode === 'me' ? 'banker' : 'opponent', false, profile);
@@ -3322,6 +3322,8 @@ function playerDark(room, opp, finish = false) {
 }
 function beginDarkReveal(room, bankerTag) {
   if (!room.darkHand) return false;
+  clearTurnTimer(room);
+  clearTimeout(room.darkRevealTimer);
   room.phase = 'darkReveal';
   room.darkRevealTag = bankerTag || null;
   room.darkRevealRequested = false;
@@ -3329,11 +3331,13 @@ function beginDarkReveal(room, bankerTag) {
   log(room, 'Банкир завершил свою руку. Последняя карта остаётся закрытой — нажми «Смотри», чтобы открыть её.');
   const banker = bankerOf(room);
   if (banker && (banker.ai || banker.bot)) {
-    setTimeout(() => {
+    room.darkRevealTimer = setTimeout(() => {
+      room.darkRevealTimer = null;
       if (room.phase !== 'darkReveal' || !room.darkHand || room.darkRevealRequested) return;
       const err = requestDarkLook(room, banker);
       if (!err) broadcast(room);
     }, pace(900));
+    if (room.darkRevealTimer.unref) room.darkRevealTimer.unref();
   }
   return true;
 }
@@ -3344,15 +3348,19 @@ function requestDarkLook(room, banker) {
     return 'Команда «Смотри» сейчас недоступна.';
   if (room.darkRevealRequested) return 'Раскрытие уже началось.';
   room.darkRevealRequested = true;
+  room.darkRevealAt = Date.now(); // сторож отсчитывает от «Смотри», раскрытие не срезается
   log(room, 'Банкир говорит: «Смотри». Карта раскрывается…');
   const tag = room.darkRevealTag || null;
-  setTimeout(() => {
+  clearTimeout(room.darkRevealTimer);
+  room.darkRevealTimer = setTimeout(() => {
+    room.darkRevealTimer = null;
     if (room.phase !== 'darkReveal' || !room.darkHand || !room.darkRevealRequested) return;
     room.darkRevealRequested = false;
     room.darkRevealTag = null;
     resolveDarkHand(room, tag);
     broadcast(room);
   }, pace(2600)); // раскрытие тёмной спокойное: карту успевают увидеть
+  if (room.darkRevealTimer.unref) room.darkRevealTimer.unref();
   return null;
 }
 function resolveDarkHand(room, bankerTag) {
@@ -3703,17 +3711,20 @@ const humanPlayers = room => room.players.filter(p => !p.bot && !p.ai);
 function closeRoom(room) {
   clearTimeout(room.aceTimer);
   clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer);
-  clearTimeout(room.reactTimer); clearTurnTimer(room); clearPrimazTimers(room);
+  clearTimeout(room.darkRevealTimer); clearTimeout(room.reactTimer);
+  clearTurnTimer(room); clearPrimazTimers(room);
   rooms.delete(room.code);
 }
 function toLobby(room) {
   revealFair(room);
   clearTimeout(room.aceTimer);
   clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer);
-  clearTimeout(room.reactTimer); clearTurnTimer(room);
+  clearTimeout(room.darkRevealTimer); clearTimeout(room.reactTimer);
+  clearTurnTimer(room);
   refundPrimaz(room, 'стол вернулся в лобби');
   room.phase = 'lobby'; room.bank = 0; room.round = 0; resetBankerRound(room, null);
   room.stuk = false; room.stukPending = false; room.currentBet = 0;
+  room.darkHand = null; room.darkRevealRequested = false; room.darkRevealTag = null;
   room.tournament.endsAt = null; room.tournament.timeUp = false; room.tournament.finished = false;
   room.lastShowdown = null; room.roundDuels = []; room.lastRoundBoard = null;
   room.aceDeal = []; room.aceWinner = null;
@@ -4106,7 +4117,7 @@ function adminPlayersData(query, sort) {
    высаживается из-за стола и больше не садится. */
 function adminPlayerAction(body) {
   const prof = profiles[String((body || {}).tgId || '')];
-  if (!prof) return { code: 404, error: 'Игрок не найден.' };
+  if (!prof || prof.isGuest) return { code: 404, error: 'Игрок не найден.' };
   normalizeProfile(prof);
   const st = prof.stats;
   const action = String(body.action || '');
@@ -5158,6 +5169,7 @@ wss.on('connection', (ws, req) => {
           if (!['👍', '😂', '🤝', '🎩', '🔥', '❤️'].includes(emoji)) return;
           const item = room.chat.find(x => x.id === Number(msg.messageId));
           if (!item) return;
+          if (!item.reactions || typeof item.reactions !== 'object') item.reactions = {};
           const ids = item.reactions[emoji] || [];
           const at = ids.indexOf(me.id);
           if (at >= 0) ids.splice(at, 1); else ids.push(me.id);

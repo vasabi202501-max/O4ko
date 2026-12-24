@@ -1702,3 +1702,39 @@ test('design-polish by meaning: club chrome, brass nav, no red/blur center', () 
   // финальный слой после прямоугольного стола, стол не уменьшен
   assert.ok(html.lastIndexOf('design-polish по смыслу 24.12') > html.lastIndexOf('стол по маркеру владельца'));
 });
+
+test('admin rejects guest profile modifications', () => {
+  const { _guest, _admin, _profileDb } = require('./server');
+  const profiles = _profileDb.getProfiles();
+  const visitorId = 'admin-guest-block-' + process.pid;
+  const guest = _guest.ensureGuestProfile(visitorId, 'Гость', 2000);
+  const res = _admin.adminPlayerAction({
+    tgId: guest.tgId,
+    action: 'setBalance',
+    value: 99000,
+  });
+  assert.equal(res.code, 404);
+  assert.equal(guest.balance, 50000);
+  delete profiles[guest.tgId];
+});
+
+test('service worker caches voice, sfx and avatar sprites', () => {
+  const sw = fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8');
+  for (const asset of ['/voice.js', '/sfx.js', '/bots.svg', '/owner.svg']) {
+    assert.ok(sw.includes(asset), 'sw.js must cache ' + asset);
+  }
+  assert.match(sw, /club-21-shell-v5/);
+});
+
+test('patch bundle: dark reveal timer stored and cleaned, chat reactions guarded, rules synced', () => {
+  const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  assert.match(srv, /darkRevealTimer: null/);
+  assert.match(srv, /room\.darkRevealTimer = setTimeout/);
+  assert.match(srv, /clearTimeout\(room\.darkRevealTimer\)/);
+  assert.match(srv, /room\.darkHand = null; room\.darkRevealRequested = false/);
+  assert.match(srv, /if \(!item\.reactions \|\| typeof item\.reactions !== 'object'\) item\.reactions = \{\}/);
+  assert.match(html, /Стартовый баланс нового игрока и гостя/);
+  assert.match(html, /карт хватает всем/);
+  assert.doesNotMatch(html, /Если колода закончилась посреди круга/);
+});
