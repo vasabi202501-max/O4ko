@@ -1678,8 +1678,11 @@ test('AFK: second consecutive timeout removes only from current table; manual ac
 });
 
 
-test('AFK: watchdog fallback uses the same two-timeout removal path', () => {
+test('AFK: watchdog and primaz timeout paths share the notified removal handler', () => {
   const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
-  assert.match(srv, /function handleAfkTimeout\(room, a\) \{\s*if \(!markAfkAuto\(room, a\)\) return false;/);
+  assert.match(srv, /function handleAfkTimeout\(room, a, broadcastState = true\) \{\s*if \(!markAfkAuto\(room, a\)\) return false;/);
   assert.equal((srv.match(/if \(handleAfkTimeout\(room, a\)\) return;/g) || []).length, 2);
+  assert.equal((srv.match(/handleAfkTimeout\(room, p, false\)/g) || []).length, 2);
+  assert.match(srv, /a\.ws\.send\(JSON\.stringify\(\{ type: 'left', afk: true/);
+  assert.doesNotMatch(srv, /Считаем именно три подряд/);
 });
