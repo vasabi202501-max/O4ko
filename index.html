@@ -9483,7 +9483,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 let lastTickSec = null;
-let lastVibe7Deadline = null; /* виброотклик за 7 секунд до конца своего хода: один раз на ход */
+let lastVibe15Deadline = null; /* виброотклик за 15 секунд до конца своего хода: один раз на ход */
 let lastPongAt = Date.now();
 /* сердцебиение связи: пинг раз в 5 с, нет ответа 12 с — переподключение */
 setInterval(() => {
@@ -9508,11 +9508,11 @@ setInterval(() => {
       const actorP = (state.players || []).find(p => p.id === state.turnActorId);
       tc.textContent = '⏱ Ход: ' + (actorP ? actorP.nick : '') + ' · осталось ' + leftS + ' с';
       tc.classList.toggle('urgent', leftS <= 5);
-      /* свой ход, осталось 7 секунд (обычный круг и Стук одинаково): один заметный виброотклик,
+      /* свой ход, осталось 15 секунд (обычный круг 20 с и Стук 25 с одинаково): один заметный виброотклик,
          чужой ход не вибрирует, повтор на том же дедлайне не спамит */
-      const leftMs7 = state.turnDeadline - Date.now();
-      if (state.turnActorId === myId && leftMs7 <= 7000 && leftMs7 > 6000 && lastVibe7Deadline !== state.turnDeadline) {
-        lastVibe7Deadline = state.turnDeadline;
+      const leftMs15 = state.turnDeadline - Date.now();
+      if (state.turnActorId === myId && leftMs15 <= 15000 && leftMs15 > 14000 && lastVibe15Deadline !== state.turnDeadline) {
+        lastVibe15Deadline = state.turnDeadline;
         if (navigator.vibrate) { try { navigator.vibrate([140, 70, 140]); } catch (e) {} }
       }
     } else tc.textContent = '';
@@ -12666,6 +12666,11 @@ button.act.primary,#hitBtn,#startBtn,#fastStartBtn{
 #cutOverlay{z-index:30!important}
 #cutOverlay .cutLabel{color:#fff6dc!important;font-weight:700!important;
   text-shadow:0 2px 10px rgba(0,0,0,.9),0 0 18px rgba(0,0,0,.7)!important}
+/* видео 24.12 вечер: строка событий не уходит под кнопку микрофона в уголке,
+   итог в центре строками и не налезает на банк */
+#eventLine{padding:2px 56px!important}
+#tableWrap>#centerInfo.result{width:min(62%,232px)!important;max-width:min(62%,232px)!important}
+#tableWrap>#centerInfo.result #centerSmall{font-size:12px!important;line-height:1.5!important;overflow-wrap:break-word!important}
 </style>
 </body>
 </html>
