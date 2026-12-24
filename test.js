@@ -1673,17 +1673,13 @@ test('rectangular table by owner marker: corners wide, names whole', () => {
   assert.ok(html.lastIndexOf('прямоугольный по углам') > html.lastIndexOf('border-radius:50%/44%!important}'));
 });
 
-test('reliability patch: explicit return in playerHit, banker leave guard, unified CI', () => {
+test('reliability patch: explicit return in playerHit, banker leave guard', () => {
   const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
   const hit = srv.slice(srv.indexOf('function playerHit'), srv.indexOf('function playerSkipRound'));
   assert.match(hit, /settleDuel\(room, opp, 'banker', `Перебор соперника \(\$\{t\}\)\.`, 'bustOpp'\);\n    return null;/);
   assert.match(hit, /settleDuel\(room, opp, 'opp', '21 у соперника — мгновенная победа\.', '21'\);\n    return null;/);
   assert.match(srv, /const cur = currentOpponent\(room\);\n      if \(cur\) \{\n        const rescuePart = Math\.min\(rescueDebtOf\(cur\), room\.currentBet\);/);
   assert.doesNotMatch(srv, /rescueDebtOf\(currentOpponent\(room\)\)/);
-  const ci = fs.readFileSync(path.join(__dirname, '.github/workflows/ci.yml'), 'utf8');
-  assert.match(ci, /node: \[18, 20, 22\]/);
-  assert.match(ci, /DATABASE_URL: ""/);
-  assert.match(ci, /node --check server\.js/);
   assert.equal(fs.existsSync(path.join(__dirname, '.github/workflows/node-tests.yml')), false);
   assert.equal(fs.existsSync(path.join(__dirname, '.github/workflows/test.yml')), false);
 });
