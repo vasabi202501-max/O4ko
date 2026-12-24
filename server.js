@@ -52,7 +52,8 @@ const VISITOR_TABLE_SQL = `CREATE TABLE IF NOT EXISTS visitors (
   visitor_id TEXT PRIMARY KEY, first_seen BIGINT NOT NULL, last_seen BIGINT NOT NULL,
   visits INTEGER NOT NULL DEFAULT 0, nickname TEXT NOT NULL DEFAULT '',
   created_tables INTEGER NOT NULL DEFAULT 0, joined_tables INTEGER NOT NULL DEFAULT 0,
-  last_action TEXT NOT NULL DEFAULT 'visit', ip_hash TEXT NOT NULL DEFAULT '', linked_tg_id TEXT NOT NULL DEFAULT ''
+  last_action TEXT NOT NULL DEFAULT 'visit', ip_hash TEXT NOT NULL DEFAULT '', linked_tg_id TEXT NOT NULL DEFAULT '',
+  country_code TEXT NOT NULL DEFAULT '', country_name TEXT NOT NULL DEFAULT ''
 )`;
 const AUTO_REFILL_THRESHOLD = 1000;
 if (!TG_BOT_TOKEN) console.log('TELEGRAM_BOT_TOKEN не задан: вход через Telegram отключён до настройки секрета.');
@@ -267,6 +268,8 @@ const emptyStats = () => ({ duels: 0, wins: 0, losses: 0, net: 0, bankerDuels: 0
   tasks: emptyTasks(),
   // покупки фишек за Telegram Stars: журнал платежей для идемпотентности
   purchases: [], starsSpent: 0, chipsBought: 0,
+  // админка владельца: последний заход и страна по IP (сырой IP не храним)
+  lastSeenAt: 0, lastCountryCode: '', lastCountryName: '', lastCountryAt: 0,
   weekly: { key: '', net: 0, duels: 0, wins: 0, bankerRounds: 0 } });
 /* старые профили (файл/Neon) дополняем новыми полями без миграции схемы:
    всё социальное живёт внутри stats JSONB */
@@ -373,6 +376,10 @@ function normalizeProfile(prof) {
     at: Math.max(0, Number(x.at) || 0) })).slice(-1000);
   st.starsSpent = Math.max(0, Number(st.starsSpent) || 0);
   st.chipsBought = Math.max(0, Number(st.chipsBought) || 0);
+  st.lastSeenAt = Math.max(0, Number(st.lastSeenAt) || 0);
+  st.lastCountryCode = /^[A-Z]{2}$/.test(String(st.lastCountryCode || '')) ? String(st.lastCountryCode) : '';
+  st.lastCountryName = st.lastCountryCode ? String(st.lastCountryName || '').slice(0, 80) : '';
+  st.lastCountryAt = Math.max(0, Number(st.lastCountryAt) || 0);
   st.weekly = Object.assign({ key: '', net: 0, duels: 0, wins: 0, bankerRounds: 0 }, st.weekly || {});
   st.weekly.bankerRounds = Math.max(0, Number(st.weekly.bankerRounds) || 0);
   return prof;
@@ -404,6 +411,8 @@ async function ensureProfileTable(pool) {
   await pool.query(VISITOR_TABLE_SQL);
   await pool.query("ALTER TABLE visitors ADD COLUMN IF NOT EXISTS ip_hash TEXT NOT NULL DEFAULT ''");
   await pool.query("ALTER TABLE visitors ADD COLUMN IF NOT EXISTS linked_tg_id TEXT NOT NULL DEFAULT ''");
+  await pool.query("ALTER TABLE visitors ADD COLUMN IF NOT EXISTS country_code TEXT NOT NULL DEFAULT ''");
+  await pool.query("ALTER TABLE visitors ADD COLUMN IF NOT EXISTS country_name TEXT NOT NULL DEFAULT ''");
 }
 async function loadVisitorsFromDb(pool) {
   const r = await pool.query('SELECT * FROM visitors ORDER BY last_seen DESC LIMIT 5000');
@@ -411,7 +420,8 @@ async function loadVisitorsFromDb(pool) {
     id:x.visitor_id, firstSeen:Number(x.first_seen), lastSeen:Number(x.last_seen),
     visits:Number(x.visits)||1, nick:x.nickname||'', createdTables:Number(x.created_tables)||0,
     joinedTables:Number(x.joined_tables)||0, lastAction:x.last_action||'visit',
-    ipHash:x.ip_hash||'', linkedTgId:x.linked_tg_id||''
+    ipHash:x.ip_hash||'', linkedTgId:x.linked_tg_id||'',
+    countryCode:x.country_code||'', countryName:x.country_name||''
   });
 }
 function visitorToken(id) {
@@ -429,32 +439,145 @@ function visitorFromRequest(req) {
   const m=/(?:^|;\s*)ochko_visitor=([^;]+)/.exec(req.headers.cookie||'');
   return m ? readVisitorToken(decodeURIComponent(m[1])) : '';
 }
+function clientIpFromRequest(req) {
+  const forwarded = String((req && req.headers && req.headers['x-forwarded-for']) || '')
+    .split(',')[0].trim();
+  return forwarded || (req && req.socket && req.socket.remoteAddress) || '';
+}
 function ipHashFromRequest(req) {
-  const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-  const ip = forwarded || (req.socket && req.socket.remoteAddress) || '';
+  const ip = clientIpFromRequest(req);
   return ip ? crypto.createHmac('sha256', IP_HASH_SECRET).update(ip).digest('hex').slice(0, 16) : '';
 }
-function trackVisitor(id, action, nick, ipHash) {
-  if (!id) return;
+/* Страна по IP для админки владельца. Сырой IP нигде не сохраняем:
+   в профиль/гостя попадают только код и название страны. Сначала смотрим
+   заголовки прокси (Cloudflare и подобные), иначе асинхронно спрашиваем
+   api.country.is и кэшируем результат по хэшу IP; запрос игрока не ждёт. */
+const geoCache = new Map(); // ipHash -> {code,name,at,pending}
+const countryDisplayNames = (() => {
+  try { return new Intl.DisplayNames(['ru'], { type: ['reg','ion'].join('') }); } catch (e) { return null; }
+})();
+function countryNameOf(code) {
+  const c = String(code || '').toUpperCase();
+  if (!/^[A-Z]{2}$/.test(c)) return '';
+  try { return (countryDisplayNames && countryDisplayNames.of(c)) || c; } catch (e) { return c; }
+}
+function normalizeGeo(geo) {
+  const code = String((geo && geo.code) || '').toUpperCase();
+  if (!/^[A-Z]{2}$/.test(code) || code === 'XX' || code === 'T1') return null;
+  return { code, name: String((geo && geo.name) || countryNameOf(code)).slice(0, 80) };
+}
+function countryFromHeaders(req) {
+  const h = (req && req.headers) || {};
+  for (const key of ['cf-ipcountry', 'x-vercel-ip-country', 'x-country-code', 'x-geo-country']) {
+    const geo = normalizeGeo({ code: h[key] });
+    if (geo) return geo;
+  }
+  return null;
+}
+function isPublicIp(ip) {
+  let value = String(ip || '').trim().toLowerCase();
+  if (value.startsWith('::ffff:')) value = value.slice(7);
+  if (!value || value === '::1' || value.startsWith('fe80:') ||
+      value.startsWith('fc') || value.startsWith('fd')) return false;
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(value);
+  if (!m) return value.includes(':'); // публичный IPv6
+  const [a, b] = [Number(m[1]), Number(m[2])];
+  if (a === 0 || a === 10 || a === 127 || a >= 224) return false;
+  if (a === 169 && b === 254) return false;
+  if (a === 172 && b >= 16 && b <= 31) return false;
+  if (a === 192 && b === 168) return false;
+  if (a === 100 && b >= 64 && b <= 127) return false;
+  return true;
+}
+function geoFromRequest(req, onResolved) {
+  const fromHeader = countryFromHeaders(req);
+  if (fromHeader) return fromHeader;
+  const ip = clientIpFromRequest(req);
+  if (!isPublicIp(ip) || typeof fetch !== 'function') return null;
+  const ipHash = ipHashFromRequest(req);
+  const cached = geoCache.get(ipHash);
+  const now = Date.now();
+  if (cached && cached.code && now - cached.at < 30 * 24 * 3600 * 1000)
+    return { code: cached.code, name: cached.name };
+  if (cached && cached.pending) {
+    if (onResolved) cached.pending.then(geo => { if (geo) onResolved(geo); }).catch(() => {});
+    return null;
+  }
+  if (cached && !cached.code && now - cached.at < 3600 * 1000) return null;
+  if (geoCache.size > 5000) geoCache.clear();
+  const pending = (async () => {
+    try {
+      const r = await fetch('https://api.country.is/' + encodeURIComponent(ip),
+        { signal: AbortSignal.timeout(2500) });
+      if (!r.ok) throw new Error('geo ' + r.status);
+      const data = await r.json();
+      const geo = normalizeGeo({ code: data && data.country });
+      geoCache.set(ipHash, { code: geo ? geo.code : '', name: geo ? geo.name : '', at: Date.now() });
+      return geo;
+    } catch (e) {
+      geoCache.set(ipHash, { code: '', name: '', at: Date.now() });
+      return null;
+    }
+  })();
+  geoCache.set(ipHash, { code: '', name: '', at: now, pending });
+  if (onResolved) pending.then(geo => { if (geo) onResolved(geo); }).catch(() => {});
+  return null;
+}
+function saveVisitor(v) {
+  if (!v || !pgPool || !pgReady) return;
+  pgPool.query(`INSERT INTO visitors
+    (visitor_id,first_seen,last_seen,visits,nickname,created_tables,joined_tables,last_action,ip_hash,linked_tg_id,country_code,country_name)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT(visitor_id) DO UPDATE SET
+    last_seen=EXCLUDED.last_seen,visits=EXCLUDED.visits,nickname=CASE WHEN visitors.nickname='' THEN EXCLUDED.nickname ELSE visitors.nickname END,
+    created_tables=EXCLUDED.created_tables,joined_tables=EXCLUDED.joined_tables,last_action=EXCLUDED.last_action,
+    ip_hash=CASE WHEN EXCLUDED.ip_hash='' THEN visitors.ip_hash ELSE EXCLUDED.ip_hash END,
+    linked_tg_id=EXCLUDED.linked_tg_id,
+    country_code=CASE WHEN EXCLUDED.country_code='' THEN visitors.country_code ELSE EXCLUDED.country_code END,
+    country_name=CASE WHEN EXCLUDED.country_name='' THEN visitors.country_name ELSE EXCLUDED.country_name END`,
+    [v.id,v.firstSeen,v.lastSeen,v.visits,v.nick,v.createdTables,v.joinedTables,v.lastAction,v.ipHash||'',v.linkedTgId||'',v.countryCode||'',v.countryName||''])
+    .catch(e=>console.error('Не удалось сохранить гостя:',e.message));
+}
+function applyVisitorGeo(v, geo) {
+  const g = normalizeGeo(geo);
+  if (!v || !g) return false;
+  if (v.countryCode === g.code && v.countryName === g.name) return false;
+  v.countryCode = g.code; v.countryName = g.name;
+  saveVisitor(v);
+  return true;
+}
+function trackVisitor(id, action, nick, ipHash, geo) {
+  if (!id) return null;
   const now=Date.now();
   let v=visitors.get(id);
-  if (!v) v={id,firstSeen:now,lastSeen:now,visits:0,nick:'',createdTables:0,joinedTables:0,lastAction:'visit'};
+  if (!v) v={id,firstSeen:now,lastSeen:now,visits:0,nick:'',createdTables:0,joinedTables:0,lastAction:'visit',countryCode:'',countryName:''};
   if (action==='visit') v.visits++;
   if (action==='create') v.createdTables++;
   if (action==='join') v.joinedTables++;
   if (nick && !v.nick) v.nick=String(nick).slice(0,20);
   if (ipHash) v.ipHash=ipHash;
+  const g = normalizeGeo(geo);
+  if (g) { v.countryCode = g.code; v.countryName = g.name; }
   v.lastSeen=now; v.lastAction=action;
   visitors.set(id,v);
-  if (pgPool && pgReady) pgPool.query(`INSERT INTO visitors
-    (visitor_id,first_seen,last_seen,visits,nickname,created_tables,joined_tables,last_action,ip_hash,linked_tg_id)
-    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT(visitor_id) DO UPDATE SET
-    last_seen=EXCLUDED.last_seen,visits=EXCLUDED.visits,nickname=CASE WHEN visitors.nickname='' THEN EXCLUDED.nickname ELSE visitors.nickname END,
-    created_tables=EXCLUDED.created_tables,joined_tables=EXCLUDED.joined_tables,last_action=EXCLUDED.last_action,
-    ip_hash=CASE WHEN EXCLUDED.ip_hash='' THEN visitors.ip_hash ELSE EXCLUDED.ip_hash END,
-    linked_tg_id=EXCLUDED.linked_tg_id`,
-    [v.id,v.firstSeen,v.lastSeen,v.visits,v.nick,v.createdTables,v.joinedTables,v.lastAction,v.ipHash||'',v.linkedTgId||''])
-    .catch(e=>console.error('Не удалось сохранить гостя:',e.message));
+  saveVisitor(v);
+  return v;
+}
+function touchProfilePresence(prof, geo) {
+  if (!prof) return false;
+  normalizeProfile(prof);
+  const now = Date.now(), g = normalizeGeo(geo);
+  let changed = false;
+  if (!prof.stats.lastSeenAt || now - prof.stats.lastSeenAt >= 60 * 1000) {
+    prof.stats.lastSeenAt = now; changed = true;
+  }
+  if (g && (prof.stats.lastCountryCode !== g.code || prof.stats.lastCountryName !== g.name)) {
+    prof.stats.lastCountryCode = g.code;
+    prof.stats.lastCountryName = g.name;
+    prof.stats.lastCountryAt = now;
+    changed = true;
+  }
+  if (changed) { prof.updatedAt = now; saveProfiles(prof); }
+  return changed;
 }
 async function loadProfilesFromDb(pool) {
   const res = await pool.query('SELECT tg_id, nick, username, balance, stats, created_at, updated_at, is_guest, visitor_id, linked_tg_id FROM profiles');
@@ -821,6 +944,7 @@ function resolveProfile(msg, ws) {
   else if (ws && ws._prof) auth = { profile: ws._prof, verified: !!ws._profVerified };
   if (auth && auth.profile && ws) {
     if (ws._visitorId) mergeGuestProfileIntoTelegram(ws._visitorId, auth.profile);
+    touchProfilePresence(auth.profile, ws._geo);
     ws._prof = auth.profile;
     ws._profVerified = !!auth.verified;
   }
@@ -1037,6 +1161,26 @@ function collectionState(prof) {
   return { selected: { ...st.collection }, backs: pack(COLLECTION.backs), felts: pack(COLLECTION.felts) };
 }
 const onlineSockets = new Map(); // tgId -> Set<ws>: кто сейчас на связи
+const activeVisitorSockets = new Map(); // visitorId -> Set<ws>: гости онлайн сейчас
+function registerVisitorSocket(ws) {
+  if (!ws || !ws._visitorId) return;
+  if (!activeVisitorSockets.has(ws._visitorId)) activeVisitorSockets.set(ws._visitorId, new Set());
+  activeVisitorSockets.get(ws._visitorId).add(ws);
+}
+function unregisterVisitorSocket(ws) {
+  if (!ws || !ws._visitorId) return;
+  const set = activeVisitorSockets.get(ws._visitorId);
+  if (set) { set.delete(ws); if (!set.size) activeVisitorSockets.delete(ws._visitorId); }
+}
+function visitorOnline(visitorId) {
+  const set = activeVisitorSockets.get(String(visitorId || ''));
+  if (set && [...set].some(w => w.readyState === 1)) return true;
+  for (const room of rooms.values())
+    if (room.players.some(p => p.connected && p.profile &&
+        (String(p.profile.visitorId || '') === String(visitorId) ||
+         String(p.profile.tgId || '') === 'guest:' + String(visitorId)))) return true;
+  return false;
+}
 const inviteCooldown = new Map(); // "кто>кого" -> время зова: антиспам приглашений
 function registerSocket(ws, prof) {
   if (!ws || !prof) return;
@@ -4278,7 +4422,26 @@ function adminRoomDetail(code) {
 }
 function adminPlayersData(query, sort) {
   const q = String(query || '').trim().toLowerCase();
-  let list = Object.values(profiles).filter(p => !p.isGuest).map(p => ({
+  const now = Date.now();
+  // день владельца — Europe/Samara (UTC+4), а не UTC сервера Render
+  const dayStart = Date.parse(taskDayKey(now) + 'T00:00:00+04:00');
+  const visitorByLinked = new Map();
+  for (const v of visitors.values())
+    if (v.linkedTgId) visitorByLinked.set(String(v.linkedTgId), v);
+  const geoOfProfile = p => {
+    const st = p.stats || {};
+    if (st.lastCountryCode) return { code: st.lastCountryCode, name: st.lastCountryName || countryNameOf(st.lastCountryCode) };
+    const v = (p.visitorId && visitors.get(String(p.visitorId))) || visitorByLinked.get(String(p.tgId));
+    return v && v.countryCode ? { code: v.countryCode, name: v.countryName || countryNameOf(v.countryCode) } : { code: '', name: '' };
+  };
+  const lastSeenOfProfile = p => {
+    const v = (p.visitorId && visitors.get(String(p.visitorId))) || visitorByLinked.get(String(p.tgId));
+    return Math.max(Number(p.stats && p.stats.lastSeenAt) || 0,
+      Number(v && v.lastSeen) || 0, Number(p.updatedAt) || 0);
+  };
+  let list = Object.values(profiles).filter(p => !p.isGuest).map(p => {
+    const geo = geoOfProfile(p), on = onlineInfo(p.tgId);
+    return {
     tgId: p.tgId, nick: p.nick || 'Игрок', username: p.username || '',
     balance: Math.round(p.balance) || 0,
     duels: (p.stats && p.stats.duels) || 0,
@@ -4296,41 +4459,82 @@ function adminPlayersData(query, sort) {
     titleOverride: !p.stats || !p.stats.titleOverride ? ''
       : (p.stats.titleOverride.rank || 'none'),
     createdAt: p.createdAt || 0, updatedAt: p.updatedAt || 0,
-  }));
+    lastSeenAt: lastSeenOfProfile(p),
+    countryCode: geo.code, countryName: geo.name,
+    online: !!on.online, roomCode: on.roomCode || null,
+    };
+  });
+  const allRegistered = list.slice();
   if (q) list = list.filter(p => p.nick.toLowerCase().includes(q) ||
-    p.username.toLowerCase().includes(q) || String(p.tgId).includes(q));
+    p.username.toLowerCase().includes(q) || String(p.tgId).includes(q) ||
+    p.countryCode.toLowerCase().includes(q) || p.countryName.toLowerCase().includes(q) ||
+    String(p.leagueRank || '').toLowerCase().includes(q));
   const sorters = {
     balance: (a, b) => b.balance - a.balance,
     date: (a, b) => b.createdAt - a.createdAt,
-    activity: (a, b) => b.updatedAt - a.updatedAt,
+    activity: (a, b) => b.lastSeenAt - a.lastSeenAt,
+    lastSeen: (a, b) => b.lastSeenAt - a.lastSeenAt,
+    online: (a, b) => Number(b.online) - Number(a.online) || b.lastSeenAt - a.lastSeenAt,
+    country: (a, b) => String(a.countryName || 'яяя').localeCompare(String(b.countryName || 'яяя'), 'ru') || b.lastSeenAt - a.lastSeenAt,
+    stars: (a, b) => b.starsSpent - a.starsSpent || b.purchasesCount - a.purchasesCount,
     duels: (a, b) => b.duels - a.duels,
     net: (a, b) => b.net - a.net,
   };
   list.sort(sorters[sort] || sorters.date);
-  const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
   const all = Object.values(profiles);
-  return {
-    total: all.filter(p => !p.isGuest).length,
-    shown: list.length,
-    totalBalance: all.filter(p => !p.isGuest).reduce((s, p) => s + (Math.round(p.balance) || 0), 0),
-    totalDuels: all.filter(p => !p.isGuest).reduce((s, p) => s + ((p.stats && p.stats.duels) || 0), 0),
-    totalStars: all.filter(p => !p.isGuest).reduce((s, p) => s + (Number(p.stats && p.stats.starsSpent) || 0), 0),
-    totalChipsBought: all.filter(p => !p.isGuest).reduce((s, p) => s + (Number(p.stats && p.stats.chipsBought) || 0), 0),
-    registeredToday: all.filter(p => !p.isGuest && (p.createdAt || 0) >= dayStart.getTime()).length,
-    activeToday: all.filter(p => !p.isGuest && (p.updatedAt || 0) >= dayStart.getTime()).length,
-    source: pgPool && pgReady ? 'postgres' : 'file',
-    players: list,
-    visitors: [...visitors.values()].sort((a,b)=>b.lastSeen-a.lastSeen).slice(0,500).map(v=>{
+  let guestList = [...visitors.values()].map(v=>{
       const gp = profiles['guest:' + v.id];
-      return { id:v.id.slice(0,8)+'…', nick:v.nick||'Гость', firstSeen:v.firstSeen,lastSeen:v.lastSeen,
-        visits:v.visits, createdTables:v.createdTables, joinedTables:v.joinedTables,lastAction:v.lastAction,
+      return { id:v.id.slice(0,8)+'…', visitorId:v.id, nick:v.nick||'Гость', firstSeen:v.firstSeen,lastSeen:v.lastSeen,
+        lastSeenAt:v.lastSeen, visits:v.visits, createdTables:v.createdTables, joinedTables:v.joinedTables,lastAction:v.lastAction,
         ipTag:v.ipHash ? v.ipHash.slice(0,8) : '', linked:!!v.linkedTgId,
+        countryCode:v.countryCode || '', countryName:v.countryName || (v.countryCode ? countryNameOf(v.countryCode) : ''),
+        online:visitorOnline(v.id),
         balance:gp ? Math.round(gp.balance)||0 : null,
         rank:gp ? rankOfProfile(gp) : (v.linkedTgId ? 'Зарегистрирован' : 'Залётный'),
         duels:gp ? gp.stats.duels||0 : 0, leaguePoints:gp ? gp.stats.leaguePoints||0 : 0 };
-    }),
-    visitorTotals: { total:visitors.size, visitedToday:[...visitors.values()].filter(v=>v.lastSeen>=dayStart.getTime()).length,
-      triedPlaying:[...visitors.values()].filter(v=>v.createdTables||v.joinedTables).length },
+    });
+  const allGuests = guestList.slice();
+  if (q) guestList = guestList.filter(g => g.nick.toLowerCase().includes(q) ||
+    g.id.toLowerCase().includes(q) || g.countryCode.toLowerCase().includes(q) ||
+    g.countryName.toLowerCase().includes(q) || String(g.rank || '').toLowerCase().includes(q));
+  const guestSorters = {
+    balance: (a,b)=>(b.balance||0)-(a.balance||0),
+    date: (a,b)=>b.firstSeen-a.firstSeen,
+    activity: (a,b)=>b.lastSeen-a.lastSeen,
+    lastSeen: (a,b)=>b.lastSeen-a.lastSeen,
+    online: (a,b)=>Number(b.online)-Number(a.online)||b.lastSeen-a.lastSeen,
+    country: (a,b)=>String(a.countryName||'яяя').localeCompare(String(b.countryName||'яяя'),'ru')||b.lastSeen-a.lastSeen,
+    duels: (a,b)=>b.duels-a.duels,
+  };
+  guestList.sort(guestSorters[sort] || guestSorters.lastSeen);
+  const onlinePlayers = allRegistered.filter(p => p.online).length;
+  const onlineGuests = allGuests.filter(g => g.online && !g.linked).length;
+  const purchasesCount = allRegistered.reduce((sum,p)=>sum+p.purchasesCount,0);
+  const totalStars = allRegistered.reduce((sum,p)=>sum+p.starsSpent,0);
+  const newToday = allRegistered.filter(p => (p.createdAt || 0) >= dayStart).length;
+  return {
+    total: allRegistered.length,
+    shown: list.length,
+    onlineNow: onlinePlayers + onlineGuests,
+    onlinePlayers, onlineGuests,
+    purchasesCount, totalStars,
+    newToday, registeredToday: newToday,
+    guestsToday: allGuests.filter(g => g.firstSeen >= dayStart).length,
+    summary: { totalPlayers: allRegistered.length, totalGuests: visitors.size,
+      onlineNow: onlinePlayers + onlineGuests, onlinePlayers, onlineGuests,
+      purchasesCount, totalStars, newToday },
+    totalBalance: all.filter(p => !p.isGuest).reduce((s, p) => s + (Math.round(p.balance) || 0), 0),
+    totalDuels: all.filter(p => !p.isGuest).reduce((s, p) => s + ((p.stats && p.stats.duels) || 0), 0),
+    totalChipsBought: all.filter(p => !p.isGuest).reduce((s, p) => s + (Number(p.stats && p.stats.chipsBought) || 0), 0),
+    activeToday: allRegistered.filter(p => p.lastSeenAt >= dayStart).length,
+    source: pgPool && pgReady ? 'postgres' : 'file',
+    players: list,
+    visitors: guestList.slice(0,500).map(({visitorId, ...g}) => g),
+    visitorTotals: { total:visitors.size, shown:guestList.length,
+      online:onlineGuests,
+      visitedToday:allGuests.filter(g=>g.lastSeen>=dayStart).length,
+      newToday:allGuests.filter(g=>g.firstSeen>=dayStart).length,
+      triedPlaying:allGuests.filter(g=>g.createdTables||g.joinedTables).length },
   };
 }
 /* действия владельца из админки: баланс, очки ранга, особый титул,
@@ -4444,7 +4648,10 @@ color:#231710;font-weight:700;font-size:16px;cursor:pointer}
 button.ghost{background:transparent;color:#e8c97a;border:1px solid rgba(201,162,89,.5);padding:9px 14px;font-size:14px}
 .err{color:#ff9d8a;margin-top:10px;min-height:20px;font-size:14px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
-.stat{background:#171009;cursor:pointer}border:1px solid rgba(201,162,89,.3);border-radius:14px;padding:12px}
+.stat{background:#171009;cursor:pointer;border:1px solid rgba(201,162,89,.3);border-radius:14px;padding:12px;min-width:0;overflow-wrap:anywhere}
+.badge.online{background:#1d3a28;color:#9fe8b4;border:1px solid rgba(120,220,150,.45)}
+.badge.country{background:rgba(201,162,89,.16);color:#e8c97a;border:1px solid rgba(201,162,89,.4)}
+.presence{color:#b9ac8f;font-size:12.5px;margin-top:6px;line-height:1.5;overflow-wrap:anywhere}
 .stat b{display:block;font-size:24px;color:#e8c97a;margin-bottom:2px}.stat span{display:block}.stat span{font-size:12px;color:#b9ac8f}
 .tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .tools input{flex:2 1 180px;min-width:0}.tools select{flex:1 1 150px;min-width:0;width:auto}
@@ -4561,6 +4768,10 @@ window.addEventListener('unhandledrejection',e=>showFatal(e.reason||'Ошибк�
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>(n<0?'−':'')+Math.abs(n).toLocaleString('ru-RU')+' ₽';
 const date=t=>t?new Date(t).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
+const flag=code=>/^[A-Z]{2}$/.test(String(code||''))?String.fromCodePoint(...[...String(code)].map(c=>127397+c.charCodeAt(0))):'🌍';
+const countryText=x=>x&&x.countryCode?flag(x.countryCode)+' '+esc(x.countryName||x.countryCode)+' ('+esc(x.countryCode)+')':'страна пока не определена';
+const ago=t=>{if(!t)return '—';const d=Math.max(0,Date.now()-t);if(d<60000)return 'только что';if(d<3600000)return Math.floor(d/60000)+' мин назад';if(d<86400000)return Math.floor(d/3600000)+' ч назад';return Math.floor(d/86400000)+' дн назад';};
+const presence=x=>'<div class="presence">'+(x.online?'<span class="badge online">🟢 онлайн сейчас'+(x.roomCode?' · стол '+esc(x.roomCode):'')+'</span> ':'<span class="badge country">⚪ не в сети</span> ')+'<span class="badge country">'+countryText(x)+'</span><br>Последний заход: '+date(x.lastSeenAt||x.lastSeen)+' · '+ago(x.lastSeenAt||x.lastSeen)+'</div>';
 async function api(path,opts){try{const r=await fetch(path,opts);let d=null;try{d=await r.json()}catch(e){throw new Error('Сервер вернул не JSON ('+r.status+') для '+path);}
   return {status:r.status,data:d};}catch(e){throw new Error('Запрос '+path+': '+(e&&e.message||e));}}
 function showDisabled(){view.innerHTML='<div class="card"><b>Админка пока закрыта.</b>'+
@@ -4611,14 +4822,14 @@ async function load(){try{
  startRooms();
  const guests=d.visitors||[];
  const guestBlock='<details class="guest-fold"><summary><span>♟ Гости и посетители · '+((d.visitorTotals||{}).total||0)+'<small style="display:block;font-size:12px;font-weight:500;color:#b9ac8f;margin-top:3px">Отдельная база · нажмите, чтобы развернуть список</small></span></summary>'+
- '<div class="guest-content"><div class="guest-stats">Сегодня: '+((d.visitorTotals||{}).visitedToday||0)+' · Пробовали играть: '+((d.visitorTotals||{}).triedPlaying||0)+'</div>'+
- (guests.length?'<div class="cards">'+guests.map(g=>'<div class="pcard"><div class="nick">'+esc(g.nick)+'</div>'+
+ '<div class="guest-content"><div class="guest-stats">Онлайн сейчас: '+((d.visitorTotals||{}).online||0)+' · Сегодня заходили: '+((d.visitorTotals||{}).visitedToday||0)+' · Новых гостей сегодня: '+((d.visitorTotals||{}).newToday||0)+' · Пробовали играть: '+((d.visitorTotals||{}).triedPlaying||0)+' · Показано по поиску: '+((d.visitorTotals||{}).shown||0)+'</div>'+
+ (guests.length?'<div class="cards">'+guests.map(g=>'<div class="pcard"><div class="nick">'+esc(g.nick)+'</div>'+presence(g)+
  '<div class="meta">Впервые: '+new Date(g.firstSeen).toLocaleString()+'<br>Последний визит: '+new Date(g.lastSeen).toLocaleString()+
  '<br>Заходов: '+g.visits+' · Столов создано: '+g.createdTables+' · Входов за стол: '+g.joinedTables+
  '<br>Баланс: '+(g.balance===null?'—':Number(g.balance).toLocaleString('ru-RU')+' ₽')+' · Ранг: '+esc(g.rank||'Залётный')+
  ' · Дуэлей: '+(g.duels||0)+' · Очки: '+(g.leaguePoints||0)+
  '<br>IP-метка: '+esc(g.ipTag||'—')+' · '+(g.linked?'Прогресс перенесён в Telegram':'Гостевой профиль')+
- '<br>Последнее действие: '+esc(g.lastAction)+'</div></div>').join('')+'</div>':'<div class="guest-empty">Гостей пока нет.</div>')+'</div></details>';
+ '<br>Последнее действие: '+esc(g.lastAction)+'</div></div>').join('')+'</div>':'<div class="guest-empty">По этому поиску гостей не нашлось.</div>')+'</div></details>';
  const RANKS=['Залётный','Гость','Свой человек','Завсегдатай','Бывалый','Уважаемый','Хозяин катрана','Держатель банка','Легенда хаты'];
  const cards=d.players.map(p=>{
   const id=esc(p.tgId);
@@ -4627,7 +4838,7 @@ async function load(){try{
    RANKS.map(r=>'<option value="'+esc(r)+'"'+(p.titleOverride===r?' selected':'')+'>Титул: '+esc(r)+'</option>').join('');
   const addBtn=v=>'<button data-act="addBalance" data-val="'+v+'" data-bal="'+p.balance+
    '" data-id="'+id+'" data-nick="'+esc(p.nick)+'">+'+v.toLocaleString('ru-RU')+' ₽</button>';
-  return '<details class="pcard"><summary style="cursor:pointer;list-style:none"><span class="nick">'+esc(p.nick)+'</span> <b style="color:#e8c97a;float:right">'+money(p.balance)+'</b><div class="who">нажми, чтобы открыть управление</div></summary>'+
+  return '<details class="pcard"><summary style="cursor:pointer;list-style:none"><span class="nick">'+esc(p.nick)+'</span> <b style="color:#e8c97a;float:right">'+money(p.balance)+'</b><div class="who">'+(p.username?'@'+esc(p.username)+' · ':'')+'нажми, чтобы открыть управление</div>'+presence(p)+'</summary>'+
   '<div class="who">'+(p.username?'@'+esc(p.username)+' · ':'')+
   esc(p.leagueRank||'Залётный')+' · '+(p.leaguePoints||0)+' очк.</div>'+
   ((p.blocked||p.honoraryRank)?'<div class="badges">'+
@@ -4656,21 +4867,24 @@ async function load(){try{
   (p.net>=0?'pos':'neg')+'">'+(p.net>0?'+':'')+money(p.net)+'</span><br>'+
   '⭐ Покупки фишек: '+(p.purchasesCount||0)+' · всего '+(p.starsSpent||0)+' ⭐ · '+
   Number(p.chipsBought||0).toLocaleString('ru-RU')+' фишек куплено<br>'+
-  'Регистрация: '+date(p.createdAt)+' · активность: '+date(p.updatedAt)+'</div></details>';}).join('');
+  'Регистрация: '+date(p.createdAt)+' · последний заход: '+date(p.lastSeenAt)+' ('+ago(p.lastSeenAt)+')<br>Страна: '+countryText(p)+'</div></details>';}).join('');
  view.innerHTML='<div class="admin-intro"><strong>♠ Панель управления клубом</strong><span>Сначала зарегистрированные участники и управление их профилями. Гостевая база — отдельно, внизу страницы.</span><div class="notify-tools"><button type="button" class="ghost" id="notifyEnable">🔔 Включить уведомления</button><span class="notify-state" id="notifyState">Оповещения в панели активны · проверка каждые 15 секунд</span></div></div>'+
   '<div class="stats">'+
-  '<div class="stat" data-scroll="members"><b>'+d.total+'</b><span>игроков всего</span></div>'+
-  '<div class="stat" data-scroll="members"><b>'+d.registeredToday+'</b><span>новых сегодня</span></div>'+
+  '<div class="stat" data-scroll="members"><b>'+d.total+'</b><span>игроков всего · гостей '+((d.visitorTotals||{}).total||0)+'</span></div>'+
+  '<div class="stat" data-scroll="members"><b>🟢 '+(d.onlineNow||0)+'</b><span>онлайн сейчас · игроков '+(d.onlinePlayers||0)+' · гостей '+(d.onlineGuests||0)+'</span></div>'+
+  '<div class="stat" data-scroll="members"><b>'+(d.purchasesCount||0)+' ⭐</b><span>покупок звёзд · звёзд за фишки всего '+(d.totalStars||0)+' ⭐ · '+Number(d.totalChipsBought||0).toLocaleString('ru-RU')+' фишек</span></div>'+
+  '<div class="stat" data-scroll="members"><b>'+d.newToday+'</b><span>новых игроков за день · гостей '+(d.guestsToday||0)+'</span></div>'+
   '<div class="stat" data-scroll="members"><b>'+d.activeToday+'</b><span>активных сегодня</span></div>'+
   '<div class="stat" data-scroll="members"><b>'+money(d.totalBalance)+'</b><span>сумма балансов</span></div>'+
-  '<div class="stat" data-scroll="members"><b>'+d.totalDuels+'</b><span>дуэлей сыграно</span></div>'+
-  '<div class="stat" data-scroll="members"><b>'+(d.totalStars||0)+' ⭐</b><span>звёзд за фишки · '+Number(d.totalChipsBought||0).toLocaleString('ru-RU')+' фишек куплено</span></div></div>'+
+  '<div class="stat" data-scroll="members"><b>'+d.totalDuels+'</b><span>дуэлей сыграно</span></div></div>'+
   '<section class="member-panel" id="members"><div class="section-head" style="margin:0"><div><h2>♛ Зарегистрированные участники</h2><div class="section-kicker">Профили Telegram · баланс · ранги · статистика и управление</div></div><span class="badge legend">'+d.total+' игроков</span></div>'+
-  '<div class="tools"><input id="q" placeholder="Поиск по нику или @username" value="'+esc(query)+'">'+
-  '<select id="sort"><option value="date">Новые</option><option value="balance">Баланс</option>'+
-  '<option value="activity">Активность</option><option value="duels">Дуэли</option>'+
+  '<div class="tools"><input id="q" placeholder="Поиск: ник, @username, страна, ID" value="'+esc(query)+'">'+
+  '<select id="sort"><option value="date">Сначала новые</option><option value="online">Онлайн сейчас</option>'+
+  '<option value="lastSeen">Последний заход</option><option value="balance">По балансу</option>'+
+  '<option value="activity">По активности</option><option value="country">По стране</option>'+
+  '<option value="stars">Покупки звёзд</option><option value="duels">Дуэли</option>'+
   '<option value="net">Итог ±₽</option></select></div>'+
-  '<div class="sub">Показано: '+d.shown+' из '+d.total+' · источник: '+(d.source==='postgres'?'база Neon':'файл на сервере')+'</div>'+
+  '<div class="sub">Показано игроков: '+d.shown+' из '+d.total+' · гостей по поиску: '+((d.visitorTotals||{}).shown||0)+' · страна определяется по IP при заходе · источник: '+(d.source==='postgres'?'база Neon':'файл на сервере')+'</div>'+
   '<div id="msg"></div>'+
   '<div class="cards">'+(cards||'<div class="card muted">Никого не нашлось.</div>')+'</div></section>'+guestBlock+
   '<div class="sub" style="margin-top:12px">Кнопки «+500 / +1 000 / +2 000 ₽» прибавляют к балансу. '+
@@ -4866,7 +5080,16 @@ const server = http.createServer((req, res) => {
   const visitorIpHash = ipHashFromRequest(req);
   if ((url === '/' || url === '/index.html') && req.method === 'GET') {
     if (!visitorId) visitorId = crypto.randomBytes(18).toString('hex');
-    trackVisitor(visitorId,'visit','',visitorIpHash);
+    const visitId = visitorId;
+    const geo = geoFromRequest(req, resolved => {
+      const v = visitors.get(visitId);
+      if (v) applyVisitorGeo(v, resolved);
+      const linked = v && v.linkedTgId && profiles[String(v.linkedTgId)];
+      if (linked) touchProfilePresence(linked, resolved);
+    });
+    const visitor = trackVisitor(visitorId,'visit','',visitorIpHash,geo);
+    if (visitor && visitor.linkedTgId && profiles[String(visitor.linkedTgId)])
+      touchProfilePresence(profiles[String(visitor.linkedTgId)], geo);
     const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
     res.setHeader('Set-Cookie', VISITOR_COOKIE+'='+encodeURIComponent(visitorToken(visitorId))+
       '; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000'+secure);
@@ -4926,7 +5149,17 @@ wss.on('connection', (ws, req) => {
   const visitorId = visitorFromRequest(req);
   const visitorIpHash = ipHashFromRequest(req);
   ws._visitorId = visitorId;
-  if (visitorId) { const known = visitors.get(visitorId); if (known) known.ipHash = visitorIpHash; }
+  registerVisitorSocket(ws);
+  ws._geo = geoFromRequest(req, resolved => {
+    ws._geo = resolved;
+    if (visitorId) { const known = visitors.get(visitorId); if (known) applyVisitorGeo(known, resolved); }
+    if (ws._prof) touchProfilePresence(ws._prof, resolved);
+  });
+  if (visitorId) {
+    const known = visitors.get(visitorId) ||
+      trackVisitor(visitorId, 'visit', '', visitorIpHash, ws._geo);
+    if (known) { known.ipHash = visitorIpHash; known.lastSeen = Date.now(); applyVisitorGeo(known, ws._geo); saveVisitor(known); }
+  }
   let room = null, me = null;
   // Защита от спама сообщениями на уровне соединения.
   // Игровые ходы остаются быстрыми; при превышении лимита соединение закрывается.
@@ -5014,7 +5247,7 @@ wss.on('connection', (ws, req) => {
             [200,500,1000,1500,2000,5000].includes(guestExit) ? guestExit * 4 : 2000);
           if ((!auth || !auth.profile) && !guest) return sendError(ws, 'Не удалось восстановить гостевой профиль. Обнови страницу.');
           const { room: r, player } = newRoom(msg.nick, msg.aiBanker, testDeck, msg.bots, msg.bankerMode, msg.open, msg.settings, (auth && auth.profile) || guest);
-          if (!auth || !auth.profile) trackVisitor(visitorId,'create',player.nick,visitorIpHash);
+          if (!auth || !auth.profile) trackVisitor(visitorId,'create',player.nick,visitorIpHash,ws._geo);
           log(r, `Стол: выход Банкира ${money(exitOf(r))}, минимум ${money(minBetOf(r))}, «Стук» на ${money(stukOf(r))}` +
             (r.tournament.minutes ? `, турнир ${r.tournament.minutes} мин` : '') + '.');
           log(r, `Комната создана. ${r.duel ? 'Формат «один на один» — дуэль на двоих. ' : ''}${r.open ? 'Открытый стол — виден в списке.' : 'Закрытый стол — вход только по коду.'} Код: ${r.code}. ${r.bankerMode === 'ai' ? 'Банкир — ИИ.' : r.bankerMode === 'ace' ? 'Банкир — по тузу буби.' : 'Создатель — Банкир.'}` +
@@ -5048,7 +5281,7 @@ wss.on('connection', (ws, req) => {
           const authTgId = auth && auth.profile ? String(auth.profile.tgId) : null;
           const guest = auth && auth.profile ? null : ensureGuestProfile(visitorId, nick, startBalanceOf(r));
           if ((!auth || !auth.profile) && !guest) return sendError(ws, 'Гостевой профиль уже привязан к Telegram. Войди через Telegram.');
-          if (!auth || !auth.profile) trackVisitor(visitorId,'join',nick,visitorIpHash);
+          if (!auth || !auth.profile) trackVisitor(visitorId,'join',nick,visitorIpHash,ws._geo);
           const existing = r.players.find(x => !x.bot && !x.ai && (
             (msg.token && x.token === msg.token) ||
             (authTgId && x.tgId && String(x.tgId) === authTgId)
@@ -5665,6 +5898,10 @@ wss.on('connection', (ws, req) => {
 
   ws.on('close', () => {
     unregisterSocket(ws);
+    unregisterVisitorSocket(ws);
+    if (ws._visitorId) { const known = visitors.get(ws._visitorId);
+      if (known) { known.lastSeen = Date.now(); saveVisitor(known); } }
+    if (ws._prof) touchProfilePresence(ws._prof, ws._geo);
     if (room && me && me.ws === ws) {
       room.lastLiveAt = Date.now();
       syncProfile(me); // фиксируем текущий остаток и гостя, и Telegram-игрока при обрыве связи
@@ -5718,7 +5955,9 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
     markProfilesDirty, saveProfiles, flushProfiles, dirtyProfileIds,
     getProfiles: () => profiles },
   _guest: { ensureGuestProfile, mergeGuestProfileIntoTelegram },
-  _admin: { maybeAutoRefill, adminPlayerAction, rankUpMessage, notifyRankUp, adminPlayersData },
+  _admin: { maybeAutoRefill, adminPlayerAction, rankUpMessage, notifyRankUp, adminPlayersData,
+    countryFromHeaders, isPublicIp, countryNameOf, touchProfilePresence, trackVisitor,
+    visitors, activeVisitorSockets, onlineSockets },
   _shop: { CHIP_PACKS, chipPackById, starsPayload, parseStarsPayload,
     createStarsInvoice, validateStarsPayment, creditStarsPurchase,
     handleTelegramUpdate, telegramWebhookSecret,

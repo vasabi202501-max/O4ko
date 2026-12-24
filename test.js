@@ -1923,3 +1923,63 @@ test('app video fixes: shop outside Telegram leads to bot, splash contrast, no f
   assert.match(html, /загружаю профиль/);
   assert.match(html, /ochko-profile-cache/);
 });
+
+test('admin conveniences: country, last seen, online, search, sort, summary', async t => {
+  const profiles = _profileDb.getProfiles();
+  const now = Date.now();
+  const prof = { tgId: '777004', nick: 'АдминТест', username: 'admintest21',
+    balance: 123400, stats: _profileDb.emptyStats(), createdAt: now, updatedAt: now - 86400000 };
+  prof.stats.lastSeenAt = now - 60000;
+  prof.stats.lastCountryCode = 'RU';
+  prof.stats.lastCountryName = 'Россия';
+  prof.stats.purchases = [{ id: 'charge-admin-1', pack: 'chips10k', chips: 10000, stars: 25, at: now }];
+  prof.stats.starsSpent = 25; prof.stats.chipsBought = 10000;
+  profiles[prof.tgId] = prof;
+  const guestId = 'admintestguest0001';
+  _admin.trackVisitor(guestId, 'visit', 'ГостьАдмин', 'hash', { code: 'KZ', name: 'Казахстан' });
+  _admin.activeVisitorSockets.set(guestId, new Set([{ readyState: 1 }]));
+  _admin.onlineSockets.set(prof.tgId, new Set([{ readyState: 1 }]));
+  t.after(async () => {
+    _admin.activeVisitorSockets.delete(guestId);
+    _admin.onlineSockets.delete(prof.tgId);
+    _admin.visitors.delete(guestId);
+    await _profileDb.flushProfiles(); delete profiles[prof.tgId];
+  });
+
+  assert.equal(_admin.countryFromHeaders({ headers: { 'cf-ipcountry': 'RU' } }).name, 'Россия');
+  assert.equal(_admin.isPublicIp('8.8.8.8'), true);
+  assert.equal(_admin.isPublicIp('192.168.1.2'), false);
+  assert.equal(_admin.isPublicIp('127.0.0.1'), false);
+
+  const byCountry = _admin.adminPlayersData('Россия', 'online');
+  const row = byCountry.players.find(p => p.tgId === prof.tgId);
+  assert.ok(row, 'игрок находится поиском по стране');
+  assert.equal(row.countryCode, 'RU');
+  assert.equal(row.online, true);
+  assert.ok(row.lastSeenAt >= now - 120000);
+  assert.ok(byCountry.onlineNow >= 2, 'онлайн считает игрока и гостя');
+  assert.ok(byCountry.onlinePlayers >= 1 && byCountry.onlineGuests >= 1);
+  assert.ok(byCountry.purchasesCount >= 1 && byCountry.totalStars >= 25);
+  assert.ok(byCountry.newToday >= 1);
+  assert.equal(byCountry.summary.onlineNow, byCountry.onlineNow);
+
+  const guestSearch = _admin.adminPlayersData('Казахстан', 'country');
+  const guest = guestSearch.visitors.find(g => g.nick === 'ГостьАдмин');
+  assert.ok(guest, 'гость находится поиском по стране');
+  assert.equal(guest.countryCode, 'KZ');
+  assert.equal(guest.online, true);
+  assert.ok(guest.lastSeenAt > 0);
+  assert.equal(guest.visitorId, undefined, 'внутренний visitorId наружу не отдаём');
+
+  const sorted = _admin.adminPlayersData('', 'balance');
+  for (let i = 1; i < sorted.players.length; i++)
+    assert.ok(sorted.players[i - 1].balance >= sorted.players[i].balance);
+
+  const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+  assert.match(srv, /онлайн сейчас/);
+  assert.match(srv, /Последний заход/);
+  assert.match(srv, /Поиск: ник, @username, страна, ID/);
+  assert.match(srv, /покупок звёзд/);
+  assert.match(srv, /новых игроков за день/);
+  assert.match(srv, /api\.country\.is/);
+});
