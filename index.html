@@ -11159,8 +11159,8 @@ function render(prev) {
       '" data-voice-human="' + (!p.bot && !p.ai && !p.waiting ? '1' : '0') +
       '" data-voice-nick="' + esc(p.nick) + '" title="Зажми — голос">' +
       avatarHTML(p) + '</span><span class="plateText">' +
-      (p.role === 'banker' ? '<span class="bankerTag">👑</span>' : '') +
-      '<span class="nickRow">' + rankBadgeHTML(p) +
+      (p.role === 'banker' ? '<span class="bankerTag">👑 БАНКИР</span>' : '') +
+      '<span class="nickRow">';
       '<span class="nick' + (p.connected ? '' : ' off') + '" title="Нажми — профиль игрока">' +
       esc(p.nick) + '</span></span>' +
       (orderText ? '<span class="order">' + orderText + '</span>' : '') + '</span></span>';
@@ -13588,3 +13588,23 @@ html.site-web #socialContent{ overflow-y:auto!important;
 </style>
 </body>
 </html>
+
+/* Минималистичные места игроков: только круглая фотография, имя и баланс. */
+#tableWrap #seats .seat .plate,#seats .seat .plate {
+ background:transparent!important;border:0!important;box-shadow:none!important;
+ backdrop-filter:none!important;padding:0!important;
+}
+#tableWrap #seats .seat .avatar,#seats .seat .avatar,
+#tableWrap #seats .seat .ownerAvatar,#seats .seat .ownerAvatar,
+#tableWrap #seats .seat .botPortrait,#seats .seat .botPortrait {
+ border:0!important;outline:0!important;box-shadow:none!important;
+ border-radius:50%!important;overflow:hidden!important;
+}
+#seats .seat.banker .avatar,#seats .seat.banker .ownerAvatar,#seats .seat.banker .botPortrait {
+ border:0!important;box-shadow:none!important;
+}
+#seats .seat .bankerTag {
+ display:block!important;color:#f0cf79!important;font-size:10px!important;
+ font-weight:800!important;letter-spacing:.08em!important;margin-bottom:2px!important;
+ text-shadow:0 1px 5px #000!important;
+}
