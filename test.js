@@ -1590,3 +1590,21 @@ test('primaz video: rose very slow only, table to frames, primaz outcome long an
   assert.match(html, /#primazInfo\{white-space:normal!important/);
   assert.match(html, /#login \.langSwitcher\{flex-wrap:nowrap!important/);
 });
+
+test('shuffle captions: new banker not new round, stuk shuffles well', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  // смена Банкира — «новый Банкир», «новый круг» в тасовке нет
+  assert.match(html, /'Мешаем колоду… Новый Банкир ' \+ bankerP\.nick/);
+  assert.doesNotMatch(html, /Мешаем колоду… Новый круг/);
+  assert.doesNotMatch(html, /Пересдача всем новым кругом/);
+  // Стук пришёл — мешаем как следует; обычный круг — просто мешаем
+  assert.match(html, /Стук! Мешаем как следует… круг за весь банк/);
+  assert.match(html, /: 'Мешаем колоду…';/);
+  // смена Банкира определяется по id, не по нику
+  assert.match(html, /prevBanker\.id !== bankerP\.id/);
+  // красная плашка перебора убрана, голос и диалог не налезают
+  assert.match(html, /badge\.className = 'outcomeBadge gold'/);
+  assert.match(html, /#voiceBar\{top:auto!important;bottom:21%!important/);
+  assert.match(html, /#leaveModal\{z-index:300!important/);
+  assert.match(html, /#drawer \.langSwitcher\{flex-wrap:nowrap!important/);
+});

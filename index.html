@@ -10696,7 +10696,7 @@ function render(prev) {
     const outcomeLabels = {beton:'БЕТОН 20',kazna:'КАЗНА 17',golden:'ЗОЛОТОЕ 21','21':'21',banker21:'21 БАНКИРА',bustOpp:'ПЕРЕБОР',bustBanker:'ПЕРЕБОР БАНКИРА'};
     if (outcomeLabels[sdWin.tag]) {
       const badge = document.createElement('span');
-      badge.className = 'outcomeBadge ' + (['bustOpp','bustBanker'].includes(sdWin.tag) ? 'red' : 'gold');
+      badge.className = 'outcomeBadge gold';
       badge.textContent = outcomeLabels[sdWin.tag];
       mh.appendChild(badge);
     }
@@ -10944,7 +10944,7 @@ function render(prev) {
     // первая загрузка/реконнект посреди круга — не новая сдача, не пугаем
     if (prev && prev !== s && prevRound && prev.round && prev.round !== s.round) {
       const prevBanker = prev.players && prev.players.find(p => p.role === 'banker');
-      const bankerChanged = !!(prevBanker && bankerP && prevBanker.nick !== bankerP.nick);
+      const bankerChanged = !!(prevBanker && bankerP && prevBanker.id !== bankerP.id);
       const cut = $('cutOverlay');
       // тасовка колоды между кругами: обычный круг 2–3 c, на Стуке
       // подольше и с резкой — видно, что раскладка новая.
@@ -10979,12 +10979,11 @@ function render(prev) {
             ? 'Мешаем колоду… ' + ((prev.lastShowdown && prev.lastShowdown.result === 'opp'
                 ? 'Банк сбит! ' + prev.lastShowdown.oppNick + ' забрал банк. '
                 : 'Банк забран. ') + (bankerChanged
-              ? 'Новый Банкир ' + bankerP.nick + '. Пересдача всем'
-              : 'Пересдача всем новым кругом'))
+              ? 'Новый Банкир ' + bankerP.nick + '.'
+              : ''))
             : bankerChanged
-              ? 'Мешаем колоду… Новый Банкир ' + bankerP.nick + ' — пересдача всем'
-              : 'Мешаем колоду… Новый круг ' + (s.bankerRound ?? s.round) +
-                ' — карты пересданы всем';
+              ? 'Мешаем колоду… Новый Банкир ' + bankerP.nick + '.'
+              : 'Мешаем колоду…';
       cut.querySelector('.cutLabel').textContent = cutText;
       const cutPrio = prevStuk || prev.bank <= 0 ? 40 /* ниже результата руки: итог сначала, тасовка после */
         : bankerChanged ? 35 : NOTIFY_PRIO.newRound;
@@ -12305,6 +12304,32 @@ body.lite #roseMark .medInner{animation:medSpin 420s linear infinite!important}
 #cutOverlay{padding-top:22%!important}
 #cutOverlay .cutDeck{width:64px!important;height:44px!important}
 #cutOverlay .cutLabel{max-width:min(68vw,240px)!important;font-size:12.5px!important;line-height:1.35!important}
+</style>
+
+<style>
+/* ===== видео владельца 24.12 (подписи тасовки/наложения) =====
+   Банк сбит/Банкир сменился — «новый Банкир», не «новый круг»;
+   Стук — «Мешаем как следует»; обычный круг — просто мешаем. */
+.outcomeBadge.red{background:linear-gradient(180deg,#ffe9a8,#d4af37)!important;color:#211605!important;border:1px solid #fff5d6!important}
+/* голосовая плашка не налезает на верхнее место */
+#voiceBar{top:auto!important;bottom:21%!important;z-index:30!important;pointer-events:none!important}
+/* диалог выхода целиком поверх затемнения */
+#leaveModal{z-index:300!important;background:rgba(5,4,2,.82)!important}
+#leaveModal .leaveBox,#leaveModal>div{max-width:min(92vw,360px)!important;max-height:86dvh!important;overflow-y:auto!important}
+/* меню: навигация не перекрывает ставки, шапка/профиль без наложений */
+#login{padding-bottom:118px!important}
+#login .hero{max-height:118px!important;overflow:hidden!important}
+#login .quickStakes,#login .stakeRow{margin-bottom:14px!important;position:relative!important;z-index:1!important}
+/* меню стола: языки одной строкой */
+#drawer .langSwitcher{flex-wrap:nowrap!important;gap:4px!important}
+#drawer .langSwitcher .langBtn{flex:1 1 0!important;min-width:0!important;padding:0 2px!important;font-size:12.5px!important}
+/* центр результата: банк и итоги строками без наложений */
+#tableWrap>#centerInfo.result{line-height:1.4!important}
+#centerInfo.result #centerBig{font-size:19px!important;line-height:1.25!important}
+#centerInfo.result #centerSmall{line-height:1.5!important}
+/* тасовка компактно по центру, места и банк не перекрывает */
+#cutOverlay{padding-top:30%!important;pointer-events:none!important}
+#cutOverlay .cutLabel{text-align:center!important}
 </style>
 </body>
 </html>
