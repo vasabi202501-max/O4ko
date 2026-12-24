@@ -2111,17 +2111,18 @@ function turnLimitOf(room) {
   const base = room.turnMs || 20000;
   return room.stuk ? Math.round(base * 25 / 20) : base;
 }
-/* ---------- AFK: два последовательных ответа по таймеру — подъём из-за стола ----------
-   Считаем именно два подряд истёкших ответа игрока. Любое его ручное
+/* ---------- AFK: три круга подряд без ручного хода — подъём из-за стола ----------
+   Правило владельца: пропустил 3 круга подряд — автоматический подъём.
+   Считаем именно три подряд истёкших ответа игрока. Любое его ручное
    действие сбрасывает счётчик. Удаление касается только текущего стола:
    профиль, баланс, рейтинг и другие игровые данные не блокируются.
    Ботов и ИИ правило не касается. */
-const AFK_TEXT = 'Тебя подняли из-за стола: дважды подряд не ответил в отведённое время. ' +
+const AFK_TEXT = 'Тебя подняли из-за стола: три круга подряд не ответил в отведённое время. ' +
   'Место освобождено для живых игроков. Заходи снова, когда будешь готов играть.';
 function markAfkAuto(room, a) {
   if (!a || a.bot || a.ai) return false;
   a.afkMisses = (a.afkMisses || 0) + 1;
-  return a.afkMisses >= 2;
+  return a.afkMisses >= 3;
 }
 function markAfkManual(room, a) {
   if (!a || a.bot || a.ai) return;
@@ -2249,7 +2250,7 @@ setInterval(() => {
       }
       if (room.phase === 'banker') {
         const b = bankerOf(room);
-        if (b && (b.bot || b.ai) && !room.aiTimer) scheduleAi(room);
+        if (b && (b.bot || b.ai) && (!room.aiTimer || now - (room.aiTimerAt || 0) > 3000)) scheduleAi(room); // добор Банкира не висит без движения
       }
     } catch (e) { console.error('watchdog', e); }
   }
@@ -2785,7 +2786,7 @@ function settleDuel(room, opp, result, reason, tag) {
     room.resultTimer = null;
     advance(room);
     broadcast(room);
-  }, pace(wasDarkBet ? 7000 : 4500)); // итог всегда успевают увидеть, после тёмной — с картами обоих
+  }, pace(primazStakes.length ? 9000 : wasDarkBet ? 7000 : 4500)); // итог примаза — дольше и плавно: кто на чём стал и кто сколько получил по вкладам
 }
 
 function advance(room) {
@@ -3529,6 +3530,7 @@ function aiDecide(room) {
 }
 function scheduleAi(room) {
   clearTimeout(room.aiTimer);
+  room.aiTimerAt = Date.now();
   room.aiTimer = setTimeout(() => {
     room.aiTimer = null;
     const banker = bankerOf(room);

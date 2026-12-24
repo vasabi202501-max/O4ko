@@ -10746,11 +10746,18 @@ function render(prev) {
       kazna: 'Казна — 17 у Банкира' }[sdWin.tag];
     if (prettyInfo && winCards.length) notes.push(prettyInfo.label.replace(/^✨ /, ''));
     else if (combo && winCards.length) notes.push(combo);
-    if (winnerOpp && sdWin.primaz && sdWin.primaz.length)
-      notes.push('Примаз: ' + sdWin.primaz.map(c => c.nick + ' ' + fmt(c.amount) + ' ₽').join(' · '));
+    if (sdWin.primaz && sdWin.primaz.length) {
+      const sign = winnerOpp ? '+' : '−';
+      notes.push('На чём стали: ' + sdWin.oppNick + ' ' + sdWin.oppTotal +
+        ' · Банкир ' + sdWin.bankerNick + ' ' + (sdWin.bankerTotal ?? '—'));
+      notes.push('Рука ' + sdWin.oppNick + ': ' + sign + fmt(sdWin.oppBet || 0) + ' ₽');
+      sdWin.primaz.forEach(c => notes.push('Примаз ' + c.nick + ': ' + sign + fmt(c.amount) + ' ₽'));
+      notes.push(winnerOpp ? 'Выиграла рука с примазом — каждый забрал вклад с выигрышем'
+        : 'Выиграл Банкир — вклады руки и примаза ушли в банк');
+    }
     if (notes.length) {
       const note = document.createElement('div');
-      note.className = 'winShowNote'; note.textContent = notes.join(' · ');
+      note.className = 'winShowNote'; note.innerHTML = notes.map(n => '<div>' + esc(n) + '</div>').join('');
       mh.appendChild(note);
     }
   } else {
@@ -11026,7 +11033,7 @@ function render(prev) {
       s.phase === 'result' && s.lastShowdown) {
     enqueueNotify({ key: 'result:' + s.round + ':' + (s.lastShowdown.oppId || ''),
       kind: 'result', prio: NOTIFY_PRIO.result,
-      ms: s.lastShowdown.darkBet ? 7000 : 4500, ttl: 20000, noResume: true,
+      ms: (s.lastShowdown.primaz && s.lastShowdown.primaz.length) ? 9000 : s.lastShowdown.darkBet ? 7000 : 4500, ttl: 24000, noResume: true,
       show: () => {}, hide: () => {} });
   }
   if (s.phase === 'result' && s.lastShowdown) {
@@ -11035,7 +11042,7 @@ function render(prev) {
       const bar = rp.querySelector('i');
       bar.style.transition = 'none'; bar.style.width = '0';
       requestAnimationFrame(() => requestAnimationFrame(() => {
-        const resultMs = s.lastShowdown.darkBet ? 7000 : 4500;
+        const resultMs = (s.lastShowdown.primaz && s.lastShowdown.primaz.length) ? 9000 : s.lastShowdown.darkBet ? 7000 : 4500;
         bar.style.transition = 'width ' + resultMs + 'ms linear'; bar.style.width = '100%';
       }));
     }
@@ -12247,6 +12254,57 @@ details.settings[open]{bottom:78px!important;z-index:90!important;background:#10
 #centerDeck{display:none!important}
 #myHand .card.justDrawn{box-shadow:0 0 0 3px #ffd97a,0 0 26px #ffb84d;transform:translateY(-8px) scale(1.08);z-index:3}
 #waitLine{font-size:15px;font-weight:700}
+</style>
+
+<style>
+/* ===== видео владельца 24.12 (примаз/роза/стол до рамок) =====
+   Роза в середине крутится ТОЛЬКО сама и очень медленно (360с),
+   кольца и стол неподвижны. Стол растянут до рамок экрана.
+   Итог примаза плавно и долго, текст целиком без наложений. */
+#roseMark .medOuter,#roseMark .medTicks,#roseMark .medCenter,
+#splash .splOuter,#splash .splTicks,#splash .splCenter{animation:none!important}
+#roseMark .medInner{transform-origin:50px 50px;animation:medSpin 360s linear infinite!important}
+body.lite #roseMark .medInner{animation:medSpin 420s linear infinite!important}
+#splash .splInner{transform-origin:50px 50px;animation:splSpin 360s linear infinite!important}
+.splashRose svg{animation:none!important}
+@media (prefers-reduced-motion:reduce){#roseMark .medInner,#splash .splInner{animation:none!important}}
+/* стол как есть, растянут по тёмным полям по краям, не на весь экран */
+#app{padding:0!important;max-width:none!important}
+#game{height:100dvh!important;max-height:100dvh!important}
+#topbar{padding:3px 8px 0!important}
+#statusLine{min-height:17px!important;line-height:17px!important;padding:0 8px!important}
+#eventLine{height:20px!important;min-height:20px!important;max-height:20px!important;margin:0 4px!important;padding:0 8px!important}
+#tableWrap{width:calc(100% - 4px)!important;flex:1 1 auto!important;min-height:0!important;margin:0 2px!important;
+  border:none!important;outline:none!important;border-radius:50%/44%!important}
+#tableWrap>#roseMark{width:min(100vw,62dvh,580px)!important;height:min(100vw,62dvh,580px)!important}
+#panel{margin:4px 6px calc(4px + env(safe-area-inset-bottom))!important}
+/* меню: одна колонка, языки одной строкой, установка без наложений */
+#login{overflow-x:hidden!important}
+#login .langSwitcher{flex-wrap:nowrap!important;gap:4px!important;justify-content:center!important}
+#login .langSwitcher .langBtn{flex:1 1 0!important;min-width:0!important;padding:0 2px!important;font-size:13px!important}
+#login .pwaInstallCard{position:static!important;clear:both!important;margin:12px 0 8px!important}
+#login .hero{margin-bottom:2px!important}
+/* лобби: хозяин и кнопки не налезают */
+#lobby .hostRow,#lobby .lobbyHost{display:flex!important;flex-wrap:wrap!important;gap:8px!important;align-items:center!important;justify-content:center!important}
+#lobby button{white-space:normal!important}
+/* определение Банкира и центр: подписи целиком, банк читается */
+#aceDeal .aceNick{max-width:104px!important;white-space:normal!important;overflow:visible!important}
+#tableWrap>#centerInfo{width:min(62%,232px)!important;z-index:8!important}
+#tableWrap>#centerInfo.result{top:50%!important;width:min(66%,248px)!important}
+#centerSmall{max-width:224px!important;line-height:1.45!important}
+#seats .statusTag{white-space:nowrap!important;max-width:118px!important;overflow:hidden!important;text-overflow:ellipsis!important}
+/* примаз-панель: текст целиком, строка не налезает */
+#primazInfo{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;
+  max-width:100%!important;line-height:1.45!important;word-break:break-word!important}
+#waitLine{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1.35!important}
+#panel.primazActive{max-height:52dvh!important;overflow-y:auto!important}
+/* итог примаза: строки вкладов читаемо, плавно */
+#myHand.winShow .winShowNote{line-height:1.5!important;font-size:13.5px!important;text-align:center!important}
+#myHand.winShow{transition:opacity .5s ease!important}
+/* тасовка компактно, подпись банк не перекрывает */
+#cutOverlay{padding-top:22%!important}
+#cutOverlay .cutDeck{width:64px!important;height:44px!important}
+#cutOverlay .cutLabel{max-width:min(68vw,240px)!important;font-size:12.5px!important;line-height:1.35!important}
 </style>
 </body>
 </html>
