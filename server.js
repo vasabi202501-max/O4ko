@@ -2128,6 +2128,17 @@ function markAfkManual(room, a) {
   if (!a || a.bot || a.ai) return;
   a.afkMisses = 0;
 }
+function handleAfkTimeout(room, a) {
+  if (!markAfkAuto(room, a)) return false;
+  if (a.ws && a.ws.readyState === 1) {
+    a.ws.send(JSON.stringify({ type: 'left', afk: true, text: AFK_TEXT,
+      profile: publicProfile(a.profile, true) }));
+  }
+  log(room, `${a.nick} дважды не ответил вовремя — автоматически убран из-за стола.`, 'stuk');
+  leavePlayer(room, a);
+  broadcast(room);
+  return true;
+}
 function armTurnTimer(room) {
   const actor = turnActor(room);
   room.turnLimitMs = turnLimitOf(room);
@@ -2146,16 +2157,7 @@ function armTurnTimer(room) {
     // Отключение WebSocket не отменяет ход: таймер продолжает идти,
     // иначе отключившийся игрок навсегда блокирует очередь за столом.
     room.turnKey = ''; room.turnDeadline = null; room.turnActorId = null;
-    if (markAfkAuto(room, a)) {
-      if (a.ws && a.ws.readyState === 1) {
-        a.ws.send(JSON.stringify({ type: 'left', afk: true, text: AFK_TEXT,
-          profile: publicProfile(a.profile, true) }));
-      }
-      log(room, `${a.nick} дважды не ответил вовремя — автоматически убран из-за стола.`, 'stuk');
-      leavePlayer(room, a);
-      broadcast(room);
-      return;
-    }
+    if (handleAfkTimeout(room, a)) return;
     if (room.phase === 'bet') {
       const minBet = minBetOf(room);
       log(room, `Время вышло: ${a.nick} не успел поставить — автоматическая минимальная ставка ${money(minBet)}.`, 'stuk');
@@ -2228,6 +2230,7 @@ setInterval(() => {
             room.turnKey = ''; room.turnDeadline = null; room.turnActorId = null;
             const a = turnActor(room);
             if (!a || a.id !== actor.id) return;
+            if (handleAfkTimeout(room, a)) return;
             if (room.phase === 'bet') {
               const err = placeBet(room, a, Math.min(minBetOf(room), room.bank, a.balance));
               if (err) { room.discard.push(...a.hand); a.hand = []; room.currentBet = 0; advance(room); }
