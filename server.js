@@ -1313,9 +1313,9 @@ const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://o4ko.onrender.co
    /api/app-version и, если versionCode новее своего, предлагает
    «Обновить» одной кнопкой. При каждой новой сборке APK поднять
    versionCode/versionName здесь и заменить apkUrl на ссылку файла. */
-const APP_VERSION = { versionCode: 11, versionName: '3.8',
-  apkUrl: 'https://drive.usercontent.google.com/download?id=13sufwFbqu9GWqskg6494VeHB8pwWxemJ&export=download&confirm=t', // APK v3.8 на Google Drive владельца, доступ по ссылке
-  notes: 'Заставка-паспорт клуба: герб, КЛУБ 21 ДЖЕНТЛЬМЕН, ОЧКО. Ставится поверх v3.7, профиль и баланс сохранятся.' };
+const APP_VERSION = { versionCode: 12, versionName: '3.9',
+  apkUrl: 'https://drive.usercontent.google.com/download?id=1BHcoAxxIA9JcJoIKbs5W0oSZJnLdOxT4&export=download&confirm=t', // APK v3.9 на Google Drive владельца, доступ по ссылке
+  notes: 'Заставка-паспорт с первого кадра, старая звезда из кэша убрана. Ставится поверх v3.8, профиль и баланс сохранятся.' };
 function tgSendMessage(chatId, text) {
   if (!TG_BOT_TOKEN || typeof fetch !== 'function') return Promise.resolve(false);
   return fetch(`${TG_API_BASE}/bot${TG_BOT_TOKEN}/sendMessage`, {
@@ -5377,7 +5377,8 @@ const server = http.createServer((req, res) => {
     if (err) { res.writeHead(404); return res.end('Not found'); }
     const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.mp3': 'audio/mpeg', '.webmanifest': 'application/manifest+json; charset=utf-8', '.svg': 'image/svg+xml; charset=utf-8', '.webp': 'image/webp', '.jpg': 'image/jpeg' };
     const headers = { 'Content-Type': types[path.extname(fp)] || 'application/octet-stream',
-      'Cache-Control': (path.extname(fp) === '.mp3' || path.basename(fp) === 'bots.svg' || path.basename(fp) === 'owner.svg' || path.basename(fp) === 'gerb.svg' || path.basename(fp) === 'splash.svg' || path.basename(fp) === 'voice.js' || path.basename(fp) === 'sfx.js') ? 'public, max-age=86400' : 'no-cache' };
+      'Cache-Control': (['index.html','sw.js','manifest.webmanifest'].includes(path.basename(fp))) ? 'no-store, no-cache, must-revalidate'
+        : (path.extname(fp) === '.mp3' || path.basename(fp) === 'bots.svg' || path.basename(fp) === 'owner.svg' || path.basename(fp) === 'gerb.svg' || path.basename(fp) === 'splash.svg' || path.basename(fp) === 'voice.js' || path.basename(fp) === 'sfx.js') ? 'public, max-age=86400' : 'no-cache' };
     // словари языков раздули index.html — отдаём gzip, телефон качает в разы меньше
     let body = data;
     if (data.length > 10240 && /gzip/.test(req.headers['accept-encoding'] || '') &&

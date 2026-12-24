@@ -1,5 +1,7 @@
 'use strict';
-const CACHE_NAME = 'club-21-shell-v8-passport-20261224';
+/* v9 24.12: старая звезда из кэша WebView/браузера не должна выходить.
+   При активации сносим все старые кэши и перезагружаем открытые страницы один раз. */
+const CACHE_NAME = 'club-21-shell-v9-passport-20261224';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -9,24 +11,29 @@ const APP_SHELL = [
   '/icon.svg',
   '/bots.svg',
   '/owner.svg',
-  '/gerb.svg',
-  '/splash.svg',
+  '/gerb.svg?v=9',
+  '/splash.svg?v=9',
 ];
 
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(APP_SHELL))
+      .then(cache => cache.addAll(APP_SHELL.map(u => new Request(u, {cache: 'reload'}))))
       .then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener('activate', event => {
-  event.waitUntil(
-    caches.keys()
-      .then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))))
-      .then(() => self.clients.claim())
-  );
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    const hadOld = keys.some(k => k !== CACHE_NAME);
+    await Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)));
+    await self.clients.claim();
+    if (hadOld) {
+      const clients = await self.clients.matchAll({type: 'window'});
+      for (const c of clients) { try { await c.navigate(c.url); } catch (e) {} }
+    }
+  })());
 });
 
 self.addEventListener('fetch', event => {
@@ -36,7 +43,7 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname.startsWith('/admin')) return;
   if (request.mode === 'navigate' || url.pathname === '/' || url.pathname === '/index.html') {
     event.respondWith(
-      fetch(request).then(response => {
+      fetch(request, {cache: 'no-store'}).then(response => {
         if (response && response.ok) {
           const copy = response.clone();
           caches.open(CACHE_NAME).then(cache => cache.put('/', copy));
@@ -46,10 +53,9 @@ self.addEventListener('fetch', event => {
     );
     return;
   }
-  if (APP_SHELL.includes(url.pathname)) {
-    // из кэша сразу, в фоне обновляем — голос/звуки/аватарки не залипают старыми
-    event.respondWith(caches.match(request).then(cached => {
-      const fresh = fetch(request).then(response => {
+  if (APP_SHELL.includes(url.pathname + url.search) || APP_SHELL.includes(url.pathname)) {
+    event.respondWith(caches.match(request, {ignoreSearch: false}).then(cached => {
+      const fresh = fetch(request, {cache: 'no-cache'}).then(response => {
         if (response && response.ok) {
           const copy = response.clone();
           caches.open(CACHE_NAME).then(cache => cache.put(request, copy));

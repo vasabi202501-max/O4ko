@@ -1424,7 +1424,7 @@ test('menu without room code, club crest, faster bots', () => {
   assert.match(html, /УСТАНОВИТЬ ПРИЛОЖЕНИЕ/);
   assert.match(html, /👥 Пригласить друга/);
   // новый герб владельца сверху главной: щит, корона, лавры, веер карт и пика
-  assert.match(html, /<img src="\/gerb\.svg" alt="Герб клуба 21 Джентльмен"/);
+  assert.match(html, /<img src="\/gerb\.svg\?v=9" alt="Герб клуба 21 Джентльмен"/);
   assert.match(html, /новый герб владельца сверху целиком/);
   assert.match(html, /#login \.heroEmblem\{width:min\(210px,66vw\)!important;height:auto!important;aspect-ratio:1064\/876!important/);
   assert.match(html, /#login \.heroEmblem img\{[^}]*object-fit:contain!important/);
@@ -1456,7 +1456,7 @@ test('menu tables first, install bottom, nick only at registration, owner shield
   assert.match(srv, /stats\.nickChosen = 0; \/\/ ник напишет сам при регистрации/);
   // одобренный владельцем герб-щит внедрён сверху главной, прежний SVG убран
   assert.doesNotMatch(html, /shFlourish|heroEmblemSVG/);
-  assert.match(html, /src="\/gerb\.svg" alt="Герб клуба 21 Джентльмен"/);
+  assert.match(html, /src="\/gerb\.svg\?v=9" alt="Герб клуба 21 Джентльмен"/);
 });
 
 test('splash passport sketch 2, nav pinned bottom, screens truly hidden', () => {
@@ -1464,7 +1464,7 @@ test('splash passport sketch 2, nav pinned bottom, screens truly hidden', () => 
   const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
   // заставка-паспорт эскиз 2 владельца: герб, подпись, ОЧКО одной картинкой
   assert.match(html, /id="splash"/);
-  assert.match(html, /class="splashPassport" src="\/splash\.svg"/);
+  assert.match(html, /class="splashPassport" src="\/splash\.svg\?v=9"/);
   assert.match(html, /#splash \.splashPassport\{[^}]*object-fit:contain/);
   assert.doesNotMatch(html, /splash21">21</);
   assert.ok(fs.existsSync(path.join(__dirname, 'splash.svg')), 'splash.svg in repo');
@@ -1732,7 +1732,7 @@ test('service worker caches voice, sfx and avatar sprites', () => {
   for (const asset of ['/voice.js', '/sfx.js', '/bots.svg', '/owner.svg', '/gerb.svg', '/splash.svg']) {
     assert.ok(sw.includes(asset), 'sw.js must cache ' + asset);
   }
-  assert.match(sw, /club-21-shell-v8-passport/);
+  assert.match(sw, /club-21-shell-v9-passport/);
 });
 
 test('patch bundle: dark reveal timer stored and cleaned, chat reactions guarded, rules synced', () => {
@@ -2100,10 +2100,17 @@ test('friends: request, accept, private messages, online, mutual remove', async 
 test('launch video: no old star, passport only, main nav clear', () => {
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   assert.doesNotMatch(html, /splashRose|splash21|splInner/);
-  assert.match(html, /class="splashPassport" src="\/splash\.svg"/);
+  assert.match(html, /class="splashPassport" src="\/splash\.svg\?v=9"/);
   assert.match(html, /updateViaCache:'none'/);
   assert.match(html, /controllerchange/);
   assert.match(html, /heroEmblem\{width:min\(128px,44vw\)/);
   const sw = fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8');
-  assert.match(sw, /club-21-shell-v8-passport/);
+  assert.match(sw, /club-21-shell-v9-passport/);
+  assert.match(sw, /hadOld/);
+  assert.match(sw, /c\.navigate\(c\.url\)/);
+  assert.match(sw, /cache: 'no-store'/);
+  assert.match(html, /padding-bottom:calc\(112px/);
+  const srv2 = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+  assert.match(srv2, /no-store, no-cache, must-revalidate/);
+  assert.match(srv2, /versionCode: 12, versionName: '3\.9'/);
 });
