@@ -1645,3 +1645,18 @@ test('main page hero: emblem whole, captions visible, no cut header', () => {
   // финальный слой шапки идёт после режущего max-height:104px
   assert.ok(html.lastIndexOf('герб целиком') > html.lastIndexOf('max-height:104px'));
 });
+
+test('fix-club21 patch by meaning: afk thrice, drawer, mic hint, short labels, stuk last hand', () => {
+  const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  assert.equal((srv.match(/трижды не ответил вовремя/g) || []).length, 3);
+  assert.doesNotMatch(srv, /дважды не ответил|событий не ответил/);
+  assert.match(html, /#drawer\{position:fixed;inset:auto 0 0 0;max-height:74dvh/);
+  assert.match(html, /Разреши микрофон для Telegram в настройках телефона/);
+  assert.match(html, /замок в адресной строке → Микрофон → Разрешить\.',\n      null, 3600\)/);
+  assert.match(html, /Ва-банк недоступен<br><span class="actSub">нужно ' \+ fmt\(s\.bank\) \+ ' ₽<\/span>'/);
+  assert.match(html, /В тёмную недоступна<br><span class="actSub">нужно ' \+ fmt\(s\.bank\) \+ ' ₽<\/span>'/);
+  assert.match(html, /Стук, последняя рука: ставь сколько есть — откроется примаз\./);
+  assert.match(html, /#betActions button\.act\{font-size:13.5px!important/);
+  assert.match(html, /mySeatNow\.isLastHand && s\.you\.balance < s\.bank/);
+});

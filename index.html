@@ -218,7 +218,7 @@
   .openRow{display:flex;gap:8px}
   .openRow .mode{flex:1;text-align:center}
   #err{color:#ffabab;text-align:center;min-height:20px;font-size:14px}
-  #drawer{position:fixed;inset:auto 0 0 0;max-height:62dvh;padding:16px;overflow-y:auto;z-index:10}
+  #drawer{position:fixed;inset:auto 0 0 0;max-height:74dvh;padding:16px;overflow-y:auto;z-index:10}
   #drawer h3{margin:0 0 9px;color:var(--gold)}
   #history{font-size:14.5px;line-height:1.6}
   #history .win{color:#a8e6a1}#history .lose{color:#ffabab}
@@ -5931,7 +5931,7 @@ body{
       grid-column:1/3!important;grid-row:3!important}
     #panel#panel:has(#betRow:not(.hidden)) > #drawActions#drawActions.row{display:none!important}
     #panel#panel:has(#betRow:not(.hidden)) > #waitLine#waitLine.row{grid-column:1/3!important;grid-row:4!important}
-    #betActions button.act{height:58px!important;min-height:58px!important}
+    #betActions button.act{height:58px!important;min-height:72px!important}
     #betSecondary button.act{height:48px!important;min-height:48px!important}
     /* фаза добора: ряды тоже не слипаются */
     #panel:not(:has(#betRow:not(.hidden))) #drawActions{
@@ -7822,8 +7822,10 @@ async function voiceEnable() {
       ? '🎙 Микрофон не найден. Подключи и нажми «Включить голос» ещё раз.'
       : !window.isSecureContext
       ? '🎙 Микрофон работает только по https. Открой игру по https://o4ko.onrender.com'
-      : '🎙 Нет доступа к микрофону. В браузере: замок в адресной строке → Микрофон → Разрешить, потом «Включить голос» ещё раз.',
-      null, 4200);
+      : isMiniApp
+      ? '🎙 Нет доступа к микрофону. Разреши микрофон для Telegram в настройках телефона.'
+      : '🎙 Нет доступа к микрофону. В браузере: замок в адресной строке → Микрофон → Разрешить.',
+      null, 3600);
   } finally {
     if (btn) { btn.disabled = false;
       btn.textContent = voice.stream && voice.stream.active
@@ -8254,8 +8256,7 @@ function syncBetControls(s) {
     vb.innerHTML = 'Ва-банк<br><span class="actSub">' + fmt(s.bank) + ' ₽</span>';
     vb.disabled = !!actionLock;
   } else {
-    vb.innerHTML = 'Ва-банк недоступен<br><span class="actSub">нужно ' + fmt(s.bank) +
-      ' ₽ · у тебя ' + fmt(Math.max(0, s.you.balance)) + ' ₽</span>';
+    vb.innerHTML = 'Ва-банк недоступен<br><span class="actSub">нужно ' + fmt(s.bank) + ' ₽</span>';
     vb.disabled = true;
   }
   const dark = $('darkBtn');
@@ -8263,8 +8264,7 @@ function syncBetControls(s) {
     dark.innerHTML = 'В тёмную<br><span class="actSub">' + fmt(s.bank) + ' ₽</span>';
     dark.disabled = !!actionLock;
   } else {
-    dark.innerHTML = 'В тёмную недоступна<br><span class="actSub">нужно ' + fmt(s.bank) +
-      ' ₽ · у тебя ' + fmt(Math.max(0, s.you.balance)) + ' ₽</span>';
+    dark.innerHTML = 'В тёмную недоступна<br><span class="actSub">нужно ' + fmt(s.bank) + ' ₽</span>';
     dark.disabled = true;
   }
 }
@@ -11126,7 +11126,10 @@ function render(prev) {
       : 'Тянем карты до туза буби…';
   } else if (myBet) {
     syncBetControls(s);
-    $('waitLine').textContent = ((s.bankerRound ?? s.round) >= 2 || s.stuk)
+    const mySeatNow = s.players && s.players.find(p => p.id === myId);
+    $('waitLine').textContent = (s.stuk && mySeatNow && mySeatNow.isLastHand && s.you.balance < s.bank)
+      ? 'Стук, последняя рука: ставь сколько есть — откроется примаз.'
+      : ((s.bankerRound ?? s.round) >= 2 || s.stuk)
       ? 'Пас — карта уходит в биту'
       : 'Первая карта — от неё отталкивайся.';
   } else if (myBanker) {
@@ -12415,6 +12418,11 @@ body.lite #roseMark .medInner{animation-duration:420s!important}
 #tableWrap{contain:layout paint}
 .seat,.card{contain:layout paint}
 @media (prefers-reduced-motion:reduce){#roseMark .medInner{animation:none!important}}
+/* fix-club21: короткие подписи недоступных кнопок целиком в кнопке */
+#betActions{height:auto!important;min-height:72px!important;align-items:stretch!important;grid-auto-rows:minmax(72px,auto)!important}
+#panel .row{height:auto!important;max-height:none!important}
+#betActions button.act{font-size:13.5px!important;line-height:1.12!important;padding:6px 3px!important;overflow:hidden!important;height:auto!important;min-height:72px!important;white-space:normal!important;word-break:break-word!important}
+#betActions .actSub{font-size:11.5px!important;white-space:nowrap!important}
 #micCornerBtn{position:fixed!important;right:10px!important;bottom:196px!important;z-index:55!important;
   width:44px!important;height:44px!important;border-radius:50%!important;font-size:20px!important;
   background:rgba(18,13,7,.92)!important;color:#ffe9a8!important;border:1.5px solid rgba(212,175,55,.75)!important;
