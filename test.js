@@ -1499,3 +1499,14 @@ test('watchdog anti-hang, heartbeat, one invite, turn countdown', () => {
   assert.match(html, /id="lobbyShareBtn"/);
   assert.match(html, /id="turnCountdown"/);
 });
+
+test('clear hand outcome: winner gold, loser dim, amounts at seats, no drawer dupes', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  assert.match(html, /isLoser \? \['lose', '−' \+ fmt\(duelBet\)/);
+  assert.match(html, /'🏆 \+' \+ fmt\(duelBet\)/);
+  assert.match(html, /выиграл ' \+ fmt\(s\.lastShowdown\.bet/);
+  assert.match(html, /\.seat\.winner \.plate\{box-shadow:0 0 0 2px #f3d882/);
+  assert.match(html, /\.seat\.loser \.plate/);
+  assert.doesNotMatch(html, /data-goto="drawerStats">📊 Статистика вечера/);
+  assert.match(html, /details\.settings\[open\]\{bottom:78px!important/);
+});

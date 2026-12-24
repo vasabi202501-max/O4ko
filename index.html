@@ -6746,8 +6746,6 @@ body:not(.nick-register) .loginActions #createBtn{flex:1 1 100%!important;width:
     <button id="emoteToggleBtn" title="Реплики" aria-haspopup="true" aria-expanded="false">💬 Реплики за столом</button>
     <button id="menuSoundBtn">♪ Звук: <span id="menuSoundState">включён</span></button>
     <button id="voiceEnableBtn" type="button">🎙 Включить голос</button>
-    <button data-goto="drawerStats">📊 Статистика вечера</button>
-    <button data-goto="drawerHistory">☰ Роспись ходов</button>
     <button id="leaveBtn" title="Выйти в меню">← Выйти из-за стола</button>
   </div>
   <div id="roundBoard" data-drawer-section="drawerMenu" aria-label="Отбой прошлого круга"></div>
@@ -10205,16 +10203,14 @@ function render(prev) {
     const sdC = s.lastShowdown;
     const winTotC = sdC.result === 'opp' ? sdC.oppTotal : sdC.bankerTotal;
     const winNickC = sdC.result === 'opp' ? sdC.oppNick : sdC.bankerNick;
-    $('centerSmall').innerHTML = sdC.hidden
-      ? esc(sdC.oppNick) + ' vs Банкир' +
-        (winTotC === null || winTotC === undefined ? ''
-          : '<br>🏆 ' + esc(winNickC) + ' = ' + winTotC) +
-        (bank <= 0 ? '<br>смена банкира' : '')
-      : esc(s.lastShowdown.oppNick) + ' ' + s.lastShowdown.oppTotal +
-        (s.lastShowdown.bankerTotal === null || s.lastShowdown.bankerTotal === undefined
-          ? '<br>карта Банкира в игре'
-          : ' : ' + s.lastShowdown.bankerTotal + ' Банкир') +
-        (bank <= 0 ? '<br>смена банкира' : '');
+    const loseNickC = sdC.result === 'opp' ? sdC.bankerNick : sdC.oppNick;
+    const loseTotC = sdC.result === 'opp' ? sdC.bankerTotal : sdC.oppTotal;
+    $('centerSmall').innerHTML =
+      '🏆 ' + esc(winNickC.slice(0,14)) + (winTotC == null ? '' : ' · ' + winTotC) +
+      ' +' + fmt(sdC.bet || sdC.oppBet || 0) + ' ₽' +
+      '<br>' + esc(loseNickC.slice(0,14)) + (loseTotC == null ? ' · карта в игре' : ' · ' + loseTotC) +
+      ' −' + fmt(sdC.bet || sdC.oppBet || 0) + ' ₽' +
+      '<br>круг ' + (s.bankerRound ?? s.round) + (bank <= 0 ? ' · смена Банкира' : '');
   } else {
     $('centerBig').textContent = s.phase === 'ace' ? 'Т♦'
       : 'Банк ' + fmt(bank) + ' ₽';
@@ -10224,7 +10220,7 @@ function render(prev) {
   }
   $('statusLine').textContent =
     s.phase === 'ace' ? 'Определяем Банкира по тузу буби…'
-    : isResult ? 'Дуэль окончена'
+    : isResult ? '🏆 ' + (s.lastShowdown.result === 'opp' ? s.lastShowdown.oppNick : s.lastShowdown.bankerNick) + ' выиграл ' + fmt(s.lastShowdown.bet || s.lastShowdown.oppBet || 0) + ' ₽'
     : s.you.waiting ? (s.you.waitingReason === 'insufficientFunds' ? 'Не хватает на минимальную ставку — пропускаешь круг' : 'Ты наблюдатель — в игре со следующего круга')
     : (s.phase === 'bet' || s.phase === 'playerDraw') && s.you.isTurn ? 'Твой ход · против Банкира ' + (bankerP ? bankerP.nick : '')
     : s.phase === 'banker' && s.you.isBankerTurn ? 'Твой ход, Банкир' + (curP ? ' · против ' + curP.nick : '')
@@ -10417,7 +10413,9 @@ function render(prev) {
       !showdownHand && ['bet', 'primaz', 'playerDraw', 'banker'].includes(s.phase);
     if (played) seat.classList.add('played');
     // плашка статуса по состоянию: победа, ход, банкир, отыгравший, ожидание
-    const status = isWinner ? ['win', '🏆 Победа']
+    const duelBet = (s.lastShowdown && (s.lastShowdown.bet || s.lastShowdown.oppBet)) || 0;
+    const status = isWinner ? ['win', '🏆 +' + fmt(duelBet) + ' ₽']
+      : isLoser ? ['lose', '−' + fmt(duelBet) + ' ₽']
       : (p.isTurn || p.isBankerTurn) ? ['turn', 'Ход']
       : p.role === 'banker' ? ['banker', 'Банкир']
       : p.skippedRound ? ['played', 'Пропустил']
@@ -12009,5 +12007,33 @@ body.scene-stuk #roseMark{opacity:1!important}
   else window.addEventListener('load',function(){setTimeout(hide,900)});
   setTimeout(hide,3200);})();
 </script>
+
+<style>
+/* ===== понятный исход руки, без наложений (видео владельца 24.12) ===== */
+#seats .statusTag{position:relative!important;top:auto!important;left:auto!important;transform:none!important;
+  display:inline-block!important;margin:3px auto 1px!important;padding:3px 12px!important;
+  font-size:12px!important;line-height:1.25!important;letter-spacing:.04em!important;z-index:7!important}
+#seats .statusTag.win{font-size:14px!important;padding:4px 14px!important}
+#seats .statusTag.lose{color:#e8dfcf!important;background:linear-gradient(180deg,#26221c,#14110d)!important;
+  border-color:rgba(220,205,170,.45)!important;font-size:13px!important}
+#seats .seat.winner .plate{box-shadow:0 0 0 2px #f3d882,0 0 24px rgba(243,216,130,.75)!important}
+#seats .seat.winner .cards{filter:drop-shadow(0 0 10px rgba(243,216,130,.65))}
+#seats .seat.loser .plate,#seats .seat.loser .cards,#seats .seat.loser .balRow{opacity:.62;filter:saturate(.65)}
+#seats .cycleNetTag{font-size:11px!important;padding:2px 8px!important;margin-top:3px!important}
+#seats .cycleNetTag::before{content:'цикл ';opacity:.75;font-size:10px}
+#tableWrap>#centerInfo.result{top:45%!important;width:min(60%,220px)!important;z-index:5!important}
+#seats .seat.posTop .balRow{transform:translateY(-6px)}
+#tableWrap>#centerInfo.result .big{font-size:19px!important}
+#tableWrap>#centerInfo.result .small{font-size:12.5px!important;white-space:normal!important;word-break:break-word;line-height:1.45!important;
+  text-shadow:0 2px 8px #000,0 0 14px rgba(0,0,0,.9)}
+#statusLine{font-size:14px!important;font-weight:700}
+#centerSmall{display:block!important;width:204px!important;white-space:normal!important;margin:2px auto 0!important}
+details.settings[open]{bottom:78px!important;z-index:90!important;background:#10150f!important;overflow-y:auto!important;
+  padding:14px!important;border:1px solid rgba(212,175,55,.5)!important;border-radius:18px!important}
+#drawer #statsBox,#drawer #history{font-size:13.5px!important;line-height:1.45!important;overflow-x:auto}
+#drawer #statsBox table{width:100%;border-collapse:collapse}
+#drawer #statsBox td,#drawer #statsBox th{padding:5px 6px;text-align:left;white-space:nowrap}
+#drawer .drawerBtns button{min-height:46px}
+</style>
 </body>
 </html>
