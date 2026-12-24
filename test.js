@@ -1510,3 +1510,10 @@ test('clear hand outcome: winner gold, loser dim, amounts at seats, no drawer du
   assert.doesNotMatch(html, /data-goto="drawerStats">📊 Статистика вечера/);
   assert.match(html, /details\.settings\[open\]\{bottom:78px!important/);
 });
+
+test('loser cards visible to whole table after outcome, kept banker card stays closed', () => {
+  const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+  assert.match(srv, /на чём он ушёл/);
+  assert.match(srv, /function showdownFor\(room, me\) \{\s*return room\.lastShowdown \|\| null;/);
+  assert.doesNotMatch(srv, /oppHand\.map\(\(\) => null\)/);
+});

@@ -1796,34 +1796,18 @@ function logFor(room, me) {
     ? { text: l.text, kind: l.kind }
     : { text: redactCards(l.text), kind: l.kind });
 }
-/* вскрытие дуэли персонально: участники видят руки и счёт целиком.
-   Остальным за столом — победные карты и комбинация победителя
-   (правило владельца: видно, на что он выиграл), а карты
-   проигравшего по-прежнему только Банкиру и самому игроку —
-   третьим сервер их не отправляет, только рубашки по числу карт.
-   Неотработанная карта Банкира-победителя третьим не показывается:
-   в lastShowdown она уже закрыта ([null], bankerTotal null). */
+/* Вскрытие дуэли после исхода руки: владелец 24.12.2026 — «тот, кто
+   проиграл или перебрал, чтобы видно было, на чём он ушёл». Поэтому
+   после исхода карты и сумма проигравшего/перебравшего видны ВСЕМ за
+   столом до следующей руки, вместе с победными. До исхода карты
+   проигравшего по-прежнему не светятся: lastShowdown создаётся только
+   в settleDuel, когда рука уже завершена. Единственное исключение —
+   неотработанная первая карта Банкира (bankerCardKept): соперник ушёл
+   перебором/21/золотым без игры Банкира, та же карта идёт против
+   следующего, поэтому она остаётся закрытой ([null], total null),
+   а карты и сумма ушедшего соперника видны полностью. */
 function showdownFor(room, me) {
-  const sd = room.lastShowdown;
-  if (!sd) return null;
-  if (me && (me.id === sd.oppId || me.id === sd.bankerId)) return sd;
-  const winnerOpp = sd.result === 'opp';
-  // метка исхода третьим — только комбинация победителя, не проигравшего
-  const winTag = ['golden', '21', 'beton', 'banker21', 'kazna'].includes(sd.tag)
-    ? sd.tag : null;
-  const prefix = winTag === 'golden' ? 'Золотое 21! '
-    : winTag === '21' || winTag === 'banker21' ? '21! '
-    : winTag === 'beton' ? 'Бетон 20 · '
-    : winTag === 'kazna' ? 'Казна 17 · ' : '';
-  return { ...sd, hidden: true, tag: winTag,
-    oppHand: winnerOpp ? sd.oppHand : sd.oppHand.map(() => null),
-    bankerHand: winnerOpp ? sd.bankerHand.map(() => null) : sd.bankerHand,
-    oppTotal: winnerOpp ? sd.oppTotal : null,
-    bankerTotal: winnerOpp ? null : sd.bankerTotal,
-    headline: prefix + (winnerOpp
-      ? `${sd.oppNick} +${money(sd.bet)}`
-      : `Банкир ${sd.bankerNick} +${money(sd.bet)}`),
-    reason: 'Дуэль окончена.' };
+  return room.lastShowdown || null;
 }
 
 /* ---------- статистика стола/вечера ---------- */

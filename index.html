@@ -10415,7 +10415,7 @@ function render(prev) {
     // плашка статуса по состоянию: победа, ход, банкир, отыгравший, ожидание
     const duelBet = (s.lastShowdown && (s.lastShowdown.bet || s.lastShowdown.oppBet)) || 0;
     const status = isWinner ? ['win', '🏆 +' + fmt(duelBet) + ' ₽']
-      : isLoser ? ['lose', '−' + fmt(duelBet) + ' ₽']
+      : isLoser ? ['lose', '−' + fmt(duelBet) + ' ₽' + ((s.lastShowdown.oppId === p.id ? s.lastShowdown.oppTotal : s.lastShowdown.bankerTotal) != null ? ' · ' + (s.lastShowdown.oppId === p.id ? s.lastShowdown.oppTotal : s.lastShowdown.bankerTotal) : '')]
       : (p.isTurn || p.isBankerTurn) ? ['turn', 'Ход']
       : p.role === 'banker' ? ['banker', 'Банкир']
       : p.skippedRound ? ['played', 'Пропустил']
@@ -12013,7 +12013,8 @@ body.scene-stuk #roseMark{opacity:1!important}
 #seats .statusTag{position:relative!important;top:auto!important;left:auto!important;transform:none!important;
   display:inline-block!important;margin:3px auto 1px!important;padding:3px 12px!important;
   font-size:12px!important;line-height:1.25!important;letter-spacing:.04em!important;z-index:7!important}
-#seats .statusTag.win{font-size:14px!important;padding:4px 14px!important}
+#seats .statusTag.win{font-size:13px!important;padding:4px 10px!important;max-width:none!important;overflow:visible!important}
+#seats .statusTag.lose{max-width:none!important;overflow:visible!important}
 #seats .statusTag.lose{color:#e8dfcf!important;background:linear-gradient(180deg,#26221c,#14110d)!important;
   border-color:rgba(220,205,170,.45)!important;font-size:13px!important}
 #seats .seat.winner .plate{box-shadow:0 0 0 2px #f3d882,0 0 24px rgba(243,216,130,.75)!important}
