@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#0a100e">
+<meta name="theme-color" content="#04150d">
 <meta name="application-name" content="Клуб 21 Джентльмен">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Клуб 21">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/icon.svg" type="image/svg+xml">
-<link rel="preload" as="image" href="/splash.svg?v=11" fetchpriority="high">
-<link rel="apple-touch-icon" href="/icon.svg">
+<link rel="manifest" href="/manifest.webmanifest?v=13">
+<link rel="icon" href="/icon.svg?v=13" type="image/svg+xml">
+<link rel="preload" as="image" href="/splash.svg?v=13" fetchpriority="high">
+<link rel="apple-touch-icon" href="/icon.svg?v=13">
 <title>21 — Очко · хата</title>
 <!-- версия: неоновый круглый стол (на одобрении), без потолка ставки, классика по очереди (Бах, Моцарт, Бетховен, Шопен), ротация Банкира по часовой -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -6468,7 +6468,7 @@ body.lite #roseMark .medInner{animation-duration:240s!important}
 </style>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><img class="splashPassport" src="/splash.svg?v=11" alt="" width="720" height="1280" fetchpriority="high" decoding="async"></div>
+<div id="splash" aria-hidden="true"><img class="splashPassport" src="/splash.svg?v=13" alt="" width="720" height="1280" fetchpriority="high" decoding="async"></div>
 <script>/* сайт 24.12: старый SW не должен держать старую оболочку со звездой.
    Регистрируем и обновляем сразу, не дожидаясь load; новый SW сносит старые
    кэши и перезагружает страницу один раз. */
@@ -6485,7 +6485,7 @@ if('serviceWorker' in navigator){let swReloaded=false;
     <button class="iconbtn soundBtn soundCorner" title="Звук" aria-label="Звук">♪</button>
     <div class="loginLeft"><div class="hero">
       <div class="heroGlow" aria-hidden="true"></div>
-      <div class="heroEmblem"><img src="/gerb.svg?v=11" alt="Герб клуба 21 Джентльмен" width="1064" height="876" decoding="async" fetchpriority="high"></div>
+      <div class="heroEmblem"><img src="/gerb.svg?v=13" alt="Герб клуба 21 Джентльмен" width="1064" height="876" decoding="async" fetchpriority="high"></div>
       <div class="heroKicker"><span></span> КЛУБ <span></span></div>
       <h1>21</h1>
       <div class="heroFan" aria-hidden="true">
@@ -11077,11 +11077,11 @@ function render(prev) {
     const land = isLandscape();
     const slots6 = land
       ? [[50,86],[13,72],[13,27],[50,4],[87,27],[87,72]]
-      : [[50,86],[18,69],[18,31],[50,3],[82,31],[82,69]];
+      : [[50,82],[18,66],[18,32],[50,13],[82,32],[82,66]];
     const slotsByTotal = {
-      2: [[50,86],[50,3]],
+      2: [[50,82],[50,13]],
       3: [[50,86],[16,30],[84,30]],
-      4: [[50,86],[15,50],[50,3],[85,50]],
+      4: [[50,82],[15,50],[50,13],[85,50]],
       5: [[50,86],[15.5,69],[15.5,30],[84.5,30],[84.5,69]],
       6: slots6
     };
@@ -13185,6 +13185,50 @@ button.act:not(.gold),.socBtn,.friendBtn,.mode,.chip,button.tkBtn{
   border-top:1px solid rgba(232,200,119,.65)!important;box-shadow:0 -10px 30px rgba(0,0,0,.7)!important}
 #centerInfo .big{color:#ffe89e!important;text-shadow:0 2px 10px #000,0 0 22px rgba(217,182,92,.7)!important}
 input,select,textarea{background:rgba(3,18,11,.92)!important;color:#f3e3b3!important;border:1px solid rgba(217,182,92,.55)!important}
+</style>
+<style>
+/* TABLE-SAMPLE 24.12 по видео владельца: стол как на образце герба.
+   Огромная звезда-роза на весь стол убрана: роза маленькая в центре,
+   овальное сукно с золотой кромкой, места плашками, имена целиком. */
+#tableWrap{border-radius:34px!important;overflow:hidden!important}
+#tableWrap::before{inset:10px 6px!important;border-radius:50%/44%!important;border:2px solid rgba(232,200,119,.65)!important}
+#tableWrap::after{inset:20px 14px!important;border-radius:50%/44%!important}
+#tableWrap>#roseMark{width:min(34vw,17dvh,148px)!important;height:min(34vw,17dvh,148px)!important;
+  left:50%!important;top:47%!important;transform:translate(-50%,-50%)!important;opacity:.6!important;z-index:1!important}
+#seats .seat{width:106px!important;max-width:106px!important;z-index:7!important}
+#seats .seat.me{width:170px!important;max-width:170px!important}
+#tableWrap #seats .seat .plate{display:flex!important;flex-direction:column!important;align-items:center!important;gap:1px!important;
+  max-width:106px!important;margin:0 auto!important;padding:4px 6px 5px!important;border-radius:14px!important;
+  background:linear-gradient(180deg,rgba(8,26,17,.92),rgba(3,14,9,.94))!important;
+  border:1px solid rgba(232,200,119,.65)!important;box-shadow:0 6px 16px rgba(0,0,0,.55)!important}
+#tableWrap #seats .seat.me .plate{max-width:170px!important}
+#tableWrap #seats .seat.banker .nick{color:#ffe89e!important}
+#seats .seat .avatar{width:42px!important;height:42px!important;flex:none!important;border-radius:50%!important;
+  border:2px solid rgba(232,200,119,.85)!important;box-shadow:0 0 0 2px rgba(20,14,6,.9),0 4px 10px rgba(0,0,0,.5)!important}
+#seats .seat.me .avatar{width:46px!important;height:46px!important}
+#seats .seat .nick{font-size:12.5px!important;font-weight:800!important;max-width:100px!important;
+  white-space:normal!important;overflow:visible!important;text-overflow:clip!important;
+  line-height:1.12!important;text-align:center!important;overflow-wrap:anywhere!important}
+#seats .seat.me .nick{max-width:160px!important;font-size:13.5px!important}
+#seats .seat .bal{font-size:12px!important;color:#ffe89e!important;white-space:nowrap!important;
+  max-width:106px!important;overflow:visible!important;text-overflow:clip!important;text-align:center!important}
+#seats .seat .cycleTag,#seats .seat .statusTag{white-space:normal!important;max-width:106px!important;
+  overflow:visible!important;text-overflow:clip!important;line-height:1.15!important;text-align:center!important}
+#seats .seat .cards{min-height:40px!important;margin:2px 0 0!important}
+#seats .seat .card{width:34px!important;height:48px!important}
+#tableWrap>#centerInfo{width:min(50%,186px)!important;max-width:min(50%,186px)!important;z-index:8!important;
+  top:47%!important;transform:translate(-50%,-50%)!important;line-height:1.35!important}
+#centerInfo .big{font-size:21px!important}
+#centerSmall{max-width:186px!important;font-size:11px!important;line-height:1.4!important;
+  background:rgba(3,14,9,.72)!important;border-radius:10px!important;padding:2px 6px!important}
+#tableWrap>#centerInfo.result{width:min(62%,232px)!important;max-width:min(62%,232px)!important}
+/* лобби: строки целиком, кнопка старта не налезает на навигацию */
+#lobby{padding-bottom:calc(84px + env(safe-area-inset-bottom))!important;overflow-y:auto!important}
+#lobby .lobbySeat,#lobby .seatRow{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
+@media (orientation:landscape) and (max-height:540px){
+  #tableWrap>#roseMark{width:min(34vw,44dvh,210px)!important;height:min(34vw,44dvh,210px)!important}
+  #seats .seat{width:96px!important;max-width:96px!important}
+}
 </style>
 </body>
 </html>
