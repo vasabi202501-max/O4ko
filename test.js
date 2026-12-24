@@ -1860,10 +1860,14 @@ test('telegram stars shop: packs, payload signature, idempotent credit, guests r
   assert.match(html, /Внутри счёта покупка звёзд может не работать/);
   assert.match(html, /id="buyStarsBtn"/);
   assert.match(html, /⭐ Купить звёзды/);
-  assert.match(html, /https:\/\/t\.me\/PremiumBot/);
-  assert.match(html, /openTelegramLink\(url\)/);
+  assert.match(html, /https:\/\/fragment\.com\/stars\/buy/);
+  assert.match(html, /tg\.openLink\(url\)/);
   assert.match(html, /#socialContent\[data-tab="tasks"\]>\*\{flex:0 0 auto\}/);
   assert.match(html, /#socialScreen \.socSub\{white-space:normal/);
+  // видео владельца: одна прокрутка, экран заполнен до навигации, без пустой половины
+  assert.match(html, /#socialScreen\{overflow:hidden!important;padding-bottom:calc\(76px/);
+  assert.match(html, /#socialScreen::after\{content:none!important/);
+  assert.match(html, /#socialContent\{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important/);
   const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
   assert.match(srv, /createInvoiceLink/);
   assert.match(srv, /currency: 'XTR'/);
