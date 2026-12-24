@@ -2175,8 +2175,9 @@ function armTurnTimer(room) {
         bankerHit(room);
       } else {
         log(room, `Время вышло: Банкир ${a.nick} не успел — автоматически «Хватит».`, 'stuk');
-        // «Казна» 17: встать нельзя, но и зависать стол не должен — вскрытие
-        if (bankerStand(room) && t === 17) showdown(room, 'kazna');
+        // «Казна» 17 вскрывает сама bankerStand: отдельный showdown здесь
+        // не нужен и раньше был мёртвой веткой (функция возвращает null)
+        bankerStand(room);
       }
     }
     broadcast(room);
@@ -2235,7 +2236,7 @@ setInterval(() => {
             else if (room.phase === 'banker') {
               const t = handTotal(a.hand);
               if (a.hand.length < 2 || t === 15) bankerHit(room);
-              else if (bankerStand(room) && t === 17) showdown(room, 'kazna');
+              else bankerStand(room); // «Казна» 17 вскрывает сама
             }
             broadcast(room);
           }, 50);
@@ -3400,6 +3401,16 @@ function bankerTurn(room) {
   return null;
 }
 
+/* «Казна»: у Банкира ровно 17 — брать больше нельзя. Он встаёт, показывает
+   карты и вскрывается. Единый путь для всех случаев: после добранной карты,
+   по кнопке «Хватит» и по попытке добрать на 17 — объявление в лог одно. */
+function kaznaReveal(room, banker) {
+  const opp = currentOpponent(room);
+  log(room, `«Казна»! У Банкира 17: ${handStr(banker.hand)}. «У меня казна, я больше не могу» — вскрытие.`, 'kazna',
+    opp ? [opp.id, banker.id] : [banker.id]);
+  showdown(room, 'kazna');
+}
+
 /* Проверка мгновенных исходов и «Казны» после каждой карты Банкира.
    Возвращает true, если дуэль завершена. */
 function bankerCheck(room) {
@@ -3434,8 +3445,7 @@ function bankerCheck(room) {
     petlyaShout(room, banker);
   }
   if (banker.hand.length >= 2 && t === 17) {
-    log(room, `«Казна»! У Банкира 17: ${handStr(banker.hand)}. «У меня казна, я больше не могу» — вскрытие.`, 'kazna', [opp.id, banker.id]);
-    showdown(room, 'kazna');
+    kaznaReveal(room, banker);
     return true;
   }
   return false;
@@ -3458,7 +3468,8 @@ function bankerHit(room) {
   if (isGolden(banker.hand)) { bankerCheck(room); return null; }
   const t = handTotal(banker.hand);
   if (banker.hand.length >= 2 && t === 17) {
-    showdown(room, 'kazna');
+    // на 17 добор запрещён — попытка «Ещё» превращается во вскрытие «Казны»
+    kaznaReveal(room, banker);
     return null;
   }
   if (t === 15 && banker.hand.length >= 2 &&
@@ -3484,7 +3495,7 @@ function bankerStand(room) {
   const t = handTotal(banker.hand);
   if (banker.hand.length < 2) return 'Банкир сначала берёт вторую карту.';
   if (t === 15) return '«Петля»: на 15 встать нельзя, обязан брать.';
-  if (t === 17) { showdown(room, 'kazna'); return null; }
+  if (t === 17) { kaznaReveal(room, banker); return null; }
   log(room, `Банкир встаёт на ${t}.`, '', [banker.id, ...(currentOpponent(room) ? [currentOpponent(room).id] : [])]);
   if (banker.bot) botPhrase(room, banker, 'stand', 0.25);
   showdown(room);
@@ -3541,7 +3552,7 @@ function scheduleAi(room) {
     const d = aiDecide(room);
     log(room, `${banker.ai ? 'Банкир-ИИ' : 'Банкир ' + banker.nick} ${d.why}.`, 'ai', [banker.id]);
     if (d.hit) bankerHit(room);
-    else if (bankerStand(room) && handTotal(banker.hand) === 17) showdown(room, 'kazna');
+    else bankerStand(room); // встать: «Казна» 17 вскрывает сама
     broadcast(room);
   }, pace(room.stuk ? 1400 : 900));
 }
