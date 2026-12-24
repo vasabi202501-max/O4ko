@@ -1726,6 +1726,24 @@ test('777 bonus: every other active table participant pays one minimum stake to 
   assert.match(room.log[0].text, /ТРИ СЕМЁРКИ/);
 });
 
+test('777 bonus never creates a negative balance or an implicit loan', () => {
+  const { awardTripleSevensBonus } = require('./server')._test;
+  const winner = { id: 'seven-safe-winner', nick: 'Собравший', role: 'opponent',
+    balance: 0, hand: [{ r: '7' }, { r: '7' }, { r: '7' }] };
+  const banker = { id: 'seven-safe-banker', role: 'banker', balance: 0 };
+  const broke = { id: 'seven-safe-broke', role: 'opponent', balance: 50 };
+  const payer = { id: 'seven-safe-payer', role: 'opponent', balance: 100 };
+  const room = { settings: { exit: 500 }, players: [banker, winner, broke, payer], log: [] };
+
+  assert.equal(awardTripleSevensBonus(room, winner), 100);
+  assert.equal(winner.balance, 100);
+  assert.equal(banker.balance, 0);
+  assert.equal(broke.balance, 50);
+  assert.equal(payer.balance, 0);
+  assert.ok(room.players.every(p => p.balance >= 0));
+  assert.match(room.log[0].text, /хватило свободного баланса/);
+});
+
 test('777 bonus also pays the banker when the banker collects three sevens', () => {
   const { awardTripleSevensBonus } = require('./server')._test;
   const banker = { id: 'seven-banker-win', nick: 'Банкир', role: 'banker',
