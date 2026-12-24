@@ -1542,6 +1542,28 @@ const isGolden = hand => hand.length === 2 && hand[0].r === 'Т' && hand[1].r ==
    Туз третьей картой сюда не попадает: isGolden требует ровно 2 карты,
    поэтому 12+Т остаётся честными 23 и перебором. */
 const handTotal = hand => isGolden(hand) ? 21 : total(hand);
+
+// Три семёрки — 21 и отдельный бонус: каждый другой активный участник
+// текущего стола отдаёт победителю одну минимальную ставку.
+const isTripleSevens = hand => Array.isArray(hand) && hand.length === 3 &&
+  hand.every(card => card && card.r === '7');
+function awardTripleSevensBonus(room, winner) {
+  if (!room || !winner || !isTripleSevens(winner.hand)) return 0;
+  const minimum = minBetOf(room);
+  const payers = room.players.filter(p => p && p.id !== winner.id &&
+    (p.role === 'banker' || (p.role === 'opponent' && !p.waiting)));
+  if (!payers.length) return 0;
+  const totalBonus = minimum * payers.length;
+  for (const payer of payers) {
+    payer.balance -= minimum;
+    syncProfile(payer);
+  }
+  winner.balance += totalBonus;
+  syncProfile(winner);
+  log(room, `🎉 ТРИ СЕМЁРКИ! ${winner.nick} получает бонус ${money(minimum)} с каждого участника — всего ${money(totalBonus)}.`,
+    'win', [winner.id, ...payers.map(p => p.id)]);
+  return totalBonus;
+}
 const uid = () => crypto.randomBytes(8).toString('hex');
 const money = n => n.toLocaleString('ru-RU') + ' ₽';
 
@@ -2739,6 +2761,15 @@ function settleDuel(room, opp, result, reason, tag) {
     log(room, `${opp.nick} проигрывает ставку ${money(bet)} в банк` +
       (primazTotal > 0 ? ` (рука ${money(room.currentBet)} + примаз ${money(primazTotal)} — вклады примазавшихся ушли в банк)` : '') +
       `. ${reason} Банк: ${money(room.bank)}.`, 'lose', [opp.id, banker.id, ...primazStakes.map(x => x.p.id)]);
+  }
+  const duelWinner = result === 'opp' ? opp : banker;
+  const sevenBonus = awardTripleSevensBonus(room, duelWinner);
+  if (sevenBonus > 0) {
+    const suffix = ` · бонус 777 +${money(sevenBonus)}`;
+    headline += suffix;
+    if (room.lastShowdown) room.lastShowdown.headline = headline;
+    const lastDuel = room.roundDuels && room.roundDuels[room.roundDuels.length - 1];
+    if (lastDuel) lastDuel.headline = headline;
   }
   if (!winShout && !loseShout) {
     // фраза бота на выигрыш/проигрыш — не чаще раза в дуэль и с вероятностью
@@ -5427,4 +5458,4 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
   _guest: { ensureGuestProfile, mergeGuestProfileIntoTelegram },
   _admin: { maybeAutoRefill, adminPlayerAction },
   _tasks: { tasksState, claimTask, recordTaskProgress, attachReferral, payReferralIfFirstHand, taskDayKey, TASK_STREAK_REWARDS, TASK_DAILY, TASK_DAILY_CAP, TASK_REFERRAL_REWARD },
-  _test: { bankerRoundOf, newRound, newCycle, stateFor, seatedRoomOf, syncProfile, newRoom, voiceRecipients, turnIceServersFromEnv, resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek, collectionState, playerDark, playerPass, playerSkipRound, markAfkAuto, markAfkManual } };
+  _test: { bankerRoundOf, newRound, newCycle, stateFor, seatedRoomOf, syncProfile, newRoom, voiceRecipients, turnIceServersFromEnv, resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, isTripleSevens, awardTripleSevensBonus, canAfford, minBetOf, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek, collectionState, playerDark, playerPass, playerSkipRound, markAfkAuto, markAfkManual } };
