@@ -6269,6 +6269,72 @@ body.lite #tableWrap>#roseMark svg{animation:roseSpin 90s linear infinite!import
 @media (prefers-reduced-motion:reduce){#cutOverlay .shuffleCard,#cutOverlay .cutDeck{animation:none!important}}
 
 #betSecondary #passCardBtn{grid-column:1/-1!important}
+
+/* ===== GENTLEMAN POLISH: brass, lacquer and soft card light (visual only) ===== */
+#login .hero{
+  isolation:isolate;
+}
+#login .heroEmblem{
+  filter:drop-shadow(0 0 10px rgba(212,175,55,.24)) drop-shadow(0 5px 12px rgba(0,0,0,.88))!important;
+  transition:filter .35s ease, transform .35s ease;
+}
+#login .heroEmblem svg{
+  overflow:visible!important;
+}
+#login .hero h1{
+  background:linear-gradient(180deg,#fff3c7 0%,#e8c66e 42%,#9b6b27 100%);
+  -webkit-background-clip:text;
+  background-clip:text;
+  color:transparent!important;
+  -webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 3px 0 rgba(53,30,8,.8)) drop-shadow(0 0 16px rgba(212,175,55,.22));
+}
+#login .heroCard{
+  border:1px solid rgba(255,239,190,.78)!important;
+  box-shadow:0 9px 18px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.72)!important;
+  transition:filter .25s ease,box-shadow .25s ease;
+}
+#login .heroCard.red{
+  box-shadow:0 9px 18px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.72),0 0 12px rgba(140,43,52,.16)!important;
+}
+#login .heroWord{
+  text-shadow:0 2px 0 rgba(0,0,0,.7),0 0 18px rgba(212,175,55,.22);
+}
+#login .heroTag{
+  color:#e7d5ad!important;
+  text-shadow:0 1px 3px rgba(0,0,0,.9);
+}
+#login .heroTag::before,#login .heroTag::after{
+  box-shadow:0 0 7px rgba(212,175,55,.25);
+}
+#login .loginRight{
+  scrollbar-color:rgba(212,175,55,.45) rgba(0,0,0,.18);
+}
+#login #tablesList .tableCard,
+#login #tablesList .table,
+#login #profileBox{
+  box-shadow:0 12px 26px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.045);
+}
+.seat .cards .card{
+  filter:drop-shadow(0 4px 5px rgba(0,0,0,.36));
+}
+#centerInfo:not(.result){
+  filter:drop-shadow(0 5px 12px rgba(0,0,0,.28));
+}
+@media (hover:hover){
+  #login .hero:hover .heroEmblem{
+    filter:drop-shadow(0 0 15px rgba(212,175,55,.42)) drop-shadow(0 5px 14px rgba(0,0,0,.9))!important;
+    transform:translateY(-2px);
+  }
+  #login .heroCard:hover{
+    filter:brightness(1.07);
+    box-shadow:0 12px 22px rgba(0,0,0,.56),inset 0 1px 0 rgba(255,255,255,.8)!important;
+  }
+}
+@media (prefers-reduced-motion:reduce){
+  #login .heroEmblem,#login .heroCard{transition:none!important}
+}
+
 </style>
 <style>
 .pwaInstallCard{display:flex!important;flex-direction:column!important;align-items:stretch!important;text-align:center!important;gap:10px!important;border:3px solid #f0d27a!important;background:linear-gradient(160deg,#6b4d14,#2a1c05 60%,#171008)!important;padding:22px 16px!important;margin:18px 0 26px!important;border-radius:22px!important;box-shadow:0 0 34px rgba(240,210,122,.55),0 10px 30px rgba(0,0,0,.6)!important}
