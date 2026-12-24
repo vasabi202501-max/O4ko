@@ -1556,8 +1556,7 @@ function awardTripleSevensBonus(room, winner) {
   // Никаких займов и отрицательных балансов: платят активные участники,
   // у которых после расчёта обычной дуэли реально осталась минимальная ставка.
   const payers = room.players.filter(p => p && p.id !== winner.id &&
-    (p.role === 'banker' || (p.role === 'opponent' && !p.waiting)) &&
-    canAfford(p, minimum));
+    (p.role === 'banker' || p.role === 'opponent') && canAfford(p, minimum));
   if (!payers.length) {
     log(room, `🎉 ТРИ СЕМЁРКИ! ${winner.nick} собрал 777, но у остальных участников не осталось свободного минимума для дополнительного бонуса.`,
       'win', [winner.id]);
