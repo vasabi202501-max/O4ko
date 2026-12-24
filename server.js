@@ -265,6 +265,8 @@ const emptyStats = () => ({ duels: 0, wins: 0, losses: 0, net: 0, bankerDuels: 0
   // {rank,points} = выдан владельцем), журнал действий админки
   blocked: 0, titleOverride: null, adminLog: [],
   tasks: emptyTasks(),
+  // покупки фишек за Telegram Stars: журнал платежей для идемпотентности
+  purchases: [], starsSpent: 0, chipsBought: 0,
   weekly: { key: '', net: 0, duels: 0, wins: 0, bankerRounds: 0 } });
 /* старые профили (файл/Neon) дополняем новыми полями без миграции схемы:
    всё социальное живёт внутри stats JSONB */
@@ -363,6 +365,14 @@ function normalizeProfile(prof) {
   st.tasks.referralPaid = st.tasks.referralPaid ? 1 : 0;
   st.tasks.referrals = Math.max(0, Number(st.tasks.referrals) || 0);
   st.tasks.referredBy = st.tasks.referredBy ? String(st.tasks.referredBy) : '';
+  if (!Array.isArray(st.purchases)) st.purchases = [];
+  st.purchases = st.purchases.filter(x => x && x.id).map(x => ({
+    id: String(x.id), pack: String(x.pack || ''),
+    chips: Math.max(0, Number(x.chips) || 0),
+    stars: Math.max(0, Number(x.stars) || 0),
+    at: Math.max(0, Number(x.at) || 0) })).slice(-1000);
+  st.starsSpent = Math.max(0, Number(st.starsSpent) || 0);
+  st.chipsBought = Math.max(0, Number(st.chipsBought) || 0);
   st.weekly = Object.assign({ key: '', net: 0, duels: 0, wins: 0, bankerRounds: 0 }, st.weekly || {});
   st.weekly.bankerRounds = Math.max(0, Number(st.weekly.bankerRounds) || 0);
   return prof;
@@ -1148,6 +1158,168 @@ function notifyRankUp(prof, beforeRank, afterRank) {
   if (!text || !/^\d+$/.test(String(prof.tgId))) return false;
   tgSendMessage(prof.tgId, text);
   return true;
+}
+
+/* ---------- продажа фишек за Telegram Stars (решение владельца 24.12.2026) ----------
+   Игрок покупает фишки за звёзды, фишки начисляются на баланс профиля.
+   Вывода денег нет: фишки обратно в звёзды/рубли не превращаются.
+   Только Telegram-профили, гостям покупка недоступна.
+   Оплата: Bot API createInvoiceLink (валюта XTR), в Mini App счёт
+   открывается через Telegram.WebApp.openInvoice. Бот подтверждает
+   pre_checkout_query и получает successful_payment через webhook;
+   начисление идемпотентно по telegram_payment_charge_id — один платёж
+   начисляется ровно один раз, запись покупки хранится в stats.purchases. */
+const CHIP_PACKS = [
+  { id: 'chips10k', chips: 10000, stars: 25 },
+  { id: 'chips50k', chips: 50000, stars: 99 },
+  { id: 'chips150k', chips: 150000, stars: 249 },
+  { id: 'chips500k', chips: 500000, stars: 749 },
+];
+const chipPackById = id => CHIP_PACKS.find(p => p.id === String(id || '')) || null;
+function starsPayload(prof, pack, nonce) {
+  const base = ['stars', 'v1', String(prof.tgId), pack.id,
+    nonce || crypto.randomBytes(6).toString('hex')].join(':');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(base)
+    .digest('hex').slice(0, 24);
+  return base + ':' + sig; // <= 128 байт, лимит invoice_payload Telegram
+}
+function parseStarsPayload(payload) {
+  const parts = String(payload || '').split(':');
+  if (parts.length !== 6 || parts[0] !== 'stars' || parts[1] !== 'v1') return null;
+  const base = parts.slice(0, 5).join(':');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(base)
+    .digest('hex').slice(0, 24);
+  const a = Buffer.from(sig), b = Buffer.from(parts[5]);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  const pack = chipPackById(parts[3]);
+  if (!pack || !/^\d+$/.test(parts[2])) return null;
+  return { tgId: parts[2], pack };
+}
+async function tgApi(method, body) {
+  if (!TG_BOT_TOKEN || typeof fetch !== 'function') return null;
+  try {
+    const r = await fetch(`${TG_API_BASE}/bot${TG_BOT_TOKEN}/${method}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {}),
+      signal: AbortSignal.timeout(8000),
+    });
+    const data = await r.json().catch(() => null);
+    return data && data.ok ? data.result : null;
+  } catch (e) { return null; }
+}
+async function createStarsInvoice(prof, packId) {
+  if (!isTelegramProfile(prof) || !/^\d+$/.test(String(prof.tgId)))
+    return { error: 'Покупка фишек — только для Telegram-профилей. Войди через Telegram.' };
+  const pack = chipPackById(packId);
+  if (!pack) return { error: 'Такого пакета фишек нет.' };
+  if (!TG_BOT_TOKEN)
+    return { error: 'Оплата звёздами временно недоступна: бот не настроен.' };
+  const url = await tgApi('createInvoiceLink', {
+    title: 'Фишки «21 — Очко»',
+    description: pack.chips.toLocaleString('ru-RU') +
+      ' фишек на баланс клуба. Фишки только для игры, вывода денег нет.',
+    payload: starsPayload(prof, pack),
+    currency: 'XTR', // Telegram Stars
+    prices: [{ label: pack.chips.toLocaleString('ru-RU') + ' фишек',
+      amount: pack.stars }],
+  });
+  if (!url || typeof url !== 'string')
+    return { error: 'Telegram не создал счёт. Попробуй ещё раз через минуту.' };
+  return { url, pack };
+}
+function validateStarsPayment(fromId, currency, totalAmount, payload) {
+  const parsed = parseStarsPayload(payload);
+  if (!parsed) return { error: 'Счёт не наш: подпись не сошлась.' };
+  if (String(fromId) !== parsed.tgId)
+    return { error: 'Счёт выписан другому игроку.' };
+  if (currency !== 'XTR' || Number(totalAmount) !== parsed.pack.stars)
+    return { error: 'Сумма счёта не совпала с пакетом фишек.' };
+  const prof = profiles[parsed.tgId];
+  if (!prof || !isTelegramProfile(prof))
+    return { error: 'Telegram-профиль покупателя не нашёлся.' };
+  return { prof: normalizeProfile(prof), pack: parsed.pack };
+}
+function creditStarsPurchase(fromId, payment) {
+  const chargeId = String((payment && payment.telegram_payment_charge_id) || '');
+  if (!chargeId) return { error: 'В платеже нет номера — начислять нечего.' };
+  const v = validateStarsPayment(fromId, payment.currency,
+    payment.total_amount, payment.invoice_payload);
+  if (v.error) return v;
+  const { prof, pack } = v;
+  if (prof.stats.purchases.some(x => x.id === chargeId))
+    return { ok: true, duplicate: true, prof, pack, balance: prof.balance };
+  prof.balance += pack.chips;
+  prof.stats.purchases.push({ id: chargeId, pack: pack.id,
+    chips: pack.chips, stars: pack.stars, at: Date.now() });
+  prof.stats.starsSpent += pack.stars;
+  prof.stats.chipsBought += pack.chips;
+  prof.updatedAt = Date.now();
+  // игрок за столом: место хранит свой баланс, синхронизация профиля
+  // перезаписала бы начисление — добавляем и на место, стол обновляем
+  for (const room of rooms.values()) {
+    let touched = false;
+    for (const player of room.players)
+      if (player.profile === prof ||
+          (player.tgId && String(player.tgId) === String(prof.tgId))) {
+        player.balance += pack.chips; touched = true;
+      }
+    if (touched) broadcast(room);
+  }
+  saveProfiles(prof);
+  return { ok: true, duplicate: false, prof, pack, balance: prof.balance };
+}
+function pushToProfile(prof, obj) {
+  const set = onlineSockets.get(String(prof.tgId));
+  if (!set) return;
+  for (const ws of set)
+    if (ws.readyState === 1) { try { ws.send(JSON.stringify(obj)); } catch (e) {} }
+}
+async function handleTelegramUpdate(update) {
+  if (!update || typeof update !== 'object') return { ok: false };
+  const pcq = update.pre_checkout_query;
+  if (pcq) {
+    const v = validateStarsPayment(pcq.from && pcq.from.id,
+      pcq.currency, pcq.total_amount, pcq.invoice_payload);
+    await tgApi('answerPreCheckoutQuery', v.error
+      ? { pre_checkout_query_id: pcq.id, ok: false, error_message: v.error }
+      : { pre_checkout_query_id: pcq.id, ok: true });
+    return { ok: !v.error, preCheckout: true };
+  }
+  const msg = update.message;
+  const payment = msg && msg.successful_payment;
+  if (payment) {
+    const res = creditStarsPurchase(msg.from && msg.from.id, payment);
+    if (res.ok && !res.duplicate) {
+      pushToProfile(res.prof, { type: 'purchaseDone',
+        chips: res.pack.chips, stars: res.pack.stars, balance: res.balance,
+        text: '⭐ Фишки начислены: +' +
+          res.pack.chips.toLocaleString('ru-RU') + ' ₽ на баланс.' });
+      tgSendMessage(res.prof.tgId, '🎩 Клуб 21 · Джентльмен\n\n' +
+        'Фишки начислены: +' + res.pack.chips.toLocaleString('ru-RU') +
+        ' ₽ на твой баланс. Садись за катран: ' + PUBLIC_BASE_URL);
+    }
+    return { ok: !!res.ok, duplicate: !!res.duplicate };
+  }
+  return { ok: true, ignored: true };
+}
+const telegramWebhookSecret = () => TG_BOT_TOKEN
+  ? crypto.createHash('sha256').update('ochko-webhook:' + TG_BOT_TOKEN)
+      .digest('hex').slice(0, 48)
+  : '';
+async function setupTelegramWebhook() {
+  // webhook нужен боту для pre_checkout_query и successful_payment;
+  // без него звёзды спишутся, а фишки не начислятся
+  if (!TG_BOT_TOKEN || !/^https:\/\//.test(PUBLIC_BASE_URL)) return false;
+  if (process.env.TELEGRAM_WEBHOOK_DISABLE === '1') return false;
+  const ok = await tgApi('setWebhook', {
+    url: PUBLIC_BASE_URL + '/telegram/webhook',
+    secret_token: telegramWebhookSecret(),
+    allowed_updates: ['pre_checkout_query', 'message'],
+    drop_pending_updates: false,
+  });
+  if (ok) console.log('Telegram webhook для оплаты звёздами установлен.');
+  else console.error('Не удалось установить Telegram webhook: оплата звёздами может не начислять фишки.');
+  return !!ok;
 }
 function notifyGatherFriends(room, creatorProf) {
   if (!creatorProf) return 0;
@@ -4619,6 +4791,27 @@ const PUBLIC_FILES = new Map([
 const gzipCache = new Map();
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
+  if (url === '/telegram/webhook' && req.method === 'POST') {
+    // обновления бота: подтверждение и успешная оплата Telegram Stars.
+    // Подлинность — secret_token, который Telegram шлёт заголовком.
+    const given = String(req.headers['x-telegram-bot-api-secret-token'] || '');
+    const expected = telegramWebhookSecret();
+    const a = Buffer.from(given), b = Buffer.from(expected);
+    if (!expected || a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      res.writeHead(403); return res.end('Forbidden');
+    }
+    let body = '';
+    req.on('data', c => { body += c; if (body.length > 65536) req.destroy(); });
+    req.on('end', async () => {
+      let update = null;
+      try { update = JSON.parse(body); } catch (e) {}
+      try { await handleTelegramUpdate(update); }
+      catch (e) { console.error('Telegram webhook:', e.message); }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end('{"ok":true}');
+    });
+    return;
+  }
   if (url === '/admin' || url.startsWith('/admin/')) {
     let urlObj;
     try { urlObj = new URL(req.url, 'http://localhost'); } catch (e) { urlObj = { pathname: url, searchParams: new URLSearchParams() }; }
@@ -5242,6 +5435,18 @@ wss.on('connection', (ws, req) => {
           if (room && me) broadcast(room);
           break;
         }
+        case 'buyChips': {
+          const auth = resolveProfile(msg, ws);
+          if (auth && auth.error) return sendError(ws, auth.error, auth.code);
+          if (!auth || !isTelegramProfile(auth.profile))
+            return sendError(ws, 'Покупка фишек — только для Telegram-профилей. Войди через Telegram.');
+          registerSocket(ws, auth.profile);
+          const inv = await createStarsInvoice(auth.profile, String(msg.packId || ''));
+          if (inv.error) return sendError(ws, inv.error);
+          ws.send(JSON.stringify({ type: 'invoice', url: inv.url,
+            packId: inv.pack.id, chips: inv.pack.chips, stars: inv.pack.stars }));
+          break;
+        }
         case 'social': {
           const auth = resolveProfile(msg, ws);
           if (auth && auth.error) return sendError(ws, auth.error, auth.code);
@@ -5463,7 +5668,10 @@ process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
 
 if (require.main === module) {
-  server.listen(PORT, () => console.log(`«21 — Очко» сервер слушает порт ${PORT}`));
+  server.listen(PORT, () => {
+    console.log(`«21 — Очко» сервер слушает порт ${PORT}`);
+    setupTelegramWebhook();
+  });
 }
 module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshDeck, pickPhrase, primazBotAllows,
   profileFromInitData, profileFromTelegramLogin, resolveProfile,
@@ -5475,5 +5683,8 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
     getProfiles: () => profiles },
   _guest: { ensureGuestProfile, mergeGuestProfileIntoTelegram },
   _admin: { maybeAutoRefill, adminPlayerAction, rankUpMessage, notifyRankUp },
+  _shop: { CHIP_PACKS, chipPackById, starsPayload, parseStarsPayload,
+    createStarsInvoice, validateStarsPayment, creditStarsPurchase,
+    handleTelegramUpdate, telegramWebhookSecret },
   _tasks: { tasksState, claimTask, recordTaskProgress, attachReferral, payReferralIfFirstHand, taskDayKey, TASK_STREAK_REWARDS, TASK_DAILY, TASK_DAILY_CAP, TASK_REFERRAL_REWARD },
   _test: { bankerRoundOf, newRound, newCycle, stateFor, seatedRoomOf, syncProfile, newRoom, voiceRecipients, turnIceServersFromEnv, resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek, collectionState, playerDark, playerPass, playerSkipRound, markAfkAuto, markAfkManual } };

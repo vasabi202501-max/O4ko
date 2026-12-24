@@ -17,7 +17,8 @@ process.env.DATABASE_URL = ''; // тесты никогда не ходят в �
 const TEST_TG_TOKEN = 'o4ko-test-bot-token';
 process.env.TELEGRAM_BOT_TOKEN = TEST_TG_TOKEN;
 process.env.OWNER_TG_ID = 'peek-diamond-test,diamond-collection-test';
-const { verifyTelegramInitData, _admin, _profileDb, _test, _tasks } = require('./server');
+process.env.TELEGRAM_API_BASE = 'http://127.0.0.1:1'; // тесты без сети к Telegram
+const { verifyTelegramInitData, _admin, _profileDb, _test, _tasks, _shop } = require('./server');
 
 function signedInitData(fields) {
   const params = new URLSearchParams(fields);
@@ -1784,4 +1785,81 @@ test('rank up bot message: only telegram profile and only on increase', async t 
   const res = _admin.adminPlayerAction({ tgId: prof.tgId, action: 'setTitle', value: 'Легенда хаты' });
   assert.equal(res.code, 200);
   assert.equal(prof.stats.titleOverride.rank, 'Легенда хаты');
+});
+
+
+test('telegram stars shop: packs, payload signature, idempotent credit, guests rejected', async t => {
+  assert.deepEqual(_shop.CHIP_PACKS.map(p => [p.chips, p.stars]),
+    [[10000, 25], [50000, 99], [150000, 249], [500000, 749]]);
+  const profiles = _profileDb.getProfiles();
+  const prof = { tgId: '777001', nick: 'Покупатель', username: '',
+    balance: 50000, stats: _profileDb.emptyStats(),
+    createdAt: Date.now(), updatedAt: Date.now() };
+  profiles[prof.tgId] = prof;
+  t.after(async () => { await _profileDb.flushProfiles(); delete profiles[prof.tgId]; });
+
+  const pack = _shop.chipPackById('chips50k');
+  const payload = _shop.starsPayload(prof, pack, 'nonce123');
+  assert.ok(Buffer.byteLength(payload) <= 128);
+  assert.equal(_shop.parseStarsPayload(payload).pack.id, 'chips50k');
+  assert.equal(_shop.parseStarsPayload(payload.replace('chips50k', 'chips500k')), null,
+    'подмена пакета ломает подпись');
+  assert.equal(_shop.parseStarsPayload('garbage'), null);
+
+  const payment = { currency: 'XTR', total_amount: 99,
+    invoice_payload: payload, telegram_payment_charge_id: 'charge-test-1' };
+  const first = _shop.creditStarsPurchase(777001, payment);
+  assert.equal(first.ok, true);
+  assert.equal(first.duplicate, false);
+  assert.equal(prof.balance, 100000);
+  assert.equal(prof.stats.purchases.length, 1);
+  assert.equal(prof.stats.purchases[0].id, 'charge-test-1');
+  assert.equal(prof.stats.starsSpent, 99);
+  assert.equal(prof.stats.chipsBought, 50000);
+
+  // повторная доставка того же платежа (webhook retry) не печатает фишки
+  const again = _shop.creditStarsPurchase(777001, payment);
+  assert.equal(again.ok, true);
+  assert.equal(again.duplicate, true);
+  assert.equal(prof.balance, 100000);
+  assert.equal(prof.stats.purchases.length, 1);
+
+  // чужая оплата, неверная сумма и валюта не начисляются
+  assert.ok(_shop.creditStarsPurchase(777002,
+    { ...payment, telegram_payment_charge_id: 'charge-x' }).error);
+  assert.ok(_shop.creditStarsPurchase(777001,
+    { ...payment, total_amount: 25, telegram_payment_charge_id: 'charge-y' }).error);
+  assert.ok(_shop.creditStarsPurchase(777001,
+    { ...payment, currency: 'RUB', telegram_payment_charge_id: 'charge-z' }).error);
+  assert.equal(prof.balance, 100000);
+
+  // гостям покупка недоступна
+  const guestInv = await _shop.createStarsInvoice(
+    { tgId: 'guest:abc', isGuest: true, nick: 'Гость' }, 'chips10k');
+  assert.match(guestInv.error, /только для Telegram-профилей/);
+  const badPack = await _shop.createStarsInvoice(prof, 'chips999');
+  assert.match(badPack.error, /Такого пакета/);
+
+  // pre_checkout: валидный счёт подтверждается, подменённый отклоняется
+  // (tgApi в тестах без сети вернёт null, но логика валидации видна по ok)
+  const pcqOk = await _shop.handleTelegramUpdate({ pre_checkout_query: {
+    id: 'pcq1', from: { id: 777001 }, currency: 'XTR',
+    total_amount: 99, invoice_payload: payload } });
+  assert.equal(pcqOk.ok, true);
+  const pcqBad = await _shop.handleTelegramUpdate({ pre_checkout_query: {
+    id: 'pcq2', from: { id: 777001 }, currency: 'XTR',
+    total_amount: 749, invoice_payload: payload } });
+  assert.equal(pcqBad.ok, false);
+
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  assert.match(html, /Купить фишки/);
+  assert.match(html, /data-buy/);
+  assert.match(html, /openInvoice/);
+  assert.match(html, /вывода нет/);
+  const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+  assert.match(srv, /createInvoiceLink/);
+  assert.match(srv, /currency: 'XTR'/);
+  assert.match(srv, /\/telegram\/webhook/);
+  assert.match(srv, /answerPreCheckoutQuery/);
+  assert.match(srv, /successful_payment/);
 });
