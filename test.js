@@ -1740,6 +1740,15 @@ test('777 bonus also pays the banker when the banker collects three sevens', () 
   assert.equal(rivalB.balance, 1100);
 });
 
+test('777 bonus belongs to the hand that collected it, not automatically to the duel winner', () => {
+  const { tripleSevensCollector } = require('./server')._test;
+  const collector = { id: 'seven-collector', hand: [{ r: '7' }, { r: '7' }, { r: '7' }] };
+  const duelWinner = { id: 'ordinary-winner', hand: [{ r: '8' }, { r: '9' }, { r: '10' }] };
+  assert.equal(tripleSevensCollector(collector, duelWinner), collector);
+  assert.equal(tripleSevensCollector(duelWinner, collector), collector);
+  assert.equal(tripleSevensCollector(duelWinner, { hand: [] }), null);
+});
+
 test('777 bonus is not awarded for a different hand or an incomplete seven combination', () => {
   const { awardTripleSevensBonus } = require('./server')._test;
   const winner = { id: 'not-seven-winner', role: 'opponent',
