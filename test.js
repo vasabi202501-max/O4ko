@@ -1683,3 +1683,22 @@ test('reliability patch: explicit return in playerHit, banker leave guard', () =
   assert.equal(fs.existsSync(path.join(__dirname, '.github/workflows/node-tests.yml')), false);
   assert.equal(fs.existsSync(path.join(__dirname, '.github/workflows/test.yml')), false);
 });
+
+test('design-polish by meaning: club chrome, brass nav, no red/blur center', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  assert.match(html, /<meta name="theme-color" content="#0a100e">/);
+  assert.match(html, /tg\.setHeaderColor\('#0a100e'\)/);
+  assert.match(html, /tg\.setBackgroundColor\('#0a100e'\)/);
+  assert.match(html, /tg\.setBottomBarColor\('#0a100e'\)/);
+  assert.match(html, /tg\.disableVerticalSwipes\(\)/);
+  assert.match(html, /design-polish по смыслу 24\.12/);
+  assert.match(html, /#mainNav\{background:linear-gradient\(180deg,rgba\(22,28,24,\.97\)/);
+  assert.match(html, /button\.act\.primary,#hitBtn,#startBtn,#fastStartBtn\{/);
+  assert.match(html, /#seats \.seat\.banker \.plate\{background:linear-gradient\(180deg,#e8c878,#b8903a\)!important;/);
+  assert.match(html, /@media \(display-mode:standalone\)/);
+  assert.match(html, /@media \(prefers-reduced-motion:reduce\)\{\n  #mainNav button,\.tableCard\{transition:none!important\}/);
+  const polish = html.slice(html.lastIndexOf('design-polish по смыслу 24.12'));
+  assert.doesNotMatch(polish, /#b33a44|rgba\(200, ?80, ?90\)|backdrop-filter:blur|#centerInfo\{[^}]*border/);
+  // финальный слой после прямоугольного стола, стол не уменьшен
+  assert.ok(html.lastIndexOf('design-polish по смыслу 24.12') > html.lastIndexOf('стол по маркеру владельца'));
+});

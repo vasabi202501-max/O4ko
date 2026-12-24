@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#101812">
+<meta name="theme-color" content="#0a100e">
 <meta name="application-name" content="Клуб 21 Джентльмен">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Клуб 21">
@@ -7141,6 +7141,12 @@ function unlockActions() {
 /* Telegram Mini App готовность: ник и тема из Telegram, обычная версия не ломается */
 const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
 if (tg) { try { tg.ready(); tg.expand();
+  /* design-polish по смыслу: шапка/фон Telegram в цвет клуба,
+     свайп закрытия мини-приложения во время игры отключён */
+  if (tg.setHeaderColor) tg.setHeaderColor('#0a100e');
+  if (tg.setBackgroundColor) tg.setBackgroundColor('#0a100e');
+  if (tg.setBottomBarColor) tg.setBottomBarColor('#0a100e');
+  if (tg.disableVerticalSwipes) tg.disableVerticalSwipes();
   const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
   if (u && !localStorage.getItem('ochko-nick'))
     localStorage.setItem('ochko-nick', (u.first_name || u.username || 'Игрок').slice(0, 20));
@@ -12578,6 +12584,53 @@ html.site-web #login .loginRight::before{margin:2px 0 0!important}
 @media (orientation:landscape) and (max-height:540px){
   #tableWrap{border-radius:20px!important}
   #tableWrap>#roseMark{width:min(70vw,86dvh)!important;height:min(70vw,86dvh)!important}
+}
+</style>
+
+<style>
+/* ===== design-polish по смыслу 24.12: годная часть, без красного,
+   без рамки/blur центра банка, без тяжёлого blur, без задвоения cdef149 ===== */
+:root{--club-bg:#0a100e;--brass:#d4af37;--brass-soft:rgba(212,175,55,.38);--cream:#f0e6d0}
+html:not(.site-web) body{background:var(--club-bg)!important}
+/* нижняя навигация: золотая кромка, без blur */
+#mainNav{background:linear-gradient(180deg,rgba(22,28,24,.97),rgba(8,12,10,.98))!important;
+  border-top:1px solid var(--brass-soft)!important;
+  box-shadow:0 -10px 26px rgba(0,0,0,.5)!important;
+  padding-bottom:max(4px,env(safe-area-inset-bottom))!important}
+#mainNav button{color:rgba(240,230,208,.62)!important;border-radius:12px!important;
+  transition:color .18s ease,background .18s ease,transform .12s ease}
+#mainNav button.sel{color:var(--brass)!important;background:rgba(212,175,55,.1)!important;
+  box-shadow:inset 0 0 0 1px rgba(212,175,55,.22)!important;text-shadow:0 0 12px rgba(212,175,55,.22)}
+/* главные кнопки латунным градиентом */
+button.act.primary,#hitBtn,#startBtn,#fastStartBtn{
+  background:linear-gradient(180deg,#f0d78a 0%,#d4af37 42%,#9a6f22 100%)!important;
+  color:#1a1206!important;border:1px solid rgba(255,236,180,.55)!important;
+  box-shadow:0 8px 18px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.45)!important;font-weight:800!important}
+#standBtn{border-color:var(--brass-soft)!important;color:var(--cream)!important}
+/* плашка Банкира ярче латунью, место хода мягко светится */
+#seats .seat.banker .plate{background:linear-gradient(180deg,#e8c878,#b8903a)!important;
+  border-color:rgba(255,240,190,.65)!important;
+  box-shadow:0 0 16px rgba(212,175,55,.28),0 8px 20px rgba(0,0,0,.35)!important}
+#seats .seat.banker .nick{color:#1a1206!important}
+#seats .seat.banker .order{color:#4a380f!important}
+#seats .seat.active{filter:drop-shadow(0 0 10px rgba(212,175,55,.35))}
+/* карточки столов плотнее и дороже, без blur */
+.tableCard{background:linear-gradient(160deg,rgba(28,36,30,.94),rgba(12,16,14,.96))!important;
+  border:1px solid rgba(212,175,55,.22)!important;border-radius:18px!important;
+  box-shadow:0 8px 20px rgba(0,0,0,.35)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  transition:border-color .2s ease,transform .15s ease}
+.tableCard.eliteTable{border-color:rgba(232,198,110,.55)!important;
+  box-shadow:inset 0 0 0 1px rgba(232,198,110,.12),0 12px 28px rgba(0,0,0,.45)!important}
+/* safe-area: чёлка и полоска дома */
+#panel{padding-bottom:max(8px,env(safe-area-inset-bottom))!important}
+@media (display-mode:standalone),(display-mode:minimal-ui){
+  body{background:var(--club-bg)!important}
+  #app{padding-top:max(8px,env(safe-area-inset-top))!important}
+  #mainNav{padding-bottom:max(6px,env(safe-area-inset-bottom))!important}
+}
+@media (prefers-reduced-motion:reduce){
+  #mainNav button,.tableCard{transition:none!important}
+  #seats .seat.active{filter:none!important}
 }
 </style>
 </body>
