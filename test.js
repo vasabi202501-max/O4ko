@@ -389,6 +389,31 @@ test('minimum stake preserves 500→100 and scales larger exits by ten percent',
 });
 
 
+test('insufficient balance: warn at two minimums and stand below minimum after settlement', () => {
+  const banker = { id: 'funds-banker', nick: 'Банкир', role: 'banker', balance: 2000, hand: [] };
+  const savedProfile = { tgId: 'funds-profile', balance: 200, stats: { wins: 3 } };
+  const low = { id: 'funds-low', nick: 'Игрок 3', role: 'opponent', balance: 200, hand: [], connected: true, profile: savedProfile };
+  const enough = { id: 'funds-enough', nick: 'Игрок 4', role: 'opponent', balance: 500, hand: [], connected: true };
+  const room = {
+    players: [banker, low, enough], settings: { exit: 500 }, phase: 'result',
+    turnSeat: 0, currentBet: 0, bank: 1000, bankRescueOwn: 0, bankRescueOther: 0,
+    round: 1, stuk: false, stukPending: false, creatorId: banker.id, bots: 0,
+    tournament: { minutes: 0, testSec: 0, endsAt: null, timeUp: false, finished: false },
+    log: [], discard: [], roundDuels: [], chat: [], chatMuted: {},
+    stats: { players: {}, biggestBank: 0, stukCount: 0, cycles: 0 },
+  };
+  _test.refreshBalanceSeatStatus(room);
+  assert.equal(low.balanceWarning, true, 'two minimum stakes trigger a reminder');
+  assert.ok(room.log.some(x => x.text.includes('осталось две минимальные ставки')));
+  low.balance = 99;
+  _test.refreshBalanceSeatStatus(room);
+  assert.equal(room.players.includes(low), false, 'below minimum the player stands from the table');
+  assert.equal(low.balance, 99, 'standing does not change the remaining balance');
+  assert.equal(low.profile, savedProfile, 'standing preserves the complete account profile');
+  assert.equal(low.profile.stats.wins, 3);
+  assert.ok(room.players.includes(enough), 'other players remain seated');
+});
+
 test('bank is returned to the banker when no opponent can afford the minimum', () => {
   const banker = { id: 'banker-empty-round', nick: 'Банкир', role: 'banker',
     balance: 1500, hand: [{ r: '7', s: '♠', v: 7 }], waiting: false };
@@ -417,6 +442,15 @@ test('bank is returned to the banker when no opponent can afford the minimum', (
   assert.ok(room.log.some(entry => entry.text.includes('Банк 500 ₽ возвращён Банкиру')));
 });
 
+
+test('low-balance warning and stand-up message are wired to the client', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  assert.match(html, /s\.you\.balanceWarning && !\(prev && prev\.you && prev\.you\.balanceWarning\)/);
+  assert.match(html, /Осталось две минимальные ставки/);
+  const serverSource = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+  assert.match(serverSource, /Для этого стола нужна минимальная ставка/);
+  assert.match(serverSource, /balanceInsufficient: true/);
+});
 
 test('browser JavaScript in the active HTML entry point and voice bundle parses', () => {
   const file = 'index.html';
@@ -943,16 +977,14 @@ test('second-round pass sends the card to the discard and preserves the banker c
   assert.equal(room.log.some(x => /8♥|8 of|8\s*♥/.test(x.text)), false);
 });
 
-test('three consecutive unanswered turns lift a player from the table; a manual turn resets the count', () => {
+test('two consecutive unanswered turns lift a player from the table; a manual turn resets the count', () => {
   const { markAfkAuto, markAfkManual } = require('./server')._test;
   const room = { round: 4 };
   const player = { id: 'afk-player', role: 'opponent' };
   assert.equal(markAfkAuto(room, player), false);
   assert.equal(player.afkMisses, 1);
-  assert.equal(markAfkAuto(room, player), false);
-  assert.equal(player.afkMisses, 2);
   assert.equal(markAfkAuto(room, player), true);
-  assert.equal(player.afkMisses, 3);
+  assert.equal(player.afkMisses, 2);
   markAfkManual(room, player);
   assert.equal(player.afkMisses, 0);
   assert.equal(markAfkAuto(room, player), false);
@@ -1646,11 +1678,12 @@ test('main page hero: emblem whole, captions visible, no cut header', () => {
   assert.ok(html.lastIndexOf('герб целиком') > html.lastIndexOf('max-height:104px'));
 });
 
-test('fix-club21 patch by meaning: afk thrice, drawer, mic hint, short labels, stuk last hand', () => {
+test('fix-club21 patch by meaning: AFK twice, drawer, mic hint, short labels, stuk last hand', () => {
   const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
-  assert.equal((srv.match(/трижды не ответил вовремя/g) || []).length, 3);
-  assert.doesNotMatch(srv, /дважды не ответил|событий не ответил/);
+  assert.match(srv, /два раза подряд не ответил в отведённое время/);
+  assert.match(srv, /дважды не ответил вовремя/);
+  assert.doesNotMatch(srv, /трижды не ответил|три круга подряд/);
   assert.match(html, /#drawer\{position:fixed;inset:auto 0 0 0;max-height:74dvh/);
   assert.match(html, /Разреши микрофон для Telegram в настройках телефона/);
   assert.match(html, /замок в адресной строке → Микрофон → Разрешить\.',\n      null, 3600\)/);
@@ -1659,4 +1692,160 @@ test('fix-club21 patch by meaning: afk thrice, drawer, mic hint, short labels, s
   assert.match(html, /Стук, последняя рука: ставь сколько есть — откроется примаз\./);
   assert.match(html, /#betActions button\.act\{font-size:13.5px!important/);
   assert.match(html, /mySeatNow\.isLastHand && s\.you\.balance < s\.bank/);
+});
+
+
+test('leaving after a settled loss never refunds money already transferred to the bank', () => {
+  const banker = { id: 'loss-banker', nick: 'Банкир', role: 'banker',
+    balance: 2000, hand: [], connected: true, ws: {} };
+  const loser = { id: 'loss-player', nick: 'Игрок', role: 'opponent',
+    balance: 800, hand: [], connected: true, ws: {} };
+  const next = { id: 'loss-next', nick: 'Следующий', role: 'opponent',
+    balance: 1000, hand: [], connected: true, ws: {} };
+  const room = {
+    phase: 'result', bank: 700, currentBet: 0, turnSeat: 0,
+    settings: { exit: 500 }, players: [banker, loser, next],
+    creatorId: banker.id, discard: [], log: [], stats: { biggestBank: 700 },
+    tournament: { minutes: 0, testSec: 0, endsAt: null, timeUp: false, finished: false },
+  };
+
+  _test.leavePlayer(room, loser);
+
+  assert.equal(loser.balance, 800, 'the settled 200 ₽ loss must not be returned');
+  assert.equal(room.bank, 700, 'the bank keeps the already settled 200 ₽');
+  assert.equal(room.currentBet, 0);
+  assert.equal(room.players.includes(loser), false);
+  assert.equal(room.players.includes(next), true);
+});
+
+test('leaving during an unresolved player turn transfers the existing stake to the bank, not back to balance', () => {
+  const banker = { id: 'active-banker', nick: 'Банкир', role: 'banker',
+    balance: 2000, hand: [{ r: '7', s: '♠', v: 7 }], connected: true, ws: {} };
+  const player = { id: 'active-player', nick: 'Игрок', role: 'opponent',
+    balance: 800, hand: [{ r: '8', s: '♥', v: 8 }, { r: '9', s: '♦', v: 9 }],
+    connected: true, ws: {} };
+  const next = { id: 'active-next', nick: 'Следующий', role: 'opponent',
+    balance: 1000, hand: [{ r: '7', s: '♣', v: 7 }], connected: true, ws: {} };
+  const room = {
+    phase: 'playerDraw', bank: 500, currentBet: 200, turnSeat: 0,
+    settings: { exit: 500 }, players: [banker, player, next],
+    creatorId: banker.id, discard: [], log: [], stats: { biggestBank: 500 },
+    tournament: { minutes: 0, testSec: 0, endsAt: null, timeUp: false, finished: false },
+  };
+
+  _test.leavePlayer(room, player);
+
+  assert.equal(player.balance, 800, 'the 200 ₽ already staked must not be refunded');
+  assert.equal(room.bank, 700, 'the unresolved stake is forfeited into the bank');
+  assert.equal(room.currentBet, 0);
+  assert.equal(room.players.includes(player), false);
+  assert.equal(room.phase, 'bet');
+  assert.equal(room.turnSeat, 0);
+});
+
+test('777 bonus: every other seated table participant, including waiting players, pays one minimum stake', () => {
+  const { awardTripleSevensBonus } = require('./server')._test;
+  const winner = { id: 'seven-winner', nick: 'Собравший', role: 'opponent',
+    balance: 1000, hand: [{ r: '7' }, { r: '7' }, { r: '7' }] };
+  const banker = { id: 'seven-banker', role: 'banker', balance: 2000 };
+  const rival = { id: 'seven-rival', role: 'opponent', balance: 1500 };
+  const waiting = { id: 'seven-waiting', role: 'opponent', waiting: true, balance: 900 };
+  const room = { settings: { exit: 500 }, players: [banker, winner, rival, waiting], log: [] };
+
+  assert.equal(awardTripleSevensBonus(room, winner), 300);
+  assert.equal(winner.balance, 1300);
+  assert.equal(banker.balance, 1900);
+  assert.equal(rival.balance, 1400);
+  assert.equal(waiting.balance, 800, 'a seated waiting player is still a table participant');
+  assert.match(room.log[0].text, /ТРИ СЕМЁРКИ/);
+});
+
+test('777 bonus never creates a negative balance or an implicit loan', () => {
+  const { awardTripleSevensBonus } = require('./server')._test;
+  const winner = { id: 'seven-safe-winner', nick: 'Собравший', role: 'opponent',
+    balance: 0, hand: [{ r: '7' }, { r: '7' }, { r: '7' }] };
+  const banker = { id: 'seven-safe-banker', role: 'banker', balance: 0 };
+  const broke = { id: 'seven-safe-broke', role: 'opponent', balance: 50 };
+  const payer = { id: 'seven-safe-payer', role: 'opponent', balance: 100 };
+  const room = { settings: { exit: 500 }, players: [banker, winner, broke, payer], log: [] };
+
+  assert.equal(awardTripleSevensBonus(room, winner), 100);
+  assert.equal(winner.balance, 100);
+  assert.equal(banker.balance, 0);
+  assert.equal(broke.balance, 50);
+  assert.equal(payer.balance, 0);
+  assert.ok(room.players.every(p => p.balance >= 0));
+  assert.match(room.log[0].text, /хватило свободного баланса/);
+});
+
+test('777 bonus also pays the banker when the banker collects three sevens', () => {
+  const { awardTripleSevensBonus } = require('./server')._test;
+  const banker = { id: 'seven-banker-win', nick: 'Банкир', role: 'banker',
+    balance: 2000, hand: [{ r: '7' }, { r: '7' }, { r: '7' }] };
+  const rivalA = { id: 'seven-rival-a', role: 'opponent', balance: 1500 };
+  const rivalB = { id: 'seven-rival-b', role: 'opponent', balance: 1200 };
+  const room = { settings: { exit: 1000 }, players: [banker, rivalA, rivalB], log: [] };
+
+  assert.equal(awardTripleSevensBonus(room, banker), 200);
+  assert.equal(banker.balance, 2200);
+  assert.equal(rivalA.balance, 1400);
+  assert.equal(rivalB.balance, 1100);
+});
+
+test('777 bonus belongs to the hand that collected it, not automatically to the duel winner', () => {
+  const { tripleSevensCollector } = require('./server')._test;
+  const collector = { id: 'seven-collector', hand: [{ r: '7' }, { r: '7' }, { r: '7' }] };
+  const duelWinner = { id: 'ordinary-winner', hand: [{ r: '8' }, { r: '9' }, { r: '10' }] };
+  assert.equal(tripleSevensCollector(collector, duelWinner), collector);
+  assert.equal(tripleSevensCollector(duelWinner, collector), collector);
+  assert.equal(tripleSevensCollector(duelWinner, { hand: [] }), null);
+  const serverSource = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+  assert.match(serverSource, /const sevenCollector = tripleSevensCollector\(opp, banker\);/);
+  assert.match(serverSource, /awardTripleSevensBonus\(room, sevenCollector\)/);
+});
+
+test('777 is exactly three sevens totaling 21; other hands receive no bonus', () => {
+  const { awardTripleSevensBonus, isTripleSevens, handTotal, minBetOf } = require('./server')._test;
+  const triple = [{ r: '7', v: 7 }, { r: '7', v: 7 }, { r: '7', v: 7 }];
+  const winner = { id: 'not-seven-winner', role: 'opponent',
+    balance: 1000, hand: [{ r: '7' }, { r: '7' }, { r: '8' }] };
+  const payer = { id: 'not-seven-payer', role: 'banker', balance: 1000 };
+  const room = { settings: { exit: 500 }, players: [payer, winner], log: [] };
+
+  assert.equal(isTripleSevens(triple), true);
+  assert.equal(handTotal(triple), 21);
+  assert.equal(isTripleSevens([...triple, { r: '8', v: 8 }]), false);
+  assert.equal(minBetOf(room), 100);
+  assert.equal(minBetOf({ settings: { exit: 1500 } }), 150);
+  assert.equal(minBetOf({ settings: { exit: 5000 } }), 500);
+  assert.equal(awardTripleSevensBonus(room, winner), 0);
+  assert.equal(winner.balance, 1000);
+  assert.equal(payer.balance, 1000);
+  assert.equal(room.log.length, 0);
+});
+
+test('AFK: second consecutive timeout removes only from current table; manual action resets; bots exempt', () => {
+  const human = { id: 'afk-human', bot: false, ai: false, afkMisses: 0 };
+  assert.equal(_test.markAfkAuto({}, human), false);
+  assert.equal(human.afkMisses, 1);
+  assert.equal(_test.markAfkAuto({}, human), true);
+  assert.equal(human.afkMisses, 2);
+
+  _test.markAfkManual({}, human);
+  assert.equal(human.afkMisses, 0);
+  assert.equal(_test.markAfkAuto({}, human), false);
+
+  const bot = { id: 'afk-bot', bot: true, ai: false, afkMisses: 0 };
+  assert.equal(_test.markAfkAuto({}, bot), false);
+  assert.equal(bot.afkMisses, 0);
+});
+
+
+test('AFK: watchdog and primaz timeout paths share the notified removal handler', () => {
+  const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+  assert.match(srv, /function handleAfkTimeout\(room, a, broadcastState = true\) \{\s*if \(!markAfkAuto\(room, a\)\) return false;/);
+  assert.equal((srv.match(/if \(handleAfkTimeout\(room, a\)\) return;/g) || []).length, 2);
+  assert.equal((srv.match(/handleAfkTimeout\(room, p, false\)/g) || []).length, 2);
+  assert.match(srv, /a\.ws\.send\(JSON\.stringify\(\{ type: 'left', afk: true/);
+  assert.doesNotMatch(srv, /Считаем именно три подряд/);
 });

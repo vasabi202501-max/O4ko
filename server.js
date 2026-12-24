@@ -1542,6 +1542,37 @@ const isGolden = hand => hand.length === 2 && hand[0].r === 'Т' && hand[1].r ==
    Туз третьей картой сюда не попадает: isGolden требует ровно 2 карты,
    поэтому 12+Т остаётся честными 23 и перебором. */
 const handTotal = hand => isGolden(hand) ? 21 : total(hand);
+
+// Три семёрки — 21 и отдельный бонус: каждый другой активный участник
+// текущего стола отдаёт победителю одну минимальную ставку.
+const isTripleSevens = hand => Array.isArray(hand) && hand.length === 3 &&
+  hand.every(card => card && card.r === '7');
+const tripleSevensCollector = (opp, banker) =>
+  isTripleSevens(opp && opp.hand) ? opp :
+  isTripleSevens(banker && banker.hand) ? banker : null;
+function awardTripleSevensBonus(room, winner) {
+  if (!room || !winner || !isTripleSevens(winner.hand)) return 0;
+  const minimum = minBetOf(room);
+  // Никаких займов и отрицательных балансов: платят активные участники,
+  // у которых после расчёта обычной дуэли реально осталась минимальная ставка.
+  const payers = room.players.filter(p => p && p.id !== winner.id &&
+    (p.role === 'banker' || p.role === 'opponent') && canAfford(p, minimum));
+  if (!payers.length) {
+    log(room, `🎉 ТРИ СЕМЁРКИ! ${winner.nick} собрал 777, но у остальных участников не осталось свободного минимума для дополнительного бонуса.`,
+      'win', [winner.id]);
+    return 0;
+  }
+  const totalBonus = minimum * payers.length;
+  for (const payer of payers) {
+    payer.balance -= minimum;
+    syncProfile(payer);
+  }
+  winner.balance += totalBonus;
+  syncProfile(winner);
+  log(room, `🎉 ТРИ СЕМЁРКИ! ${winner.nick} получает бонус ${money(minimum)} с каждого участника, у кого хватило свободного баланса — всего ${money(totalBonus)}.`,
+    'win', [winner.id, ...payers.map(p => p.id)]);
+  return totalBonus;
+}
 const uid = () => crypto.randomBytes(8).toString('hex');
 const money = n => n.toLocaleString('ru-RU') + ' ₽';
 
@@ -1645,6 +1676,7 @@ function addPlayer(room, nick, role, waiting, profile) {
     profile: profile || null, tgId: profile ? profile.tgId : null,
     connected: true, ws: null, hand: [],
   };
+  p.balanceWarning = p.balance >= minBetOf(room) && p.balance <= minBetOf(room) * 2;
   if (profile) syncProfile(p); // ник мог поменяться в игре — сохраняем в профиль
   room.players.push(p);
   statEntry(room, p);
@@ -2029,7 +2061,7 @@ function stateFor(room, me) {
     log: logFor(room, me),
     you: me ? {
       id: me.id, nick: me.nick, role: me.role, balance: me.balance, waiting: !!me.waiting,
-      waitingReason: me.waitingReason || null,
+      waitingReason: me.waitingReason || null, balanceWarning: !!me.balanceWarning,
       isOwner: isOwnerPlayer(me),
       profile: publicProfile(me.profile, true),
       hand: me.hand, handTotal: handTotal(me.hand),
@@ -2111,22 +2143,33 @@ function turnLimitOf(room) {
   const base = room.turnMs || 20000;
   return room.stuk ? Math.round(base * 25 / 20) : base;
 }
-/* ---------- AFK: три круга подряд без ручного хода — подъём из-за стола ----------
-   Правило владельца: пропустил 3 круга подряд — автоматический подъём.
-   Считаем именно три подряд истёкших ответа игрока. Любое его ручное
+/* ---------- AFK: два пропуска ответа подряд — подъём из-за стола ----------
+   Правило владельца: два раза подряд не ответил в отведённое время — автоматический подъём.
+   Считаем два подряд истёкших ответа игрока. Любое его ручное
    действие сбрасывает счётчик. Удаление касается только текущего стола:
    профиль, баланс, рейтинг и другие игровые данные не блокируются.
    Ботов и ИИ правило не касается. */
-const AFK_TEXT = 'Тебя подняли из-за стола: три круга подряд не ответил в отведённое время. ' +
+const AFK_TEXT = 'Тебя подняли из-за стола: два раза подряд не ответил в отведённое время. ' +
   'Место освобождено для живых игроков. Заходи снова, когда будешь готов играть.';
 function markAfkAuto(room, a) {
   if (!a || a.bot || a.ai) return false;
   a.afkMisses = (a.afkMisses || 0) + 1;
-  return a.afkMisses >= 3;
+  return a.afkMisses >= 2;
 }
 function markAfkManual(room, a) {
   if (!a || a.bot || a.ai) return;
   a.afkMisses = 0;
+}
+function handleAfkTimeout(room, a, broadcastState = true) {
+  if (!markAfkAuto(room, a)) return false;
+  if (a.ws && a.ws.readyState === 1) {
+    a.ws.send(JSON.stringify({ type: 'left', afk: true, text: AFK_TEXT,
+      profile: publicProfile(a.profile, true) }));
+  }
+  log(room, `${a.nick} дважды не ответил вовремя — автоматически убран из-за стола.`, 'stuk');
+  leavePlayer(room, a);
+  if (broadcastState) broadcast(room);
+  return true;
 }
 function armTurnTimer(room) {
   const actor = turnActor(room);
@@ -2146,16 +2189,7 @@ function armTurnTimer(room) {
     // Отключение WebSocket не отменяет ход: таймер продолжает идти,
     // иначе отключившийся игрок навсегда блокирует очередь за столом.
     room.turnKey = ''; room.turnDeadline = null; room.turnActorId = null;
-    if (markAfkAuto(room, a)) {
-      if (a.ws && a.ws.readyState === 1) {
-        a.ws.send(JSON.stringify({ type: 'left', afk: true, text: AFK_TEXT,
-          profile: publicProfile(a.profile, true) }));
-      }
-      log(room, `${a.nick} трижды не ответил вовремя — автоматически убран из-за стола.`, 'stuk');
-      leavePlayer(room, a);
-      broadcast(room);
-      return;
-    }
+    if (handleAfkTimeout(room, a)) return;
     if (room.phase === 'bet') {
       const minBet = minBetOf(room);
       log(room, `Время вышло: ${a.nick} не успел поставить — автоматическая минимальная ставка ${money(minBet)}.`, 'stuk');
@@ -2228,6 +2262,7 @@ setInterval(() => {
             room.turnKey = ''; room.turnDeadline = null; room.turnActorId = null;
             const a = turnActor(room);
             if (!a || a.id !== actor.id) return;
+            if (handleAfkTimeout(room, a)) return;
             if (room.phase === 'bet') {
               const err = placeBet(room, a, Math.min(minBetOf(room), room.bank, a.balance));
               if (err) { room.discard.push(...a.hand); a.hand = []; room.currentBet = 0; advance(room); }
@@ -2469,22 +2504,31 @@ function endRoundWithoutEligibleOpponents(room) {
 
 function newRound(room) {
   if (!applyPendingBotRemovals(room)) return;
-  // В круг входят только игроки, у которых хватает баланса на минимум.
-  // Недостаток средств означает пропуск круга, а не бесплатные подъёмные.
-  for (const p of room.players) {
+  // Недостаток на минимальную ставку означает, что игрок встаёт и освобождает место.
+  // Профиль и баланс сохраняются: после пополнения он может снова сесть за этот стол.
+  const minimum = minBetOf(room);
+  for (const p of [...room.players]) {
     if (p.role === 'banker') continue;
-    if (!canAfford(p, minBetOf(room))) {
-      if (!p.waiting || p.waitingReason !== 'insufficientFunds')
-        log(room, `${p.nick} пропускает круг: на балансе меньше минимальной ставки ${money(minBetOf(room))}.`);
-      p.waiting = true;
-      p.waitingReason = 'insufficientFunds';
-    } else if (p.waiting) {
-      p.waiting = false;
-      p.waitingReason = null;
-      p.role = 'opponent';
-      log(room, `${p.nick} возвращается в игру: средств на минимальную ставку хватает.`);
+    if (p.balance < minimum) {
+      const socket = p.ws;
+      room.players = room.players.filter(x => x.id !== p.id);
+      p.connected = false; p.ws = null; p.hand = [];
+      log(room, p.nick + ' встал из-за стола: на балансе меньше минимальной ставки ' + money(minimum) + '.');
+      if (socket && socket.readyState === 1)
+        socket.send(JSON.stringify({ type: 'left', balanceInsufficient: true,
+          text: 'Не хватает на минимальную ставку этого стола. Пополни баланс и возвращайся — аккаунт и прогресс сохранены.' }));
+      continue;
     }
+    p.waiting = false;
+    p.waitingReason = null;
+    if (p.balance > minimum * 2) p.balanceWarning = false;
+    else if (p.balance >= minimum) p.balanceWarning = true;
   }
+  if (!room.players.some(p => p.id === room.creatorId)) {
+    const replacementCreator = humanPlayers(room)[0];
+    if (replacementCreator) room.creatorId = replacementCreator.id;
+  }
+  room.bots = room.players.filter(p => p.bot).length;
   revealFair(room); // прошлый круг раскрываем: seed и порядок колоды — в проверку
   room.round += 1;
   { const bp0 = bankerOf(room);
@@ -2633,10 +2677,13 @@ function settleDuel(room, opp, result, reason, tag) {
       : tag === 'kazna' ? `Казна 17 · Банкир +${money(bet)}`
       : `Банкир ${banker.nick} +${money(bet)} (${bankerTotal}:${oppTotal})`;
   }
-  // выкрик по комбинации: сначала победитель, иначе перебор на тузе у проигравшего
+  const sevenCollector = tripleSevensCollector(opp, banker);
+  // 777 объявляется и получает свой бонус даже если обычный исход дуэли
+  // отдельно определил победителя (например, против «Золотого 21»).
   const winShout = result === 'opp' ? shoutFor(opp.hand, 'opp', tag) : shoutFor(banker.hand, 'banker', tag);
   const loseShout = result === 'opp' ? shoutFor(banker.hand, 'banker', tag) : shoutFor(opp.hand, 'opp', tag);
-  if (winShout) shout(room, result === 'opp' ? opp : banker, winShout);
+  if (sevenCollector) shout(room, sevenCollector, 'Три семёрки!');
+  else if (winShout) shout(room, result === 'opp' ? opp : banker, winShout);
   else if (loseShout) shout(room, result === 'opp' ? banker : opp, loseShout);
   if (tag === 'golden') botReact(room, 'golden', result === 'opp' ? opp : banker);
   // Правило владельца: карта Банкира не меняется, пока он её не отыграл.
@@ -2737,6 +2784,17 @@ function settleDuel(room, opp, result, reason, tag) {
       (primazTotal > 0 ? ` (рука ${money(room.currentBet)} + примаз ${money(primazTotal)} — вклады примазавшихся ушли в банк)` : '') +
       `. ${reason} Банк: ${money(room.bank)}.`, 'lose', [opp.id, banker.id, ...primazStakes.map(x => x.p.id)]);
   }
+  // Бонус получает именно собравший 777, независимо от отдельного
+  // расчёта дуэли; обычный исход руки не отменяет специальную выплату.
+  const sevenBonus = sevenCollector ? awardTripleSevensBonus(room, sevenCollector) : 0;
+  if (sevenBonus > 0) {
+    statEntry(room, sevenCollector).bestCombo = 'Три семёрки (777)';
+    const suffix = ` · бонус 777 +${money(sevenBonus)}`;
+    headline += suffix;
+    if (room.lastShowdown) room.lastShowdown.headline = headline;
+    const lastDuel = room.roundDuels && room.roundDuels[room.roundDuels.length - 1];
+    if (lastDuel) lastDuel.headline = headline;
+  }
   if (!winShout && !loseShout) {
     // фраза бота на выигрыш/проигрыш — не чаще раза в дуэль и с вероятностью
     const winner = result === 'opp' ? opp : banker;
@@ -2779,8 +2837,11 @@ function settleDuel(room, opp, result, reason, tag) {
     banker.hand = [];
   }
   room.currentBet = 0;
-  // пауза с крупным результатом: карты вскрыты, ход следующему — только после неё
+  // Все расчёты, включая бонус 777, уже завершены: теперь проверяем остатки.
   room.phase = 'result';
+  refreshBalanceSeatStatus(room);
+  if (room.phase !== 'result') return;
+  // пауза с крупным результатом: карты вскрыты, ход следующему — только после неё
   clearTimeout(room.resultTimer);
   room.resultTimer = setTimeout(() => {
     room.resultTimer = null;
@@ -3000,16 +3061,14 @@ function armPrimazTimer(room) {
     if (!rooms.has(room.code) || room.phase !== 'primaz' || !room.primaz) return;
     if (room.primaz.stage === 'ask') {
       const p = room.players.find(x => x.id === room.primaz.oppId);
-      if (p && markAfkAuto(room, p)) {
-        log(room, `${p.nick} трижды не ответил вовремя — автоматически убран из-за стола.`, 'stuk');
-        leavePlayer(room, p);
+      if (p && handleAfkTimeout(room, p, false)) {
+        // Тот же AFK-путь, что и у обычного таймера: игрок получает уведомление.
       } else if (p) primazAnswer(room, p, false, true);
       else { clearPrimazTimers(room); room.primaz = null; }
     } else if (room.primaz.stage === 'offer' && room.primaz.offerId) {
       const p = room.players.find(x => x.id === room.primaz.offerId);
-      if (p && markAfkAuto(room, p)) {
-        log(room, `${p.nick} трижды не ответил вовремя — автоматически убран из-за стола.`, 'stuk');
-        leavePlayer(room, p);
+      if (p && handleAfkTimeout(room, p, false)) {
+        // Игрок уже удалён общим обработчиком; очередь примаза пересчитана leavePlayer.
       } else {
         if (p) { room.primaz.passed.push(p.id);
           log(room, `${p.nick} не ответил на предложение примаза — отказ, дальше по кругу.`); }
@@ -3713,7 +3772,29 @@ function toLobby(room) {
   if (human) room.creatorId = human.id;
   log(room, 'Стол ждёт игроков в лобби.');
 }
-function leavePlayer(room, me) {
+function refreshBalanceSeatStatus(room) {
+  const minimum = minBetOf(room);
+  for (const p of [...opponentsOf(room)]) {
+    if (p.balance < minimum) {
+      const socket = p.ws;
+      leavePlayer(room, p, 'insufficientFunds');
+      if (socket && socket.readyState === 1)
+        socket.send(JSON.stringify({ type: 'left', balanceInsufficient: true,
+          text: 'На балансе меньше минимальной ставки. Ты встал из-за стола; пополни баланс и возвращайся, когда будет достаточно средств.' }));
+      continue;
+    }
+    if (p.balance <= minimum * 2 && !p.balanceWarning) {
+      p.balanceWarning = true;
+      log(room, p.nick + ': осталось две минимальные ставки. Пополни баланс, чтобы продолжить игру за этим столом.',
+        'warning', [p.id]);
+    } else if (p.balance > minimum * 2) {
+      p.balanceWarning = false;
+    }
+  }
+  room.bots = room.players.filter(p => p.bot).length;
+}
+
+function leavePlayer(room, me, reason) {
   const wasBanker = me.role === 'banker';
   const wasCreator = me.id === room.creatorId;
   const oppIdx = opponentsOf(room).findIndex(x => x.id === me.id);
@@ -3736,7 +3817,9 @@ function leavePlayer(room, me) {
       advancePrimazAfterLeave = true;
   }
   const bankerIdx = room.players.findIndex(p => p.role === 'banker');
-  log(room, `${me.nick} вышел из-за стола.`);
+  log(room, reason === 'insufficientFunds'
+    ? me.nick + ' встал из-за стола: не хватает на минимальную ставку.'
+    : me.nick + ' вышел из-за стола.');
   me.connected = false; me.ws = null;
 
   // Банкир уходит посреди незакрытого банка: банк целиком переходит следующему по часовой
@@ -4783,7 +4866,10 @@ wss.on('connection', (ws, req) => {
             bind(r, existing);
             break;
           }
-          const seatedJoin = seatedRoomOf((auth && auth.profile) || guest);
+          const joiningProfile = (auth && auth.profile) || guest;
+          if (!canAfford({ balance: joiningProfile.balance }, minBetOf(r)))
+            return sendError(ws, 'Для этого стола нужна минимальная ставка ' + money(minBetOf(r)) + '. Пополни баланс и возвращайся.', 'insufficient_funds');
+          const seatedJoin = seatedRoomOf(joiningProfile);
           if (seatedJoin && seatedJoin !== r)
             return sendError(ws, ONE_TABLE_TEXT, 'one_table');
           const maxPlayers = r.maxPlayers || MAX_PLAYERS;
@@ -5189,7 +5275,10 @@ wss.on('connection', (ws, req) => {
           ws.send(JSON.stringify({ type: 'profile',
             profile: publicProfile(auth.profile, auth.verified),
             sessionToken: issueSessionToken(auth.profile, auth.verified) }));
-          if (room && me) broadcast(room);
+          if (room && me) {
+            if (me.balance > minBetOf(room) * 2) me.balanceWarning = false;
+            broadcast(room);
+          }
           break;
         }
         case 'social': {
@@ -5426,4 +5515,4 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
   _guest: { ensureGuestProfile, mergeGuestProfileIntoTelegram },
   _admin: { maybeAutoRefill, adminPlayerAction },
   _tasks: { tasksState, claimTask, recordTaskProgress, attachReferral, payReferralIfFirstHand, taskDayKey, TASK_STREAK_REWARDS, TASK_DAILY, TASK_DAILY_CAP, TASK_REFERRAL_REWARD },
-  _test: { bankerRoundOf, newRound, newCycle, stateFor, seatedRoomOf, syncProfile, newRoom, voiceRecipients, turnIceServersFromEnv, resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek, collectionState, playerDark, playerPass, playerSkipRound, markAfkAuto, markAfkManual } };
+  _test: { bankerRoundOf, newRound, newCycle, stateFor, seatedRoomOf, syncProfile, newRoom, voiceRecipients, turnIceServersFromEnv, resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, isTripleSevens, tripleSevensCollector, awardTripleSevensBonus, canAfford, minBetOf, endRoundWithoutEligibleOpponents, refreshBalanceSeatStatus, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek, collectionState, playerDark, playerPass, playerSkipRound, markAfkAuto, markAfkManual } };
