@@ -1676,3 +1676,10 @@ test('AFK: second consecutive timeout removes only from current table; manual ac
   assert.equal(_test.markAfkAuto({}, bot), false);
   assert.equal(bot.afkMisses, 0);
 });
+
+
+test('AFK: watchdog fallback uses the same two-timeout removal path', () => {
+  const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+  assert.match(srv, /function handleAfkTimeout\(room, a\) \{\s*if \(!markAfkAuto\(room, a\)\) return false;/);
+  assert.equal((srv.match(/if \(handleAfkTimeout\(room, a\)\) return;/g) || []).length, 2);
+});
