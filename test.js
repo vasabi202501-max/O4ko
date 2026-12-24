@@ -391,7 +391,8 @@ test('minimum stake preserves 500→100 and scales larger exits by ten percent',
 
 test('insufficient balance: warn at two minimums and stand below minimum after settlement', () => {
   const banker = { id: 'funds-banker', nick: 'Банкир', role: 'banker', balance: 2000, hand: [] };
-  const low = { id: 'funds-low', nick: 'Игрок 3', role: 'opponent', balance: 200, hand: [], connected: true };
+  const savedProfile = { tgId: 'funds-profile', balance: 200, stats: { wins: 3 } };
+  const low = { id: 'funds-low', nick: 'Игрок 3', role: 'opponent', balance: 200, hand: [], connected: true, profile: savedProfile };
   const enough = { id: 'funds-enough', nick: 'Игрок 4', role: 'opponent', balance: 500, hand: [], connected: true };
   const room = {
     players: [banker, low, enough], settings: { exit: 500 }, phase: 'result',
@@ -408,7 +409,8 @@ test('insufficient balance: warn at two minimums and stand below minimum after s
   _test.refreshBalanceSeatStatus(room);
   assert.equal(room.players.includes(low), false, 'below minimum the player stands from the table');
   assert.equal(low.balance, 99, 'standing does not change the remaining balance');
-  assert.equal(low.profile, undefined, 'standing does not delete or mutate an account profile');
+  assert.equal(low.profile, savedProfile, 'standing preserves the complete account profile');
+  assert.equal(low.profile.stats.wins, 3);
   assert.ok(room.players.includes(enough), 'other players remain seated');
 });
 
