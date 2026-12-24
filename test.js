@@ -389,6 +389,29 @@ test('minimum stake preserves 500→100 and scales larger exits by ten percent',
 });
 
 
+test('insufficient balance: warn at two minimums and stand below minimum after settlement', () => {
+  const banker = { id: 'funds-banker', nick: 'Банкир', role: 'banker', balance: 2000, hand: [] };
+  const low = { id: 'funds-low', nick: 'Игрок 3', role: 'opponent', balance: 200, hand: [], connected: true };
+  const enough = { id: 'funds-enough', nick: 'Игрок 4', role: 'opponent', balance: 500, hand: [], connected: true };
+  const room = {
+    players: [banker, low, enough], settings: { exit: 500 }, phase: 'result',
+    turnSeat: 0, currentBet: 0, bank: 1000, bankRescueOwn: 0, bankRescueOther: 0,
+    round: 1, stuk: false, stukPending: false, creatorId: banker.id, bots: 0,
+    tournament: { minutes: 0, testSec: 0, endsAt: null, timeUp: false, finished: false },
+    log: [], discard: [], roundDuels: [], chat: [], chatMuted: {},
+    stats: { players: {}, biggestBank: 0, stukCount: 0, cycles: 0 },
+  };
+  _test.refreshBalanceSeatStatus(room);
+  assert.equal(low.balanceWarning, true, 'two minimum stakes trigger a reminder');
+  assert.ok(room.log.some(x => x.text.includes('осталось две минимальные ставки')));
+  low.balance = 99;
+  _test.refreshBalanceSeatStatus(room);
+  assert.equal(room.players.includes(low), false, 'below minimum the player stands from the table');
+  assert.equal(low.balance, 99, 'standing does not change the remaining balance');
+  assert.equal(low.profile, undefined, 'standing does not delete or mutate an account profile');
+  assert.ok(room.players.includes(enough), 'other players remain seated');
+});
+
 test('bank is returned to the banker when no opponent can afford the minimum', () => {
   const banker = { id: 'banker-empty-round', nick: 'Банкир', role: 'banker',
     balance: 1500, hand: [{ r: '7', s: '♠', v: 7 }], waiting: false };
@@ -417,6 +440,15 @@ test('bank is returned to the banker when no opponent can afford the minimum', (
   assert.ok(room.log.some(entry => entry.text.includes('Банк 500 ₽ возвращён Банкиру')));
 });
 
+
+test('low-balance warning and stand-up message are wired to the client', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  assert.match(html, /s\.you\.balanceWarning && !\(prev && prev\.you && prev\.you\.balanceWarning\)/);
+  assert.match(html, /Осталось две минимальные ставки/);
+  const serverSource = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+  assert.match(serverSource, /Для этого стола нужна минимальная ставка/);
+  assert.match(serverSource, /balanceInsufficient: true/);
+});
 
 test('browser JavaScript in the active HTML entry point and voice bundle parses', () => {
   const file = 'index.html';
