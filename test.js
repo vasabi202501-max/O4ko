@@ -2146,3 +2146,10 @@ test('scroll fix: every screen scrolls to bottom, achievements clear of nav', ()
   assert.match(html, /#login,#lobby\{[^}]*overflow-y:auto!important/);
   assert.match(html, /#drawer\{ overflow-y:auto!important/);
 });
+
+test('table layout anti-overlap fix is present in index.html', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  assert.match(html, /ФИНАЛЬНЫЙ ФИКС ГРАФИКИ СТОЛА: БЕЗ НАЛОЖЕНИЙ/);
+  assert.match(html, /#tableWrap\.shufflingNow #centerInfo\s*\{\s*opacity:\s*0\s*!important/);
+  assert.match(html, /text-overflow:\s*ellipsis\s*!important/);
+});
