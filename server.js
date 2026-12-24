@@ -1131,6 +1131,24 @@ function tgSendMessage(chatId, text) {
     signal: AbortSignal.timeout(4000),
   }).then(r => r.ok).catch(() => false); // бот недоступен/игрок не писал боту
 }
+/* оповещение о ранге: когда владелец в админке поднимает игроку ранг
+   или титул, бот пишет ему в Telegram. Только Telegram-профилям, гостям
+   не пишем; понижение и тот же ранг — без сообщения. */
+function rankUpMessage(prof, beforeRank, afterRank) {
+  if (!isTelegramProfile(prof)) return null;
+  const idx = r => LEAGUE_RANKS.findIndex(([, name]) => name === r);
+  if (idx(afterRank) < 0 || idx(afterRank) <= idx(beforeRank)) return null;
+  return '🎩 Клуб 21 · Джентльмен\n\n' +
+    `${prof.nick}, твой ранг в хате увеличен: теперь ты «${afterRank}». ` +
+    'Поздравляем — за катраном такое уважают.\n\n' +
+    `Заходи за стол: ${PUBLIC_BASE_URL}`;
+}
+function notifyRankUp(prof, beforeRank, afterRank) {
+  const text = rankUpMessage(prof, beforeRank, afterRank);
+  if (!text || !/^\d+$/.test(String(prof.tgId))) return false;
+  tgSendMessage(prof.tgId, text);
+  return true;
+}
 function notifyGatherFriends(room, creatorProf) {
   if (!creatorProf) return 0;
   normalizeProfile(creatorProf);
@@ -4119,6 +4137,7 @@ function adminPlayerAction(body) {
   const prof = profiles[String((body || {}).tgId || '')];
   if (!prof || prof.isGuest) return { code: 404, error: 'Игрок не найден.' };
   normalizeProfile(prof);
+  const rankBefore = rankOfProfile(prof); // до st: normalize пересоздаёт stats
   const st = prof.stats;
   const action = String(body.action || '');
   let note = '';
@@ -4180,6 +4199,8 @@ function adminPlayerAction(body) {
     { at: Date.now(), action, note }].slice(-20);
   prof.updatedAt = Date.now();
   saveProfiles(prof); // запись в базу профилей (Neon / файл)
+  if (action === 'setTitle' || action === 'setPoints')
+    notifyRankUp(prof, rankBefore, rankOfProfile(prof));
   // применить к живым столам
   for (const room of [...rooms.values()]) {
     const seated = room.players.filter(x => x.tgId &&
@@ -5453,6 +5474,6 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
     markProfilesDirty, saveProfiles, flushProfiles, dirtyProfileIds,
     getProfiles: () => profiles },
   _guest: { ensureGuestProfile, mergeGuestProfileIntoTelegram },
-  _admin: { maybeAutoRefill, adminPlayerAction },
+  _admin: { maybeAutoRefill, adminPlayerAction, rankUpMessage, notifyRankUp },
   _tasks: { tasksState, claimTask, recordTaskProgress, attachReferral, payReferralIfFirstHand, taskDayKey, TASK_STREAK_REWARDS, TASK_DAILY, TASK_DAILY_CAP, TASK_REFERRAL_REWARD },
   _test: { bankerRoundOf, newRound, newCycle, stateFor, seatedRoomOf, syncProfile, newRoom, voiceRecipients, turnIceServersFromEnv, resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek, collectionState, playerDark, playerPass, playerSkipRound, markAfkAuto, markAfkManual } };

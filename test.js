@@ -1765,3 +1765,23 @@ test('видео вечер: строка событий не под микро�
   assert.ok(html.includes('#eventLine{padding:2px 56px!important}'));
   assert.ok(html.includes('#tableWrap>#centerInfo.result{width:min(62%,232px)!important'));
 });
+
+test('rank up bot message: only telegram profile and only on increase', async t => {
+  const profiles = _profileDb.getProfiles();
+  const prof = { tgId: 'rank-up-test', nick: 'Рамиль', username: 'Ram_84',
+    balance: 50000, stats: _profileDb.emptyStats(),
+    createdAt: Date.now(), updatedAt: Date.now() };
+  profiles[prof.tgId] = prof;
+  t.after(async () => { await _profileDb.flushProfiles(); delete profiles[prof.tgId]; });
+  const msg = _admin.rankUpMessage(prof, 'Залётный', 'Легенда хаты');
+  assert.match(msg, /ранг в хате увеличен: теперь ты «Легенда хаты»/);
+  assert.match(msg, /Рамиль/);
+  assert.equal(_admin.rankUpMessage(prof, 'Легенда хаты', 'Гость'), null);
+  assert.equal(_admin.rankUpMessage(prof, 'Гость', 'Гость'), null);
+  assert.equal(_admin.rankUpMessage({ ...prof, isGuest: true }, 'Залётный', 'Гость'), null);
+  assert.equal(_admin.rankUpMessage({ ...prof, tgId: 'guest:x' }, 'Залётный', 'Гость'), null);
+  // админка поднимает титул — ранг вырос, действие проходит
+  const res = _admin.adminPlayerAction({ tgId: prof.tgId, action: 'setTitle', value: 'Легенда хаты' });
+  assert.equal(res.code, 200);
+  assert.equal(prof.stats.titleOverride.rank, 'Легенда хаты');
+});
