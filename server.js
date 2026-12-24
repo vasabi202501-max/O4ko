@@ -859,6 +859,7 @@ function ensureGuestProfile(visitorId, nick, initialBalance) {
 function profileFromTelegramUser(user, verified, refCode) {
   const tgId = String(user.id);
   let prof = normalizeProfile(profiles[tgId]);
+  const isNew = !prof;
   if (!prof) {
     const fullName = [user.first_name, user.last_name].filter(Boolean).join(' ').trim();
     const stats = emptyStats();
@@ -876,7 +877,7 @@ function profileFromTelegramUser(user, verified, refCode) {
   prof.username = user.username || prof.username || '';
   prof.updatedAt = Date.now(); // последняя активность — для админки владельца
   saveProfiles(prof);
-  return { profile: prof, verified };
+  return { profile: prof, verified, isNew };
 }
 function profileFromInitData(initData, refCode) {
   if (!initData) return null; // гость с сайта — играет как раньше
@@ -945,6 +946,7 @@ function resolveProfile(msg, ws) {
   if (auth && auth.profile && ws) {
     if (ws._visitorId) mergeGuestProfileIntoTelegram(ws._visitorId, auth.profile);
     touchProfilePresence(auth.profile, ws._geo);
+    if (auth.isNew) notifyOwnerNewPlayer(auth.profile);
     ws._prof = auth.profile;
     ws._profVerified = !!auth.verified;
   }
@@ -1437,6 +1439,38 @@ function notifyOwnerPurchase(prof, pack) {
     sent++;
   }
   return sent;
+}
+/* оповещение владельцу о новом игроке: при регистрации нового
+   Telegram-профиля бот пишет владельцу в Telegram по OWNER_TG_ID —
+   ник, username и страну, если известна. Гости без регистрации и
+   повторные входы не оповещаются, сам владелец — тоже. Страна по IP
+   определяется асинхронно, поэтому отправка с небольшой задержкой:
+   к этому моменту страна уже записана в профиль. */
+function newPlayerOwnerMessage(prof) {
+  if (!prof || !isTelegramProfile(prof)) return null;
+  const st = prof.stats || {};
+  const country = st.lastCountryName ||
+    (st.lastCountryCode ? countryNameOf(st.lastCountryCode) : '');
+  return '🎩 Клуб 21 · Джентльмен\n\n' +
+    '🆕 Новый игрок зарегистрировался: ' + (prof.nick || 'Игрок') +
+    (prof.username ? ' (@' + prof.username + ')' : '') + '.' +
+    (country ? '\nСтрана: ' + country +
+      (st.lastCountryCode ? ' (' + st.lastCountryCode + ')' : '') + '.' : '') +
+    '\nСтартовый баланс: ' +
+    (Number(prof.balance) || 0).toLocaleString('ru-RU') + ' фишек.';
+}
+function notifyOwnerNewPlayer(prof, delayMs) {
+  if (!prof || !isTelegramProfile(prof) || isOwnerProfile(prof)) return 0;
+  const send = () => {
+    const text = newPlayerOwnerMessage(prof);
+    if (!text) return;
+    for (const id of OWNER_TG_IDS)
+      if (/^\d+$/.test(String(id))) tgSendMessage(id, text);
+  };
+  const delay = delayMs === undefined ? 5000 : Number(delayMs) || 0;
+  if (delay > 0) { const tm = setTimeout(send, delay); if (tm.unref) tm.unref(); }
+  else send();
+  return OWNER_TG_IDS.size;
 }
 function pushToProfile(prof, obj) {
   const set = onlineSockets.get(String(prof.tgId));
@@ -5962,6 +5996,6 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
   _shop: { CHIP_PACKS, chipPackById, starsPayload, parseStarsPayload,
     createStarsInvoice, validateStarsPayment, creditStarsPurchase,
     handleTelegramUpdate, telegramWebhookSecret,
-    purchaseOwnerMessage, notifyOwnerPurchase },
+    purchaseOwnerMessage, notifyOwnerPurchase, newPlayerOwnerMessage, notifyOwnerNewPlayer },
   _tasks: { tasksState, claimTask, recordTaskProgress, attachReferral, payReferralIfFirstHand, taskDayKey, TASK_STREAK_REWARDS, TASK_DAILY, TASK_DAILY_CAP, TASK_REFERRAL_REWARD },
   _test: { bankerRoundOf, newRound, newCycle, stateFor, seatedRoomOf, syncProfile, newRoom, voiceRecipients, turnIceServersFromEnv, resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek, collectionState, playerDark, playerPass, playerSkipRound, markAfkAuto, markAfkManual } };

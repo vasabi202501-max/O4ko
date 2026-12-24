@@ -1918,6 +1918,24 @@ test('purchase owner notification and admin purchases totals', async t => {
   assert.match(srv, /звёзд за фишки/);
 });
 
+test('new player owner notification: telegram only, guests silent', () => {
+  const prof = { tgId: '777005', nick: 'Новичок', username: 'newbie21',
+    balance: 50000, stats: _profileDb.emptyStats(),
+    createdAt: Date.now(), updatedAt: Date.now() };
+  prof.stats.lastCountryCode = 'RU';
+  prof.stats.lastCountryName = 'Россия';
+  const msg = _shop.newPlayerOwnerMessage(prof);
+  assert.match(msg, /Новый игрок зарегистрировался: Новичок \(@newbie21\)/);
+  assert.match(msg, /Страна: Россия \(RU\)/);
+  assert.match(msg, /Стартовый баланс: 50\s000 фишек/);
+  const guest = { tgId: 'guest:abc', nick: 'Гость', username: '',
+    balance: 50000, isGuest: true, stats: _profileDb.emptyStats() };
+  assert.equal(_shop.newPlayerOwnerMessage(guest), null);
+  assert.equal(_shop.notifyOwnerNewPlayer(guest, 0), 0);
+  const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+  assert.match(srv, /if \(auth\.isNew\) notifyOwnerNewPlayer\(auth\.profile\)/);
+});
+
 test('app video fixes: shop outside Telegram leads to bot, splash contrast, no fake rank', () => {
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   assert.match(html, /В приложении и в браузере звёзды не тратятся/);
