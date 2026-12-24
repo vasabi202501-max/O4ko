@@ -1635,3 +1635,13 @@ test('voice press target bigger than avatar', () => {
   assert.match(html, /inset:-14px;border-radius:50%/);
   assert.match(html, /touch-action:none!important;-webkit-touch-callout:none/);
 });
+
+test('main page hero: emblem whole, captions visible, no cut header', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  assert.match(html, /главная страница: герб целиком/);
+  assert.match(html, /#login \.hero\{max-height:none!important;overflow:visible!important/);
+  assert.match(html, /#login \.heroEmblem\{width:92px!important;height:92px!important/);
+  assert.match(html, /#login #refreshTables\{flex:0 0 auto!important/);
+  // финальный слой шапки идёт после режущего max-height:104px
+  assert.ok(html.lastIndexOf('герб целиком') > html.lastIndexOf('max-height:104px'));
+});
