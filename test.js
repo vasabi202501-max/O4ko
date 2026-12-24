@@ -1743,7 +1743,7 @@ test('leaving during an unresolved player turn transfers the existing stake to t
   assert.equal(room.turnSeat, 0);
 });
 
-test('777 bonus: every other active table participant pays one minimum stake to the collector', () => {
+test('777 bonus: every other seated table participant, including waiting players, pays one minimum stake', () => {
   const { awardTripleSevensBonus } = require('./server')._test;
   const winner = { id: 'seven-winner', nick: 'Собравший', role: 'opponent',
     balance: 1000, hand: [{ r: '7' }, { r: '7' }, { r: '7' }] };
@@ -1752,11 +1752,11 @@ test('777 bonus: every other active table participant pays one minimum stake to 
   const waiting = { id: 'seven-waiting', role: 'opponent', waiting: true, balance: 900 };
   const room = { settings: { exit: 500 }, players: [banker, winner, rival, waiting], log: [] };
 
-  assert.equal(awardTripleSevensBonus(room, winner), 200);
-  assert.equal(winner.balance, 1200);
+  assert.equal(awardTripleSevensBonus(room, winner), 300);
+  assert.equal(winner.balance, 1300);
   assert.equal(banker.balance, 1900);
   assert.equal(rival.balance, 1400);
-  assert.equal(waiting.balance, 900, 'a waiting spectator does not pay before joining the table');
+  assert.equal(waiting.balance, 800, 'a seated waiting player is still a table participant');
   assert.match(room.log[0].text, /ТРИ СЕМЁРКИ/);
 });
 
