@@ -10728,7 +10728,8 @@ function render(prev) {
       mh.appendChild(st); botTurnShown = true;
     }
     myCardsShown.forEach((c, i) => mh.appendChild(cardEl(c, true, false, i >= prevMyCount,
-      myVisibleTotal > 21 && i === myCards.length - 1 ? 'bustGrey' : '')));
+      (myVisibleTotal > 21 && i === myCards.length - 1 ? 'bustGrey ' : '') +
+      (i >= prevMyCount && prevMyCount >= 1 ? 'justDrawn' : ''))));
     // До команды Банкира «Смотри» дополнительная карта всегда остаётся рубашкой.
     if (s.darkPending && (s.phase === 'darkReveal' || s.phase === 'banker' || s.phase === 'playerDraw')) {
       const hiddenCard = cardEl(null, true, false, false);
@@ -10971,7 +10972,7 @@ function render(prev) {
       s.phase === 'result' && s.lastShowdown) {
     enqueueNotify({ key: 'result:' + s.round + ':' + (s.lastShowdown.oppId || ''),
       kind: 'result', prio: NOTIFY_PRIO.result,
-      ms: s.lastShowdown.darkBet ? 7000 : 3000, ttl: 20000, noResume: true,
+      ms: s.lastShowdown.darkBet ? 7000 : 4500, ttl: 20000, noResume: true,
       show: () => {}, hide: () => {} });
   }
   if (s.phase === 'result' && s.lastShowdown) {
@@ -10980,7 +10981,7 @@ function render(prev) {
       const bar = rp.querySelector('i');
       bar.style.transition = 'none'; bar.style.width = '0';
       requestAnimationFrame(() => requestAnimationFrame(() => {
-        const resultMs = s.lastShowdown.darkBet ? 7000 : 3000;
+        const resultMs = s.lastShowdown.darkBet ? 7000 : 4500;
         bar.style.transition = 'width ' + resultMs + 'ms linear'; bar.style.width = '100%';
       }));
     }
@@ -11025,9 +11026,14 @@ function render(prev) {
     const t = s.you.handTotal, n = s.you.hand.length;
     $('hitBtn').disabled = n >= 2 && t === 17;
     $('standBtn').disabled = n < 2 || t === 15;
-    $('waitLine').textContent = t === 15 && n >= 2 ? '«Петля»: на 15 обязан брать.'
-      : t === 17 && n >= 2 ? '«Казна»: добор заблокирован.'
-      : 'Твой ход, Банкир. Карт соперника ты не видишь.';
+    const prevBankerN = prev && prev.you && prev.you.hand ? prev.you.hand.length : n;
+    const justTook = n > prevBankerN && prevBankerN >= 1
+      ? 'Взял ' + s.you.hand[n-1].r + s.you.hand[n-1].s + ' — у тебя ' + t + '. ' : '';
+    $('waitLine').textContent = justTook + (t === 15 && n >= 2 ? '«Петля» 15: обязан брать ещё.'
+      : t === 17 && n >= 2 ? '«Казна» 17: добор запрещён, жми «Хватит».'
+      : t === 20 && n >= 2 ? '«Бетон» 20 — твоя победа.'
+      : t > 21 ? 'Перебор ' + t + '.'
+      : 'Твой ход, Банкир: у тебя ' + t + '. Ещё или хватит?');
   } else if (myDraw) {
     $('hitBtn').disabled = false; $('standBtn').disabled = false;
     $('waitLine').textContent = 'Ещё или хватит?';
@@ -12185,6 +12191,8 @@ details.settings[open]{bottom:78px!important;z-index:90!important;background:#10
 #seats .seat.me .nick{font-size:11.5px!important;letter-spacing:-.02em!important;overflow:visible!important;text-overflow:clip!important}
 #tableWrap>#centerInfo{z-index:9!important}
 #centerDeck{display:none!important}
+#myHand .card.justDrawn{box-shadow:0 0 0 3px #ffd97a,0 0 26px #ffb84d;transform:translateY(-8px) scale(1.08);z-index:3}
+#waitLine{font-size:15px;font-weight:700}
 </style>
 </body>
 </html>

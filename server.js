@@ -2785,7 +2785,7 @@ function settleDuel(room, opp, result, reason, tag) {
     room.resultTimer = null;
     advance(room);
     broadcast(room);
-  }, pace(wasDarkBet ? 7000 : 3000)); // итог всегда успевают увидеть, после тёмной — с картами обоих
+  }, pace(wasDarkBet ? 7000 : 4500)); // итог всегда успевают увидеть, после тёмной — с картами обоих
 }
 
 function advance(room) {
@@ -4179,7 +4179,7 @@ background:radial-gradient(120% 90% at 50% 0%,#123528 0%,#0a1a14 55%,#060d0a 100
 color:#efe6d5;min-height:100vh;padding:18px 14px 40px}
 .wrap{max-width:1240px;margin:0 auto}h1{font-size:26px;margin:6px 0 2px;color:#e8c97a}
 .sub{color:#b9ac8f;font-size:14px;margin-bottom:18px}
-.card{background:rgba(20,14,10,.72);border:1px solid rgba(201,162,89,.35);
+.card{background:#171009;border:1px solid rgba(201,162,89,.35);
 border-radius:16px;padding:18px;box-shadow:0 12px 32px rgba(0,0,0,.45)}
 input,select{width:100%;padding:13px 14px;border-radius:12px;border:1px solid rgba(201,162,89,.4);
 background:#140e0a;color:#efe6d5;font-size:16px}
@@ -4188,15 +4188,15 @@ color:#231710;font-weight:700;font-size:16px;cursor:pointer}
 button.ghost{background:transparent;color:#e8c97a;border:1px solid rgba(201,162,89,.5);padding:9px 14px;font-size:14px}
 .err{color:#ff9d8a;margin-top:10px;min-height:20px;font-size:14px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
-.stat{background:rgba(20,14,10,.72);border:1px solid rgba(201,162,89,.3);border-radius:14px;padding:12px}
-.stat b{display:block;font-size:24px;color:#e8c97a}.stat span{font-size:12px;color:#b9ac8f}
+.stat{background:#171009;cursor:pointer}border:1px solid rgba(201,162,89,.3);border-radius:14px;padding:12px}
+.stat b{display:block;font-size:24px;color:#e8c97a;margin-bottom:2px}.stat span{display:block}.stat span{font-size:12px;color:#b9ac8f}
 .tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .tools input{flex:2 1 180px;min-width:0}.tools select{flex:1 1 150px;min-width:0;width:auto}
 .pos{color:#8fe3a8}.neg{color:#ff9d8a}.muted{color:#b9ac8f}
 .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 /* карточки игроков: на телефоне одна колонка, листать вбок не надо */
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px}
-.pcard{background:rgba(20,14,10,.72);border:1px solid rgba(201,162,89,.35);
+.pcard{background:#171009;border:1px solid rgba(201,162,89,.35);
 border-radius:16px;padding:16px;box-shadow:0 10px 26px rgba(0,0,0,.4);min-width:0}
 .pcard .nick{font-size:20px;font-weight:800;color:#efe6d5;overflow-wrap:anywhere}
 .pcard .who{color:#b9ac8f;font-size:13px;margin-top:2px;overflow-wrap:anywhere}
@@ -4217,7 +4217,7 @@ text-transform:uppercase;margin:14px 0 7px}
 .blockbtn{width:100%;margin-top:16px;padding:14px;font-size:16px}
 @media (max-width:640px){body{padding:14px 10px 34px}h1{font-size:22px}
 .stats{grid-template-columns:repeat(2,1fr)}.stat b{font-size:20px}}
-button.danger{background:linear-gradient(180deg,#e88a7a,#c95f4a);color:#2a0f08}
+button.danger{background:linear-gradient(180deg,#4a3826,#33261a);color:#e8c97a;border:1px solid rgba(201,162,89,.55)}
 button:disabled{opacity:.45;cursor:not-allowed}
 .badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:800}
 .badge.block{background:#5a1f16;color:#ffb59d}.badge.legend{background:#d4af37;color:#2a1d05}
@@ -4371,7 +4371,7 @@ async function load(){try{
    RANKS.map(r=>'<option value="'+esc(r)+'"'+(p.titleOverride===r?' selected':'')+'>Титул: '+esc(r)+'</option>').join('');
   const addBtn=v=>'<button data-act="addBalance" data-val="'+v+'" data-bal="'+p.balance+
    '" data-id="'+id+'" data-nick="'+esc(p.nick)+'">+'+v.toLocaleString('ru-RU')+' ₽</button>';
-  return '<div class="pcard"><div class="nick">'+esc(p.nick)+'</div>'+
+  return '<details class="pcard"><summary style="cursor:pointer;list-style:none"><span class="nick">'+esc(p.nick)+'</span> <b style="color:#e8c97a;float:right">'+money(p.balance)+'</b><div class="who">нажми, чтобы открыть управление</div></summary>'+
   '<div class="who">'+(p.username?'@'+esc(p.username)+' · ':'')+
   esc(p.leagueRank||'Залётный')+' · '+(p.leaguePoints||0)+' очк.</div>'+
   ((p.blocked||p.honoraryRank)?'<div class="badges">'+
@@ -4398,15 +4398,15 @@ async function load(){try{
     : '<button class="danger blockbtn" data-act="setBlocked" data-val="1" data-id="'+id+'" data-nick="'+esc(p.nick)+'"'+(p.isOwner?' disabled':'')+'>Заблокировать</button>')+
   '<div class="meta">Дуэлей: '+p.duels+' · побед: '+p.wins+' · итог: <span class="'+
   (p.net>=0?'pos':'neg')+'">'+(p.net>0?'+':'')+money(p.net)+'</span><br>'+
-  'Регистрация: '+date(p.createdAt)+' · активность: '+date(p.updatedAt)+'</div></div>';}).join('');
+  'Регистрация: '+date(p.createdAt)+' · активность: '+date(p.updatedAt)+'</div></details>';}).join('');
  view.innerHTML='<div class="admin-intro"><strong>♠ Панель управления клубом</strong><span>Сначала зарегистрированные участники и управление их профилями. Гостевая база — отдельно, внизу страницы.</span><div class="notify-tools"><button type="button" class="ghost" id="notifyEnable">🔔 Включить уведомления</button><span class="notify-state" id="notifyState">Оповещения в панели активны · проверка каждые 15 секунд</span></div></div>'+
   '<div class="stats">'+
-  '<div class="stat"><b>'+d.total+'</b><span>игроков всего</span></div>'+
-  '<div class="stat"><b>'+d.registeredToday+'</b><span>новых сегодня</span></div>'+
-  '<div class="stat"><b>'+d.activeToday+'</b><span>активных сегодня</span></div>'+
-  '<div class="stat"><b>'+money(d.totalBalance)+'</b><span>сумма балансов</span></div>'+
-  '<div class="stat"><b>'+d.totalDuels+'</b><span>дуэлей сыграно</span></div></div>'+
-  '<section class="member-panel"><div class="section-head" style="margin:0"><div><h2>♛ Зарегистрированные участники</h2><div class="section-kicker">Профили Telegram · баланс · ранги · статистика и управление</div></div><span class="badge legend">'+d.total+' игроков</span></div>'+
+  '<div class="stat" data-scroll="members"><b>'+d.total+'</b><span>игроков всего</span></div>'+
+  '<div class="stat" data-scroll="members"><b>'+d.registeredToday+'</b><span>новых сегодня</span></div>'+
+  '<div class="stat" data-scroll="members"><b>'+d.activeToday+'</b><span>активных сегодня</span></div>'+
+  '<div class="stat" data-scroll="members"><b>'+money(d.totalBalance)+'</b><span>сумма балансов</span></div>'+
+  '<div class="stat" data-scroll="members"><b>'+d.totalDuels+'</b><span>дуэлей сыграно</span></div></div>'+
+  '<section class="member-panel" id="members"><div class="section-head" style="margin:0"><div><h2>♛ Зарегистрированные участники</h2><div class="section-kicker">Профили Telegram · баланс · ранги · статистика и управление</div></div><span class="badge legend">'+d.total+' игроков</span></div>'+
   '<div class="tools"><input id="q" placeholder="Поиск по нику или @username" value="'+esc(query)+'">'+
   '<select id="sort"><option value="date">Новые</option><option value="balance">Баланс</option>'+
   '<option value="activity">Активность</option><option value="duels">Дуэли</option>'+
@@ -4432,6 +4432,7 @@ async function load(){try{
    }catch(e){if(notifyState)notifyState.textContent='Не удалось включить системные уведомления.';}
   };
  }
+ view.querySelectorAll('[data-scroll]').forEach(el=>{el.onclick=()=>{const t=document.getElementById(el.dataset.scroll);if(t)t.scrollIntoView({behavior:'smooth'});};});
  const sel=document.getElementById('sort');sel.value=sort;
  sel.onchange=()=>{sort=sel.value;load();};
  const act=async(id,action,value,confirmText)=>{

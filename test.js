@@ -1427,7 +1427,7 @@ test('menu without room code, club crest, faster bots', () => {
   // боты примерно вдвое быстрее
   assert.match(srv, /room\.stuk \? 1600 \+ Math\.random\(\) \* 800 : 900 \+ Math\.random\(\) \* 500/);
   assert.match(srv, /pace\(room\.stuk \? 1400 : 900\)/);
-  assert.match(srv, /pace\(wasDarkBet \? 7000 : 3000\)/);
+  assert.match(srv, /pace\(wasDarkBet \? 7000 : 4500\)/);
   // lite легче: вращения медленнее, пульсация Стука выключена
   assert.match(html, /body\.lite #roseMark \.medInner\{animation-duration:160s/);
   assert.match(html, /body\.lite\.scene-stuk #tableWrap\{animation:none/);
@@ -1523,7 +1523,7 @@ test('first round video: dark reveal never hangs, result always shown, no overla
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   assert.match(srv, /darkRevealAt = Date\.now\(\)/);
   assert.match(srv, /раскрытие тёмной не висит/);
-  assert.match(srv, /pace\(wasDarkBet \? 7000 : 3000\)/);
+  assert.match(srv, /pace\(wasDarkBet \? 7000 : 4500\)/);
   assert.match(html, /ниже результата руки: итог сначала, тасовка после/);
   assert.match(html, /#seats \.seat \.cards \.card\+\.card\{margin-left:-19px/);
   assert.match(html, /Твоя рука: /);
@@ -1549,5 +1549,5 @@ test('owner voice video: start above invite, own name, shuffle between rounds, c
   assert.match(html, /Date\.now\(\) - actionLockAt > 2500/);
   // раскрытие тёмной спокойное, итог после тёмной долгий
   assert.match(srv, /pace\(2600\)/);
-  assert.match(html, /darkBet \? 7000 : 3000/);
+  assert.match(html, /darkBet \? 7000 : 4500/);
 });
