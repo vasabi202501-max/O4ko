@@ -1547,6 +1547,9 @@ const handTotal = hand => isGolden(hand) ? 21 : total(hand);
 // текущего стола отдаёт победителю одну минимальную ставку.
 const isTripleSevens = hand => Array.isArray(hand) && hand.length === 3 &&
   hand.every(card => card && card.r === '7');
+const tripleSevensCollector = (opp, banker) =>
+  isTripleSevens(opp && opp.hand) ? opp :
+  isTripleSevens(banker && banker.hand) ? banker : null;
 function awardTripleSevensBonus(room, winner) {
   if (!room || !winner || !isTripleSevens(winner.hand)) return 0;
   const minimum = minBetOf(room);
@@ -2762,8 +2765,10 @@ function settleDuel(room, opp, result, reason, tag) {
       (primazTotal > 0 ? ` (рука ${money(room.currentBet)} + примаз ${money(primazTotal)} — вклады примазавшихся ушли в банк)` : '') +
       `. ${reason} Банк: ${money(room.bank)}.`, 'lose', [opp.id, banker.id, ...primazStakes.map(x => x.p.id)]);
   }
-  const duelWinner = result === 'opp' ? opp : banker;
-  const sevenBonus = awardTripleSevensBonus(room, duelWinner);
+  // Бонус получает именно собравший 777, независимо от отдельного
+  // расчёта дуэли; обычный исход руки не отменяет специальную выплату.
+  const sevenCollector = tripleSevensCollector(opp, banker);
+  const sevenBonus = sevenCollector ? awardTripleSevensBonus(room, sevenCollector) : 0;
   if (sevenBonus > 0) {
     const suffix = ` · бонус 777 +${money(sevenBonus)}`;
     headline += suffix;
@@ -5458,4 +5463,4 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
   _guest: { ensureGuestProfile, mergeGuestProfileIntoTelegram },
   _admin: { maybeAutoRefill, adminPlayerAction },
   _tasks: { tasksState, claimTask, recordTaskProgress, attachReferral, payReferralIfFirstHand, taskDayKey, TASK_STREAK_REWARDS, TASK_DAILY, TASK_DAILY_CAP, TASK_REFERRAL_REWARD },
-  _test: { bankerRoundOf, newRound, newCycle, stateFor, seatedRoomOf, syncProfile, newRoom, voiceRecipients, turnIceServersFromEnv, resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, isTripleSevens, awardTripleSevensBonus, canAfford, minBetOf, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek, collectionState, playerDark, playerPass, playerSkipRound, markAfkAuto, markAfkManual } };
+  _test: { bankerRoundOf, newRound, newCycle, stateFor, seatedRoomOf, syncProfile, newRoom, voiceRecipients, turnIceServersFromEnv, resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, isTripleSevens, tripleSevensCollector, awardTripleSevensBonus, canAfford, minBetOf, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek, collectionState, playerDark, playerPass, playerSkipRound, markAfkAuto, markAfkManual } };
