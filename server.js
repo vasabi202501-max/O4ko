@@ -4028,6 +4028,7 @@ function resolveDarkHand(room, bankerTag) {
   const banker = bankerOf(room);
   if (!opp || !banker) { room.darkHand = null; return false; }
   const hiddenCards = hidden.cards || (hidden.card ? [hidden.card] : []);
+  if (hidden.oppLeft && Array.isArray(hidden.oppHand)) opp.hand = hidden.oppHand.slice();
   opp.hand.push(...hiddenCards);
   room.darkHand = null;
   const ot = handTotal(opp.hand), bt = handTotal(banker.hand);
