@@ -1,7 +1,7 @@
 'use strict';
-/* v10 24.12: старая звезда из кэша WebView/браузера не должна выходить.
+/* v11 24.12: старая звезда из кэша WebView/браузера не должна выходить.
    При активации сносим все старые кэши и перезагружаем открытые страницы один раз. */
-const CACHE_NAME = 'club-21-shell-v10-passport-20261224';
+const CACHE_NAME = 'club-21-shell-v11-passport-20261224';
 const APP_SHELL = [
   '/',
   '/index.html',

@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
-<link rel="preload" as="image" href="/splash.svg?v=10" fetchpriority="high">
+<link rel="preload" as="image" href="/splash.svg?v=11" fetchpriority="high">
 <link rel="apple-touch-icon" href="/icon.svg">
 <title>21 — Очко · хата</title>
 <!-- версия: неоновый круглый стол (на одобрении), без потолка ставки, классика по очереди (Бах, Моцарт, Бетховен, Шопен), ротация Банкира по часовой -->
@@ -6468,7 +6468,16 @@ body.lite #roseMark .medInner{animation-duration:240s!important}
 </style>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><img class="splashPassport" src="/splash.svg?v=10" alt="" width="720" height="1280" fetchpriority="high" decoding="async"></div>
+<div id="splash" aria-hidden="true"><img class="splashPassport" src="/splash.svg?v=11" alt="" width="720" height="1280" fetchpriority="high" decoding="async"></div>
+<script>/* сайт 24.12: старый SW не должен держать старую оболочку со звездой.
+   Регистрируем и обновляем сразу, не дожидаясь load; новый SW сносит старые
+   кэши и перезагружает страницу один раз. */
+if('serviceWorker' in navigator){let swReloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(swReloaded)return;swReloaded=true;
+    try{if(sessionStorage.getItem('swReloadV11'))return;sessionStorage.setItem('swReloadV11','1');}catch(e){}
+    location.reload();});
+  navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
+}</script>
 <div id="app">
   <!-- Вход -->
   <div id="login" class="screen">
@@ -6476,7 +6485,7 @@ body.lite #roseMark .medInner{animation-duration:240s!important}
     <button class="iconbtn soundBtn soundCorner" title="Звук" aria-label="Звук">♪</button>
     <div class="loginLeft"><div class="hero">
       <div class="heroGlow" aria-hidden="true"></div>
-      <div class="heroEmblem"><img src="/gerb.svg?v=10" alt="Герб клуба 21 Джентльмен" width="1064" height="876" decoding="async" fetchpriority="high"></div>
+      <div class="heroEmblem"><img src="/gerb.svg?v=11" alt="Герб клуба 21 Джентльмен" width="1064" height="876" decoding="async" fetchpriority="high"></div>
       <div class="heroKicker"><span></span> КЛУБ <span></span></div>
       <h1>21</h1>
       <div class="heroFan" aria-hidden="true">
@@ -12177,9 +12186,7 @@ $('chatEmojiBar').addEventListener('click',e=>{
       alert('Открой меню браузера (⋮) и выбери «Установить приложение» или «Добавить на главный экран».');
     }
   });
-  if('serviceWorker' in navigator){
-    window.addEventListener('load',()=>{let reloaded=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloaded)return;reloaded=true;location.reload();});navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(err=>console.warn('PWA service worker:',err));});
-  }
+  /* SW регистрируется рано, сразу после заставки — см. ранний скрипт у #splash */
 })();
 
 /* DARK_REVEAL_FX_20261223

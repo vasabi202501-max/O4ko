@@ -5377,6 +5377,7 @@ const server = http.createServer((req, res) => {
     if (err) { res.writeHead(404); return res.end('Not found'); }
     const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.mp3': 'audio/mpeg', '.webmanifest': 'application/manifest+json; charset=utf-8', '.svg': 'image/svg+xml; charset=utf-8', '.webp': 'image/webp', '.jpg': 'image/jpeg' };
     const headers = { 'Content-Type': types[path.extname(fp)] || 'application/octet-stream',
+      ...(['index.html','sw.js'].includes(path.basename(fp)) ? { 'Clear-Site-Data': '"cache"' } : {}),
       'Cache-Control': (['index.html','sw.js','manifest.webmanifest'].includes(path.basename(fp))) ? 'no-store, no-cache, must-revalidate'
         : (path.extname(fp) === '.mp3' || path.basename(fp) === 'bots.svg' || path.basename(fp) === 'owner.svg' || path.basename(fp) === 'gerb.svg' || path.basename(fp) === 'splash.svg' || path.basename(fp) === 'voice.js' || path.basename(fp) === 'sfx.js') ? 'public, max-age=86400' : 'no-cache' };
     // словари языков раздули index.html — отдаём gzip, телефон качает в разы меньше
