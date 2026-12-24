@@ -1752,3 +1752,10 @@ test('video bugs: shuffle hides bank center, outcome badges only in result phase
   assert.match(html, /const isLoser = showOutcome && !isWinner &&/);
   assert.match(html, /played \? \['played', 'Отыграл'\]/);
 });
+
+test('виброотклик за 7 секунд до конца своего хода, один раз', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  assert.ok(html.includes('lastVibe7Deadline'), 'guard от повторов на одном ходе');
+  assert.ok(html.includes('state.turnActorId === myId && leftMs7 <= 7000 && leftMs7 > 6000'), 'только свой ход и ровно окно 7 секунд');
+  assert.ok(html.includes('navigator.vibrate([140, 70, 140])'), 'заметный паттерн вибрации');
+});
