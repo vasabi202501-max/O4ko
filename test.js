@@ -1747,6 +1747,9 @@ test('777 bonus belongs to the hand that collected it, not automatically to the 
   assert.equal(tripleSevensCollector(collector, duelWinner), collector);
   assert.equal(tripleSevensCollector(duelWinner, collector), collector);
   assert.equal(tripleSevensCollector(duelWinner, { hand: [] }), null);
+  const serverSource = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+  assert.match(serverSource, /const sevenCollector = tripleSevensCollector\(opp, banker\);/);
+  assert.match(serverSource, /awardTripleSevensBonus\(room, sevenCollector\)/);
 });
 
 test('777 bonus is not awarded for a different hand or an incomplete seven combination', () => {
