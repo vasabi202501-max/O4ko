@@ -1862,6 +1862,8 @@ test('telegram stars shop: packs, payload signature, idempotent credit, guests r
   assert.match(html, /⭐ Купить звёзды/);
   assert.match(html, /https:\/\/t\.me\/PremiumBot/);
   assert.match(html, /openTelegramLink\(url\)/);
+  assert.match(html, /#socialContent\[data-tab="tasks"\]>\*\{flex:0 0 auto\}/);
+  assert.match(html, /#socialScreen \.socSub\{white-space:normal/);
   const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
   assert.match(srv, /createInvoiceLink/);
   assert.match(srv, /currency: 'XTR'/);

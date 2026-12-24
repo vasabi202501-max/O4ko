@@ -892,6 +892,12 @@
     border:1px solid rgba(243,216,130,.75);cursor:pointer;font-family:inherit;font-size:15px;
     font-weight:800;background:linear-gradient(180deg,#8a6a1f,#5c4512);color:#fff3cf}
   .shopStarsBtn:active{transform:scale(.98)}
+  /* видео 24.12: магазин/задания налезали при прокрутке — карточки не сжимать,
+     шапка и подзаголовок вне прокрутки и не обрезаются */
+  #socialContent[data-tab="tasks"]>*{flex:0 0 auto}
+  #socialScreen .socHead,#socialScreen .socSub{flex:0 0 auto;position:relative;z-index:2}
+  #socialScreen .socSub{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.35}
+  .shopCard{flex:0 0 auto}
   #tasksBtn{margin-top:10px}
   #lowBalanceNote{margin-top:8px;padding:9px 12px;border-radius:12px;text-align:center;
     border:1px solid rgba(212,175,55,.5);background:rgba(212,175,55,.12);
