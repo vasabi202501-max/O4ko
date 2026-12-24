@@ -2149,7 +2149,15 @@ test('scroll fix: every screen scrolls to bottom, achievements clear of nav', ()
 
 test('table layout anti-overlap fix is present in index.html', () => {
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
-  assert.match(html, /ФИНАЛЬНЫЙ ФИКС ГРАФИКИ СТОЛА: БЕЗ НАЛОЖЕНИЙ/);
+  assert.match(html, /ФИНАЛЬНЫЙ ФИКС ГРАФИКИ СТОЛА: ПОЛУПРОЗРАЧНЫЙ СТИЛЬ/);
   assert.match(html, /#tableWrap\.shufflingNow #centerInfo\s*\{\s*opacity:\s*0\s*!important/);
   assert.match(html, /text-overflow:\s*ellipsis\s*!important/);
+});
+
+
+test('table layout translucent plates and anti-overlap fix is present in index.html', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  assert.match(html, /ФИНАЛЬНЫЙ ФИКС ГРАФИКИ СТОЛА: ПОЛУПРОЗРАЧНЫЙ СТИЛЬ/);
+  assert.match(html, /background:\s*rgba\(8,\s*18,\s*13,\s*0\.36\)\s*!important/);
+  assert.match(html, /#tableWrap\.shufflingNow #centerInfo\s*\{\s*opacity:\s*0\s*!important/);
 });
