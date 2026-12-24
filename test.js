@@ -943,16 +943,14 @@ test('second-round pass sends the card to the discard and preserves the banker c
   assert.equal(room.log.some(x => /8♥|8 of|8\s*♥/.test(x.text)), false);
 });
 
-test('three consecutive unanswered turns lift a player from the table; a manual turn resets the count', () => {
+test('two consecutive unanswered turns lift a player from the table; a manual turn resets the count', () => {
   const { markAfkAuto, markAfkManual } = require('./server')._test;
   const room = { round: 4 };
   const player = { id: 'afk-player', role: 'opponent' };
   assert.equal(markAfkAuto(room, player), false);
   assert.equal(player.afkMisses, 1);
-  assert.equal(markAfkAuto(room, player), false);
-  assert.equal(player.afkMisses, 2);
   assert.equal(markAfkAuto(room, player), true);
-  assert.equal(player.afkMisses, 3);
+  assert.equal(player.afkMisses, 2);
   markAfkManual(room, player);
   assert.equal(player.afkMisses, 0);
   assert.equal(markAfkAuto(room, player), false);
