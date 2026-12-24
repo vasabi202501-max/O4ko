@@ -7400,7 +7400,7 @@ function unlockActions() {
   $('betBtn').textContent = 'Ставка';
   $('hitBtn').textContent = 'Ещё';
   $('standBtn').textContent = 'Хватит';
-  $('darkDoneBtn').textContent = 'Банкиру играть';
+  $('darkDoneBtn').textContent = 'Хватит';
   $('darkLookBtn').textContent = '👁 Смотри';
 }
 /* Telegram Mini App готовность: ник и тема из Telegram, обычная версия не ломается */
@@ -8574,9 +8574,14 @@ $('vabankBtn').onclick = () => {
 $('darkBtn').onclick = () => {
   if (actionLock) return;
   lockActions();
-  $('darkBtn').textContent = 'В тёмную…';
+  $('darkBtn').textContent = state && state.phase === 'playerDraw' ? 'Ещё в тёмную…' : 'В тёмную…';
   sndKnock(); buzz([24, 55, 24]);
-  if (!send({ type: 'dark' })) unlockActions();
+  const activeOpps = state ? (state.players || []).filter(p => p.role === 'opponent' && !p.waiting) : [];
+  const isHeadsUp = !!(state && (state.duel || activeOpps.length === 1 ||
+    (activeOpps.length && activeOpps[activeOpps.length - 1].id === state.you.id)));
+  const amount = state && state.phase === 'bet' && isHeadsUp
+    ? Math.min(Number(bet) || 0, state.bank, state.you.balance) : undefined;
+  if (!send({ type: 'dark', ...(amount ? { amount } : {}) })) unlockActions();
 };
 $('darkDoneBtn').onclick = () => {
   if (actionLock) return;
@@ -8641,7 +8646,14 @@ function syncBetControls(s) {
     vb.disabled = true;
   }
   const dark = $('darkBtn');
-  if (s.you.balance >= s.bank) {
+  const activeOpps = (s.players || []).filter(p => p.role === 'opponent' && !p.waiting);
+  const isHeadsUp = !!s.duel || activeOpps.length === 1 ||
+    !!(activeOpps.length && activeOpps[activeOpps.length - 1].id === s.you.id);
+  const darkAmount = Math.min(Number(bet) || 0, s.bank, s.you.balance);
+  if (isHeadsUp) {
+    dark.innerHTML = 'В тёмную<br><span class="actSub">' + fmt(darkAmount) + ' ₽</span>';
+    dark.disabled = !!actionLock || darkAmount < (s.minBet || 1);
+  } else if (s.you.balance >= s.bank) {
     dark.innerHTML = 'В тёмную<br><span class="actSub">' + fmt(s.bank) + ' ₽</span>';
     dark.disabled = !!actionLock;
   } else {
@@ -11706,9 +11718,15 @@ function render(prev) {
   $('betBtn').classList.toggle('hidden', !myBet);
   $('passCardBtn').classList.toggle('hidden', !(myBet && (s.bankerRound ?? s.round) >= 2));
   const myDarkPending = !!s.darkPending;
-  $('darkBtn').classList.toggle('hidden', !myBet);
+  $('darkBtn').classList.toggle('hidden', !myBet && !(s.phase === 'playerDraw' && myDarkPending));
   $('vabankBtn').classList.toggle('hidden', !myBet);
-  $('darkDoneBtn').classList.add('hidden');
+  $('darkDoneBtn').classList.toggle('hidden', !(s.phase === 'playerDraw' && myDarkPending));
+  if (s.phase === 'playerDraw' && myDarkPending) {
+    $('darkBtn').innerHTML = 'Ещё в тёмную<br><span class="actSub">' + (s.darkCardCount || 1) + ' карт закрыто</span>';
+    $('darkBtn').disabled = !!actionLock;
+    $('darkDoneBtn').textContent = 'Хватит';
+    $('darkDoneBtn').disabled = !!actionLock;
+  }
   $('darkLookBtn').classList.toggle('hidden', !s.darkLookAvailable);
   $('darkLookBtn').disabled = !!actionLock || !s.darkLookAvailable;
   $('hitBtn').classList.toggle('hidden', !(myDraw || myBanker) || myDarkPending);
@@ -11798,7 +11816,7 @@ function render(prev) {
     $('passCardBtn').disabled = true;
     $('darkBtn').disabled = true;
     $('vabankBtn').disabled = true;
-    $('darkDoneBtn').disabled = true;
+    $('darkDoneBtn').disabled = !!actionLock || !(s.phase === 'playerDraw' && myDarkPending);
     $('darkLookBtn').disabled = true;
     $('hitBtn').disabled = true;
     $('standBtn').disabled = true;
@@ -13542,149 +13560,31 @@ body:has(#betRow:not(.hidden)) #micCornerBtn{ bottom:292px!important }
 html.site-web #socialContent{ overflow-y:auto!important;
   padding-bottom:calc(104px + env(safe-area-inset-bottom))!important }
 
-/* === ФИНАЛЬНЫЙ ФИКС ГРАФИКИ СТОЛА: ПОЛУПРОЗРАЧНЫЙ СТИЛЬ + БЕЗ НАЛОЖЕНИЙ === */
-
-/* 1. Стол во всю ширину */
-#tableWrap {
-  width: calc(100% - 4px) !important;
-  flex: 1 1 auto !important;
-  min-height: 0 !important;
-  margin: 0 2px !important;
-  border-radius: 26px !important;
-}
-
-/* 2. Раздвигаем 6 мест шире к бортам стола, чтобы не перекрывали центр */
-#seats .seat.pos0 { left: 50% !important; top: auto !important; bottom: 4px !important; transform: translateX(-50%) !important; }
-#seats .seat.pos1 { left: 13% !important; top: auto !important; bottom: 26px !important; transform: translateX(-50%) !important; }
-#seats .seat.pos2 { left: 13% !important; top: 52px !important; transform: translateX(-50%) !important; }
-#seats .seat.pos3 { left: 50% !important; top: 6px !important; transform: translateX(-50%) !important; }
-#seats .seat.pos4 { left: 87% !important; top: 52px !important; transform: translateX(-50%) !important; }
-#seats .seat.pos5 { left: 87% !important; top: auto !important; bottom: 26px !important; transform: translateX(-50%) !important; }
-
-/* 3. Полупрозрачные аватарки и плашки игроков — звезда просвечивает сквозь них */
-#seats .seat {
-  max-width: 94px !important;
-}
-#seats .seat .avatar,
-#seats .seat .ownerAvatar,
-#seats .seat .botPortrait {
-  opacity: 0.78 !important;
-  background-color: rgba(10, 22, 16, 0.42) !important;
-  backdrop-filter: blur(2px) !important;
-}
-#seats .seat.active .avatar,
-#seats .seat.me .avatar,
-#seats .seat.me .ownerAvatar {
-  opacity: 0.92 !important;
-}
-#seats .seat .plate {
-  padding: 3px 6px !important;
-  max-width: 92px !important;
-  background: rgba(12, 24, 18, 0.56) !important;
-  border: 1px solid rgba(232, 201, 122, 0.28) !important;
-  backdrop-filter: blur(3px) !important;
-}
-#seats .seat.banker .plate {
-  background: linear-gradient(180deg, rgba(232, 200, 120, 0.82), rgba(184, 144, 58, 0.82)) !important;
-}
-#seats .seat.freeSeat {
-  opacity: 0.62 !important;
-}
-#seats .seat .nick,
-#seats .seat.me .nick {
-  max-width: 80px !important;
-  white-space: nowrap !important;
-  overflow: hidden !important;
-  text-overflow: ellipsis !important;
-  display: block !important;
-}
-#seats .seat .bal {
-  font-size: 11px !important;
-  white-space: nowrap !important;
-}
-
-/* 4. Карты на местах у стола компактные */
-#seats .seat .cards {
-  margin-top: 2px !important;
-}
-#seats .seat .cards .card {
-  width: 30px !important;
-  height: 42px !important;
-}
-#seats .seat .cards .card + .card {
-  margin-left: -16px !important;
-}
-
-/* 5. Центральная плашка (Банк / круг / до Стука): лёгкая полупрозрачная, роза ветров видна сквозь неё */
-#tableWrap > #centerInfo,
-#tableWrap > #centerInfo.result,
-#tableWrap > #centerInfo.stuk {
-  top: 43% !important;
-  left: 50% !important;
-  transform: translate(-50%, -50%) !important;
-  width: min(58vw, 215px) !important;
-  padding: 5px 9px !important;
-  border-radius: 14px !important;
-  background: rgba(8, 18, 13, 0.36) !important;
-  border: 1px solid rgba(232, 201, 122, 0.22) !important;
-  backdrop-filter: blur(2px) !important;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.85) !important;
-  line-height: 1.24 !important;
-  z-index: 18 !important;
-}
-#tableWrap > #centerInfo.result {
-  top: 41% !important;
-  background: rgba(8, 18, 13, 0.48) !important;
-}
-
-/* 6. Синие цифры Банкира (#cycleNet): убираем наезд на «Банк» и на левый край стола */
-#cycleNet {
-  display: block !important;
-  position: static !important;
-  transform: none !important;
-  margin: 2px auto 0 !important;
-  font-size: 10px !important;
-  line-height: 1.15 !important;
-  white-space: nowrap !important;
-  overflow: hidden !important;
-  text-overflow: ellipsis !important;
-  max-width: 195px !important;
-  opacity: 0.85 !important;
-}
-
-/* 7. Тасовка колоды: полностью прячет текст центра и имеет лёгкую полупрозрачную подложку */
-#tableWrap.shufflingNow #centerInfo {
-  opacity: 0 !important;
-  visibility: hidden !important;
-  pointer-events: none !important;
-}
-#cutOverlay {
-  top: 36% !important;
-  z-index: 25 !important;
-}
-#cutOverlay .cutLabel {
-  background: rgba(8, 18, 13, 0.48) !important;
-  border: 1px solid rgba(232, 201, 122, 0.22) !important;
-  backdrop-filter: blur(2px) !important;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95) !important;
-  padding: 5px 12px !important;
-  border-radius: 12px !important;
-  max-width: 78vw !important;
-  text-align: center !important;
-}
-
-/* 8. Тосты (микрофон, ошибки): полупрозрачные и ниже таймера хода */
-#toast {
-  top: calc(env(safe-area-inset-top) + 74px) !important;
-  background: rgba(10, 22, 16, 0.62) !important;
-  border: 1px solid rgba(232, 201, 122, 0.3) !important;
-  backdrop-filter: blur(3px) !important;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95) !important;
-  border-radius: 12px !important;
-  padding: 5px 12px !important;
-  z-index: 60 !important;
-}
-
+/* === ЧИСТЫЙ СТОЛ БЕЗ КВАДРАТНЫХ ПЛАШЕК И С КРУЖОЧКАМИ (25.12) === */
+#tableWrap { width:calc(100% - 4px)!important; flex:1 1 auto!important; min-height:0!important; margin:0 2px!important; border-radius:26px!important; }
+#seats .seat.pos0 { left:50%!important; top:auto!important; bottom:4px!important; transform:translateX(-50%)!important; }
+#seats .seat.pos1 { left:13%!important; top:auto!important; bottom:26px!important; transform:translateX(-50%)!important; }
+#seats .seat.pos2 { left:13%!important; top:52px!important; transform:translateX(-50%)!important; }
+#seats .seat.pos3 { left:50%!important; top:6px!important; transform:translateX(-50%)!important; }
+#seats .seat.pos4 { left:87%!important; top:52px!important; transform:translateX(-50%)!important; }
+#seats .seat.pos5 { left:87%!important; top:auto!important; bottom:26px!important; transform:translateX(-50%)!important; }
+#seats .seat { max-width:96px!important; background:transparent!important; border:none!important; box-shadow:none!important; }
+#seats .seat .plate { background:transparent!important; border:none!important; box-shadow:none!important; backdrop-filter:none!important; padding:2px 2px 0!important; max-width:94px!important; text-shadow:0 1px 3px rgba(0,0,0,.98),0 0 8px rgba(0,0,0,.9)!important; }
+#seats .seat .avatar,#seats .seat .ownerAvatar,#seats .seat .botPortrait { border-radius:50%!important; opacity:.92!important; box-shadow:0 2px 8px rgba(0,0,0,.75)!important; }
+#seats .seat.banker .avatar,#seats .seat.banker .ownerAvatar,#seats .seat.banker .botPortrait { box-shadow:0 0 0 2px #e8c878,0 2px 10px rgba(0,0,0,.85)!important; }
+#seats .seat.active .avatar,#seats .seat.active .ownerAvatar,#seats .seat.active .botPortrait { box-shadow:0 0 0 2px #8fe3a8,0 0 12px rgba(143,227,168,.55)!important; }
+#seats .seat.freeSeat { background:transparent!important; border:none!important; opacity:.72!important; }
+#seats .seat .nick,#seats .seat.me .nick { max-width:84px!important; white-space:nowrap!important; overflow:hidden!important; text-overflow:ellipsis!important; display:block!important; }
+#seats .seat .bal { font-size:11px!important; white-space:nowrap!important; }
+#seats .seat .cards { margin-top:2px!important; }
+#seats .seat .cards .card { width:30px!important; height:42px!important; }
+#seats .seat .cards .card + .card { margin-left:-16px!important; }
+#tableWrap > #centerInfo,#tableWrap > #centerInfo.result,#tableWrap > #centerInfo.stuk { top:43%!important; left:50%!important; transform:translate(-50%,-50%)!important; width:min(64vw,230px)!important; padding:0!important; border-radius:0!important; background:transparent!important; border:none!important; box-shadow:none!important; backdrop-filter:none!important; text-shadow:0 1px 4px rgba(0,0,0,1),0 0 12px rgba(0,0,0,.95),0 0 2px rgba(0,0,0,1)!important; line-height:1.25!important; z-index:18!important; }
+#cycleNet { display:block!important; position:static!important; transform:none!important; margin:2px auto 0!important; font-size:10.5px!important; line-height:1.15!important; white-space:nowrap!important; overflow:hidden!important; text-overflow:ellipsis!important; max-width:210px!important; }
+#tableWrap.shufflingNow #centerInfo { opacity:0!important; visibility:hidden!important; pointer-events:none!important; }
+#cutOverlay { top:38%!important; background:transparent!important; z-index:25!important; }
+#cutOverlay .cutLabel { background:transparent!important; border:none!important; box-shadow:none!important; backdrop-filter:none!important; text-shadow:0 1px 4px rgba(0,0,0,1),0 0 12px rgba(0,0,0,.95)!important; padding:0 8px!important; max-width:82vw!important; text-align:center!important; }
+#toast { top:calc(env(safe-area-inset-top) + 74px)!important; background:transparent!important; border:none!important; box-shadow:none!important; backdrop-filter:none!important; text-shadow:0 1px 4px rgba(0,0,0,1),0 0 12px rgba(0,0,0,.95)!important; padding:2px 8px!important; z-index:60!important; }
 </style>
 </body>
 </html>
