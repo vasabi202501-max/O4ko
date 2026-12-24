@@ -1015,14 +1015,15 @@ test('dark all-in deals exactly one hidden card and passes directly to the banke
   };
 
   assert.equal(playerDark(room, player), null);
-  assert.equal(room.phase, 'banker', 'the banker must receive the turn immediately');
-  assert.equal(player.balance, 200, 'the player goes all-in up to the bank');
+  assert.equal(room.phase, 'playerDraw', 'heads-up dark hand stays open for hidden draws');
+  assert.equal(player.balance, 200, 'default dark bet is capped at the bank');
   assert.equal(room.currentBet, 1000);
   assert.equal(player.hand.length, 1, 'the visible first card must remain unchanged');
   assert.deepEqual(room.darkHand.cards, [hidden], 'exactly one card is held outside the visible hand');
   assert.equal(room.deck.length, 0);
-  assert.match(playerDark(room, player, true), /Дополнительный добор/);
-  assert.equal(room.darkHand.cards.length, 1, 'a second hidden card must not be added');
+  assert.equal(playerDark(room, player, true), null, 'the player can finish the dark draw');
+  assert.equal(room.phase, 'banker');
+  assert.equal(room.darkHand.cards.length, 1, 'a second hidden card is not added when the deck is empty');
 });
 
 
@@ -1032,8 +1033,10 @@ test('dark is rejected when balance is below the whole bank', () => {
     balance: 2000, hand: [{ r: '7', s: '♠', v: 7 }], waiting: false };
   const player = { id: 'dark-poor-player', nick: 'Игрок', role: 'opponent',
     balance: 18000, hand: [{ r: '8', s: '♥', v: 8 }], waiting: false };
+  const next = { id: 'dark-poor-next', nick: 'Следующий', role: 'opponent',
+    balance: 18000, hand: [{ r: '9', s: '♣', v: 9 }], waiting: false };
   const room = {
-    phase: 'bet', turnSeat: 0, players: [banker, player],
+    phase: 'bet', turnSeat: 0, players: [banker, player, next],
     bank: 20000, currentBet: 0, deck: [{ r: '9', s: '♦', v: 9 }], discard: [],
     settings: { exit: 500 }, log: [], darkHand: null, stats: { players: {} },
   };
