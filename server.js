@@ -2197,6 +2197,19 @@ setInterval(() => {
   const now = Date.now();
   for (const room of rooms.values()) {
     try {
+      if (room.phase === 'darkReveal' && room.darkHand &&
+          now - (room.darkRevealAt || 0) > 4000) {
+        // раскрытие тёмной не висит: Банкир не нажал «Смотри» (или таймер
+        // бота потерялся) — открываем сами, итог руки показывается всегда
+        const b = bankerOf(room);
+        if (b && !room.darkRevealRequested) requestDarkLook(room, b);
+        else if (room.darkRevealRequested) {
+          room.darkRevealRequested = false;
+          const tag = room.darkRevealTag || null; room.darkRevealTag = null;
+          resolveDarkHand(room, tag);
+        }
+        broadcast(room); continue;
+      }
       if (room.phase === 'result' && !room.resultTimer) {
         advance(room); broadcast(room); continue;
       }
@@ -2772,7 +2785,7 @@ function settleDuel(room, opp, result, reason, tag) {
     room.resultTimer = null;
     advance(room);
     broadcast(room);
-  }, pace(wasDarkBet ? 3200 : 2000));
+  }, pace(wasDarkBet ? 4800 : 3000)); // итог всегда успевают увидеть, после тёмной — с картами обоих
 }
 
 function advance(room) {
@@ -3307,6 +3320,7 @@ function beginDarkReveal(room, bankerTag) {
   room.phase = 'darkReveal';
   room.darkRevealTag = bankerTag || null;
   room.darkRevealRequested = false;
+  room.darkRevealAt = Date.now();
   log(room, 'Банкир завершил свою руку. Последняя карта остаётся закрытой — нажми «Смотри», чтобы открыть её.');
   const banker = bankerOf(room);
   if (banker && (banker.ai || banker.bot)) {
@@ -3333,7 +3347,7 @@ function requestDarkLook(room, banker) {
     room.darkRevealTag = null;
     resolveDarkHand(room, tag);
     broadcast(room);
-  }, 2450);
+  }, pace(1200));
   return null;
 }
 function resolveDarkHand(room, bankerTag) {

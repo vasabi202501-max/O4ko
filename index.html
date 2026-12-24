@@ -10657,24 +10657,24 @@ function render(prev) {
       }
     }
     // Проигравший в тёмную видит свою вскрытую руку под картами победителя.
-    if (sdWin.darkBet && sdWin.result === 'banker' && sdWin.oppId === myId) {
-      const ownCards = (sdWin.oppHand || []).filter(Boolean);
+    if ((sdWin.result === 'banker' && sdWin.oppId === myId) || (sdWin.result === 'opp' && sdWin.bankerId === myId && !sdWin.bankerCardKept)) {
+      const ownCards = ((sdWin.oppId === myId ? sdWin.oppHand : sdWin.bankerHand) || []).filter(Boolean);
       if (ownCards.length) {
         const ownRow = document.createElement('div');
         ownRow.className = 'winShowCards darkLostHand';
         ownRow.style.marginTop = '4px';
         const ownLabel = document.createElement('span');
         ownLabel.className = 'winShowNote';
-        ownLabel.textContent = 'Твоя рука:';
+        ownLabel.textContent = 'Твоя рука: ' + ((sdWin.oppId === myId ? sdWin.oppTotal : sdWin.bankerTotal) ?? '');
         ownRow.appendChild(ownLabel);
         ownCards.forEach((c, idx) => {
           const el = cardEl(c, false, false, false,
             idx === ownCards.length - 1 ? 'darkRevealResultCard lose' : '');
-          el.style.width = '36px'; el.style.height = '50px';
+          el.style.width = '42px'; el.style.height = '59px';
           ownRow.appendChild(el);
         });
         const ownTotal = document.createElement('strong');
-        ownTotal.textContent = '= ' + (sdWin.oppTotal ?? '');
+        ownTotal.textContent = '= ' + ((sdWin.oppId === myId ? sdWin.oppTotal : sdWin.bankerTotal) ?? '');
         ownRow.appendChild(ownTotal);
         mh.appendChild(ownRow);
       }
@@ -10921,10 +10921,10 @@ function render(prev) {
               : 'Мешаем колоду… Новый круг ' + (s.bankerRound ?? s.round) +
                 ' — карты пересданы всем';
       cut.querySelector('.cutLabel').textContent = cutText;
-      const cutPrio = prevStuk || prev.bank <= 0 ? NOTIFY_PRIO.bank
+      const cutPrio = prevStuk || prev.bank <= 0 ? 40 /* ниже результата руки: итог сначала, тасовка после */
         : bankerChanged ? 35 : NOTIFY_PRIO.newRound;
       enqueueNotify({ key: 'cut:' + s.round, kind: 'cut', prio: cutPrio,
-        ms: shuffleLong ? 4400 : 2600, ttl: 9000,
+        ms: shuffleLong ? 4400 : 2600, ttl: 20000,
         show: () => { cut.querySelector('.cutLabel').textContent = cutText;
           cut.classList.toggle('long', shuffleLong);
           cut.classList.add('shuffling');
@@ -10960,7 +10960,7 @@ function render(prev) {
       s.phase === 'result' && s.lastShowdown) {
     enqueueNotify({ key: 'result:' + s.round + ':' + (s.lastShowdown.oppId || ''),
       kind: 'result', prio: NOTIFY_PRIO.result,
-      ms: s.lastShowdown.darkBet ? 4800 : 3000, ttl: 3000, noResume: true,
+      ms: s.lastShowdown.darkBet ? 4800 : 3000, ttl: 20000, noResume: true,
       show: () => {}, hide: () => {} });
   }
   if (s.phase === 'result' && s.lastShowdown) {
@@ -12035,6 +12035,33 @@ details.settings[open]{bottom:78px!important;z-index:90!important;background:#10
 #drawer #statsBox table{width:100%;border-collapse:collapse}
 #drawer #statsBox td,#drawer #statsBox th{padding:5px 6px;text-align:left;white-space:nowrap}
 #drawer .drawerBtns button{min-height:46px}
+</style>
+<style>
+/* ===== первый круг по видео владельца 24.12: итог всегда виден =====
+   Тасовка не налезает на места/банк, центр результата читается,
+   карты мест целиком внутри стола, своя рука внизу крупно. */
+#cutOverlay{align-items:flex-start!important;justify-content:center!important;padding-top:34%!important;z-index:18!important}
+#cutOverlay .cutBox{gap:4px!important;padding:2px 6px!important;max-width:min(72vw,260px)!important}
+#cutOverlay .cutDeck{width:64px!important;height:44px!important}
+#cutOverlay .shuffleCard{width:28px!important;height:40px!important;margin:-20px 0 0 -14px!important}
+#cutOverlay .cutLabel{font-size:12px!important;line-height:1.3!important;max-width:min(62vw,220px)!important}
+#tableWrap>#centerInfo.result{top:50%!important;width:min(56%,214px)!important;z-index:6!important}
+#tableWrap>#centerInfo.result .big{font-size:17px!important;line-height:1.2!important}
+#tableWrap>#centerInfo.result .small{font-size:11.5px!important;line-height:1.4!important}
+#centerInfo.result #bankBarWrap,#centerInfo.result #bankCoins,#centerInfo.result #bankHint{display:none!important}
+#seats .seat .cards{display:flex!important;justify-content:center!important;max-width:100%!important}
+#seats .seat .cards .card{flex:0 0 auto!important}
+#seats .seat .cards .card+.card{margin-left:-19px!important}
+#seats .seat.posSideLeft .cards{transform:translateX(20px)!important}
+#seats .seat.posSideRight .cards{transform:translateX(-20px)!important}
+#seats .seat.me .cards .card+.card{margin-left:-13px!important}
+.winShowCards{display:flex!important;justify-content:center!important;align-items:center!important;gap:0!important;flex-wrap:nowrap!important}
+#panel:not(:has(#betRow:not(.hidden))) #myHand.winShow .winShowCards .card.big{width:46px!important;height:64px!important;margin:0!important}
+#panel:not(:has(#betRow:not(.hidden))) #myHand.winShow .winShowCards.darkLostHand .card{width:36px!important;height:50px!important}
+.winShowCards .card+.card{margin-left:-18px!important}
+.winShowCards.darkLostHand .card{width:42px!important;height:59px!important}
+.winShowCards .winShowNote{font-size:14px!important;font-weight:800!important;color:#ffe9a8!important;margin-right:8px!important;white-space:nowrap!important}
+.winShowCards strong{font-size:17px!important;margin-left:8px!important;color:#fff3d1!important}
 </style>
 </body>
 </html>

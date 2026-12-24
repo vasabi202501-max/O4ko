@@ -1427,7 +1427,7 @@ test('menu without room code, club crest, faster bots', () => {
   // боты примерно вдвое быстрее
   assert.match(srv, /room\.stuk \? 1600 \+ Math\.random\(\) \* 800 : 900 \+ Math\.random\(\) \* 500/);
   assert.match(srv, /pace\(room\.stuk \? 1400 : 900\)/);
-  assert.match(srv, /pace\(wasDarkBet \? 3200 : 2000\)/);
+  assert.match(srv, /pace\(wasDarkBet \? 4800 : 3000\)/);
   // lite легче: вращения медленнее, пульсация Стука выключена
   assert.match(html, /body\.lite #roseMark \.medInner\{animation-duration:160s/);
   assert.match(html, /body\.lite\.scene-stuk #tableWrap\{animation:none/);
@@ -1516,4 +1516,15 @@ test('loser cards visible to whole table after outcome, kept banker card stays c
   assert.match(srv, /на чём он ушёл/);
   assert.match(srv, /function showdownFor\(room, me\) \{\s*return room\.lastShowdown \|\| null;/);
   assert.doesNotMatch(srv, /oppHand\.map\(\(\) => null\)/);
+});
+
+test('first round video: dark reveal never hangs, result always shown, no overlaps', () => {
+  const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  assert.match(srv, /darkRevealAt = Date\.now\(\)/);
+  assert.match(srv, /раскрытие тёмной не висит/);
+  assert.match(srv, /pace\(wasDarkBet \? 4800 : 3000\)/);
+  assert.match(html, /ниже результата руки: итог сначала, тасовка после/);
+  assert.match(html, /#seats \.seat \.cards \.card\+\.card\{margin-left:-19px/);
+  assert.match(html, /Твоя рука: /);
 });
