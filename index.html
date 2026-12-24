@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
-<link rel="preload" as="image" href="/splash.svg?v=9" fetchpriority="high">
+<link rel="preload" as="image" href="/splash.svg?v=10" fetchpriority="high">
 <link rel="apple-touch-icon" href="/icon.svg">
 <title>21 — Очко · хата</title>
 <!-- версия: неоновый круглый стол (на одобрении), без потолка ставки, классика по очереди (Бах, Моцарт, Бетховен, Шопен), ротация Банкира по часовой -->
@@ -6468,7 +6468,7 @@ body.lite #roseMark .medInner{animation-duration:240s!important}
 </style>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><img class="splashPassport" src="/splash.svg?v=9" alt="" width="720" height="1280" fetchpriority="high" decoding="async"></div>
+<div id="splash" aria-hidden="true"><img class="splashPassport" src="/splash.svg?v=10" alt="" width="720" height="1280" fetchpriority="high" decoding="async"></div>
 <div id="app">
   <!-- Вход -->
   <div id="login" class="screen">
@@ -6476,7 +6476,7 @@ body.lite #roseMark .medInner{animation-duration:240s!important}
     <button class="iconbtn soundBtn soundCorner" title="Звук" aria-label="Звук">♪</button>
     <div class="loginLeft"><div class="hero">
       <div class="heroGlow" aria-hidden="true"></div>
-      <div class="heroEmblem"><img src="/gerb.svg?v=9" alt="Герб клуба 21 Джентльмен" width="1064" height="876" decoding="async" fetchpriority="high"></div>
+      <div class="heroEmblem"><img src="/gerb.svg?v=10" alt="Герб клуба 21 Джентльмен" width="1064" height="876" decoding="async" fetchpriority="high"></div>
       <div class="heroKicker"><span></span> КЛУБ <span></span></div>
       <h1>21</h1>
       <div class="heroFan" aria-hidden="true">
@@ -7448,8 +7448,8 @@ function renderProfile() {
     (q.title ? ' · 🏅 ' + esc(q.title) : '') + '</span>' +
     (prof ? '<span class="profSub">✈️ Баланс: <b>' + prof.balance.toLocaleString('ru-RU') + ' ₽</b>' +
       ' · дуэлей: ' + prof.stats.duels + ' · побед: ' + prof.stats.wins +
-      ' · итог: ' + (() => { const net = prof.isOwner ? Math.max(0, prof.stats.net || 0) : (prof.stats.net || 0);
-        return (net > 0 ? '+' : net < 0 ? '−' : '') + Math.abs(net).toLocaleString('ru-RU'); })() + ' ₽</span>' : '') +
+      ' · <span class="profNet">итог: ' + (() => { const net = prof.isOwner ? Math.max(0, prof.stats.net || 0) : (prof.stats.net || 0);
+        return (net > 0 ? '+' : net < 0 ? '−' : '') + Math.abs(net).toLocaleString('ru-RU'); })() + ' ₽</span></span>' : '') +
     (counters ? '<br>Игроком: ' + counters.playerWins + '/' + counters.playerDuels +
       ' · Банкиром: ' + counters.bankerWins + '/' + counters.bankerDuels +
       (counters.bestCombo ? '<br>Лучшая комбинация: ' + esc(counters.bestCombo) : '') : '');
@@ -13122,6 +13122,14 @@ html,body{background:#07120c!important}
   #login .tablesHead{margin-top:4px!important;position:relative!important;z-index:2!important}
 }
 #login{scroll-padding-bottom:calc(112px + env(safe-area-inset-bottom))!important;padding-bottom:calc(112px + env(safe-area-inset-bottom))!important}
+</style>
+<style>
+/* 24.12 видео 23:17: паспорт без просвечивания, кнопка звука целиком, итог не ломается */
+#splash{transition:none!important;opacity:1!important}
+#splash.gone{opacity:0!important;visibility:hidden!important}
+#login .soundCorner{left:12px!important;right:auto!important;top:12px!important;z-index:5!important}
+#login #profileBox .profSub{font-size:12px!important;text-wrap:balance}
+#login #profileBox .profNet{white-space:nowrap}
 </style>
 </body>
 </html>

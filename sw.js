@@ -1,7 +1,7 @@
 'use strict';
-/* v9 24.12: старая звезда из кэша WebView/браузера не должна выходить.
+/* v10 24.12: старая звезда из кэша WebView/браузера не должна выходить.
    При активации сносим все старые кэши и перезагружаем открытые страницы один раз. */
-const CACHE_NAME = 'club-21-shell-v9-passport-20261224';
+const CACHE_NAME = 'club-21-shell-v10-passport-20261224';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -11,8 +11,8 @@ const APP_SHELL = [
   '/icon.svg',
   '/bots.svg',
   '/owner.svg',
-  '/gerb.svg?v=9',
-  '/splash.svg?v=9',
+  '/gerb.svg?v=10',
+  '/splash.svg?v=10',
 ];
 
 self.addEventListener('install', event => {
