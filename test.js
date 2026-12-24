@@ -1424,9 +1424,14 @@ test('menu without room code, club crest, faster bots', () => {
   assert.match(html, /id="lobbyTitle">Катран</);
   assert.match(html, /УСТАНОВИТЬ ПРИЛОЖЕНИЕ/);
   assert.match(html, /👥 Пригласить друга/);
-  // герб клуба: щит, роза ветров, туз буби, 21, без красного
-  assert.match(html, /Герб клуба 21 Джентльмен/);
-  assert.match(html, /#login \.heroEmblem\{width:104px/);
+  // новый герб владельца сверху главной: щит, корона, лавры, веер карт и пика
+  assert.match(html, /<img src="\/gerb\.svg" alt="Герб клуба 21 Джентльмен"/);
+  assert.match(html, /новый герб владельца сверху целиком/);
+  assert.match(html, /#login \.heroEmblem\{width:min\(210px,66vw\)!important;height:auto!important;aspect-ratio:1064\/876!important/);
+  assert.match(html, /#login \.heroEmblem img\{[^}]*object-fit:contain!important/);
+  assert.doesNotMatch(html, /heroEmblemSVG|gentGold/);
+  assert.ok(fs.existsSync(path.join(__dirname, 'gerb.svg')), 'gerb.svg in repo');
+  assert.match(srv, /\['\/gerb\.svg', 'gerb\.svg'\]/);
   // боты примерно вдвое быстрее
   assert.match(srv, /room\.stuk \? 1600 \+ Math\.random\(\) \* 800 : 900 \+ Math\.random\(\) \* 500/);
   assert.match(srv, /pace\(room\.stuk \? 1400 : 900\)/);
@@ -1436,7 +1441,7 @@ test('menu without room code, club crest, faster bots', () => {
   assert.match(html, /body\.lite\.scene-stuk #tableWrap\{animation:none/);
 });
 
-test('menu tables first, install bottom, nick only at registration, no shield crest', () => {
+test('menu tables first, install bottom, nick only at registration, owner shield crest', () => {
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
   // столы сразу под профилем, до кнопки старта; установка внизу меню
@@ -1450,10 +1455,9 @@ test('menu tables first, install bottom, nick only at registration, no shield cr
   assert.match(html, /type: 'setNick'/);
   assert.match(srv, /case 'setNick':/);
   assert.match(srv, /stats\.nickChosen = 0; \/\/ ник напишет сам при регистрации/);
-  // герб-щит не внедрён, прежняя шапка как в live
-  assert.doesNotMatch(html, /Герб-щит клуба/);
-  assert.doesNotMatch(html, /shFlourish/);
-  assert.match(html, /Герб клуба 21 Джентльмен/);
+  // одобренный владельцем герб-щит внедрён сверху главной, прежний SVG убран
+  assert.doesNotMatch(html, /shFlourish|heroEmblemSVG/);
+  assert.match(html, /src="\/gerb\.svg" alt="Герб клуба 21 Джентльмен"/);
 });
 
 test('splash wind rose like table, nav pinned bottom, screens truly hidden', () => {
@@ -1641,7 +1645,9 @@ test('main page hero: emblem whole, captions visible, no cut header', () => {
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   assert.match(html, /главная страница: герб целиком/);
   assert.match(html, /#login \.hero\{max-height:none!important;overflow:visible!important/);
-  assert.match(html, /#login \.heroEmblem\{width:92px!important;height:92px!important/);
+  assert.match(html, /новый герб владельца сверху целиком/);
+  assert.match(html, /#login \.heroEmblem\{width:min\(210px,66vw\)!important;height:auto!important;aspect-ratio:1064\/876!important/);
+  assert.ok(html.lastIndexOf('новый герб владельца') > html.lastIndexOf('главная страница: герб целиком'));
   assert.match(html, /#login #refreshTables\{flex:0 0 auto!important/);
   // финальный слой шапки идёт после режущего max-height:104px
   assert.ok(html.lastIndexOf('герб целиком') > html.lastIndexOf('max-height:104px'));
@@ -1721,10 +1727,10 @@ test('admin rejects guest profile modifications', () => {
 
 test('service worker caches voice, sfx and avatar sprites', () => {
   const sw = fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8');
-  for (const asset of ['/voice.js', '/sfx.js', '/bots.svg', '/owner.svg']) {
+  for (const asset of ['/voice.js', '/sfx.js', '/bots.svg', '/owner.svg', '/gerb.svg']) {
     assert.ok(sw.includes(asset), 'sw.js must cache ' + asset);
   }
-  assert.match(sw, /club-21-shell-v5/);
+  assert.match(sw, /club-21-shell-v6-gerb/);
 });
 
 test('patch bundle: dark reveal timer stored and cleaned, chat reactions guarded, rules synced', () => {
