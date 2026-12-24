@@ -1677,6 +1677,7 @@ function addPlayer(room, nick, role, waiting, profile) {
     profile: profile || null, tgId: profile ? profile.tgId : null,
     connected: true, ws: null, hand: [],
   };
+  p.balanceWarning = p.balance >= minBetOf(room) && p.balance <= minBetOf(room) * 2;
   if (profile) syncProfile(p); // ник мог поменяться в игре — сохраняем в профиль
   room.players.push(p);
   statEntry(room, p);
@@ -2061,7 +2062,7 @@ function stateFor(room, me) {
     log: logFor(room, me),
     you: me ? {
       id: me.id, nick: me.nick, role: me.role, balance: me.balance, waiting: !!me.waiting,
-      waitingReason: me.waitingReason || null,
+      waitingReason: me.waitingReason || null, balanceWarning: !!me.balanceWarning,
       isOwner: isOwnerPlayer(me),
       profile: publicProfile(me.profile, true),
       hand: me.hand, handTotal: handTotal(me.hand),
@@ -2504,22 +2505,27 @@ function endRoundWithoutEligibleOpponents(room) {
 
 function newRound(room) {
   if (!applyPendingBotRemovals(room)) return;
-  // В круг входят только игроки, у которых хватает баланса на минимум.
-  // Недостаток средств означает пропуск круга, а не бесплатные подъёмные.
-  for (const p of room.players) {
+  // Недостаток на минимальную ставку означает, что игрок встаёт и освобождает место.
+  // Профиль и баланс сохраняются: после пополнения он может снова сесть за этот стол.
+  const minimum = minBetOf(room);
+  for (const p of [...room.players]) {
     if (p.role === 'banker') continue;
-    if (!canAfford(p, minBetOf(room))) {
-      if (!p.waiting || p.waitingReason !== 'insufficientFunds')
-        log(room, `${p.nick} пропускает круг: на балансе меньше минимальной ставки ${money(minBetOf(room))}.`);
-      p.waiting = true;
-      p.waitingReason = 'insufficientFunds';
-    } else if (p.waiting) {
-      p.waiting = false;
-      p.waitingReason = null;
-      p.role = 'opponent';
-      log(room, `${p.nick} возвращается в игру: средств на минимальную ставку хватает.`);
+    if (p.balance < minimum) {
+      const socket = p.ws;
+      room.players = room.players.filter(x => x.id !== p.id);
+      p.connected = false; p.ws = null; p.hand = [];
+      log(room, p.nick + ' встал из-за стола: на балансе меньше минимальной ставки ' + money(minimum) + '.');
+      if (socket && socket.readyState === 1)
+        socket.send(JSON.stringify({ type: 'left', balanceInsufficient: true,
+          text: 'Не хватает на минимальную ставку этого стола. Пополни баланс и возвращайся — аккаунт и прогресс сохранены.' }));
+      continue;
     }
+    p.waiting = false;
+    p.waitingReason = null;
+    if (p.balance > minimum * 2) p.balanceWarning = false;
+    else if (p.balance >= minimum) p.balanceWarning = true;
   }
+  room.bots = room.players.filter(p => p.bot).length;
   revealFair(room); // прошлый круг раскрываем: seed и порядок колоды — в проверку
   room.round += 1;
   { const bp0 = bankerOf(room);
@@ -2828,8 +2834,11 @@ function settleDuel(room, opp, result, reason, tag) {
     banker.hand = [];
   }
   room.currentBet = 0;
-  // пауза с крупным результатом: карты вскрыты, ход следующему — только после неё
+  // Все расчёты, включая бонус 777, уже завершены: теперь проверяем остатки.
   room.phase = 'result';
+  refreshBalanceSeatStatus(room);
+  if (room.phase !== 'result') return;
+  // пауза с крупным результатом: карты вскрыты, ход следующему — только после неё
   clearTimeout(room.resultTimer);
   room.resultTimer = setTimeout(() => {
     room.resultTimer = null;
@@ -3760,7 +3769,28 @@ function toLobby(room) {
   if (human) room.creatorId = human.id;
   log(room, 'Стол ждёт игроков в лобби.');
 }
-function leavePlayer(room, me) {
+function refreshBalanceSeatStatus(room) {
+  const minimum = minBetOf(room);
+  for (const p of [...opponentsOf(room)]) {
+    if (p.balance < minimum) {
+      const socket = p.ws;
+      leavePlayer(room, p, 'insufficientFunds');
+      if (socket && socket.readyState === 1)
+        socket.send(JSON.stringify({ type: 'left', balanceInsufficient: true,
+          text: 'На балансе меньше минимальной ставки. Ты встал из-за стола; пополни баланс и возвращайся, когда будет достаточно средств.' }));
+      continue;
+    }
+    if (p.balance <= minimum * 2 && !p.balanceWarning) {
+      p.balanceWarning = true;
+      log(room, p.nick + ': осталось две минимальные ставки. Пополни баланс, чтобы продолжить игру за этим столом.',
+        'warning', [p.id]);
+    } else if (p.balance > minimum * 2) {
+      p.balanceWarning = false;
+    }
+  }
+}
+
+function leavePlayer(room, me, reason) {
   const wasBanker = me.role === 'banker';
   const wasCreator = me.id === room.creatorId;
   const oppIdx = opponentsOf(room).findIndex(x => x.id === me.id);
@@ -3783,7 +3813,9 @@ function leavePlayer(room, me) {
       advancePrimazAfterLeave = true;
   }
   const bankerIdx = room.players.findIndex(p => p.role === 'banker');
-  log(room, `${me.nick} вышел из-за стола.`);
+  log(room, reason === 'insufficientFunds'
+    ? me.nick + ' встал из-за стола: не хватает на минимальную ставку.'
+    : me.nick + ' вышел из-за стола.');
   me.connected = false; me.ws = null;
 
   // Банкир уходит посреди незакрытого банка: банк целиком переходит следующему по часовой
@@ -4830,7 +4862,10 @@ wss.on('connection', (ws, req) => {
             bind(r, existing);
             break;
           }
-          const seatedJoin = seatedRoomOf((auth && auth.profile) || guest);
+          const joiningProfile = (auth && auth.profile) || guest;
+          if (!canAfford({ balance: joiningProfile.balance }, minBetOf(r)))
+            return sendError(ws, 'Для этого стола нужна минимальная ставка ' + money(minBetOf(r)) + '. Пополни баланс и возвращайся.', 'insufficient_funds');
+          const seatedJoin = seatedRoomOf(joiningProfile);
           if (seatedJoin && seatedJoin !== r)
             return sendError(ws, ONE_TABLE_TEXT, 'one_table');
           const maxPlayers = r.maxPlayers || MAX_PLAYERS;
@@ -5236,7 +5271,10 @@ wss.on('connection', (ws, req) => {
           ws.send(JSON.stringify({ type: 'profile',
             profile: publicProfile(auth.profile, auth.verified),
             sessionToken: issueSessionToken(auth.profile, auth.verified) }));
-          if (room && me) broadcast(room);
+          if (room && me) {
+            if (me.balance > minBetOf(room) * 2) me.balanceWarning = false;
+            broadcast(room);
+          }
           break;
         }
         case 'social': {
@@ -5473,4 +5511,4 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
   _guest: { ensureGuestProfile, mergeGuestProfileIntoTelegram },
   _admin: { maybeAutoRefill, adminPlayerAction },
   _tasks: { tasksState, claimTask, recordTaskProgress, attachReferral, payReferralIfFirstHand, taskDayKey, TASK_STREAK_REWARDS, TASK_DAILY, TASK_DAILY_CAP, TASK_REFERRAL_REWARD },
-  _test: { bankerRoundOf, newRound, newCycle, stateFor, seatedRoomOf, syncProfile, newRoom, voiceRecipients, turnIceServersFromEnv, resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, isTripleSevens, tripleSevensCollector, awardTripleSevensBonus, canAfford, minBetOf, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek, collectionState, playerDark, playerPass, playerSkipRound, markAfkAuto, markAfkManual } };
+  _test: { bankerRoundOf, newRound, newCycle, stateFor, seatedRoomOf, syncProfile, newRoom, voiceRecipients, turnIceServersFromEnv, resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, isTripleSevens, tripleSevensCollector, awardTripleSevensBonus, canAfford, minBetOf, endRoundWithoutEligibleOpponents, refreshBalanceSeatStatus, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek, collectionState, playerDark, playerPass, playerSkipRound, markAfkAuto, markAfkManual } };
