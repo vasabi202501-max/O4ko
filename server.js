@@ -1553,9 +1553,16 @@ const tripleSevensCollector = (opp, banker) =>
 function awardTripleSevensBonus(room, winner) {
   if (!room || !winner || !isTripleSevens(winner.hand)) return 0;
   const minimum = minBetOf(room);
+  // Никаких займов и отрицательных балансов: платят активные участники,
+  // у которых после расчёта обычной дуэли реально осталась минимальная ставка.
   const payers = room.players.filter(p => p && p.id !== winner.id &&
-    (p.role === 'banker' || (p.role === 'opponent' && !p.waiting)));
-  if (!payers.length) return 0;
+    (p.role === 'banker' || (p.role === 'opponent' && !p.waiting)) &&
+    canAfford(p, minimum));
+  if (!payers.length) {
+    log(room, `🎉 ТРИ СЕМЁРКИ! ${winner.nick} собрал 777, но у остальных участников не осталось свободного минимума для дополнительного бонуса.`,
+      'win', [winner.id]);
+    return 0;
+  }
   const totalBonus = minimum * payers.length;
   for (const payer of payers) {
     payer.balance -= minimum;
@@ -1563,7 +1570,7 @@ function awardTripleSevensBonus(room, winner) {
   }
   winner.balance += totalBonus;
   syncProfile(winner);
-  log(room, `🎉 ТРИ СЕМЁРКИ! ${winner.nick} получает бонус ${money(minimum)} с каждого участника — всего ${money(totalBonus)}.`,
+  log(room, `🎉 ТРИ СЕМЁРКИ! ${winner.nick} получает бонус ${money(minimum)} с каждого участника, у кого хватило свободного баланса — всего ${money(totalBonus)}.`,
     'win', [winner.id, ...payers.map(p => p.id)]);
   return totalBonus;
 }
