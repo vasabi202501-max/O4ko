@@ -2785,7 +2785,7 @@ function settleDuel(room, opp, result, reason, tag) {
     room.resultTimer = null;
     advance(room);
     broadcast(room);
-  }, pace(wasDarkBet ? 4800 : 3000)); // итог всегда успевают увидеть, после тёмной — с картами обоих
+  }, pace(wasDarkBet ? 7000 : 3000)); // итог всегда успевают увидеть, после тёмной — с картами обоих
 }
 
 function advance(room) {
@@ -3347,7 +3347,7 @@ function requestDarkLook(room, banker) {
     room.darkRevealTag = null;
     resolveDarkHand(room, tag);
     broadcast(room);
-  }, pace(1200));
+  }, pace(2600)); // раскрытие тёмной спокойное: карту успевают увидеть
   return null;
 }
 function resolveDarkHand(room, bankerTag) {

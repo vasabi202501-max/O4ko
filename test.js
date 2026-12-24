@@ -1396,7 +1396,7 @@ test('real table sounds and deck shuffle between rounds', () => {
   assert.match(html, /тасовка колоды между кругами/);
   assert.match(html, /Мешаем колоду…/);
   assert.match(html, /Стук! Мешаем как следует…/);
-  assert.match(html, /ms: shuffleLong \? 4400 : 2600/);
+  assert.match(html, /ms: shuffleLong \? 3400 : 2000/);
   assert.match(html, /sndShuffle\(shuffleLong\)/);
   assert.match(html, /@keyframes riffleL/);
   assert.match(html, /@keyframes deckCut/);
@@ -1427,7 +1427,7 @@ test('menu without room code, club crest, faster bots', () => {
   // боты примерно вдвое быстрее
   assert.match(srv, /room\.stuk \? 1600 \+ Math\.random\(\) \* 800 : 900 \+ Math\.random\(\) \* 500/);
   assert.match(srv, /pace\(room\.stuk \? 1400 : 900\)/);
-  assert.match(srv, /pace\(wasDarkBet \? 4800 : 3000\)/);
+  assert.match(srv, /pace\(wasDarkBet \? 7000 : 3000\)/);
   // lite легче: вращения медленнее, пульсация Стука выключена
   assert.match(html, /body\.lite #roseMark \.medInner\{animation-duration:160s/);
   assert.match(html, /body\.lite\.scene-stuk #tableWrap\{animation:none/);
@@ -1523,8 +1523,31 @@ test('first round video: dark reveal never hangs, result always shown, no overla
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   assert.match(srv, /darkRevealAt = Date\.now\(\)/);
   assert.match(srv, /раскрытие тёмной не висит/);
-  assert.match(srv, /pace\(wasDarkBet \? 4800 : 3000\)/);
+  assert.match(srv, /pace\(wasDarkBet \? 7000 : 3000\)/);
   assert.match(html, /ниже результата руки: итог сначала, тасовка после/);
   assert.match(html, /#seats \.seat \.cards \.card\+\.card\{margin-left:-19px/);
   assert.match(html, /Твоя рука: /);
+});
+
+test('owner voice video: start above invite, own name, shuffle between rounds, calm dark reveal', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+  // лобби: «Начать игру» выше «Пригласить друга» (голос владельца)
+  assert.ok(html.indexOf('id="startBtn"') < html.indexOf('id="lobbyShareBtn"'));
+  // имя на своём месте за столом (голос: «Имя где моё, Сергей Бриллиант»)
+  assert.doesNotMatch(html, /\(isMe \? '' : '<span class="nickRow">'/);
+  assert.match(html, /#seats \.seat\.me \.nick\{max-width:120px/);
+  // настройки в потоке меню, без просвечивания; один переключатель языка в меню
+  assert.match(html, /#login details\.settings\{position:static!important/);
+  assert.equal((html.match(/<div class="langSwitcher" data-no-i18n><\/div>/g) || []).length, 1);
+  // тасовка только между кругами, не посреди игры
+  assert.match(html, /тасовка только между кругами/);
+  assert.match(html, /state\.currentBet > 0 \|\| \(state\.turnSeat \|\| 0\) > 0/);
+  assert.match(html, /shufflingNow/);
+  // кнопки хода не зависают серыми: сторож actionLock
+  assert.match(html, /actionLockAt/);
+  assert.match(html, /Date\.now\(\) - actionLockAt > 2500/);
+  // раскрытие тёмной спокойное, итог после тёмной долгий
+  assert.match(srv, /pace\(2600\)/);
+  assert.match(html, /darkBet \? 7000 : 3000/);
 });

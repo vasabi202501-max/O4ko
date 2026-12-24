@@ -6388,7 +6388,6 @@ body:not(.nick-register) .loginActions #createBtn{flex:1 1 100%!important;width:
     </div>
     <details class="settings">
       <summary>⚙ Настройки катрана</summary>
-      <div class="langSwitcher" data-no-i18n></div>
       <div class="setLabel">Формат стола</div>
       <div class="modes" id="duelModes">
         <button class="mode sel" data-duel="0">Обычный катран</button>
@@ -6460,11 +6459,11 @@ body:not(.nick-register) .loginActions #createBtn{flex:1 1 100%!important;width:
       <button class="socBtn" id="lobbyRemoveBotBtn" type="button">− Бот</button>
       <span class="hostBotHint" id="lobbyBotHint"></span>
     </div>
+    <button class="act gold hidden" id="startBtn">Начать игру</button>
     <div class="lobbyInvite">
       <button class="socBtn gold" id="lobbyShareBtn">👥 Пригласить друга</button>
       <button class="socBtn hidden" id="lobbyCopyBtn">Скопировать</button>
     </div>
-    <button class="act gold hidden" id="startBtn">Начать игру</button>
     <button class="act" id="lobbyLeaveBtn">← Выйти в меню</button>
     <p class="sub" id="lobbyHint"></p>
   </div>
@@ -7009,24 +7008,25 @@ let lastMyBet = 0, lastBetRoomCode = null;
    блокируются до ответа сервера (состояния с изменившейся подписью хода),
    чтобы при лаге сети не добрать две карты и не поставить дважды.
    Страховка 2 с — если ответ потерялся, кнопки оживают сами. */
-let actionLock = false, actionLockSig = '', actionLockTimer = null;
+let actionLock = false, actionLockSig = '', actionLockTimer = null, actionLockAt = 0;
 const actionSig = s => s ? [s.phase, s.round, s.turnSeat, s.currentBet,
   s.you && s.you.hand ? s.you.hand.length : 0, s.you ? s.you.balance : 0,
   s.darkCardCount || 0, s.you && s.you.isTurn ? 1 : 0,
   s.you && s.you.isBankerTurn ? 1 : 0].join(':') : '';
 function lockActions() {
-  actionLock = true;
+  actionLock = true; actionLockAt = Date.now();
   actionLockSig = actionSig(state);
   ['betBtn', 'hitBtn', 'standBtn', 'darkBtn', 'darkDoneBtn', 'darkLookBtn'].forEach(id => { $(id).disabled = true; });
   clearTimeout(actionLockTimer);
   actionLockTimer = setTimeout(() => {
     unlockActions();
     if (state) render(state);
-  }, 2000);
+  }, 1400);
 }
 function unlockActions() {
-  actionLock = false;
+  actionLock = false; actionLockAt = 0;
   clearTimeout(actionLockTimer);
+  ['betBtn','hitBtn','standBtn','darkBtn','passCardBtn'].forEach(id => { const el = $(id); if (el) el.disabled = false; });
   $('betBtn').textContent = 'Ставка';
   $('hitBtn').textContent = 'Ещё';
   $('standBtn').textContent = 'Хватит';
@@ -9316,6 +9316,9 @@ setInterval(() => {
   }
 }, 5000);
 setInterval(() => {
+  if (actionLock && actionLockAt && Date.now() - actionLockAt > 2500) {
+    unlockActions(); if (state) render(state);
+  }
   const pl = document.getElementById('primazLeft');
   if (pl && state && state.phase === 'primaz' && state.primaz)
     pl.textContent = Math.max(0, Math.ceil((state.primaz.deadline - Date.now()) / 1000));
@@ -10404,9 +10407,9 @@ function render(prev) {
       '" data-voice-nick="' + esc(p.nick) + '" title="Зажми — голос">' +
       avatarHTML(p) + '</span><span class="plateText">' +
       (p.role === 'banker' ? '<span class="bankerTag">👑</span>' : '') +
-      (isMe ? '' : '<span class="nickRow">' + rankBadgeHTML(p) +
+      '<span class="nickRow">' + rankBadgeHTML(p) +
       '<span class="nick' + (p.connected ? '' : ' off') + '" title="Нажми — профиль игрока">' +
-      esc(p.nick) + '</span></span>') +
+      esc(p.nick) + '</span></span>' +
       (orderText ? '<span class="order">' + orderText + '</span>' : '') + '</span></span>';
     // отыгравший в этом круге: место обычное, только пометка «Отыграл»
     const played = p.role === 'opponent' && !p.waiting && !p.cardCount &&
@@ -10825,7 +10828,7 @@ function render(prev) {
   // приглашение друзей: кнопка в шапке, когда есть свободные места
   const invBtn = $('inviteBtn');
   invBtn.classList.toggle('hidden', !(s.seatsFree > 0));
-  invBtn.innerHTML = '👥' + (s.seatsFree > 0 ? '<span class="freeN">' + s.seatsFree + '</span>' : '');
+  invBtn.innerHTML = '👥 Пригласить друзей' + (s.seatsFree > 0 ? ' <span class="freeN">' + s.seatsFree + '</span>' : '');
   const hb = s.hostBots || {};
   $('hostBotBar').classList.toggle('hidden', !hb.canManage ||
     ['ace', 'primaz', 'result', 'finished'].includes(s.phase));
@@ -10923,15 +10926,23 @@ function render(prev) {
       cut.querySelector('.cutLabel').textContent = cutText;
       const cutPrio = prevStuk || prev.bank <= 0 ? 40 /* ниже результата руки: итог сначала, тасовка после */
         : bankerChanged ? 35 : NOTIFY_PRIO.newRound;
+      const cutRound = s.round;
       enqueueNotify({ key: 'cut:' + s.round, kind: 'cut', prio: cutPrio,
-        ms: shuffleLong ? 4400 : 2600, ttl: 20000,
-        show: () => { cut.querySelector('.cutLabel').textContent = cutText;
+        ms: shuffleLong ? 3400 : 2000, ttl: 7000,
+        show: () => {
+          // тасовка только между кругами: если игра уже пошла
+          // (ставка сделана / не первая рука) — не всплываем посреди игры
+          if (!state || state.round !== cutRound || state.phase !== 'bet' ||
+              state.currentBet > 0 || (state.turnSeat || 0) > 0) return;
+          cut.querySelector('.cutLabel').textContent = cutText;
           cut.classList.toggle('long', shuffleLong);
           cut.classList.add('shuffling');
           cut.classList.remove('hidden');
+          $('tableWrap').classList.add('shufflingNow');
           sndShuffle(shuffleLong); },
         hide: () => { cut.classList.add('hidden');
-          cut.classList.remove('shuffling', 'long'); } });
+          cut.classList.remove('shuffling', 'long');
+          $('tableWrap').classList.remove('shufflingNow'); } });
     }
   }
   if (s.stuk && !lastStukSeen) buzz([90, 60, 140], true);
@@ -10960,7 +10971,7 @@ function render(prev) {
       s.phase === 'result' && s.lastShowdown) {
     enqueueNotify({ key: 'result:' + s.round + ':' + (s.lastShowdown.oppId || ''),
       kind: 'result', prio: NOTIFY_PRIO.result,
-      ms: s.lastShowdown.darkBet ? 4800 : 3000, ttl: 20000, noResume: true,
+      ms: s.lastShowdown.darkBet ? 7000 : 3000, ttl: 20000, noResume: true,
       show: () => {}, hide: () => {} });
   }
   if (s.phase === 'result' && s.lastShowdown) {
@@ -10969,7 +10980,7 @@ function render(prev) {
       const bar = rp.querySelector('i');
       bar.style.transition = 'none'; bar.style.width = '0';
       requestAnimationFrame(() => requestAnimationFrame(() => {
-        const resultMs = s.lastShowdown.darkBet ? 4800 : 3000;
+        const resultMs = s.lastShowdown.darkBet ? 7000 : 3000;
         bar.style.transition = 'width ' + resultMs + 'ms linear'; bar.style.width = '100%';
       }));
     }
@@ -11691,7 +11702,7 @@ $('chatEmojiBar').addEventListener('click',e=>{
       outcome.remove();
       target.classList.remove('darkRevealActive');
       card.classList.remove('darkRevealResultCard','win','lose');
-    }, 1900);
+    }, 3600);
   };
 })();;
 
@@ -12062,6 +12073,118 @@ details.settings[open]{bottom:78px!important;z-index:90!important;background:#10
 .winShowCards.darkLostHand .card{width:42px!important;height:59px!important}
 .winShowCards .winShowNote{font-size:14px!important;font-weight:800!important;color:#ffe9a8!important;margin-right:8px!important;white-space:nowrap!important}
 .winShowCards strong{font-size:17px!important;margin-left:8px!important;color:#fff3d1!important}
+</style>
+
+<style>
+/* ===== видео владельца 24.12 (голос): старые ошибки, ничего нового =====
+   Меню/профиль без обрезки, настройки в потоке без просвечивания,
+   лобби: старт выше приглашения (HTML), имя на своём месте (JS),
+   тасовка только между кругами, центр/итоги читаются, шторка без дублей. */
+/* шапка компактнее, профиль одной карточкой, ник целиком */
+#login .heroEmblem{width:72px!important;height:72px!important}
+.hero h1{font-size:32px!important}
+.heroFan{height:42px!important}
+#login #profileBox{display:block!important;background:linear-gradient(160deg,rgba(255,233,168,.08),rgba(255,255,255,.02))!important;
+  border:1px solid rgba(240,210,122,.28)!important;border-radius:16px!important;
+  padding:10px 12px!important;text-align:center!important;line-height:1.45!important}
+#login #profileBox .profMain{display:block!important;font-size:15px!important;white-space:normal!important;
+  overflow:visible!important;text-overflow:clip!important}
+#login #profileBox .profSub{display:block!important;font-size:12.5px!important;white-space:normal!important;
+  overflow:visible!important;text-overflow:clip!important;opacity:.95}
+#login #profileBox .profAva{display:inline-block!important;vertical-align:-6px!important;margin-right:6px!important}
+/* настройки катрана: в потоке меню, непрозрачно, ничего не просвечивает */
+#login details.settings{position:static!important;inset:auto!important;bottom:auto!important;
+  background:#14100a!important;opacity:1!important;overflow:visible!important;
+  max-height:none!important;z-index:auto!important;padding:4px 12px 14px!important}
+#login details.settings .modes,#login details.settings .openRow{
+  display:flex!important;flex-direction:column!important;gap:8px!important}
+#login details.settings .mode{width:100%!important;min-height:48px!important;
+  white-space:normal!important;text-align:center!important}
+#login details.settings .chipRow{display:flex!important;flex-wrap:wrap!important;gap:8px!important}
+#login details.settings .chipRow .mode{flex:1 1 30%!important;width:auto!important;min-width:86px!important}
+#login details.settings .chipRow .eliteChoice{flex:1 1 100%!important}
+#exitHint{position:static!important;line-height:1.45!important}
+#login .botsRow{display:flex!important;align-items:center!important;gap:10px!important;flex-wrap:wrap!important}
+#login .helpRow{display:flex!important;gap:8px!important;margin-top:10px!important}
+#login .helpRow button{flex:1 1 0!important;min-height:48px!important}
+#login .langSwitcher{flex-wrap:wrap!important;overflow:visible!important;justify-content:center!important;margin:8px 0!important}
+#login .langSwitcher .langBtn{flex:0 0 auto!important;min-width:44px!important;padding:0 10px!important}
+#login .pwaInstallCard{position:static!important;margin:14px 0 10px!important}
+/* лобби: старт выше приглашения, кнопки целиком */
+#lobby #startBtn{width:100%!important;min-height:56px!important;font-size:19px!important}
+#lobby .lobbyInvite{width:100%!important}
+#lobby #lobbyShareBtn{width:100%!important;min-height:52px!important}
+/* определение Банкира: подписи целиком */
+#aceDeal .aceNick{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;
+  max-width:96px!important;line-height:1.2!important;font-size:12px!important}
+#aceText{max-width:min(86vw,320px)!important;white-space:normal!important;text-align:center!important}
+.aceTextMain{display:block!important;white-space:normal!important;overflow:visible!important;
+  text-overflow:clip!important;max-width:none!important;font-size:16px!important}
+.aceTextSub{display:block!important;white-space:normal!important;font-size:12.5px!important}
+/* стол: плашки и подписи не налезают, своё имя видно */
+#seats .seat .plate{max-width:100%!important}
+#seats .seat .nick{max-width:88px!important}
+#seats .seat.me .nick{max-width:120px!important;font-size:13px!important;font-weight:800!important}
+#seats .statusTag{font-size:11.5px!important;padding:2px 9px!important;margin:2px auto 0!important;
+  white-space:nowrap!important}
+#seats .cycleNetTag{font-size:10.5px!important;padding:1px 7px!important}
+#seats .balRow{font-size:12px!important}
+/* центр: банк и итоги строками без наложений */
+#tableWrap>#centerInfo{width:min(64%,240px)!important}
+#tableWrap>#centerInfo .big{font-size:21px!important;line-height:1.15!important}
+#centerSmall{display:block!important;width:auto!important;max-width:232px!important;
+  white-space:normal!important;line-height:1.5!important;font-size:12.5px!important;margin:3px auto 0!important}
+#tableWrap>#centerInfo.result{top:50%!important;width:min(64%,240px)!important}
+#tableWrap>#centerInfo.result .small{font-size:12.5px!important;line-height:1.5!important}
+/* тасовка между кругами: компактно над центром, места приглушены,
+   банк и центр не перекрыты длинной подписью */
+#cutOverlay{align-items:flex-start!important;justify-content:center!important;padding-top:24%!important}
+#cutOverlay .cutDeck{width:72px!important;height:50px!important}
+#cutOverlay .cutLabel{font-size:13px!important;line-height:1.35!important;max-width:min(70vw,252px)!important}
+#tableWrap.shufflingNow #seats{opacity:.35!important}
+#tableWrap.shufflingNow #centerInfo{opacity:.25!important}
+/* результат: своя рука крупно */
+.winShowCards.darkLostHand .card{width:48px!important;height:67px!important}
+.winShowCards .winShowNote{font-size:15px!important}
+.winShowTitle{font-size:18px!important}
+/* шторка стола: непрозрачно, разделы по одному, таблица целиком */
+#drawer{background:#12100c!important;opacity:1!important;backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;max-height:78dvh!important}
+#drawer .drawerNav{position:sticky!important;top:-16px!important;z-index:5!important;
+  background:#12100c!important;opacity:1!important;padding:8px 0!important}
+#drawer [data-drawer-section].hidden{display:none!important}
+#drawer #statsBox{overflow-x:visible!important}
+#drawer #statsBox table{width:100%!important;table-layout:auto!important;font-size:12.5px!important}
+#drawer #statsBox th,#drawer #statsBox td{padding:5px 4px!important;white-space:normal!important;
+  word-break:break-word!important;text-align:left!important}
+#drawer #statsBox th.num,#drawer #statsBox td.num{text-align:right!important;white-space:nowrap!important}
+#drawer #history{font-size:13.5px!important;line-height:1.5!important;overflow-x:visible!important}
+/* тёмная: раскрывающаяся карта крупно и заметно */
+.darkRevealWaitingCard{transform:scale(1.12)!important;z-index:15!important}
+.darkRevealLabel{font-size:17px!important;padding:8px 18px!important}
+
+#seats .seat.me{width:176px!important;max-width:176px!important}
+#seats .seat.me .plate{padding:3px 12px 3px 4px!important;gap:6px!important}
+#seats .seat.me .avatar{width:34px!important;height:34px!important;flex:none!important}
+#seats .seat.me .nick{max-width:128px!important;font-size:12.5px!important;white-space:nowrap!important}
+#bankCoins{display:none!important}
+#centerSmall{text-shadow:0 2px 6px #000,0 0 12px #000!important}
+#bankHint{margin-top:4px!important;text-shadow:0 2px 6px #000!important}
+#bankBarWrap{margin-top:6px!important}
+#lobby{padding-bottom:96px!important}
+#drawer #statsBox table{font-size:11.5px!important}
+#drawer #statsBox th{font-size:10.5px!important;letter-spacing:0!important}
+#drawer #statsBox th:nth-child(1),#drawer #statsBox td:nth-child(1){width:32%!important}
+#drawer #statsBox th:nth-child(2),#drawer #statsBox td:nth-child(2){width:17%!important}
+#drawer #statsBox th:nth-child(3),#drawer #statsBox td:nth-child(3){width:19%!important}
+#drawer #statsBox th:nth-child(4),#drawer #statsBox td:nth-child(4){width:12%!important}
+#drawer #statsBox th:nth-child(5),#drawer #statsBox td:nth-child(5){width:20%!important}
+
+#seats .seat.me .plateText{flex:1 1 auto!important;min-width:0!important;max-width:none!important}
+#seats .seat.me .nickRow{display:flex!important;align-items:center!important;gap:4px!important}
+#seats .seat.me .nick{font-size:11.5px!important;letter-spacing:-.02em!important;overflow:visible!important;text-overflow:clip!important}
+#tableWrap>#centerInfo{z-index:9!important}
+#centerDeck{display:none!important}
 </style>
 </body>
 </html>
