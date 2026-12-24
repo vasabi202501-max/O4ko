@@ -2661,10 +2661,13 @@ function settleDuel(room, opp, result, reason, tag) {
       : tag === 'kazna' ? `Казна 17 · Банкир +${money(bet)}`
       : `Банкир ${banker.nick} +${money(bet)} (${bankerTotal}:${oppTotal})`;
   }
-  // выкрик по комбинации: сначала победитель, иначе перебор на тузе у проигравшего
+  const sevenCollector = tripleSevensCollector(opp, banker);
+  // 777 объявляется и получает свой бонус даже если обычный исход дуэли
+  // отдельно определил победителя (например, против «Золотого 21»).
   const winShout = result === 'opp' ? shoutFor(opp.hand, 'opp', tag) : shoutFor(banker.hand, 'banker', tag);
   const loseShout = result === 'opp' ? shoutFor(banker.hand, 'banker', tag) : shoutFor(opp.hand, 'opp', tag);
-  if (winShout) shout(room, result === 'opp' ? opp : banker, winShout);
+  if (sevenCollector) shout(room, sevenCollector, 'Три семёрки!');
+  else if (winShout) shout(room, result === 'opp' ? opp : banker, winShout);
   else if (loseShout) shout(room, result === 'opp' ? banker : opp, loseShout);
   if (tag === 'golden') botReact(room, 'golden', result === 'opp' ? opp : banker);
   // Правило владельца: карта Банкира не меняется, пока он её не отыграл.
@@ -2767,9 +2770,9 @@ function settleDuel(room, opp, result, reason, tag) {
   }
   // Бонус получает именно собравший 777, независимо от отдельного
   // расчёта дуэли; обычный исход руки не отменяет специальную выплату.
-  const sevenCollector = tripleSevensCollector(opp, banker);
   const sevenBonus = sevenCollector ? awardTripleSevensBonus(room, sevenCollector) : 0;
   if (sevenBonus > 0) {
+    statEntry(room, sevenCollector).bestCombo = 'Три семёрки (777)';
     const suffix = ` · бонус 777 +${money(sevenBonus)}`;
     headline += suffix;
     if (room.lastShowdown) room.lastShowdown.headline = headline;
