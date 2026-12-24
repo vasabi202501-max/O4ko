@@ -717,7 +717,7 @@ test('voice TURN: public Open Relay fallback and owner env config', () => {
 test('seating: oval slots keep top seat at edge and center free', () => {
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   // явные слоты на шестерых: верхнее место у кромки, боковые по краям
-  assert.match(html, /\[15\.5,69\],\[15\.5,31\],\[50,3\],\[84\.5,31\],\[84\.5,69\]/);
+  assert.match(html, /\[18,69\],\[18,31\],\[50,3\],\[82,31\],\[82,69\]/);
   assert.match(html, /#seats \.seat\.posTop\{[^}]*top:2px!important/);
   assert.match(html, /#centerInfo:not\(\.result\)\{[^}]*top:48%!important/);
   // свободные места меньше и бледнее занятых, приглашение сохранено
@@ -1567,7 +1567,7 @@ test('smooth video: only rose spins slowly, bank taken is clear, no sharp resets
   assert.match(html, /prev\.lastShowdown\.oppNick \+ ' забрал банк/);
   // плавные переходы, тасовка компактнее и не перекрывает банк
   assert.match(html, /#cutOverlay\{transition:opacity \.5s ease\}/);
-  assert.match(html, /#tableWrap\.shufflingNow #centerInfo\{opacity:\.25\}/);
+  assert.match(html, /#tableWrap\.shufflingNow #centerInfo\{opacity:0!important;visibility:hidden!important/);
   // ставка удержанием ускоряется, шаг кратен минимуму, кнопок ×2/½ нет
   assert.match(html, /удержание — сумма плавно ускоряется/);
   assert.doesNotMatch(html, /id="betDouble"|id="betHalf"|id="betAll"/);
@@ -1737,4 +1737,18 @@ test('patch bundle: dark reveal timer stored and cleaned, chat reactions guarded
   assert.match(html, /Стартовый баланс нового игрока и гостя/);
   assert.match(html, /карт хватает всем/);
   assert.doesNotMatch(html, /Если колода закончилась посреди круга/);
+});
+
+
+test('video bugs: shuffle hides bank center, outcome badges only in result phase', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  // финальный слой после всех opacity:.25 — центр при тасовке скрыт полностью
+  const hide = '#tableWrap.shufflingNow #centerInfo{opacity:0!important;visibility:hidden!important;pointer-events:none!important}';
+  assert.ok(html.includes(hide));
+  assert.ok(html.lastIndexOf(hide) > html.lastIndexOf('#tableWrap.shufflingNow #centerInfo{opacity:.25!important}'));
+  // плашки исхода строго в фазе результата, дальше нейтральное «Отыграл»
+  assert.match(html, /const showOutcome = s\.phase === 'result' && !!s\.lastShowdown;/);
+  assert.match(html, /const isWinner = showOutcome &&/);
+  assert.match(html, /const isLoser = showOutcome && !isWinner &&/);
+  assert.match(html, /played \? \['played', 'Отыграл'\]/);
 });

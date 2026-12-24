@@ -10520,10 +10520,12 @@ function render(prev) {
   const seatEl = (p, isMe) => {
     const seat = document.createElement('div');
     seat.dataset.pid = p.id;
-    const duelDone = s.phase === 'result' && s.lastShowdown;
-    const isWinner = duelDone && ((s.lastShowdown.result === 'opp' && s.lastShowdown.oppId === p.id) ||
+    // плашки исхода (🏆 +сумма / −сумма · очки) — строго в фазе результата;
+    // дальше у отыгравшего только нейтральное «Отыграл», до конца круга не висят
+    const showOutcome = s.phase === 'result' && !!s.lastShowdown;
+    const isWinner = showOutcome && ((s.lastShowdown.result === 'opp' && s.lastShowdown.oppId === p.id) ||
       (s.lastShowdown.result === 'banker' && s.lastShowdown.bankerId === p.id));
-    const isLoser = duelDone && !isWinner &&
+    const isLoser = showOutcome && !isWinner &&
       (s.lastShowdown.oppId === p.id || s.lastShowdown.bankerId === p.id);
     seat.className = 'seat' + (isMe ? ' me' : '') + (p.role === 'banker' ? ' banker' : '') +
       ((p.isTurn || p.isBankerTurn) ? ' active' : '') +
@@ -10711,7 +10713,7 @@ function render(prev) {
     const land = isLandscape();
     const slots6 = land
       ? [[50,86],[13,72],[13,27],[50,4],[87,27],[87,72]]
-      : [[50,86],[15.5,69],[15.5,31],[50,3],[84.5,31],[84.5,69]];
+      : [[50,86],[18,69],[18,31],[50,3],[82,31],[82,69]];
     const slotsByTotal = {
       2: [[50,86],[50,3]],
       3: [[50,86],[16,30],[84,30]],
@@ -12638,6 +12640,24 @@ button.act.primary,#hitBtn,#startBtn,#fastStartBtn{
   #mainNav button,.tableCard{transition:none!important}
   #seats .seat.active{filter:none!important}
 }
+</style>
+
+<style>
+/* видео-баги 24.12: во время тасовки центр с банком скрыт полностью,
+   подпись тасовки ни на что не налезает (поздние слои давали opacity:.25) */
+#tableWrap.shufflingNow #centerInfo{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+/* строка событий и статус: блоком с переносом, справа не обрезаются
+   (display:flex из поздних слоёв не давал тексту переноситься) */
+#eventLine,#statusLine{display:block!important;width:100%!important;box-sizing:border-box!important;
+  white-space:normal!important;overflow:visible!important;text-overflow:clip!important;
+  overflow-wrap:break-word!important;text-align:center!important}
+/* итог в центре: строки не налезают на банк */
+#tableWrap>#centerInfo.result #centerBig{font-size:19px!important;line-height:1.15!important}
+#tableWrap>#centerInfo.result #centerSmall{margin-top:4px!important;line-height:1.55!important}
+/* подпись тасовки поверх розы, только буквы с тенью, без рамки */
+#cutOverlay{z-index:30!important}
+#cutOverlay .cutLabel{color:#fff6dc!important;font-weight:700!important;
+  text-shadow:0 2px 10px rgba(0,0,0,.9),0 0 18px rgba(0,0,0,.7)!important}
 </style>
 </body>
 </html>
