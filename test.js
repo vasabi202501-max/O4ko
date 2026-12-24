@@ -1709,6 +1709,50 @@ test('leaving during an unresolved player turn transfers the existing stake to t
   assert.equal(room.turnSeat, 0);
 });
 
+test('777 bonus: every other active table participant pays one minimum stake to the collector', () => {
+  const { awardTripleSevensBonus } = require('./server')._test;
+  const winner = { id: 'seven-winner', nick: 'Собравший', role: 'opponent',
+    balance: 1000, hand: [{ r: '7' }, { r: '7' }, { r: '7' }] };
+  const banker = { id: 'seven-banker', role: 'banker', balance: 2000 };
+  const rival = { id: 'seven-rival', role: 'opponent', balance: 1500 };
+  const waiting = { id: 'seven-waiting', role: 'opponent', waiting: true, balance: 900 };
+  const room = { settings: { exit: 500 }, players: [banker, winner, rival, waiting], log: [] };
+
+  assert.equal(awardTripleSevensBonus(room, winner), 200);
+  assert.equal(winner.balance, 1200);
+  assert.equal(banker.balance, 1900);
+  assert.equal(rival.balance, 1400);
+  assert.equal(waiting.balance, 900, 'a waiting spectator does not pay before joining the table');
+  assert.match(room.log[0].text, /ТРИ СЕМЁРКИ/);
+});
+
+test('777 bonus also pays the banker when the banker collects three sevens', () => {
+  const { awardTripleSevensBonus } = require('./server')._test;
+  const banker = { id: 'seven-banker-win', nick: 'Банкир', role: 'banker',
+    balance: 2000, hand: [{ r: '7' }, { r: '7' }, { r: '7' }] };
+  const rivalA = { id: 'seven-rival-a', role: 'opponent', balance: 1500 };
+  const rivalB = { id: 'seven-rival-b', role: 'opponent', balance: 1200 };
+  const room = { settings: { exit: 1000 }, players: [banker, rivalA, rivalB], log: [] };
+
+  assert.equal(awardTripleSevensBonus(room, banker), 200);
+  assert.equal(banker.balance, 2200);
+  assert.equal(rivalA.balance, 1400);
+  assert.equal(rivalB.balance, 1100);
+});
+
+test('777 bonus is not awarded for a different hand or an incomplete seven combination', () => {
+  const { awardTripleSevensBonus } = require('./server')._test;
+  const winner = { id: 'not-seven-winner', role: 'opponent',
+    balance: 1000, hand: [{ r: '7' }, { r: '7' }, { r: '8' }] };
+  const payer = { id: 'not-seven-payer', role: 'banker', balance: 1000 };
+  const room = { settings: { exit: 500 }, players: [payer, winner], log: [] };
+
+  assert.equal(awardTripleSevensBonus(room, winner), 0);
+  assert.equal(winner.balance, 1000);
+  assert.equal(payer.balance, 1000);
+  assert.equal(room.log.length, 0);
+});
+
 test('AFK: second consecutive timeout removes only from current table; manual action resets; bots exempt', () => {
   const human = { id: 'afk-human', bot: false, ai: false, afkMisses: 0 };
   assert.equal(_test.markAfkAuto({}, human), false);
