@@ -9511,7 +9511,7 @@ setInterval(() => {
     if (label) label.textContent = '⏱ ' + sec;
     el.classList.toggle('urgent', left <= 5000);
     if (state && state.turnActorId === myId && sec <= 3 && sec >= 1 && sec !== lastTickSec) {
-      lastTickSec = sec; tone(980, 0.07, 0.02, 'square'); buzz(12);
+      lastTickSec = sec; buzz(12);
     }
   });
 }, 200);
@@ -10173,7 +10173,7 @@ function render(prev) {
   if (s.shout && s.shout.id !== shoutIdSeen) {
     shoutIdSeen = s.shout.id;
     if (prev) {
-      if (EMOTE_TEXTS.includes(s.shout.text)) sndMug(); else tone(880, 0.09, 0.025, 'triangle');
+      sndMug(); // выкрик: живой звук кружки, синтез больше не используется
       enqueueBubble('shout', s.shout.id, 3000, NOTIFY_PRIO.shout);
     }
   }
@@ -10182,7 +10182,7 @@ function render(prev) {
     const firstState = !prev;
     botReactIdSeen = s.botReact.id;
     if (!firstState) {
-      tone(740, 0.07, 0.016, 'triangle');
+      playSfx('mug', 0.45);
       enqueueBubble('bot', s.botReact.id, 2800, NOTIFY_PRIO.bot);
     }
   }
@@ -10190,7 +10190,7 @@ function render(prev) {
     const firstState = !prev;
     playerEmoteIdSeen = s.playerEmote.id;
     if (!firstState) {
-      tone(740, 0.07, 0.016, 'triangle');
+      playSfx('mug', 0.45);
       enqueueBubble('emote', s.playerEmote.id, 3500, NOTIFY_PRIO.emote);
     }
   }
@@ -10491,10 +10491,9 @@ function render(prev) {
         sndGolden();
         spawnSparks($('aceStage'));
       } else if (isFalseAce) {
-        tone(520, 0.14, 0.04, 'triangle', 390);
+        playSfx('bust', 0.55); // туз не бубновый — глухой звук промаха
       } else {
-        const pitch = Math.min(920, 560 + deal.length * 14);
-        tone(pitch, 0.06, 0.025, 'triangle');
+        sndCard(); // карта легла на стол
       }
     }
     // летящей короны нет: корона стоит перед ником победителя (CSS .winAce)
@@ -10966,8 +10965,7 @@ function render(prev) {
       if (prettyInfo.cls === 'fx-777') {
         sndTripleSeven(); buzz([70, 45, 110, 45, 180], true);
       } else if (prettyOwn) {
-        tone(880, 0.14, 0.032, 'triangle');
-        setTimeout(() => tone(1175, 0.18, 0.03, 'triangle'), 90); buzz(25);
+        sndMetal(); buzz(25); // красивый набор: звон монет
       }
     }
     if (prettyOwn) {
@@ -11299,7 +11297,7 @@ function render(prev) {
     else if (/проигрывает/.test(s.lastEvent)) sndLose();
     else if (/говорит «Хватит»|Банкир встаёт/.test(s.lastEvent)) sndKnock();
     else if (/«Казна»|«Петля»/.test(s.lastEvent)) {
-      tone(440, 0.12, 0.03);
+      playSfx('thud', 0.6);
       const fx = $('ceremonyFx');
       fx.className = '';
       void fx.offsetWidth;
