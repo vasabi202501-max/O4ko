@@ -1,5 +1,5 @@
 'use strict';
-const CACHE_NAME = 'club-21-shell-v6-gerb-20261224';
+const CACHE_NAME = 'club-21-shell-v7-splash-20261224';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -10,6 +10,7 @@ const APP_SHELL = [
   '/bots.svg',
   '/owner.svg',
   '/gerb.svg',
+  '/splash.svg',
 ];
 
 self.addEventListener('install', event => {

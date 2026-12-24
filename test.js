@@ -1459,13 +1459,16 @@ test('menu tables first, install bottom, nick only at registration, owner shield
   assert.match(html, /src="\/gerb\.svg" alt="Герб клуба 21 Джентльмен"/);
 });
 
-test('splash wind rose like table, nav pinned bottom, screens truly hidden', () => {
+test('splash passport sketch 2, nav pinned bottom, screens truly hidden', () => {
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
-  // заставка — роза ветров как на столе, кольца в разные стороны
+  const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+  // заставка-паспорт эскиз 2 владельца: герб, подпись, ОЧКО одной картинкой
   assert.match(html, /id="splash"/);
-  assert.match(html, /#splash \.splInner\{[^}]*animation:splSpin 70s/);
-  assert.match(html, /#splash \.splOuter\{[^}]*animation:splSpinR 110s/);
-  assert.match(html, /splash21">21</); assert.match(html, /КЛУБ ДЖЕНТЛЬМЕН/);
+  assert.match(html, /class="splashPassport" src="\/splash\.svg"/);
+  assert.match(html, /#splash \.splashPassport\{[^}]*object-fit:contain/);
+  assert.doesNotMatch(html, /splash21">21</);
+  assert.ok(fs.existsSync(path.join(__dirname, 'splash.svg')), 'splash.svg in repo');
+  assert.match(srv, /\['\/splash\.svg', 'splash\.svg'\]/);
   // навигация закреплена строго снизу
   assert.match(html, /#mainNav\{position:fixed!important;left:0!important;right:0!important;bottom:0!important/);
   // экраны прячутся по-настоящему, меню и лобби не накладываются
@@ -1726,10 +1729,10 @@ test('admin rejects guest profile modifications', () => {
 
 test('service worker caches voice, sfx and avatar sprites', () => {
   const sw = fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8');
-  for (const asset of ['/voice.js', '/sfx.js', '/bots.svg', '/owner.svg', '/gerb.svg']) {
+  for (const asset of ['/voice.js', '/sfx.js', '/bots.svg', '/owner.svg', '/gerb.svg', '/splash.svg']) {
     assert.ok(sw.includes(asset), 'sw.js must cache ' + asset);
   }
-  assert.match(sw, /club-21-shell-v6-gerb/);
+  assert.match(sw, /club-21-shell-v7-splash/);
 });
 
 test('patch bundle: dark reveal timer stored and cleaned, chat reactions guarded, rules synced', () => {
@@ -1919,7 +1922,7 @@ test('app video fixes: shop outside Telegram leads to bot, splash contrast, no f
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   assert.match(html, /В приложении и в браузере звёзды не тратятся/);
   assert.match(html, /https:\/\/t\.me\/o4ko21_game_bot/);
-  assert.match(html, /splash21/);
+  assert.match(html, /splashPassport/);
   assert.match(html, /загружаю профиль/);
   assert.match(html, /ochko-profile-cache/);
 });
