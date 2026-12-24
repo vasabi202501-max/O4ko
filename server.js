@@ -1120,9 +1120,9 @@ const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://o4ko.onrender.co
    /api/app-version и, если versionCode новее своего, предлагает
    «Обновить» одной кнопкой. При каждой новой сборке APK поднять
    versionCode/versionName здесь и заменить apkUrl на ссылку файла. */
-const APP_VERSION = { versionCode: 9, versionName: '3.6',
-  apkUrl: 'https://drive.usercontent.google.com/download?id=1X2ziT1cZLBonGNiPU1XmeoszC6hKDq9P&export=download&confirm=t', // APK v3.6 на Google Drive владельца, доступ по ссылке
-  notes: 'Голосовой чат с микрофоном, задания, языки, чистый стол, портреты ботов. Если обновление поверх не встанет — удали старую версию и поставь заново, профиль и баланс сохранятся.' };
+const APP_VERSION = { versionCode: 10, versionName: '3.7',
+  apkUrl: 'https://drive.usercontent.google.com/download?id=1O9RQKtNOfW6VHWQfudeHlBNwXLL0UB_Q&export=download&confirm=t', // APK v3.7 на Google Drive владельца, доступ по ссылке
+  notes: 'Прямоугольный стол, ва-банк, кнопка микрофона в уголке, виброотклик на 15 секундах до конца хода, Bluetooth-стол на новом движке. Ставится поверх v3.6, профиль и баланс сохранятся.' };
 function tgSendMessage(chatId, text) {
   if (!TG_BOT_TOKEN || typeof fetch !== 'function') return Promise.resolve(false);
   return fetch(`${TG_API_BASE}/bot${TG_BOT_TOKEN}/sendMessage`, {
