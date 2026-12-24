@@ -1587,7 +1587,7 @@ test('primaz video: rose very slow only, table to frames, primaz outcome long an
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
   assert.match(html, /animation:medSpin 360s linear infinite!important/);
-  assert.match(html, /#roseMark \.medOuter,#roseMark \.medTicks,#roseMark \.medCenter,\s*#splash \.splOuter/);
+  assert.match(html, /#roseMark \.medOuter,#roseMark \.medTicks,#roseMark \.medCenter\{animation:none/); assert.doesNotMatch(html, /splashRose|splash21/);
   assert.match(html, /#tableWrap\{width:calc\(100% - 4px\)!important;flex:1 1 auto!important/);
   assert.match(html, /На чём стали: /);
   assert.match(html, /Примаз ' \+ c\.nick/);
@@ -1732,7 +1732,7 @@ test('service worker caches voice, sfx and avatar sprites', () => {
   for (const asset of ['/voice.js', '/sfx.js', '/bots.svg', '/owner.svg', '/gerb.svg', '/splash.svg']) {
     assert.ok(sw.includes(asset), 'sw.js must cache ' + asset);
   }
-  assert.match(sw, /club-21-shell-v7-splash/);
+  assert.match(sw, /club-21-shell-v8-passport/);
 });
 
 test('patch bundle: dark reveal timer stored and cleaned, chat reactions guarded, rules synced', () => {
@@ -2095,4 +2095,15 @@ test('friends: request, accept, private messages, online, mutual remove', async 
   const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
   assert.match(srv, /За стол можно позвать только друга/);
   assert.doesNotMatch(srv, /addMutualFriends\(auth\.profile, creatorP\.profile\)/);
+});
+
+test('launch video: no old star, passport only, main nav clear', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  assert.doesNotMatch(html, /splashRose|splash21|splInner/);
+  assert.match(html, /class="splashPassport" src="\/splash\.svg"/);
+  assert.match(html, /updateViaCache:'none'/);
+  assert.match(html, /controllerchange/);
+  assert.match(html, /heroEmblem\{width:min\(128px,44vw\)/);
+  const sw = fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8');
+  assert.match(sw, /club-21-shell-v8-passport/);
 });

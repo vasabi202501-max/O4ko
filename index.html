@@ -6440,9 +6440,7 @@ body:not(.nick-register) .loginActions #createBtn{flex:1 1 100%!important;width:
 #roseMark .medOuter,#roseMark .medTicks,#roseMark .medCenter{animation:none!important}
 #roseMark .medInner{transform-origin:50px 50px;animation:medSpin 180s linear infinite!important}
 body.lite #roseMark .medInner{animation-duration:240s!important}
-.splashRose svg{animation:medSpin 180s linear infinite}
-@media (prefers-reduced-motion:reduce){
-  #roseMark .medInner,.splashRose svg{animation:none!important}}
+@media (prefers-reduced-motion:reduce){#roseMark .medInner{animation:none!important}}
 #centerInfo{transition:opacity .45s ease}
 #centerInfo .big,#centerInfo .small{transition:opacity .35s ease}
 #statusLine,#eventLine,#waitLine{transition:opacity .3s ease}
@@ -12180,7 +12178,7 @@ $('chatEmojiBar').addEventListener('click',e=>{
     }
   });
   if('serviceWorker' in navigator){
-    window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(err=>console.warn('PWA service worker:',err)));
+    window.addEventListener('load',()=>{let reloaded=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloaded)return;reloaded=true;location.reload();});navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(err=>console.warn('PWA service worker:',err));});
   }
 })();
 
@@ -12480,17 +12478,8 @@ body.scene-stuk #roseMark{opacity:1!important}
   background:radial-gradient(ellipse 90% 70% at 50% 42%,#17301f 0%,#0d2014 54%,#050a07 100%);
   transition:opacity .55s ease;pointer-events:none}
 #splash.gone{opacity:0}
-#splash .splashRose{width:min(72vw,300px);height:min(72vw,300px);filter:drop-shadow(0 10px 34px rgba(217,182,92,.35))}
-#splash .splashRose svg{width:100%;height:100%;display:block}
-#splash .splInner{transform-origin:50px 50px;animation:splSpin 70s linear infinite}
-#splash .splOuter{transform-origin:50px 50px;animation:splSpinR 110s linear infinite}
-#splash .splTicks{transform-origin:50px 50px;animation:splSpin 90s linear infinite}
-#splash .splCenter{transform-origin:50px 50px;animation:splSpinR 55s linear infinite}
 @keyframes splSpin{to{transform:rotate(360deg)}}
 @keyframes splSpinR{to{transform:rotate(-360deg)}}
-#splash .splashWord{font-size:19px;letter-spacing:.34em;color:#f0d27a;font-weight:800;text-shadow:0 2px 14px #000}
-#splash .splashWord b{font-size:27px;letter-spacing:.1em;color:#ffe9a8}
-@media (prefers-reduced-motion:reduce){#splash .splInner,#splash .splOuter,#splash .splTicks,#splash .splCenter{animation:none}}
 /* навигация строго снизу экрана, содержимое листается над ней */
 #mainNav{position:fixed!important;left:0!important;right:0!important;bottom:0!important;margin:0!important;z-index:60!important;
   background:linear-gradient(180deg,#14100a,#0a0704)!important;border-top:1px solid rgba(240,210,122,.35)!important;
@@ -12727,13 +12716,9 @@ details.settings[open]{bottom:78px!important;z-index:90!important;background:#10
    Роза в середине крутится ТОЛЬКО сама и очень медленно (360с),
    кольца и стол неподвижны. Стол растянут до рамок экрана.
    Итог примаза плавно и долго, текст целиком без наложений. */
-#roseMark .medOuter,#roseMark .medTicks,#roseMark .medCenter,
-#splash .splOuter,#splash .splTicks,#splash .splCenter{animation:none!important}
+#roseMark .medOuter,#roseMark .medTicks,#roseMark .medCenter{animation:none!important}
 #roseMark .medInner{transform-origin:50px 50px;animation:medSpin 360s linear infinite!important}
 body.lite #roseMark .medInner{animation:medSpin 420s linear infinite!important}
-#splash .splInner{transform-origin:50px 50px;animation:splSpin 360s linear infinite!important}
-.splashRose svg{animation:none!important}
-@media (prefers-reduced-motion:reduce){#roseMark .medInner,#splash .splInner{animation:none!important}}
 /* стол как есть, растянут по тёмным полям по краям, не на весь экран */
 #app{padding:0!important;max-width:none!important}
 #game{height:100dvh!important;max-height:100dvh!important}
@@ -13024,14 +13009,6 @@ button.act.primary,#hitBtn,#startBtn,#fastStartBtn{
    тост поверх герба, подзаголовок заданий обрезан, профиль мигает «Залётный» */
 html,body{background:#07120c!important}
 #splash{background:radial-gradient(ellipse 95% 75% at 50% 40%,#1d4429 0%,#10261a 52%,#050a07 100%)!important;gap:14px!important}
-#splash .splashRose{width:min(78vw,330px)!important;height:min(78vw,330px)!important;
-  filter:drop-shadow(0 0 26px rgba(255,214,110,.55)) brightness(1.22) saturate(1.15)!important}
-#splash .splashWord{font-size:20px!important;letter-spacing:.4em!important;color:#fff3cf!important;
-  text-shadow:0 2px 16px #000,0 0 22px rgba(255,214,110,.35)!important}
-#splash .splash21{position:absolute;left:50%;top:calc(50% - 19px);transform:translate(-50%,-50%);
-  font-family:Georgia,'Times New Roman',serif;font-size:64px;font-weight:900;line-height:1;
-  color:#fff8dc;letter-spacing:.02em;padding:10px 22px 14px;border-radius:999px;
-  background:radial-gradient(ellipse at 50% 42%,rgba(6,14,9,.92),rgba(6,14,9,.78) 70%,rgba(6,14,9,0));
   text-shadow:0 3px 0 #6e4510,0 6px 22px #000,0 0 26px rgba(255,224,140,.65)}
 /* тост не поверх герба/профиля: над нижней навигацией */
 #toast{top:auto!important;bottom:calc(88px + env(safe-area-inset-bottom))!important;
@@ -13127,6 +13104,24 @@ html,body{background:#07120c!important}
 /* заставка-паспорт эскиз 2 владельца 24.12: герб, КЛУБ 21 ДЖЕНТЛЬМЕН, ОЧКО */
 #splash{background:#04150d!important;padding:0!important;gap:0!important}
 #splash .splashPassport{width:100%;height:100%;object-fit:contain;display:block}
+</style>
+<style>
+/* 24.12 видео запуска: только заставка-паспорт, главная без наложений навигации */
+@media (orientation:portrait) and (max-height:880px){
+  #login{gap:6px!important;padding-top:6px!important}
+  #login .hero{padding:8px 10px 8px!important}
+  #login .heroEmblem{width:min(128px,44vw)!important}
+  #login .heroKicker{margin:2px 0 0!important;font-size:12px!important}
+  #login .hero h1{font-size:34px!important;margin:0!important}
+  #login .heroFan{height:54px!important;margin:2px auto 0!important}
+  #login .heroCard{width:42px!important;height:58px!important;font-size:17px!important}
+  #login .heroWord{font-size:16px!important;margin:3px 0 0!important}
+  #login .heroEdition{font-size:11px!important;margin:2px 0 0!important}
+  #login .heroTag{font-size:12px!important;margin:3px 0 0!important}
+  #login .ownerContacts{margin:4px 0 0!important;font-size:12px!important}
+  #login .tablesHead{margin-top:4px!important;position:relative!important;z-index:2!important}
+}
+#login{scroll-padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}
 </style>
 </body>
 </html>

@@ -1,5 +1,5 @@
 'use strict';
-const CACHE_NAME = 'club-21-shell-v7-splash-20261224';
+const CACHE_NAME = 'club-21-shell-v8-passport-20261224';
 const APP_SHELL = [
   '/',
   '/index.html',
