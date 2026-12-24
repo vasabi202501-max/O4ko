@@ -1858,6 +1858,10 @@ test('telegram stars shop: packs, payload signature, idempotent credit, guests r
   assert.match(html, /вывода нет/);
   assert.match(html, /Звёзды должны уже быть на твоём балансе Telegram/);
   assert.match(html, /Внутри счёта покупка звёзд может не работать/);
+  assert.match(html, /id="buyStarsBtn"/);
+  assert.match(html, /⭐ Купить звёзды/);
+  assert.match(html, /https:\/\/t\.me\/PremiumBot/);
+  assert.match(html, /openTelegramLink\(url\)/);
   const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
   assert.match(srv, /createInvoiceLink/);
   assert.match(srv, /currency: 'XTR'/);
