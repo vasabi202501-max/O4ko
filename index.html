@@ -8,10 +8,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Клуб 21">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="/manifest.webmanifest?v=13">
-<link rel="icon" href="/icon.svg?v=13" type="image/svg+xml">
-<link rel="preload" as="image" href="/splash.svg?v=13" fetchpriority="high">
-<link rel="apple-touch-icon" href="/icon.svg?v=13">
+<link rel="manifest" href="/manifest.webmanifest?v=14">
+<link rel="icon" href="/icon.svg?v=14" type="image/svg+xml">
+<link rel="preload" as="image" href="/splash.svg?v=14" fetchpriority="high">
+<link rel="apple-touch-icon" href="/icon.svg?v=14">
 <title>21 — Очко · хата</title>
 <!-- версия: неоновый круглый стол (на одобрении), без потолка ставки, классика по очереди (Бах, Моцарт, Бетховен, Шопен), ротация Банкира по часовой -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -6468,7 +6468,7 @@ body.lite #roseMark .medInner{animation-duration:240s!important}
 </style>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><img class="splashPassport" src="/splash.svg?v=13" alt="" width="720" height="1280" fetchpriority="high" decoding="async"></div>
+<div id="splash" aria-hidden="true"><img class="splashPassport" src="/splash.svg?v=14" alt="" width="720" height="1280" fetchpriority="high" decoding="async"></div>
 <script>/* сайт 24.12: старый SW не должен держать старую оболочку со звездой.
    Регистрируем и обновляем сразу, не дожидаясь load; новый SW сносит старые
    кэши и перезагружает страницу один раз. */
@@ -6485,7 +6485,7 @@ if('serviceWorker' in navigator){let swReloaded=false;
     <button class="iconbtn soundBtn soundCorner" title="Звук" aria-label="Звук">♪</button>
     <div class="loginLeft"><div class="hero">
       <div class="heroGlow" aria-hidden="true"></div>
-      <div class="heroEmblem"><img src="/gerb.svg?v=13" alt="Герб клуба 21 Джентльмен" width="1064" height="876" decoding="async" fetchpriority="high"></div>
+      <div class="heroEmblem"><img src="/gerb.svg?v=14" alt="Герб клуба 21 Джентльмен" width="1064" height="876" decoding="async" fetchpriority="high"></div>
       <div class="heroKicker"><span></span> КЛУБ <span></span></div>
       <h1>21</h1>
       <div class="heroFan" aria-hidden="true">
@@ -6494,7 +6494,7 @@ if('serviceWorker' in navigator){let swReloaded=false;
         <span class="heroCard hc5">7♠</span>
       </div>
       <div class="heroWord">ДЖЕНТЛЬМЕН</div>
-      <div class="heroEdition">ОЧКО <i>•</i> ИГРА С ХАРАКТЕРОМ</div>
+      <div class="heroEdition">ИГРА С ХАРАКТЕРОМ</div>
       <div class="heroChips" aria-hidden="true"><span></span><span></span><span></span></div>
       <p class="heroTag">Чифир, пайка и баланда встретили ребят</p>
      <div class="ownerContacts"><span>Связь с владельцем</span><a href="https://t.me/WhiteEscobars" target="_blank" rel="noopener">@WhiteEscobars</a><a href="mailto:vasabi202501@gmail.com">vasabi202501@gmail.com</a></div>
@@ -13229,6 +13229,121 @@ input,select,textarea{background:rgba(3,18,11,.92)!important;color:#f3e3b3!impor
   #tableWrap>#roseMark{width:min(34vw,44dvh,210px)!important;height:min(34vw,44dvh,210px)!important}
   #seats .seat{width:96px!important;max-width:96px!important}
 }
+</style>
+
+<style>
+/* DEMO-CONTROLS 25.12: удобство управления из standalone-демо владельца.
+   Крупные кнопки, мгновенные переходы, панель ставок как в демо.
+   Правила, деньги и логика живой игры не тронуты. */
+*{ -webkit-tap-highlight-color:transparent }
+button,.tableCard,.mode,.chip{ touch-action:manipulation }
+button{ transition:transform .08s ease,filter .15s ease }
+button:not(:disabled):active{ transform:scale(.97);filter:brightness(1.15) }
+.screen,#game,#socialScreen,#lobby{ transition:none!important;animation:none!important }
+button.act,.socBtn{ min-height:54px!important;padding:13px 12px!important;font-size:17px!important;
+  border-radius:12px!important;font-weight:700!important;letter-spacing:.02em!important }
+.mode,.chip,.quickExits button,.langBtn{ min-height:48px!important;font-size:15px!important;border-radius:12px!important }
+#fastStartBtn,#createBtn,#startBtn{ min-height:58px!important;font-size:18px!important }
+.iconbtn{ min-width:46px!important;min-height:46px!important }
+#mainNav button{ min-height:60px!important;font-size:11.5px!important;padding:7px 0 8px!important }
+#mainNav button .navIco{ font-size:21px!important;line-height:1.15!important }
+#mainNav button.sel .navIco{ filter:drop-shadow(0 0 8px rgba(243,217,139,.85)) }
+.tableCard button,.friendBtn{ min-height:48px!important }
+/* панель ставок как в демо: круглые -/+, крупная сумма */
+#betRow{ display:grid!important;grid-template-columns:54px 1fr 54px!important;align-items:center!important;
+  gap:10px!important;width:100%!important }
+#betRow.hidden{ display:none!important }
+#betMinus,#betPlus,#primazMinus,#primazPlus{ width:54px!important;height:54px!important;min-height:54px!important;
+  border-radius:50%!important;font-size:28px!important;line-height:1!important;padding:0!important }
+#betAmount{ font-size:27px!important;font-weight:800!important;text-align:center!important;white-space:nowrap!important }
+#primazRow{ gap:8px!important;align-items:center!important }
+#primazAmount{ font-size:22px!important;font-weight:800!important }
+/* Ставка большая слева, справа ва-банк / тёмная / пас, как в демо */
+#betActions{ display:grid!important;grid-template-columns:1.25fr 1fr!important;gap:8px!important;
+  grid-template-areas:"bet va" "bet dark"!important;grid-auto-rows:54px!important;
+  height:auto!important;min-height:0!important;width:100%!important }
+#betActions:has(#passCardBtn:not(.hidden)){ grid-template-areas:"bet va" "bet dark" "bet pass"!important }
+#betBtn{ grid-area:bet!important;height:auto!important;min-height:0!important;font-size:20px!important }
+#vabankBtn{ grid-area:va!important } #darkBtn{ grid-area:dark!important } #passCardBtn{ grid-area:pass!important }
+#betActions button.act{ height:auto!important;min-height:0!important;padding:8px 6px!important;
+  font-size:16.5px!important;line-height:1.15!important;white-space:normal!important }
+#betBtn{ font-size:20px!important }
+#betSecondary{ display:none!important }
+#drawActions{ display:grid!important;grid-template-columns:1fr 1fr!important;gap:8px!important;width:100%!important }
+#drawActions button.act{ min-height:64px!important;font-size:19px!important }
+#panel{ padding:10px 10px max(10px,env(safe-area-inset-bottom))!important }
+@media (max-height:700px){
+  #betActions{ grid-auto-rows:48px!important }
+  #betMinus,#betPlus{ width:48px!important;height:48px!important;min-height:48px!important }
+  #betRow{ grid-template-columns:48px 1fr 48px!important }
+  #drawActions button.act{ min-height:56px!important }
+  #mainNav button{ min-height:54px!important }
+}
+@media (prefers-reduced-motion:reduce){ button{ transition:none!important } }
+</style>
+<script>
+/* DEMO-CONTROLS: пас в общую сетку панели, лёгкий виброотклик и
+   мгновенный сброс прокрутки при переходе, как в демо. Логика не тронута. */
+(function(){
+  var pass=document.getElementById('passCardBtn'),acts=document.getElementById('betActions');
+  if(pass&&acts&&pass.parentNode!==acts)acts.appendChild(pass);
+  document.addEventListener('pointerdown',function(e){
+    var b=e.target.closest&&e.target.closest('#mainNav button,button.act,.socBtn,.mode,.quickExits button');
+    if(b&&!b.disabled&&navigator.vibrate){try{navigator.vibrate(10)}catch(_){}}
+  },{passive:true});
+  var nav=document.getElementById('mainNav');
+  if(nav)nav.addEventListener('click',function(){
+    requestAnimationFrame(function(){
+      ['login','lobby','socialContent'].forEach(function(id){
+        var el=document.getElementById(id);if(el)el.scrollTop=0;
+      });
+    });
+  });
+})();
+</script>
+
+<style>
+/* SCROLL-FIX 25.12: все экраны прокручиваются до самого низа.
+   Достижения и нижние элементы целиком выше навигации, ничего не срезано. */
+#app{ height:100dvh!important;max-height:100dvh!important;min-height:0!important }
+#login,#lobby{ flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;
+  overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch!important;
+  padding-bottom:calc(104px + env(safe-area-inset-bottom))!important;
+  scroll-padding-bottom:calc(104px + env(safe-area-inset-bottom))!important }
+#login>* ,#lobby>*{ flex:0 0 auto!important }
+#lobby{ align-content:start!important }
+#socialScreen{ flex:1 1 auto!important;min-height:0!important;overflow:hidden!important;
+  padding-bottom:0!important }
+#socialContent{ flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;
+  overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch!important;
+  align-content:start!important;
+  padding-bottom:calc(104px + env(safe-area-inset-bottom))!important;
+  scroll-padding-bottom:calc(104px + env(safe-area-inset-bottom))!important }
+#socialContent>*{ min-height:0!important }
+#socialContent::after{ content:''!important;display:block!important;height:1px!important;grid-column:1/-1!important }
+#socialContent .achGrid{ margin-bottom:8px!important }
+#drawer{ overflow-y:auto!important;overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch!important;
+  padding-bottom:calc(32px + env(safe-area-inset-bottom))!important;
+  scroll-padding-bottom:calc(32px + env(safe-area-inset-bottom))!important }
+.rulesCard,.onbCard,.playerCard,.friendChatCard{ max-height:calc(100dvh - 24px)!important;overflow-y:auto!important;
+  overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch!important;
+  padding-bottom:calc(28px + env(safe-area-inset-bottom))!important }
+#chatMessages,#friendChatMessages{ overflow-y:auto!important;overscroll-behavior:contain!important;
+  -webkit-overflow-scrolling:touch!important;padding-bottom:16px!important }
+#history,#statsBox{ overflow-y:auto!important;overscroll-behavior:contain!important }
+/* веб-версия на телефоне: поздний site-web слой делал overflow:visible
+   и страница вообще не опускалась. Возвращаем прокрутку экранам. */
+html.site-web #app{ height:100dvh!important;max-height:100dvh!important;min-height:0!important }
+html.site-web #login.screen,html.site-web #lobby.screen{
+  flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;
+  overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch!important;
+  padding-bottom:calc(104px + env(safe-area-inset-bottom))!important;
+  scroll-padding-bottom:calc(104px + env(safe-area-inset-bottom))!important }
+html.site-web #socialScreen{ flex:1 1 auto!important;min-height:0!important }
+body:has(#betRow:not(.hidden)) #micCornerBtn{ bottom:292px!important }
+html.site-web #socialContent{ overflow-y:auto!important;
+  padding-bottom:calc(104px + env(safe-area-inset-bottom))!important }
+
 </style>
 </body>
 </html>
