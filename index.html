@@ -3191,7 +3191,6 @@
       font-size:15px;line-height:1.55}
     #lobbyBotControls{grid-column:2;grid-row:1}
     .lobbyInvite{grid-column:2;grid-row:2}
-    #lobbyFriendsBtn{grid-column:2;grid-row:3;align-self:start;margin-top:0}
     #startBtn{grid-column:2;grid-row:4;min-height:46px}
     #lobbyLeaveBtn{grid-column:1;grid-row:4;min-height:46px}
     #lobbyHint{grid-column:1/3;grid-row:5;font-size:12.5px}
@@ -3455,7 +3454,6 @@
     #lobbyBotControls .socBtn{padding:7px 12px}
     #lobby .socBtn{margin-top:0;padding:10px 12px;font-size:14.5px}
     .lobbyInvite .socBtn{padding:9px 6px;font-size:13.5px;line-height:1.25}
-    #lobbyFriendsBtn{padding:9px 8px;font-size:13.5px;line-height:1.25}
     #startBtn,#lobbyLeaveBtn{min-height:46px;padding:11px 18px;font-size:17px}
     #lobbyHint{font-size:12.5px;line-height:1.4}
   }
@@ -6331,7 +6329,11 @@ body:not(.nick-register) .loginActions #createBtn{flex:1 1 100%!important;width:
 .profileNickRow{display:flex;gap:8px;margin-top:10px}
 .profileNickRow input{flex:1;min-width:0;padding:13px 14px;border-radius:14px;border:1px solid rgba(240,210,122,.35);background:#080e0b;color:#fff1ca;font-size:16px}
 .profileNickRow button{flex:0 0 auto!important;width:auto!important;padding:13px 18px!important}
-</style></head>
+</style><style>
+#turnCountdown{text-align:center;font-size:12px;font-weight:700;color:#e8dbb8;min-height:16px;line-height:16px;text-shadow:0 1px 4px #000}
+#turnCountdown.urgent{color:#ffd166}
+</style>
+</head>
 <body>
 <div id="splash" aria-hidden="true"><div class="splashRose"><svg viewBox="0 0 100 100" role="img" aria-label="Роза ветров клуба"><defs>
 <linearGradient id="gSplLight" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff6cf"/><stop offset=".35" stop-color="#f2cd6d"/><stop offset=".72" stop-color="#c08a26"/><stop offset="1" stop-color="#7c4f10"/></linearGradient>
@@ -6462,7 +6464,6 @@ body:not(.nick-register) .loginActions #createBtn{flex:1 1 100%!important;width:
       <button class="socBtn gold" id="lobbyShareBtn">👥 Пригласить друга</button>
       <button class="socBtn hidden" id="lobbyCopyBtn">Скопировать</button>
     </div>
-    <button class="socBtn gold hidden" id="lobbyFriendsBtn">👥 Пригласить друзей за стол</button>
     <button class="act gold hidden" id="startBtn">Начать игру</button>
     <button class="act" id="lobbyLeaveBtn">← Выйти в меню</button>
     <p class="sub" id="lobbyHint"></p>
@@ -6488,7 +6489,7 @@ body:not(.nick-register) .loginActions #createBtn{flex:1 1 100%!important;width:
       <div id="chatEmojiBar"><button type="button" data-chat-emoji="👍">👍</button><button type="button" data-chat-emoji="😂">😂</button><button type="button" data-chat-emoji="🤝">🤝</button><button type="button" data-chat-emoji="🎩">🎩</button><button type="button" data-chat-emoji="🔥">🔥</button><button type="button" data-chat-emoji="❤️">❤️</button></div>
       <form id="chatComposer"><input id="chatInput" type="text" maxlength="300" autocomplete="off" placeholder="Сообщение за столом…"><button id="chatSendBtn" type="submit" aria-label="Отправить">➤</button></form>
     </section>
-    <div id="statusLine"></div>
+    <div id="statusLine"></div><div id="turnCountdown" aria-live="off"></div>
     <div id="tableWrap">
       <div id="voiceBar" class="hidden" role="status"></div>
       <div id="railLayer" aria-hidden="true"></div>
@@ -7586,6 +7587,8 @@ function connect(onOpen) {
     if (msg.type === 'joined') {
       myId = msg.playerId;
       localStorage.setItem('ochko-room', JSON.stringify({ code: msg.code, token: msg.token }));
+    } else if (msg.type === 'pong') {
+      lastPongAt = Date.now();
     } else if (msg.type === 'social') {
       onSocial(msg);
     } else if (msg.type === 'tasks') {
@@ -7684,7 +7687,7 @@ function connect(onOpen) {
     voiceCleanup();
     setTimeout(() => {
       const saved = JSON.parse(localStorage.getItem('ochko-room') || 'null');
-      if (saved) connect(() => ws.send(JSON.stringify({ type: 'reconnect', code: saved.code, token: saved.token })));
+      if (saved) connect(() => ws.send(JSON.stringify({ type: 'reconnect', code: saved.code, token: saved.token, ...authFields() })));
     }, 1500);
   };
 }
@@ -8110,7 +8113,6 @@ $('primazDenyBtn').onclick = () => { sndCard(); send({ type: 'primazAnswer', all
 $('takeExitBtn').onclick = () => { sndChip(); send({ type: 'bankerTakeExit' }); };
 $('primazDoneBtn').onclick = () => { sndCard(); send({ type: 'primazDone' }); };
 $('inviteBtn').onclick = () => { sndCard(); showSocial('friends'); };
-$('lobbyFriendsBtn').onclick = () => { sndCard(); showSocial('friends'); };
 $('lobbyAddBotBtn').onclick = () => { sndChip(); send({ type: 'addBot' }); };
 $('lobbyRemoveBotBtn').onclick = () => { sndCard(); send({ type: 'removeBot' }); };
 $('tableAddBotBtn').onclick = () => { sndChip(); send({ type: 'addBot' }); };
@@ -9305,10 +9307,29 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 let lastTickSec = null;
+let lastPongAt = Date.now();
+/* сердцебиение связи: пинг раз в 5 с, нет ответа 12 с — переподключение */
+setInterval(() => {
+  if (!ws || ws.readyState !== 1) return;
+  try { ws.send(JSON.stringify({ type: 'ping', t: Date.now() })); } catch (e) {}
+  if (Date.now() - lastPongAt > 12000) {
+    lastPongAt = Date.now();
+    try { ws.close(); } catch (e) {}
+  }
+}, 5000);
 setInterval(() => {
   const pl = document.getElementById('primazLeft');
   if (pl && state && state.phase === 'primaz' && state.primaz)
     pl.textContent = Math.max(0, Math.ceil((state.primaz.deadline - Date.now()) / 1000));
+  const tc = document.getElementById('turnCountdown');
+  if (tc) {
+    if (state && state.turnDeadline && state.turnActorId) {
+      const leftS = Math.max(0, Math.ceil((state.turnDeadline - Date.now()) / 1000));
+      const actorP = (state.players || []).find(p => p.id === state.turnActorId);
+      tc.textContent = '⏱ Ход: ' + (actorP ? actorP.nick : '') + ' · осталось ' + leftS + ' с';
+      tc.classList.toggle('urgent', leftS <= 5);
+    } else tc.textContent = '';
+  }
   document.querySelectorAll('.turnTimer').forEach(el => {
     const left = Math.max(0, Number(el.dataset.deadline) - Date.now());
     const limit = Number(el.dataset.limit) || 20000;
@@ -9962,8 +9983,6 @@ function render(prev) {
     const canStart = s.you.isCreator &&
       (s.bankerMode === 'ace' ? s.players.length >= 2 : s.players.some(p => p.role === 'opponent'));
     $('startBtn').classList.toggle('hidden', !s.you.isCreator);
-    $('lobbyFriendsBtn').classList.toggle('hidden', !(s.seatsFree > 0));
-    $('lobbyFriendsBtn').textContent = '👥 Пригласить друзей за стол (свободно мест: ' + (s.seatsFree || 0) + ')';
     $('startBtn').disabled = !canStart;
     $('lobbyHint').textContent = 'Выход Банкира ' + fmt(s.bankerExit || 500) + ' ₽ · минимум ' +
       fmt(s.minBet || 100) + ' ₽ · ставка вплоть до всего банка' +

@@ -2206,6 +2206,57 @@ function broadcast(room) {
   }
   maybeBotAct(room);
 }
+/* сторожевой круг: раз в секунду оживляем зависшие переходы —
+   ход бота без таймера, Банкир-бот без таймера, результат без таймера,
+   истёкший лимит хода без срабатывания. Игра не стоит никогда. */
+setInterval(() => {
+  const now = Date.now();
+  for (const room of rooms.values()) {
+    try {
+      if (room.phase === 'result' && !room.resultTimer) {
+        advance(room); broadcast(room); continue;
+      }
+      const actor = turnActor(room);
+      if (actor && room.turnDeadline && now > room.turnDeadline + 1500 && !room.turnTimer) {
+        room.turnKey = ''; armTurnTimer(room);
+        // срок уже вышел: ужимаем ожидание до мгновения
+        if (room.turnTimer) {
+          clearTimeout(room.turnTimer);
+          room.turnDeadline = now + 50;
+          const key = room.turnKey;
+          room.turnTimer = setTimeout(() => {
+            room.turnTimer = null;
+            if (room.turnKey !== key) return;
+            room.turnKey = ''; room.turnDeadline = null; room.turnActorId = null;
+            const a = turnActor(room);
+            if (!a || a.id !== actor.id) return;
+            if (room.phase === 'bet') {
+              const err = placeBet(room, a, Math.min(minBetOf(room), room.bank, a.balance));
+              if (err) { room.discard.push(...a.hand); a.hand = []; room.currentBet = 0; advance(room); }
+            } else if (room.phase === 'playerDraw') playerStand(room, a);
+            else if (room.phase === 'banker') {
+              const t = handTotal(a.hand);
+              if (a.hand.length < 2 || t === 15) bankerHit(room);
+              else if (bankerStand(room) && t === 17) showdown(room, 'kazna');
+            }
+            broadcast(room);
+          }, 50);
+          if (room.turnTimer.unref) room.turnTimer.unref();
+        }
+        continue;
+      }
+      if ((room.phase === 'bet' || room.phase === 'playerDraw')) {
+        const cur = currentOpponent(room);
+        if (cur && cur.bot && !room.botTimer) maybeBotAct(room);
+        else if (cur && cur.bot && now - (room.botTimerAt || 0) > 4000) maybeBotAct(room);
+      }
+      if (room.phase === 'banker') {
+        const b = bankerOf(room);
+        if (b && (b.bot || b.ai) && !room.aiTimer) scheduleAi(room);
+      }
+    } catch (e) { console.error('watchdog', e); }
+  }
+}, 1000).unref();
 function sendError(ws, text, code) {
   if (ws && ws.readyState === 1)
     ws.send(JSON.stringify(code ? { type: 'error', text, code } : { type: 'error', text }));
@@ -3560,14 +3611,20 @@ function botWantsHit(room, bot) {
   return hitWin > standWin + bias + noise;
 }
 function maybeBotAct(room) {
+  // сторожевой сброс: таймер бота старше 4 с — зависший, планируем заново,
+  // иначе рука бота стоит весь лимит хода (видео владельца 24.12: Батя 20 с)
+  if (room.botTimer && Date.now() - (room.botTimerAt || 0) > 4000) {
+    clearTimeout(room.botTimer); room.botTimer = null;
+  }
   if (room.botTimer) return;
   if (room.phase !== 'bet' && room.phase !== 'playerDraw') return;
   const cur = currentOpponent(room);
   if (!cur || !cur.bot) return;
   const delay = BOT_DELAY !== null ? BOT_DELAY
     : (room.stuk ? 1600 + Math.random() * 800 : 900 + Math.random() * 500);
+  room.botTimerAt = Date.now();
   room.botTimer = setTimeout(() => {
-    room.botTimer = null;
+    room.botTimer = null; room.botTimerAt = 0;
     const c = currentOpponent(room);
     if (!c || !c.bot) return;
     if (room.phase === 'bet') {
@@ -5297,6 +5354,11 @@ wss.on('connection', (ws, req) => {
           log(room, 'Реванш! Балансы и статистика с нуля.', 'stuk');
           startGame(room);
           broadcast(room);
+          break;
+        }
+        case 'ping': {
+          if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'pong', t: msg.t || 0 }));
+          if (room) broadcast(room); // живой клиент — свежее состояние, стол не застывает
           break;
         }
         default:

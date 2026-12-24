@@ -1486,3 +1486,16 @@ test('final patch v4 by meaning: honest stuk outcome, no nick at own seat, frame
   // лобби непрозрачно, навигация снизу, экраны изолированы
   assert.match(html, /#lobby:not\(\.hidden\)\{background:/);
 });
+
+test('watchdog anti-hang, heartbeat, one invite, turn countdown', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+  assert.match(srv, /сторожевой круг/);
+  assert.match(srv, /room\.botTimerAt/);
+  assert.match(srv, /case 'ping':/);
+  assert.match(html, /lastPongAt/);
+  assert.match(html, /token: saved\.token, \.\.\.authFields\(\)/);
+  assert.doesNotMatch(html, /lobbyFriendsBtn/);
+  assert.match(html, /id="lobbyShareBtn"/);
+  assert.match(html, /id="turnCountdown"/);
+});
