@@ -1660,3 +1660,15 @@ test('fix-club21 patch by meaning: afk thrice, drawer, mic hint, short labels, s
   assert.match(html, /#betActions button\.act\{font-size:13.5px!important/);
   assert.match(html, /mySeatNow\.isLastHand && s\.you\.balance < s\.bank/);
 });
+
+test('rectangular table by owner marker: corners wide, names whole', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  assert.match(html, /стол по маркеру владельца/);
+  assert.match(html, /#tableWrap\{width:calc\(100% - 4px\)!important;flex:1 1 auto!important;min-height:0!important;\n  margin:0 2px!important;border-radius:26px!important;overflow:visible!important;contain:none!important;/);
+  assert.match(html, /#tableWrap::before\{content:''!important;position:absolute!important;inset:12px 8px!important/);
+  assert.match(html, /6: \[\{ x: 50, y: 13\.5 \}, \{ x: 81, y: 29 \}, \{ x: 81, y: 66 \}, \{ x: 50, y: 85 \}, \{ x: 19, y: 66 \}, \{ x: 19, y: 29 \}\]/);
+  assert.match(html, /#toast\{bottom:auto!important;top:calc\(env\(safe-area-inset-top\) \+ 58px\)!important/);
+  assert.match(html, /#eventLine\{height:auto!important;min-height:20px!important;max-height:none!important;\n  white-space:normal!important/);
+  // финальный слой прямоугольного стола после круглого border-radius:50%/44%
+  assert.ok(html.lastIndexOf('прямоугольный по углам') > html.lastIndexOf('border-radius:50%/44%!important}'));
+});
