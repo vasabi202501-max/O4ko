@@ -692,8 +692,8 @@ test('rank at the table is a small badge, full rank in player card', () => {
   // серьёзные портреты ботов спрайтом, живых не трогаем
   assert.match(html, /const BOT_PORTRAITS = \{/);
   assert.equal(html.includes('avBatya'), false, 'cartoon bot avatars removed');
-  assert.match(html, /'Батя': '0% 0%'/);
-  assert.match(html, /'Крепкий': '100% 100%'/);
+  assert.match(html, /'Батя': SKIN_AV\[1\]/);
+  assert.match(html, /'Крепкий': SKIN_AV\[6\]/);
   assert.match(html, /background-image:url\('\/bots\.svg'\)/);
   assert.equal(fs.existsSync(path.join(__dirname, 'bots.svg')), true);
 });
@@ -1732,7 +1732,7 @@ test('service worker caches voice, sfx and avatar sprites', () => {
   for (const asset of ['/voice.js', '/sfx.js', '/bots.svg', '/owner.svg', '/gerb.svg', '/splash.svg']) {
     assert.ok(sw.includes(asset), 'sw.js must cache ' + asset);
   }
-  assert.match(sw, /club-21-shell-v11-passport/);
+  assert.match(sw, /club-21-shell-v12-gerbskin/);
 });
 
 test('patch bundle: dark reveal timer stored and cleaned, chat reactions guarded, rules synced', () => {
@@ -2105,7 +2105,7 @@ test('launch video: no old star, passport only, main nav clear', () => {
   assert.match(html, /controllerchange/);
   assert.match(html, /heroEmblem\{width:min\(128px,44vw\)/);
   const sw = fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8');
-  assert.match(sw, /club-21-shell-v11-passport/);
+  assert.match(sw, /club-21-shell-v12-gerbskin/);
   assert.match(sw, /hadOld/);
   assert.match(sw, /c\.navigate\(c\.url\)/);
   assert.match(sw, /cache: 'no-store'/);
@@ -2113,6 +2113,7 @@ test('launch video: no old star, passport only, main nav clear', () => {
   assert.match(html, /#splash\{transition:none!important;opacity:1!important\}/);
   assert.match(html, /profNet/);
   assert.match(html, /swReloadV11/);
+  assert.match(html, /ГРАФИКА ОБРАЗЦА/); assert.match(html, /SKIN_AV/); assert.match(html, /data:image\/webp;base64/);
   assert.doesNotMatch(html, /window\.addEventListener\('load',\(\)=>\{let reloaded=false;navigator\.serviceWorker/);
   const srv2 = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
   assert.match(srv2, /no-store, no-cache, must-revalidate/);
