@@ -1752,13 +1752,20 @@ test('777 bonus belongs to the hand that collected it, not automatically to the 
   assert.match(serverSource, /awardTripleSevensBonus\(room, sevenCollector\)/);
 });
 
-test('777 bonus is not awarded for a different hand or an incomplete seven combination', () => {
-  const { awardTripleSevensBonus } = require('./server')._test;
+test('777 is exactly three sevens totaling 21; other hands receive no bonus', () => {
+  const { awardTripleSevensBonus, isTripleSevens, handTotal, minBetOf } = require('./server')._test;
+  const triple = [{ r: '7', v: 7 }, { r: '7', v: 7 }, { r: '7', v: 7 }];
   const winner = { id: 'not-seven-winner', role: 'opponent',
     balance: 1000, hand: [{ r: '7' }, { r: '7' }, { r: '8' }] };
   const payer = { id: 'not-seven-payer', role: 'banker', balance: 1000 };
   const room = { settings: { exit: 500 }, players: [payer, winner], log: [] };
 
+  assert.equal(isTripleSevens(triple), true);
+  assert.equal(handTotal(triple), 21);
+  assert.equal(isTripleSevens([...triple, { r: '8', v: 8 }]), false);
+  assert.equal(minBetOf(room), 100);
+  assert.equal(minBetOf({ settings: { exit: 1500 } }), 150);
+  assert.equal(minBetOf({ settings: { exit: 5000 } }), 500);
   assert.equal(awardTripleSevensBonus(room, winner), 0);
   assert.equal(winner.balance, 1000);
   assert.equal(payer.balance, 1000);
