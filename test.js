@@ -1863,3 +1863,37 @@ test('telegram stars shop: packs, payload signature, idempotent credit, guests r
   assert.match(srv, /answerPreCheckoutQuery/);
   assert.match(srv, /successful_payment/);
 });
+
+test('purchase owner notification and admin purchases totals', async t => {
+  const profiles = _profileDb.getProfiles();
+  const prof = { tgId: '777003', nick: 'Покупатель', username: 'buyer21',
+    balance: 100000, stats: _profileDb.emptyStats(),
+    createdAt: Date.now(), updatedAt: Date.now() };
+  prof.stats.purchases = [{ id: 'charge-owner-1', pack: 'chips50k', chips: 50000, stars: 99, at: Date.now() }];
+  prof.stats.starsSpent = 99;
+  prof.stats.chipsBought = 50000;
+  profiles[prof.tgId] = prof;
+  t.after(async () => { await _profileDb.flushProfiles(); delete profiles[prof.tgId]; });
+
+  const pack = _shop.chipPackById('chips50k');
+  const msg = _shop.purchaseOwnerMessage(prof, pack);
+  assert.match(msg, /Покупка фишек: Покупатель \(@buyer21\) купил пакет 50\s000 фишек за 99 ⭐/);
+  assert.match(msg, /Всего у него куплено: 99 ⭐ · 50\s000 фишек/);
+  assert.equal(_shop.purchaseOwnerMessage(null, pack), null);
+  assert.equal(_shop.purchaseOwnerMessage(prof, null), null);
+
+  const data = _admin.adminPlayersData('buyer21', 'date');
+  const row = data.players.find(p => p.tgId === '777003');
+  assert.ok(row, 'покупатель виден в админке');
+  assert.equal(row.purchasesCount, 1);
+  assert.equal(row.starsSpent, 99);
+  assert.equal(row.chipsBought, 50000);
+  assert.ok(data.totalStars >= 99);
+  assert.ok(data.totalChipsBought >= 50000);
+
+  const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+  assert.match(srv, /notifyOwnerPurchase\(res\.prof, res\.pack\)/);
+  assert.match(srv, /OWNER_TG_IDS/);
+  assert.match(srv, /Покупки фишек:/);
+  assert.match(srv, /звёзд за фишки/);
+});

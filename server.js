@@ -1268,6 +1268,32 @@ function creditStarsPurchase(fromId, payment) {
   saveProfiles(prof);
   return { ok: true, duplicate: false, prof, pack, balance: prof.balance };
 }
+/* оповещение владельцу о покупке: при каждой успешной покупке фишек
+   за звёзды бот пишет владельцу в Telegram по OWNER_TG_ID — кто купил,
+   какой пакет, сколько звёзд и фишек, и сколько всего куплено у игрока.
+   Повторная доставка платежа (duplicate) сюда не попадает. */
+function purchaseOwnerMessage(prof, pack) {
+  if (!prof || !pack) return null;
+  const st = prof.stats || {};
+  return '🎩 Клуб 21 · Джентльмен\n\n' +
+    '⭐ Покупка фишек: ' + (prof.nick || 'Игрок') +
+    (prof.username ? ' (@' + prof.username + ')' : '') +
+    ' купил пакет ' + pack.chips.toLocaleString('ru-RU') +
+    ' фишек за ' + pack.stars + ' ⭐.\n' +
+    'Всего у него куплено: ' + (Number(st.starsSpent) || 0) + ' ⭐ · ' +
+    (Number(st.chipsBought) || 0).toLocaleString('ru-RU') + ' фишек.';
+}
+function notifyOwnerPurchase(prof, pack) {
+  const text = purchaseOwnerMessage(prof, pack);
+  if (!text) return 0;
+  let sent = 0;
+  for (const id of OWNER_TG_IDS) {
+    if (!/^\d+$/.test(String(id))) continue;
+    tgSendMessage(id, text);
+    sent++;
+  }
+  return sent;
+}
 function pushToProfile(prof, obj) {
   const set = onlineSockets.get(String(prof.tgId));
   if (!set) return;
@@ -1297,6 +1323,7 @@ async function handleTelegramUpdate(update) {
       tgSendMessage(res.prof.tgId, '🎩 Клуб 21 · Джентльмен\n\n' +
         'Фишки начислены: +' + res.pack.chips.toLocaleString('ru-RU') +
         ' ₽ на твой баланс. Садись за катран: ' + PUBLIC_BASE_URL);
+      notifyOwnerPurchase(res.prof, res.pack);
     }
     return { ok: !!res.ok, duplicate: !!res.duplicate };
   }
@@ -4262,6 +4289,9 @@ function adminPlayersData(query, sort) {
     honoraryRank: (honoraryTitleOf(p) || {}).rank || null,
     autoRefillTarget: p.stats && p.stats.autoRefillTarget || 0,
     actualPoints: (p.stats && p.stats.leaguePoints) || 0,
+    purchasesCount: Array.isArray(p.stats && p.stats.purchases) ? p.stats.purchases.length : 0,
+    starsSpent: Number(p.stats && p.stats.starsSpent) || 0,
+    chipsBought: Number(p.stats && p.stats.chipsBought) || 0,
     blocked: !!((p.stats || {}).blocked), isOwner: isOwnerProfile(p),
     titleOverride: !p.stats || !p.stats.titleOverride ? ''
       : (p.stats.titleOverride.rank || 'none'),
@@ -4284,6 +4314,8 @@ function adminPlayersData(query, sort) {
     shown: list.length,
     totalBalance: all.filter(p => !p.isGuest).reduce((s, p) => s + (Math.round(p.balance) || 0), 0),
     totalDuels: all.filter(p => !p.isGuest).reduce((s, p) => s + ((p.stats && p.stats.duels) || 0), 0),
+    totalStars: all.filter(p => !p.isGuest).reduce((s, p) => s + (Number(p.stats && p.stats.starsSpent) || 0), 0),
+    totalChipsBought: all.filter(p => !p.isGuest).reduce((s, p) => s + (Number(p.stats && p.stats.chipsBought) || 0), 0),
     registeredToday: all.filter(p => !p.isGuest && (p.createdAt || 0) >= dayStart.getTime()).length,
     activeToday: all.filter(p => !p.isGuest && (p.updatedAt || 0) >= dayStart.getTime()).length,
     source: pgPool && pgReady ? 'postgres' : 'file',
@@ -4622,6 +4654,8 @@ async function load(){try{
     : '<button class="danger blockbtn" data-act="setBlocked" data-val="1" data-id="'+id+'" data-nick="'+esc(p.nick)+'"'+(p.isOwner?' disabled':'')+'>Заблокировать</button>')+
   '<div class="meta">Дуэлей: '+p.duels+' · побед: '+p.wins+' · итог: <span class="'+
   (p.net>=0?'pos':'neg')+'">'+(p.net>0?'+':'')+money(p.net)+'</span><br>'+
+  '⭐ Покупки фишек: '+(p.purchasesCount||0)+' · всего '+(p.starsSpent||0)+' ⭐ · '+
+  Number(p.chipsBought||0).toLocaleString('ru-RU')+' фишек куплено<br>'+
   'Регистрация: '+date(p.createdAt)+' · активность: '+date(p.updatedAt)+'</div></details>';}).join('');
  view.innerHTML='<div class="admin-intro"><strong>♠ Панель управления клубом</strong><span>Сначала зарегистрированные участники и управление их профилями. Гостевая база — отдельно, внизу страницы.</span><div class="notify-tools"><button type="button" class="ghost" id="notifyEnable">🔔 Включить уведомления</button><span class="notify-state" id="notifyState">Оповещения в панели активны · проверка каждые 15 секунд</span></div></div>'+
   '<div class="stats">'+
@@ -4629,7 +4663,8 @@ async function load(){try{
   '<div class="stat" data-scroll="members"><b>'+d.registeredToday+'</b><span>новых сегодня</span></div>'+
   '<div class="stat" data-scroll="members"><b>'+d.activeToday+'</b><span>активных сегодня</span></div>'+
   '<div class="stat" data-scroll="members"><b>'+money(d.totalBalance)+'</b><span>сумма балансов</span></div>'+
-  '<div class="stat" data-scroll="members"><b>'+d.totalDuels+'</b><span>дуэлей сыграно</span></div></div>'+
+  '<div class="stat" data-scroll="members"><b>'+d.totalDuels+'</b><span>дуэлей сыграно</span></div>'+
+  '<div class="stat" data-scroll="members"><b>'+(d.totalStars||0)+' ⭐</b><span>звёзд за фишки · '+Number(d.totalChipsBought||0).toLocaleString('ru-RU')+' фишек куплено</span></div></div>'+
   '<section class="member-panel" id="members"><div class="section-head" style="margin:0"><div><h2>♛ Зарегистрированные участники</h2><div class="section-kicker">Профили Telegram · баланс · ранги · статистика и управление</div></div><span class="badge legend">'+d.total+' игроков</span></div>'+
   '<div class="tools"><input id="q" placeholder="Поиск по нику или @username" value="'+esc(query)+'">'+
   '<select id="sort"><option value="date">Новые</option><option value="balance">Баланс</option>'+
@@ -5682,9 +5717,10 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
     markProfilesDirty, saveProfiles, flushProfiles, dirtyProfileIds,
     getProfiles: () => profiles },
   _guest: { ensureGuestProfile, mergeGuestProfileIntoTelegram },
-  _admin: { maybeAutoRefill, adminPlayerAction, rankUpMessage, notifyRankUp },
+  _admin: { maybeAutoRefill, adminPlayerAction, rankUpMessage, notifyRankUp, adminPlayersData },
   _shop: { CHIP_PACKS, chipPackById, starsPayload, parseStarsPayload,
     createStarsInvoice, validateStarsPayment, creditStarsPurchase,
-    handleTelegramUpdate, telegramWebhookSecret },
+    handleTelegramUpdate, telegramWebhookSecret,
+    purchaseOwnerMessage, notifyOwnerPurchase },
   _tasks: { tasksState, claimTask, recordTaskProgress, attachReferral, payReferralIfFirstHand, taskDayKey, TASK_STREAK_REWARDS, TASK_DAILY, TASK_DAILY_CAP, TASK_REFERRAL_REWARD },
   _test: { bankerRoundOf, newRound, newCycle, stateFor, seatedRoomOf, syncProfile, newRoom, voiceRecipients, turnIceServersFromEnv, resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek, collectionState, playerDark, playerPass, playerSkipRound, markAfkAuto, markAfkManual } };
