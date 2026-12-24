@@ -13545,3 +13545,112 @@ html.site-web #socialContent{ overflow-y:auto!important;
 </style>
 </body>
 </html>
+/* === ФИНАЛЬНЫЙ ФИКС ГРАФИКИ СТОЛА: БЕЗ НАЛОЖЕНИЙ (25.12) === */
+
+/* 1. Стол шире и свободнее по высоте */
+#tableWrap {
+  width: calc(100% - 4px) !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  margin: 0 2px !important;
+  border-radius: 26px !important;
+}
+
+/* 2. Раздвигаем 6 мест шире по углам и опускаем нижние руки, чтобы не лезли на Банк и друг на друга */
+#seats .seat.pos0 { left: 50% !important; top: auto !important; bottom: 4px !important; transform: translateX(-50%) !important; }
+#seats .seat.pos1 { left: 13.5% !important; top: auto !important; bottom: 26px !important; transform: translateX(-50%) !important; }
+#seats .seat.pos2 { left: 13.5% !important; top: 54px !important; transform: translateX(-50%) !important; }
+#seats .seat.pos3 { left: 50% !important; top: 6px !important; transform: translateX(-50%) !important; }
+#seats .seat.pos4 { left: 86.5% !important; top: 54px !important; transform: translateX(-50%) !important; }
+#seats .seat.pos5 { left: 86.5% !important; top: auto !important; bottom: 26px !important; transform: translateX(-50%) !important; }
+
+/* 3. Компактные плашки игроков и обрезка длинных ников в одну строку (чтобы «Сергей Сергеевич» не лез в центр) */
+#seats .seat {
+  max-width: 96px !important;
+}
+#seats .seat .plate {
+  padding: 3px 6px !important;
+  max-width: 94px !important;
+}
+#seats .seat .nick,
+#seats .seat.me .nick {
+  max-width: 82px !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  display: block !important;
+}
+#seats .seat .bal {
+  font-size: 11px !important;
+  white-space: nowrap !important;
+}
+
+/* 4. Карты на местах у стола чуть компактнее, чтобы не перекрывали плашки */
+#seats .seat .cards {
+  margin-top: 2px !important;
+}
+#seats .seat .cards .card {
+  width: 30px !important;
+  height: 42px !important;
+}
+#seats .seat .cards .card + .card {
+  margin-left: -16px !important;
+}
+
+/* 5. Центральный блок (Банк / круг / до Стука): строго по центру с полупрозрачной подложкой, слова не липнут */
+#tableWrap > #centerInfo,
+#tableWrap > #centerInfo.result,
+#tableWrap > #centerInfo.stuk {
+  top: 43% !important;
+  left: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  width: min(62vw, 235px) !important;
+  padding: 6px 10px !important;
+  border-radius: 14px !important;
+  background: rgba(8, 18, 13, 0.72) !important;
+  border: 1px solid rgba(232, 201, 122, 0.22) !important;
+  line-height: 1.28 !important;
+  z-index: 18 !important;
+}
+#tableWrap > #centerInfo.result {
+  top: 41% !important;
+  background: rgba(8, 18, 13, 0.84) !important;
+}
+
+/* 6. Убираем наложение строки cycleNet (синие цифры в центре) на «Банк» и «круг» */
+#cycleNet {
+  display: block !important;
+  margin-top: 2px !important;
+  font-size: 10.5px !important;
+  line-height: 1.2 !important;
+  opacity: 0.88 !important;
+}
+
+/* 7. Во время тасовки колоды полностью прячем текст центра, чтобы «Мешаем колоду…» не наезжало на «Банк» */
+#tableWrap.shufflingNow #centerInfo {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+#cutOverlay {
+  top: 34% !important;
+  z-index: 25 !important;
+}
+#cutOverlay .cutLabel {
+  background: rgba(8, 18, 13, 0.84) !important;
+  padding: 5px 12px !important;
+  border-radius: 12px !important;
+  max-width: 82vw !important;
+  text-align: center !important;
+}
+
+/* 8. Уведомления (микрофон, ошибки) не наезжают на таймер хода сверху */
+#toast {
+  top: calc(env(safe-area-inset-top) + 74px) !important;
+  background: rgba(10, 22, 16, 0.90) !important;
+  border: 1px solid rgba(232, 201, 122, 0.35) !important;
+  border-radius: 12px !important;
+  padding: 5px 12px !important;
+  z-index: 60 !important;
+}
+
