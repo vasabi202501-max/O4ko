@@ -1661,6 +1661,54 @@ test('fix-club21 patch by meaning: AFK twice, drawer, mic hint, short labels, st
 });
 
 
+test('leaving after a settled loss never refunds money already transferred to the bank', () => {
+  const banker = { id: 'loss-banker', nick: 'Банкир', role: 'banker',
+    balance: 2000, hand: [], connected: true, ws: {} };
+  const loser = { id: 'loss-player', nick: 'Игрок', role: 'opponent',
+    balance: 800, hand: [], connected: true, ws: {} };
+  const next = { id: 'loss-next', nick: 'Следующий', role: 'opponent',
+    balance: 1000, hand: [], connected: true, ws: {} };
+  const room = {
+    phase: 'result', bank: 700, currentBet: 0, turnSeat: 0,
+    settings: { exit: 500 }, players: [banker, loser, next],
+    creatorId: banker.id, discard: [], log: [], stats: { biggestBank: 700 },
+    tournament: { minutes: 0, testSec: 0, endsAt: null, timeUp: false, finished: false },
+  };
+
+  _test.leavePlayer(room, loser);
+
+  assert.equal(loser.balance, 800, 'the settled 200 ₽ loss must not be returned');
+  assert.equal(room.bank, 700, 'the bank keeps the already settled 200 ₽');
+  assert.equal(room.currentBet, 0);
+  assert.equal(room.players.includes(loser), false);
+  assert.equal(room.players.includes(next), true);
+});
+
+test('leaving during an unresolved player turn transfers the existing stake to the bank, not back to balance', () => {
+  const banker = { id: 'active-banker', nick: 'Банкир', role: 'banker',
+    balance: 2000, hand: [{ r: '7', s: '♠', v: 7 }], connected: true, ws: {} };
+  const player = { id: 'active-player', nick: 'Игрок', role: 'opponent',
+    balance: 800, hand: [{ r: '8', s: '♥', v: 8 }, { r: '9', s: '♦', v: 9 }],
+    connected: true, ws: {} };
+  const next = { id: 'active-next', nick: 'Следующий', role: 'opponent',
+    balance: 1000, hand: [{ r: '7', s: '♣', v: 7 }], connected: true, ws: {} };
+  const room = {
+    phase: 'playerDraw', bank: 500, currentBet: 200, turnSeat: 0,
+    settings: { exit: 500 }, players: [banker, player, next],
+    creatorId: banker.id, discard: [], log: [], stats: { biggestBank: 500 },
+    tournament: { minutes: 0, testSec: 0, endsAt: null, timeUp: false, finished: false },
+  };
+
+  _test.leavePlayer(room, player);
+
+  assert.equal(player.balance, 800, 'the 200 ₽ already staked must not be refunded');
+  assert.equal(room.bank, 700, 'the unresolved stake is forfeited into the bank');
+  assert.equal(room.currentBet, 0);
+  assert.equal(room.players.includes(player), false);
+  assert.equal(room.phase, 'bet');
+  assert.equal(room.turnSeat, 0);
+});
+
 test('AFK: second consecutive timeout removes only from current table; manual action resets; bots exempt', () => {
   const human = { id: 'afk-human', bot: false, ai: false, afkMisses: 0 };
   assert.equal(_test.markAfkAuto({}, human), false);
