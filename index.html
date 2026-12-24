@@ -6333,6 +6333,43 @@ body:not(.nick-register) .loginActions #createBtn{flex:1 1 100%!important;width:
 #turnCountdown{text-align:center;font-size:12px;font-weight:700;color:#e8dbb8;min-height:16px;line-height:16px;text-shadow:0 1px 4px #000}
 #turnCountdown.urgent{color:#ffd166}
 </style>
+<style>
+/* ===== плавность и роза (видео владельца 24.12): крутится ТОЛЬКО роза
+   ветров, медленно; кольца медальона неподвижны, весь медальон не
+   вращается. Переходы фаз/результата/тасовки плавные, без резких
+   сбросов. Центр и банк не перекрываются итогами. ===== */
+#tableWrap>#roseMark svg{animation:none!important}
+#roseMark .medOuter,#roseMark .medTicks,#roseMark .medCenter{animation:none!important}
+#roseMark .medInner{transform-origin:50px 50px;animation:medSpin 180s linear infinite!important}
+body.lite #roseMark .medInner{animation-duration:240s!important}
+.splashRose svg{animation:medSpin 180s linear infinite}
+@media (prefers-reduced-motion:reduce){
+  #roseMark .medInner,.splashRose svg{animation:none!important}}
+#centerInfo{transition:opacity .45s ease}
+#centerInfo .big,#centerInfo .small{transition:opacity .35s ease}
+#statusLine,#eventLine,#waitLine{transition:opacity .3s ease}
+#seats .seat{transition:opacity .4s ease}
+#seats .seat .cards .card{transition:transform .35s ease,opacity .35s ease}
+#cutOverlay{transition:opacity .5s ease}
+#cutOverlay.hidden{display:flex!important;opacity:0;pointer-events:none}
+#cutOverlay:not(.hidden){opacity:1}
+#cutOverlay .cutBox{gap:8px!important}
+#cutOverlay .cutDeck{width:110px!important;height:76px!important}
+#cutOverlay .shuffleCard{width:42px;height:58px;margin:-29px 0 0 -21px}
+#cutOverlay.shuffling .shuffleCard{animation-duration:.9s}
+#cutOverlay .cutLabel{font-size:14px!important;max-width:min(72vw,260px)!important;line-height:1.35!important}
+#tableWrap.shufflingNow #centerInfo{opacity:.25}
+#tableWrap>#centerInfo.result{width:min(60%,232px)!important}
+#tableWrap>#centerInfo .big{font-size:20px!important}
+#tableWrap>#centerInfo.result .small{font-size:12px!important;line-height:1.35!important}
+#aceOverlay{transition:opacity .45s ease}
+#aceText{max-width:88vw;margin:0 auto;text-align:center;line-height:1.35}
+#login .langSwitcher{flex-wrap:nowrap!important;overflow:visible!important}
+#login .langSwitcher .langBtn{flex:1 1 0!important;min-width:0!important;padding:0 1px!important}
+#login .pwaInstallCard{position:relative!important;clear:both!important}
+#toast{transition:opacity .35s ease,transform .35s ease}
+#statusLine{font-size:12.5px!important;white-space:normal!important;line-height:1.3!important}
+</style>
 </head>
 <body>
 <div id="splash" aria-hidden="true"><div class="splashRose"><svg viewBox="0 0 100 100" role="img" aria-label="Роза ветров клуба"><defs>
@@ -8187,12 +8224,27 @@ function syncBetControls(s) {
   }
 }
 
-document.querySelectorAll('#betRow .chip[data-d]').forEach(b => b.onclick = () => {
-  if (!state) return;
-  const step = state.minBet || 100;
-  bet = Math.max(step, Math.min(bet + Number(b.dataset.d) * step, maxBetNow()));
-  syncBetControls(state);
-  sndChip();
+document.querySelectorAll('#betRow .chip[data-d]').forEach(b => {
+  // тап — шаг минимума; удержание — сумма плавно ускоряется (шаг всегда
+  // кратен минимуму, суммы круглые), отдельных кнопок ×2/½/«Весь банк» нет
+  let holdTimer = null, holdTicks = 0;
+  const applyStep = mult => {
+    if (!state) return;
+    const step = state.minBet || 100;
+    bet = Math.max(step, Math.min(bet + Number(b.dataset.d) * step * mult, maxBetNow()));
+    syncBetControls(state);
+  };
+  const stopHold = () => { clearTimeout(holdTimer); holdTimer = null; holdTicks = 0; };
+  b.addEventListener('pointerdown', e => {
+    e.preventDefault(); applyStep(1); sndChip(); holdTicks = 0;
+    const tick = () => {
+      holdTicks++;
+      applyStep(holdTicks > 14 ? 10 : holdTicks > 7 ? 4 : holdTicks > 3 ? 2 : 1);
+      holdTimer = setTimeout(tick, holdTicks > 10 ? 90 : 150);
+    };
+    holdTimer = setTimeout(tick, 420);
+  });
+  ['pointerup','pointerleave','pointercancel'].forEach(ev => b.addEventListener(ev, stopHold));
 });
 const emotePopup = $('emotePopup'), emoteToggleBtn = $('emoteToggleBtn');
 function setEmotePopup(open) {
@@ -10200,7 +10252,7 @@ function render(prev) {
     // заголовок итога — в нижнюю панель (waitLine), а не широкой плашкой
     // в центре: она накрывала карты обеих рук дуэли. В центре остаётся
     // компактный медальон банка со счётом, руки видны целиком.
-    $('centerBig').textContent = bank <= 0 ? 'Банк забран!' : 'Банк ' + fmt(bank) + ' ₽';
+    $('centerBig').textContent = bank <= 0 ? (s.lastShowdown.result === 'opp' ? 'Банк сбит!' : 'Банк забран!') : 'Банк ' + fmt(bank) + ' ₽';
     // третьим за столом — кто с кем и счёт победителя (его карты
     // внизу и на месте); счёт проигравшего только Банкиру и ему самому
     const sdC = s.lastShowdown;
@@ -10223,7 +10275,7 @@ function render(prev) {
   }
   $('statusLine').textContent =
     s.phase === 'ace' ? 'Определяем Банкира по тузу буби…'
-    : isResult ? '🏆 ' + (s.lastShowdown.result === 'opp' ? s.lastShowdown.oppNick : s.lastShowdown.bankerNick) + ' выиграл ' + fmt(s.lastShowdown.bet || s.lastShowdown.oppBet || 0) + ' ₽'
+    : isResult ? '🏆 ' + (s.lastShowdown.result === 'opp' ? s.lastShowdown.oppNick : s.lastShowdown.bankerNick) + ' выиграл ' + fmt(s.lastShowdown.bet || s.lastShowdown.oppBet || 0) + ' ₽' + (bank <= 0 ? (s.lastShowdown.result === 'opp' ? ' — банк сбит!' : ' — банк у Банкира') : '')
     : s.you.waiting ? (s.you.waitingReason === 'insufficientFunds' ? 'Не хватает на минимальную ставку — пропускаешь круг' : 'Ты наблюдатель — в игре со следующего круга')
     : (s.phase === 'bet' || s.phase === 'playerDraw') && s.you.isTurn ? 'Твой ход · против Банкира ' + (bankerP ? bankerP.nick : '')
     : s.phase === 'banker' && s.you.isBankerTurn ? 'Твой ход, Банкир' + (curP ? ' · против ' + curP.nick : '')
@@ -10917,9 +10969,11 @@ function render(prev) {
         : stukAnnounced
           ? 'Стук! Мешаем как следует… круг за весь банк'
           : prev.bank <= 0
-            ? 'Мешаем колоду… ' + (bankerChanged
-              ? 'Банк забран — новый Банкир ' + bankerP.nick + '. Пересдача всем'
-              : 'Банк забран — пересдача всем новым кругом')
+            ? 'Мешаем колоду… ' + ((prev.lastShowdown && prev.lastShowdown.result === 'opp'
+                ? 'Банк сбит! ' + prev.lastShowdown.oppNick + ' забрал банк. '
+                : 'Банк забран. ') + (bankerChanged
+              ? 'Новый Банкир ' + bankerP.nick + '. Пересдача всем'
+              : 'Пересдача всем новым кругом'))
             : bankerChanged
               ? 'Мешаем колоду… Новый Банкир ' + bankerP.nick + ' — пересдача всем'
               : 'Мешаем колоду… Новый круг ' + (s.bankerRound ?? s.round) +

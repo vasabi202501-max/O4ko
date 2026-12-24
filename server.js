@@ -3530,6 +3530,7 @@ function aiDecide(room) {
 function scheduleAi(room) {
   clearTimeout(room.aiTimer);
   room.aiTimer = setTimeout(() => {
+    room.aiTimer = null;
     const banker = bankerOf(room);
     if (room.phase !== 'banker' || !(banker.ai || banker.bot)) return;
     const d = aiDecide(room);

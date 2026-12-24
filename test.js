@@ -1551,3 +1551,24 @@ test('owner voice video: start above invite, own name, shuffle between rounds, c
   assert.match(srv, /pace\(2600\)/);
   assert.match(html, /darkBet \? 7000 : 4500/);
 });
+
+test('smooth video: only rose spins slowly, bank taken is clear, no sharp resets', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+  // крутится только роза ветров и медленно, кольца неподвижны
+  assert.match(html, /#roseMark \.medInner\{transform-origin:50px 50px;animation:medSpin 180s linear infinite!important\}/);
+  assert.match(html, /#roseMark \.medOuter,#roseMark \.medTicks,#roseMark \.medCenter\{animation:none!important\}/);
+  assert.match(html, /#tableWrap>#roseMark svg\{animation:none!important\}/);
+  // понятно, сбит банк или нет, и кто забрал
+  assert.match(html, /Банк сбит!/);
+  assert.match(html, /банк у Банкира/);
+  assert.match(html, /prev\.lastShowdown\.oppNick \+ ' забрал банк/);
+  // плавные переходы, тасовка компактнее и не перекрывает банк
+  assert.match(html, /#cutOverlay\{transition:opacity \.5s ease\}/);
+  assert.match(html, /#tableWrap\.shufflingNow #centerInfo\{opacity:\.25\}/);
+  // ставка удержанием ускоряется, шаг кратен минимуму, кнопок ×2/½ нет
+  assert.match(html, /удержание — сумма плавно ускоряется/);
+  assert.doesNotMatch(html, /id="betDouble"|id="betHalf"|id="betAll"/);
+  // таймер Банкира-бота не теряется
+  assert.match(srv, /room\.aiTimer = setTimeout\(\(\) => \{\s*room\.aiTimer = null;/);
+});
