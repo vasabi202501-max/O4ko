@@ -3225,9 +3225,12 @@ function playerHit(room, opp) {
   if (t > 21) {
     log(room, `${opp.nick} перебрал: ${handStr(opp.hand)} = ${t}.`, '', [opp.id, bankerOf(room).id]);
     settleDuel(room, opp, 'banker', `Перебор соперника (${t}).`, 'bustOpp');
-  } else if (t === 21) {
+    return null;
+  }
+  if (t === 21) {
     log(room, `21 у ${opp.nick}: ${handStr(opp.hand)} — мгновенная победа, Банкир не играет.`, 'win', [opp.id, bankerOf(room).id]);
     settleDuel(room, opp, 'opp', '21 у соперника — мгновенная победа.', '21');
+    return null;
   }
   return null;
 }
@@ -3744,10 +3747,13 @@ function leavePlayer(room, me) {
     clearTimeout(room.aiTimer); clearTimeout(room.botTimer); clearTimeout(room.resultTimer); clearTimeout(room.reactTimer); clearTurnTimer(room);
     refundPrimaz(room, 'Банкир ушёл из-за стола');
     if (room.currentBet > 0) {
-      const rescuePart = Math.min(rescueDebtOf(currentOpponent(room)), room.currentBet);
-      if (rescuePart > 0) {
-        room.bankRescueOther = (room.bankRescueOther || 0) + rescuePart;
-        repayRescueDebt(currentOpponent(room), rescuePart);
+      const cur = currentOpponent(room);
+      if (cur) {
+        const rescuePart = Math.min(rescueDebtOf(cur), room.currentBet);
+        if (rescuePart > 0) {
+          room.bankRescueOther = (room.bankRescueOther || 0) + rescuePart;
+          repayRescueDebt(cur, rescuePart);
+        }
       }
       room.bank += room.currentBet;
       log(room, `Ставка ${money(room.currentBet)} остаётся в банке.`);
