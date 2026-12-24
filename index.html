@@ -6575,6 +6575,7 @@ body.lite #roseMark .medInner{animation-duration:240s!important}
         </div>
       </div>
     </div>
+    <button id="micCornerBtn" type="button" title="Включить микрофон" aria-label="Включить микрофон">🎙</button>
     <div id="eventLine"></div>
     <div id="panel">
       <div id="myHand"></div>
@@ -6597,6 +6598,7 @@ body.lite #roseMark .medInner{animation-duration:240s!important}
       </div>
       <div class="row betActions" id="betActions">
         <button class="act gold hidden" id="betBtn">Ставка</button>
+        <button class="act gold hidden" id="vabankBtn">Ва-банк</button>
         <button class="act darkAct hidden" id="darkBtn">В тёмную</button>
       </div>
       <div class="row betSecondary" id="betSecondary">
@@ -7053,7 +7055,7 @@ const actionSig = s => s ? [s.phase, s.round, s.turnSeat, s.currentBet,
 function lockActions() {
   actionLock = true; actionLockAt = Date.now();
   actionLockSig = actionSig(state);
-  ['betBtn', 'hitBtn', 'standBtn', 'darkBtn', 'darkDoneBtn', 'darkLookBtn'].forEach(id => { $(id).disabled = true; });
+  ['betBtn', 'vabankBtn', 'hitBtn', 'standBtn', 'darkBtn', 'darkDoneBtn', 'darkLookBtn'].forEach(id => { $(id).disabled = true; });
   clearTimeout(actionLockTimer);
   actionLockTimer = setTimeout(() => {
     unlockActions();
@@ -7063,7 +7065,7 @@ function lockActions() {
 function unlockActions() {
   actionLock = false; actionLockAt = 0;
   clearTimeout(actionLockTimer);
-  ['betBtn','hitBtn','standBtn','darkBtn','passCardBtn'].forEach(id => { const el = $(id); if (el) el.disabled = false; });
+  ['betBtn','vabankBtn','hitBtn','standBtn','darkBtn','passCardBtn'].forEach(id => { const el = $(id); if (el) el.disabled = false; });
   $('betBtn').textContent = 'Ставка';
   $('hitBtn').textContent = 'Ещё';
   $('standBtn').textContent = 'Хватит';
@@ -7782,8 +7784,16 @@ async function voiceMic() {
   if (voice.micPromise) return voice.micPromise; // один диалог на всех
   const md = navigator.mediaDevices;
   if (!md || !md.getUserMedia) throw new Error('no-mic-api');
+  // браузер: сначала с обработкой звука, если браузер/телефон такие
+  // ограничения не принял — повторная попытка простым {audio:true}
   voice.micPromise = md.getUserMedia({ audio: {
     echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+    .catch(e => {
+      if (e && (e.name === 'OverconstrainedError' || e.name === 'NotReadableError' ||
+                e.name === 'AbortError'))
+        return md.getUserMedia({ audio: true });
+      throw e;
+    })
     .then(stream => {
       voice.stream = stream;
       voice.stream.getAudioTracks().forEach(t => { t.enabled = false; });
@@ -7791,22 +7801,39 @@ async function voiceMic() {
       voiceHintUpdate();
       return stream;
     })
+    .catch(e => {
+      try { localStorage.removeItem('ochko-mic'); } catch (err) {}
+      throw e;
+    })
     .finally(() => { voice.micPromise = null; });
   return voice.micPromise;
 }
 async function voiceEnable() {
+  const btn = $('voiceEnableBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '🎙 Запрашиваю микрофон…'; }
   try {
-    await voiceMic();
-    if (drawerOpen()) closeDrawer(); // иначе тост встанет в очередь за панелью и результата не видно
-    showToast('🎙 Микрофон разрешён. Зажми аватарку и говори.');
+    await voiceMic(); // реальный getUserMedia по нажатию, повторная попытка работает
+    if (drawerOpen()) closeDrawer();
+    showToast('🎙 Микрофон разрешён. Зажми аватарку и говори.', null, 2200);
   } catch (e) {
     if (drawerOpen()) closeDrawer();
     const name = e && e.name;
-    showToast(name === 'NotFoundError' || name === 'OverconstrainedError'
-      ? '🎙 Микрофон не найден. Подключи микрофон и нажми «Включить голос» ещё раз.'
-      : name === 'no-mic-api' || (e && e.message === 'no-mic-api')
-      ? '🎙 Этот браузер/Telegram не дал доступ к микрофону. Открой игру в браузере и разреши микрофон там.'
-      : '🎙 Нет доступа к микрофону. Разреши микрофон для игры в настройках браузера или Telegram и нажми ещё раз.');
+    showToast(name === 'NotFoundError'
+      ? '🎙 Микрофон не найден. Подключи и нажми «Включить голос» ещё раз.'
+      : !window.isSecureContext
+      ? '🎙 Микрофон работает только по https. Открой игру по https://o4ko.onrender.com'
+      : '🎙 Нет доступа к микрофону. В браузере: замок в адресной строке → Микрофон → Разрешить, потом «Включить голос» ещё раз.',
+      null, 4200);
+  } finally {
+    if (btn) { btn.disabled = false;
+      btn.textContent = voice.stream && voice.stream.active
+        ? '🎙 Голос включён' : '🎙 Включить голос'; }
+    const mc = $('micCornerBtn');
+    if (mc) { const on = !!(voice.stream && voice.stream.active);
+      mc.classList.toggle('on', on);
+      mc.textContent = on ? '🎙' : '🎙';
+      mc.title = on ? 'Микрофон включён — зажми аватарку и говори' : 'Включить микрофон';
+      mc.setAttribute('aria-label', mc.title); }
   }
 }
 function voiceHintUpdate() {
@@ -7917,7 +7944,7 @@ async function voiceStart(target, nick) {
     return;
   }
   try { await voiceMic(); } catch (e) {
-    showToast('🎙 Нет доступа к микрофону. Разреши микрофон для игры в настройках браузера или Telegram.');
+    showToast('🎙 Нет доступа к микрофону — разреши в настройках.', null, 1800);
     return;
   }
   if (token !== voice.startToken) return;
@@ -8023,7 +8050,8 @@ function voicePressEnd() {
   voiceRings();
 }
 document.addEventListener('pointerup', voicePressEnd);
-{ const vb = $('voiceEnableBtn'); if (vb) vb.onclick = () => voiceEnable(); }
+{ const vb = $('voiceEnableBtn'); if (vb) vb.onclick = () => voiceEnable();
+  const mc = $('micCornerBtn'); if (mc) mc.onclick = () => voiceEnable(); }
 document.addEventListener('pointercancel', voicePressEnd);
 window.addEventListener('blur', voicePressEnd);
 document.addEventListener('click', e => {
@@ -8152,6 +8180,14 @@ $('lobbyAddBotBtn').onclick = () => { sndChip(); send({ type: 'addBot' }); };
 $('lobbyRemoveBotBtn').onclick = () => { sndCard(); send({ type: 'removeBot' }); };
 $('tableAddBotBtn').onclick = () => { sndChip(); send({ type: 'addBot' }); };
 $('tableRemoveBotBtn').onclick = () => { sndCard(); send({ type: 'removeBot' }); };
+$('vabankBtn').onclick = () => {
+  if (actionLock || !state) return;
+  if (state.you.balance < state.bank) { showToast('Ва-банк недоступен: нужно ' + fmt(state.bank) + ' ₽ · у тебя ' + fmt(Math.max(0,state.you.balance)) + ' ₽', null, 2200); return; }
+  lastMyBet = state.bank; bet = state.bank;
+  $('vabankBtn').textContent = 'Ва-банк…';
+  lockActions(); sndBet(state.bank, state.bank); buzz([45,35,80], true);
+  if (!send({ type: 'bet', amount: state.bank })) unlockActions();
+};
 $('darkBtn').onclick = () => {
   if (actionLock) return;
   lockActions();
@@ -8213,9 +8249,18 @@ function syncBetControls(s) {
   $('betPlus').disabled = bet >= cap;
   // главная кнопка показывает сумму, тёмная — весь банк или почему недоступна
   $('betBtn').innerHTML = 'Ставка<br><span class="actSub">' + fmt(bet) + ' ₽</span>';
+  const vb = $('vabankBtn');
+  if (s.you.balance >= s.bank) {
+    vb.innerHTML = 'Ва-банк<br><span class="actSub">' + fmt(s.bank) + ' ₽</span>';
+    vb.disabled = !!actionLock;
+  } else {
+    vb.innerHTML = 'Ва-банк недоступен<br><span class="actSub">нужно ' + fmt(s.bank) +
+      ' ₽ · у тебя ' + fmt(Math.max(0, s.you.balance)) + ' ₽</span>';
+    vb.disabled = true;
+  }
   const dark = $('darkBtn');
   if (s.you.balance >= s.bank) {
-    dark.innerHTML = 'В тёмную<br><span class="actSub">весь банк · ' + fmt(s.bank) + ' ₽</span>';
+    dark.innerHTML = 'В тёмную<br><span class="actSub">' + fmt(s.bank) + ' ₽</span>';
     dark.disabled = !!actionLock;
   } else {
     dark.innerHTML = 'В тёмную недоступна<br><span class="actSub">нужно ' + fmt(s.bank) +
@@ -8658,6 +8703,7 @@ window.__notifyQ = { enqueueNotify, PRIO: NOTIFY_PRIO,
     notifyCurrent = null; notifyQueue = []; } };
 function toastPrio(text, actions) {
   if (actions && actions.length) return NOTIFY_PRIO.invite;
+  if (/микрофон|голос/i.test(text)) return 12; // голос не перекрывает результат и банк
   if (/не удалось|нет доступа|не умеет|ошиб|закрыто|сервер не ответил|укажи|напиши @|сначала войди|сначала сядь|сначала создай/i.test(text))
     return NOTIFY_PRIO.error;
   if (/микрофон разрешён|достижение|банк забран|стук/i.test(text)) return 38;
@@ -11019,6 +11065,7 @@ function render(prev) {
   $('passCardBtn').classList.toggle('hidden', !(myBet && (s.bankerRound ?? s.round) >= 2));
   const myDarkPending = !!s.darkPending;
   $('darkBtn').classList.toggle('hidden', !myBet);
+  $('vabankBtn').classList.toggle('hidden', !myBet);
   $('darkDoneBtn').classList.add('hidden');
   $('darkLookBtn').classList.toggle('hidden', !s.darkLookAvailable);
   $('darkLookBtn').disabled = !!actionLock || !s.darkLookAvailable;
@@ -11105,6 +11152,7 @@ function render(prev) {
     $('betBtn').disabled = true;
     $('passCardBtn').disabled = true;
     $('darkBtn').disabled = true;
+    $('vabankBtn').disabled = true;
     $('darkDoneBtn').disabled = true;
     $('darkLookBtn').disabled = true;
     $('hitBtn').disabled = true;
@@ -11115,7 +11163,7 @@ function render(prev) {
   } else {
     $('passCardBtn').disabled = true;
   }
-  if (!myBet) $('darkBtn').disabled = true;
+  if (!myBet) { $('darkBtn').disabled = true; $('vabankBtn').disabled = true; }
   $('darkDoneBtn').disabled = true;
   $('darkLookBtn').disabled = !!actionLock || !s.darkLookAvailable;
 
@@ -12330,6 +12378,54 @@ body.lite #roseMark .medInner{animation:medSpin 420s linear infinite!important}
 /* тасовка компактно по центру, места и банк не перекрывает */
 #cutOverlay{padding-top:30%!important;pointer-events:none!important}
 #cutOverlay .cutLabel{text-align:center!important}
+</style>
+
+<style>
+/* ===== видео владельца 24.12 (ва-банк, тормоза, глюки) ===== */
+#betActions{display:grid!important;grid-template-columns:1fr 1fr 1fr!important;gap:8px!important}
+#betActions .act{min-width:0!important;padding:10px 4px!important;font-size:15px!important;line-height:1.25!important}
+#betActions .actSub{font-size:10.5px!important;white-space:nowrap!important}
+#vabankBtn{background:linear-gradient(180deg,#ffe9a8,#c9972f)!important;color:#211605!important;border:1px solid #fff5d6!important;font-weight:900!important}
+#vabankBtn:disabled{opacity:.55!important}
+/* меню одна колонка без наложений/дублей при прокрутке */
+#login>*{position:relative!important;z-index:1!important}
+#login .hero{max-height:104px!important}
+#login .profileCard,#login .tablesBox{position:relative!important;clear:both!important}
+#mainNav{z-index:60!important}
+#login{padding-bottom:132px!important}
+/* тост не перекрывает центр/результат: компактно над панелью */
+#toast{max-width:min(88vw,330px)!important;font-size:13px!important;line-height:1.35!important;z-index:45!important;pointer-events:none!important}
+#toast button{pointer-events:auto!important}
+/* центр: банк и итоги строками */
+#centerInfo{max-width:min(62%,230px)!important;line-height:1.4!important}
+#centerInfo.result{max-width:min(66%,240px)!important}
+#centerSmall{line-height:1.5!important;word-break:break-word!important}
+/* ник целиком, подписи без наложений, свободные места аккуратно */
+#seats .seat .plate{max-width:118px!important}
+#seats .seat .nick{font-size:11px!important;max-width:96px!important}
+#seats .seat.free .freeLbl{font-size:10.5px!important;line-height:1.25!important;max-width:74px!important}
+#eventLine{position:relative!important;z-index:5!important}
+/* меню стола непрозрачно без дублей */
+#drawer{background:#120d07!important;z-index:120!important;overflow-y:auto!important}
+#drawer>*{position:relative!important}
+/* скорость на A15/Telegram lite: лёгкие тени, только роза крутится */
+body.lite *{box-shadow:none!important;text-shadow:none!important}
+body.lite #roseMark .medInner{animation-duration:420s!important}
+#roseMark .medInner{will-change:transform}
+#tableWrap{contain:layout paint}
+.seat,.card{contain:layout paint}
+@media (prefers-reduced-motion:reduce){#roseMark .medInner{animation:none!important}}
+#micCornerBtn{position:fixed!important;right:10px!important;bottom:196px!important;z-index:55!important;
+  width:44px!important;height:44px!important;border-radius:50%!important;font-size:20px!important;
+  background:rgba(18,13,7,.92)!important;color:#ffe9a8!important;border:1.5px solid rgba(212,175,55,.75)!important;
+  box-shadow:0 4px 14px rgba(0,0,0,.45)!important;cursor:pointer!important}
+#micCornerBtn.on{background:linear-gradient(180deg,#ffe9a8,#c9972f)!important;color:#211605!important;
+  border-color:#fff5d6!important}
+body:has(#game.hidden) #micCornerBtn{display:none!important}
+/* голос: аватарку удобно зажимать — зона нажатия больше самой картинки */
+#seats .seat .avatarWrap,#seats .seat .avatar{position:relative!important;touch-action:none!important;-webkit-touch-callout:none!important;user-select:none!important}
+#seats .seat .avatarWrap::after,#seats .seat .avatar::after{content:'';position:absolute;inset:-14px;border-radius:50%}
+#seats .seat.me .avatarWrap::after,#seats .seat.me .avatar::after{inset:-18px}
 </style>
 </body>
 </html>

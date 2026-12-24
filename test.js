@@ -1608,3 +1608,30 @@ test('shuffle captions: new banker not new round, stuk shuffles well', () => {
   assert.match(html, /#leaveModal\{z-index:300!important/);
   assert.match(html, /#drawer \.langSwitcher\{flex-wrap:nowrap!important/);
 });
+
+test('vabank and browser mic: whole bank open, mic retry with lock hint', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  assert.match(html, /id="vabankBtn"/);
+  assert.match(html, /Ва-банк<br>/);
+  assert.match(html, /send\(\{ type: 'bet', amount: state\.bank \}\)/);
+  assert.match(html, /Ва-банк недоступен/);
+  assert.match(html, /#betActions\{display:grid!important;grid-template-columns:1fr 1fr 1fr!important/);
+  // микрофон в браузере: повторная попытка, подсказка про замок, тост не поверх результата
+  assert.match(html, /return md\.getUserMedia\(\{ audio: true \}\)/);
+  assert.match(html, /замок в адресной строке → Микрофон → Разрешить/);
+  assert.match(html, /if \(\/микрофон\|голос\/i\.test\(text\)\) return 12/);
+  assert.match(html, /body\.lite \*\{box-shadow:none!important/);
+});
+
+test('mic corner button visible one tap', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  assert.match(html, /id="micCornerBtn"/);
+  assert.match(html, /micCornerBtn.*onclick = \(\) => voiceEnable\(\)/s);
+  assert.match(html, /#micCornerBtn\{position:fixed!important;right:10px!important/);
+});
+
+test('voice press target bigger than avatar', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  assert.match(html, /inset:-14px;border-radius:50%/);
+  assert.match(html, /touch-action:none!important;-webkit-touch-callout:none/);
+});
