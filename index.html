@@ -13776,5 +13776,85 @@ button:focus-visible, [role="button"]:focus-visible {
   }
 }
 </style>
+
+<style>
+<!-- GENTLEMAN RESPONSIVE POLISH 25.12.2026 -->
+/* Общая отделка: одинаковый язык интерфейса в браузере и установленном web-app. */
+:root{--gentle-gold:#e5c779;--gentle-gold-soft:rgba(229,199,121,.28);--gentle-ink:#06130d}
+#tableWrap{box-shadow:inset 0 0 0 1px rgba(255,235,180,.16),inset 0 0 54px rgba(0,0,0,.42),0 14px 34px rgba(0,0,0,.42)!important}
+#tableWrap>#roseMark{pointer-events:none;filter:drop-shadow(0 2px 8px rgba(0,0,0,.45))}
+#seats .seat .avatar{transition:box-shadow .22s ease,filter .22s ease,transform .22s ease}
+#seats .seat.active .avatar{filter:brightness(1.12) saturate(1.08)}
+#seats .seat.banker .avatar{filter:drop-shadow(0 0 5px rgba(229,199,121,.35))}
+#seats .seat.winner .avatar{filter:drop-shadow(0 0 8px rgba(229,199,121,.55))}
+#seats .seat .cards .card{filter:drop-shadow(0 5px 7px rgba(0,0,0,.42))}
+#panel{border:1px solid rgba(229,199,121,.24)!important;border-radius:18px!important}
+#panel button:focus-visible,#topbar button:focus-visible,#mainNav button:focus-visible{outline:2px solid #ffe6a0!important;outline-offset:3px!important}
+#chatPanel{border:1px solid rgba(229,199,121,.48)!important;box-shadow:0 20px 55px rgba(0,0,0,.62)!important}
+@media (hover:hover) and (pointer:fine){
+  #panel button:not(:disabled):hover,#topbar button:not(:disabled):hover{filter:brightness(1.13);transform:translateY(-1px)}
+  #seats .seat:not(.freeSeat):hover .avatar{filter:brightness(1.13) drop-shadow(0 0 6px rgba(229,199,121,.25))}
+}
+/* Большой экран: полноценный клубный стол, а не мобильная сцена, растянутая на монитор. */
+@media (orientation:landscape) and (min-width:1100px) and (min-height:620px){
+  html body #app{max-width:1540px!important;width:100%!important;padding:14px 22px 12px!important;margin:0 auto!important;box-sizing:border-box!important}
+  html body #game:not(.hidden){display:grid!important;grid-template-columns:minmax(0,1fr) 370px!important;
+    grid-template-rows:auto auto auto minmax(390px,1fr) auto!important;column-gap:18px!important;row-gap:7px!important;
+    height:calc(100dvh - 26px)!important;max-height:calc(100dvh - 26px)!important;min-height:0!important;align-content:stretch!important}
+  html body #game>#topbar{grid-column:1/3!important;grid-row:1!important;min-height:46px!important;padding:4px 8px 8px!important}
+  html body #game>#ownerStrip{grid-column:1/3!important;grid-row:2!important}
+  html body #game>#statusLine{grid-column:1!important;grid-row:2!important;align-self:end!important;text-align:left!important;padding-left:12px!important;font-size:16px!important}
+  html body #game>#turnCountdown{grid-column:1!important;grid-row:3!important;align-self:center!important}
+  html body #game>#tableWrap{grid-column:1!important;grid-row:4!important;width:100%!important;min-width:0!important;min-height:390px!important;
+    margin:0!important;border-radius:48%/43%!important;overflow:visible!important}
+  html body #game>#eventLine{grid-column:1!important;grid-row:5!important;min-height:28px!important;margin:0!important;padding:4px 12px!important}
+  html body #game>#panel{grid-column:2!important;grid-row:2/6!important;align-self:stretch!important;justify-content:center!important;
+    min-width:0!important;max-height:none!important;overflow-y:auto!important;overscroll-behavior:contain!important;
+    margin:0!important;padding:18px 16px!important;gap:10px!important;border-radius:20px!important;
+    background:linear-gradient(160deg,rgba(8,39,26,.98),rgba(3,15,10,.99))!important}
+  html body #game>#panel #myHand{min-height:100px!important;gap:10px!important}
+  html body #game>#panel #myHand .card{width:62px!important;height:88px!important}
+  html body #game>#panel .betActions,html body #game>#panel #drawActions{gap:9px!important;flex-wrap:wrap!important}
+  html body #game>#panel button.act{min-height:54px!important;min-width:0!important;flex:1 1 42%!important;font-size:16px!important}
+  html body #game>#panel .chip{min-width:46px!important;min-height:46px!important}
+  html body #game>#tableWrap>#roseMark{width:min(24vw,34dvh,230px)!important;height:min(24vw,34dvh,230px)!important}
+  html body #game>#tableWrap>#centerInfo{width:min(34%,260px)!important;max-width:260px!important;top:46%!important}
+  html body #game>#tableWrap>#centerInfo.result{width:min(42%,320px)!important;max-width:320px!important}
+  html body #game>#tableWrap #seats .seat{width:122px!important;max-width:122px!important}
+  html body #game>#tableWrap #seats .seat.me{width:176px!important;max-width:176px!important}
+  html body #game>#tableWrap #seats .seat .avatar{width:50px!important;height:50px!important}
+  html body #game>#tableWrap #seats .seat .nick{font-size:13px!important;max-width:118px!important}
+  html body #game>#tableWrap #seats .seat .bal{font-size:13px!important}
+  html body #game>#tableWrap #seats .seat .cards .card{width:39px!important;height:55px!important}
+  html body #chatPanel{position:fixed!important;top:72px!important;right:max(22px,calc((100vw - 1540px)/2 + 22px))!important;
+    bottom:22px!important;width:360px!important;max-width:calc(100vw - 44px)!important;z-index:90!important}
+}
+/* Ноутбуки и планшеты в альбомной ориентации: боковая панель компактнее. */
+@media (orientation:landscape) and (min-width:760px) and (max-width:1099px) and (min-height:541px){
+  html body #app{max-width:none!important;padding:8px 10px!important}
+  html body #game:not(.hidden){display:grid!important;grid-template-columns:minmax(0,1fr) 300px!important;
+    grid-template-rows:auto auto auto minmax(250px,1fr) auto!important;column-gap:10px!important;row-gap:4px!important;
+    height:calc(100dvh - 16px)!important;max-height:calc(100dvh - 16px)!important}
+  html body #game>#topbar{grid-column:1/3!important;grid-row:1!important}
+  html body #game>#statusLine{grid-column:1!important;grid-row:2!important}
+  html body #game>#turnCountdown{grid-column:1!important;grid-row:3!important}
+  html body #game>#tableWrap{grid-column:1!important;grid-row:4!important;min-height:250px!important}
+  html body #game>#eventLine{grid-column:1!important;grid-row:5!important}
+  html body #game>#panel{grid-column:2!important;grid-row:2/6!important;min-width:0!important;overflow-y:auto!important;justify-content:center!important}
+  html body #game>#panel button.act{min-width:0!important;flex:1 1 44%!important}
+  html body #chatPanel{position:fixed!important;right:10px!important;top:54px!important;bottom:10px!important;width:300px!important;z-index:90!important}
+}
+/* Телефон: лёгкая полировка карточного стола без изменения размеров и логики раскладки. */
+@media (orientation:portrait) and (max-width:759px){
+  html body #tableWrap{box-shadow:inset 0 0 0 1px rgba(255,235,180,.14),inset 0 0 32px rgba(0,0,0,.38)!important}
+  html body #panel{box-shadow:0 -8px 24px rgba(0,0,0,.38)!important}
+  html body #topbar .iconbtn{min-width:38px;min-height:38px}
+  html body #seats .seat.active .avatar{box-shadow:0 0 0 2px #8fe3a8,0 0 12px rgba(90,210,135,.45)!important}
+}
+@media (prefers-reduced-motion:reduce){
+  #seats .seat .avatar,#seats .seat .cards .card,#panel button{transition:none!important}
+}
+</style>
+
 </body>
 </html>
