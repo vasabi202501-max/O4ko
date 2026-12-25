@@ -1735,7 +1735,7 @@ test('service worker caches voice, sfx and avatar sprites', () => {
   for (const asset of ['/voice.js', '/sfx.js', '/bots.svg', '/owner.svg', '/gerb.svg', '/splash.svg']) {
     assert.ok(sw.includes(asset), 'sw.js must cache ' + asset);
   }
-  assert.match(sw, /club-21-shell-v17-dark-headsup-final/);
+  assert.match(sw, /v18/);
 });
 
 test('patch bundle: dark reveal timer stored and cleaned, chat reactions guarded, rules synced', () => {
@@ -2109,13 +2109,13 @@ test('launch video: no old star, passport only, main nav clear', () => {
   assert.match(html, /heroEmblem\{width:min\(128px,44vw\)/);
   const sw = fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8');
   assert.match(sw, /club-21-shell-v17-dark-headsup-final/);
-  assert.match(sw, /hadOld/);
-  assert.match(sw, /c\.navigate\(c\.url\)/);
-  assert.match(sw, /cache: 'no-store'/);
+  assert.match(sw, /caches\.delete\(key\)/);
+  assert.doesNotMatch(sw, /addEventListener\('fetch'/);
+  assert.match(html, /swReloadV18/);
   assert.match(html, /padding-bottom:calc\(112px/);
-  assert.match(html, /#splash:not\(\.gone\)\{animation:splashFailsafe 4s 2s forwards!important\}/);
+  assert.doesNotMatch(html, /<div id="splash"/);
   assert.match(html, /profNet/);
-  assert.match(html, /swReloadV11/);
+  
   assert.match(html, /TABLE-SAMPLE/); assert.match(html, /width:min\(34vw,17dvh,148px\)/);
   assert.match(html, /ГРАФИКА ОБРАЗЦА/); assert.match(html, /SKIN_AV/); assert.match(html, /data:image\/webp;base64/);
   assert.doesNotMatch(html, /window\.addEventListener\('load',\(\)=>\{let reloaded=false;navigator\.serviceWorker/);
