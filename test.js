@@ -1465,13 +1465,10 @@ test('menu tables first, install bottom, nick only at registration, owner shield
 test('splash passport sketch 2, nav pinned bottom, screens truly hidden', () => {
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
-  // заставка-паспорт эскиз 2 владельца: герб, подпись, ОЧКО одной картинкой
-  assert.doesNotMatch(html, /<div id="splash"/); assert.match(html, /noStaleShellV19/);
-  assert.doesNotMatch(html, /splashPassport" src=/); assert.match(html, /noStaleShellV19/);
-  assert.match(html, /#splash \.splashPassport\{[^}]*object-fit:contain/);
-  assert.doesNotMatch(html, /splash21">21</);
-  assert.ok(fs.existsSync(path.join(__dirname, 'splash.svg')), 'splash.svg in repo');
-  assert.match(srv, /\['\/splash\.svg', 'splash\.svg'\]/);
+  // Старая заставка удалена из HTML и публичных файлов сервера.
+  assert.doesNotMatch(html, /splash\\.svg|splashPassport/);
+  assert.match(html, /#splash\\{display:none!important\\}/);
+  assert.doesNotMatch(srv, /splash\\.svg/);
   // навигация закреплена строго снизу
   assert.match(html, /#mainNav\{position:fixed!important;left:0!important;right:0!important;bottom:0!important/);
   // экраны прячутся по-настоящему, меню и лобби не накладываются
