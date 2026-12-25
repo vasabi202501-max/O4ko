@@ -6010,8 +6010,7 @@ body{
     #seats .seat .cards{min-height:42px!important}
     #topInfo{font-size:12px!important}
   }
-  /* Голосовой чат push-to-talk: зажал аватарку игрока — шёпот ему,
-     зажал свою — всему столу. Аватарки крупнее, чтобы удобно зажимать. */
+  /* Единый голосовой канал: микрофон включает/выключает передачу всему столу. */
   #seats .seat .avatar{width:34px!important;height:34px!important;font-size:15px!important;
     position:relative!important;-webkit-touch-callout:none!important}
   #seats .seat.me .avatar{display:flex!important;width:40px!important;height:40px!important;
@@ -8313,12 +8312,21 @@ function voiceRings() {
   document.querySelectorAll('#seats .seat').forEach(seat => {
     const av = seat.querySelector('.avatar'); if (!av) return;
     const pid = seat.dataset.pid;
-    const ring = (voice.talking &&
-        (voice.talking === pid || (voice.talking === 'table' && pid === myId))) ||
-      voice.remote.has(pid);
-    av.classList.toggle('voiceRing', !!ring);
-    av.classList.toggle('voicePress', voice.pressPid === pid && !voice.talking);
+    av.classList.toggle('voiceRing', !!(voice.remote.has(pid) ||
+      (voice.talking === 'table' && pid === myId)));
+    av.classList.remove('voicePress');
   });
+  const mic = $('micCornerBtn');
+  if (mic) {
+    const active = voice.talking === 'table';
+    const ready = !!(voice.stream && voice.stream.active);
+    mic.classList.toggle('on', active);
+    mic.classList.toggle('ready', ready && !active);
+    mic.title = active ? 'Микрофон включён — слышит весь стол' :
+      ready ? 'Микрофон разрешён — нажми, чтобы говорить всему столу' :
+      'Нажми, чтобы разрешить доступ к микрофону';
+    mic.setAttribute('aria-label', mic.title);
+  }
   voiceBarUpdate();
 }
 /* Разрешение микрофона запрашиваем ЗАРАНЕЕ обычным нажатием (кнопка
@@ -8362,16 +8370,16 @@ async function voiceMic() {
 }
 async function voiceEnable() {
   const btn = $('voiceEnableBtn');
-  if (btn) { btn.disabled = true; btn.textContent = '🎙 Запрашиваю микрофон…'; }
+  if (btn) { btn.disabled = true; btn.textContent = '🎙 Запрашиваю разрешение…'; }
   try {
-    await voiceMic(); // реальный getUserMedia по нажатию, повторная попытка работает
+    await voiceMic();
     if (drawerOpen()) closeDrawer();
-    showToast('🎙 Микрофон разрешён. Зажми аватарку и говори.', null, 2200);
+    showToast('🎙 Микрофон разрешён. Нажми на значок на столе, чтобы говорить всем.', null, 2800);
   } catch (e) {
     if (drawerOpen()) closeDrawer();
     const name = e && e.name;
     showToast(name === 'NotFoundError'
-      ? '🎙 Микрофон не найден. Подключи и нажми «Включить голос» ещё раз.'
+      ? '🎙 Микрофон не найден. Подключи его и попробуй ещё раз.'
       : !window.isSecureContext
       ? '🎙 Микрофон работает только по https. Открой игру по https://o4ko.onrender.com'
       : isMiniApp
@@ -8381,13 +8389,8 @@ async function voiceEnable() {
   } finally {
     if (btn) { btn.disabled = false;
       btn.textContent = voice.stream && voice.stream.active
-        ? '🎙 Голос включён' : '🎙 Включить голос'; }
-    const mc = $('micCornerBtn');
-    if (mc) { const on = !!(voice.stream && voice.stream.active);
-      mc.classList.toggle('on', on);
-      mc.textContent = on ? '🎙' : '🎙';
-      mc.title = on ? 'Микрофон включён — зажми аватарку и говори' : 'Включить микрофон';
-      mc.setAttribute('aria-label', mc.title); }
+        ? '🎙 Микрофон разрешён' : '🎙 Разрешить микрофон'; }
+    voiceRings();
   }
 }
 function voiceHintUpdate() {
@@ -8475,57 +8478,50 @@ function voiceApplyTracks() {
       peer.track.enabled = !!voice.talking &&
         (voice.talking === 'table' || voice.talking === pid);
 }
-async function voiceStart(target, nick) {
+async function voiceStart() {
   if (voice.talking) return;
-  const recipients = target === 'table' ? voiceHumans().map(p => p.id) : [target];
+  const recipients = voiceHumans().map(p => p.id);
   if (!recipients.length) {
-    showToast('🎙 За столом нет живых игроков, которым можно говорить.');
+    showToast('🎙 За столом пока нет других живых игроков.');
     return;
   }
   if (!window.RTCPeerConnection) {
-    showToast('🎙 Этот браузер не умеет голосовой чат.');
-    return;
-  }
-  const token = ++voice.startToken;
-  const needAsk = !(voice.stream && voice.stream.active);
-  if (needAsk && !voiceMicGranted()) {
-    // разрешение — только кнопкой «Включить голос» в меню стола (⋮),
-    // удержанием диалог не вызываем и плашку на стол не вешаем
-    if (Date.now() - (voice.menuToastAt || 0) > 6000) {
-      voice.menuToastAt = Date.now();
-      showToast('🎙 Включи голос в меню стола (⋮)');
-    }
+    showToast('🎙 Этот браузер не поддерживает голосовую связь.');
     return;
   }
   try { await voiceMic(); } catch (e) {
-    showToast('🎙 Нет доступа к микрофону — разреши в настройках.', null, 1800);
+    showToast('🎙 Нет доступа к микрофону — разреши его в настройках.', null, 1800);
     return;
   }
-  if (token !== voice.startToken) return;
-  if (voice.pressPid === null) {
-    // отпустили, пока висел диалог браузера: разрешение уже дано,
-    // никакого цикла «повторить/отменить» — просто подсказываем жест
-    if (needAsk) showToast('🎙 Микрофон разрешён. Зажми аватарку и говори.');
-    return;
-  }
-  voice.talking = target; voice.talkNick = nick || '';
+  voice.talking = 'table'; voice.talkNick = '';
   recipients.forEach(pid => voiceEnsureTrack(pid));
   voiceApplyTracks();
-  send({ type: 'voiceSignal', to: target, kind: 'talkStart' });
+  send({ type: 'voiceSignal', to: 'table', kind: 'talkStart' });
   if (navigator.vibrate) navigator.vibrate(30);
-  clearTimeout(voice.maxTimer);
-  voice.maxTimer = setTimeout(voiceStop, 60000);
   voiceRings();
 }
 function voiceStop() {
-  if (!voice.micPromise) voice.startToken++; // диалог разрешения не отменяем отпусканием
   clearTimeout(voice.maxTimer);
   if (!voice.talking) { voiceRings(); return; }
-  const target = voice.talking;
   voice.talking = null;
   voiceApplyTracks();
-  send({ type: 'voiceSignal', to: target, kind: 'talkStop' });
+  send({ type: 'voiceSignal', to: 'table', kind: 'talkStop' });
   voiceRings();
+}
+async function voiceMicButtonToggle() {
+  const mic = $('micCornerBtn');
+  if (mic) mic.disabled = true;
+  try {
+    if (!(voice.stream && voice.stream.active)) {
+      await voiceEnable(); // первое нажатие только запрашивает системное разрешение
+      return;
+    }
+    if (voice.talking === 'table') voiceStop();
+    else await voiceStart();
+  } finally {
+    if (mic) mic.disabled = false;
+    voiceRings();
+  }
 }
 async function voiceOnSignal(msg) {
   const pid = msg.from;
@@ -8579,44 +8575,9 @@ function voiceSyncState(s) {
   voiceRings();
   voiceHintUpdate();
 }
-document.addEventListener('pointerdown', e => {
-  const av = e.target.closest && e.target.closest('#seats .seat .avatar[data-voice-pid]');
-  if (!av || !state || voice.pressPid !== null) return;
-  const pid = av.dataset.voicePid;
-  const human = av.dataset.voiceHuman === '1';
-  const nick = av.dataset.voiceNick || 'Игрок';
-  voice.pressPid = pid;
-  voiceRings();
-  clearTimeout(voice.pressTimer);
-  voice.pressTimer = setTimeout(() => {
-    voice.suppressClickUntil = Date.now() + 700;
-    if (pid === myId) voiceStart('table', '');
-    else if (!human)
-      showToast('🎙 Боты голос не слышат — зажми аватарку живого игрока или свою.');
-    else voiceStart(pid, nick);
-  }, 260);
-});
-function voicePressEnd() {
-  clearTimeout(voice.pressTimer);
-  if (voice.pressPid === null && !voice.talking) return;
-  voice.pressPid = null;
-  voiceStop();
-  voiceRings();
-}
-document.addEventListener('pointerup', voicePressEnd);
 { const vb = $('voiceEnableBtn'); if (vb) vb.onclick = () => voiceEnable();
-  const mc = $('micCornerBtn'); if (mc) mc.onclick = () => voiceEnable(); }
-document.addEventListener('pointercancel', voicePressEnd);
-window.addEventListener('blur', voicePressEnd);
-document.addEventListener('click', e => {
-  if (Date.now() < voice.suppressClickUntil &&
-      e.target.closest && e.target.closest('#seats .seat')) {
-    e.preventDefault(); e.stopPropagation();
-  }
-}, true);
-document.addEventListener('contextmenu', e => {
-  if (e.target.closest && e.target.closest('#seats .seat .avatar')) e.preventDefault();
-});
+  const mc = $('micCornerBtn'); if (mc) mc.onclick = () => voiceMicButtonToggle(); }
+
 function syncNickField() {
   // Поле ника — только регистрация/первый вход. Дальше ник живёт
   // в профиле (привязка по Telegram ID), в меню большого поля нет.
@@ -13212,11 +13173,12 @@ body.lite #roseMark .medInner{animation-duration:420s!important}
 #betActions button.act{font-size:13.5px!important;line-height:1.12!important;padding:6px 3px!important;overflow:hidden!important;height:auto!important;min-height:72px!important;white-space:normal!important;word-break:break-word!important}
 #betActions .actSub{font-size:11.5px!important;white-space:nowrap!important}
 #micCornerBtn{position:fixed!important;right:10px!important;bottom:196px!important;z-index:55!important;
-  width:44px!important;height:44px!important;border-radius:50%!important;font-size:20px!important;
+  width:48px!important;height:48px!important;border-radius:50%!important;font-size:22px!important;
   background:rgba(18,13,7,.92)!important;color:#ffe9a8!important;border:1.5px solid rgba(212,175,55,.75)!important;
   box-shadow:0 4px 14px rgba(0,0,0,.45)!important;cursor:pointer!important}
-#micCornerBtn.on{background:linear-gradient(180deg,#ffe9a8,#c9972f)!important;color:#211605!important;
-  border-color:#fff5d6!important}
+#micCornerBtn.on{background:linear-gradient(180deg,#8fe3a8,#2c9b60)!important;color:#061b10!important;
+  border-color:#c8ffda!important;box-shadow:0 0 0 3px rgba(111,225,151,.22),0 0 18px rgba(87,217,119,.7)!important}
+#micCornerBtn.ready{border-color:#8fe3a8!important;color:#bfffd0!important}
 body:has(#game.hidden) #micCornerBtn{display:none!important}
 /* голос: аватарку удобно зажимать — зона нажатия больше самой картинки */
 #seats .seat .avatarWrap,#seats .seat .avatar{position:relative!important;touch-action:none!important;-webkit-touch-callout:none!important;user-select:none!important}
