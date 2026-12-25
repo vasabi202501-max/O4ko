@@ -6664,6 +6664,106 @@ input:focus,textarea:focus{
 }
 </style>
 
+<style>
+/* ADAPTIVE-MENU 25.12: влито из архива O4ko-adaptive по смыслу поверх живой версии */
+/* ===== АДАПТИВ 24.12: телефон, телефон боком, компьютер ===== */
+/* Скрытые экраны скрыты всегда: раньше html.site-web #login.screen{display:grid}
+   перебивал .hidden и на широком экране меню закрывало игровой стол. */
+html body #app > .hidden.hidden,
+html body #app > #login.hidden,
+html body #app > #lobby.hidden,
+html body #app > #socialScreen.hidden,
+html body #app > #game.hidden{display:none!important}
+
+/* компактная карточка установки */
+html body #login .pwaInstallCard:not(.installed){display:flex!important;flex-direction:row!important;align-items:center!important;text-align:left!important;gap:12px!important;padding:12px!important;border-width:1px!important;margin:4px 0!important}
+html body #login .pwaInstallMark{width:44px!important;height:44px!important;font-size:19px!important;margin:0!important;flex:none}
+html body #login .pwaInstallCopy b{font-size:14px!important;letter-spacing:.02em!important}
+html body #login .pwaInstallCopy span{font-size:12px!important}
+html body #login .pwaInstallBtn{width:auto!important;font-size:13px!important;padding:11px 14px!important;letter-spacing:.02em!important}
+
+/* телефон вертикально: ник и кнопки игры видны без прокрутки */
+@media (orientation:portrait) and (max-width:759px){
+  html.site-web body #login.screen .hero{padding:4px 8px!important;max-height:none!important}
+  html.site-web body #login.screen .heroEmblem{width:72px!important;height:72px!important}
+  html.site-web body #login.screen .hero h1{font-size:40px!important}
+  html.site-web body #login.screen .heroFan,
+  html.site-web body #login.screen .heroTag,
+  html.site-web body #login.screen .heroEdition{display:none!important}
+  html body #login .loginRight::before{display:none!important}
+  html body #login .hero{order:1} html body #login #inviteBanner{order:2}
+  html body #login #profileBox{order:3} html body #login #nickRegHint{order:4}
+  html body #login .loginActions{order:5} html body #login .quickBar{order:6}
+  html body #login .tablesHead{order:7} html body #login #tablesList{order:8}
+  html body #login #tablesEmpty{order:9} html body #login .settings{order:10}
+  html body #login #lowBalanceNote{order:11} html body #login #tasksBtn{order:12}
+  html body #login .langSwitcher{order:13} html body #login #tgLoginBox{order:14}
+  html body #login .pwaInstallCard{order:15} html body #login #err{order:16}
+  html body #login::after{order:17}
+}
+
+/* две колонки: компьютер, планшет боком, телефон боком */
+@media (orientation:landscape) and (min-width:640px){
+  html body #app > #login.screen:not(.hidden){display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;gap:20px!important;width:100%!important;max-width:1160px!important;margin:0 auto!important;padding:16px 16px 0!important;overflow:hidden!important;background:transparent!important;border:0!important;box-shadow:none!important;flex:1 1 0!important;min-height:0!important}
+  html body #login::after{display:none!important}
+  html body #login .loginLeft{display:flex!important;flex-direction:column!important;min-width:0;min-height:0!important;height:auto!important;margin-bottom:84px;overflow-y:auto!important}
+  html body #login .loginRight{display:flex!important;flex-direction:column!important;gap:10px!important;min-width:0;min-height:0!important;overflow-y:auto!important;padding:14px 14px 96px!important}
+  html body #login .loginRight > *{flex:0 0 auto!important}
+  html body #login .loginLeft .hero{flex:1 0 auto!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;max-height:none!important;height:auto!important;padding:20px 12px!important}
+  html body #app > #mainNav:not(.hidden){left:50%!important;right:auto!important;transform:translateX(-50%);width:min(720px,100% - 24px)!important;bottom:8px!important;border-radius:18px!important}
+}
+@media (orientation:landscape) and (min-width:900px) and (min-height:541px){
+  html body #login .loginLeft .heroEmblem{width:150px!important;height:150px!important}
+  html body #login .loginLeft .hero h1{font-size:104px!important}
+  html body #login .loginLeft .heroFan{height:130px!important;width:100%!important;margin-top:14px!important}
+  html body #login .loginLeft .heroCard{width:76px!important;height:106px!important;font-size:27px!important}
+  html body #login .loginLeft .heroWord{font-size:34px!important}
+  html body #login .loginLeft .heroTag{font-size:16px!important}
+}
+@media (orientation:landscape) and (max-height:540px) and (min-width:640px){
+  html body #app > #login.screen:not(.hidden){grid-template-columns:minmax(0,.75fr) minmax(0,1.25fr)!important;gap:10px!important;padding:8px max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left))!important}
+  html body #login .loginLeft{margin-bottom:60px}
+  html body #login .loginRight{padding:10px 10px 70px!important}
+  html body #login .loginLeft .hero{padding:6px!important;justify-content:safe center!important}
+  html body #login .loginLeft .heroEmblem{width:54px!important;height:54px!important}
+  html body #login .loginLeft .hero h1{font-size:40px!important}
+  html body #login .loginLeft .heroFan,html body #login .loginLeft .heroTag,html body #login .loginLeft .heroEdition{display:none!important}
+  html body #app > #mainNav:not(.hidden){bottom:4px!important}
+  html body #app > #mainNav button{min-height:44px!important;padding:2px!important}
+}
+/* компьютер: таймер хода занимал растягиваемую строку, стол сжимался до 4px */
+@media (orientation:landscape) and (min-width:900px) and (min-height:541px){
+  html body #app > #game:not(.hidden){grid-template-rows:auto auto auto minmax(0,1fr) auto!important}
+  html body #game > #topbar{grid-row:1;grid-column:1/3}
+  html body #game > #statusLine{grid-row:2;grid-column:1}
+  html body #game > #turnCountdown{grid-row:3;grid-column:1}
+  html body #game > #tableWrap{grid-row:4;grid-column:1;min-height:0}
+  html body #game > #eventLine{grid-row:5;grid-column:1}
+  html body #game > #panel{grid-row:2/6;grid-column:2}
+}
+@media (orientation:landscape) and (min-width:640px){
+  html body #login > .soundBtn{position:absolute!important;top:10px;left:10px;z-index:5!important}
+  html body #login > .chetki{display:none!important}
+  html body #login > .loginLeft{grid-column:1;grid-row:1}
+  html body #login > .loginRight{grid-column:2;grid-row:1}
+}
+/* две колонки: действия игрока сверху, нижнее меню ничего не перекрывает */
+@media (orientation:landscape) and (min-width:640px){
+  html body #login .loginRight{justify-content:flex-start!important;margin-bottom:80px;padding-bottom:14px!important}
+  html body #login .loginRight::before{display:none!important}
+  html body #login #profileBox{order:1} html body #login #nickRegHint{order:2}
+  html body #login .loginActions{order:3} html body #login .quickBar{order:4}
+  html body #login .tablesHead{order:5} html body #login #tablesList{order:6}
+  html body #login #tablesEmpty{order:7} html body #login .settings{order:8}
+  html body #login #lowBalanceNote{order:9} html body #login #tasksBtn{order:10}
+  html body #login .langSwitcher{order:11} html body #login #tgLoginBox{order:12}
+  html body #login .pwaInstallCard{order:13} html body #login #err{order:14}
+}
+@media (orientation:landscape) and (max-height:540px) and (min-width:640px){
+  html body #login .loginRight{margin-bottom:56px;padding:8px!important}
+  html body #login .loginLeft{margin-bottom:56px}
+}
+</style>
 </head>
 <body>
 <div id="splash" aria-hidden="true"><img class="splashPassport" src="/splash.svg?v=14" alt="" width="720" height="1280" fetchpriority="high" decoding="async"></div>

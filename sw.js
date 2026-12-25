@@ -1,7 +1,7 @@
 'use strict';
 /* v13 24.12: иконка-герб, системная заставка PWA без звезды. v11: старая звезда из кэша WebView/браузера не должна выходить.
    При активации сносим все старые кэши и перезагружаем открытые страницы один раз. */
-const CACHE_NAME = 'club-21-shell-v14-controls-20261224';
+const CACHE_NAME = 'club-21-shell-v15-adaptive-20261225';
 const APP_SHELL = [
   '/',
   '/index.html',

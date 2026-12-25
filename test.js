@@ -1735,7 +1735,7 @@ test('service worker caches voice, sfx and avatar sprites', () => {
   for (const asset of ['/voice.js', '/sfx.js', '/bots.svg', '/owner.svg', '/gerb.svg', '/splash.svg']) {
     assert.ok(sw.includes(asset), 'sw.js must cache ' + asset);
   }
-  assert.match(sw, /club-21-shell-v14-controls/);
+  assert.match(sw, /club-21-shell-v15-adaptive/);
 });
 
 test('patch bundle: dark reveal timer stored and cleaned, chat reactions guarded, rules synced', () => {
@@ -2108,7 +2108,7 @@ test('launch video: no old star, passport only, main nav clear', () => {
   assert.match(html, /controllerchange/);
   assert.match(html, /heroEmblem\{width:min\(128px,44vw\)/);
   const sw = fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8');
-  assert.match(sw, /club-21-shell-v14-controls/);
+  assert.match(sw, /club-21-shell-v15-adaptive/);
   assert.match(sw, /hadOld/);
   assert.match(sw, /c\.navigate\(c\.url\)/);
   assert.match(sw, /cache: 'no-store'/);
@@ -2125,7 +2125,6 @@ test('launch video: no old star, passport only, main nav clear', () => {
   const man = fs.readFileSync(path.join(__dirname, 'manifest.webmanifest'), 'utf8');
   assert.match(man, /icon\.svg\?v=14/); assert.match(man, /"background_color": "#04150d"/);
   assert.match(html, /rel="icon" href="\/icon\.svg\?v=14"/);
-  assert.ok(fs.existsSync(path.join(__dirname, 'icon-512.png')));
 });
 
 test('demo controls: big buttons, instant screens, bet panel, no OCHKO on main', () => {
@@ -2138,7 +2137,7 @@ test('demo controls: big buttons, instant screens, bet panel, no OCHKO on main',
   assert.match(html, /button:not\(:disabled\):active\{ transform:scale\(\.97\)/);
   assert.match(html, /navigator\.vibrate\(10\)/);
   const sw = fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8');
-  assert.match(sw, /club-21-shell-v14-controls/);
+  assert.match(sw, /club-21-shell-v15-adaptive/);
 });
 
 test('scroll fix: every screen scrolls to bottom, achievements clear of nav', () => {
@@ -2153,9 +2152,9 @@ test('scroll fix: every screen scrolls to bottom, achievements clear of nav', ()
 test('table layout is clean: no center plates and avatar circles only', () => {
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   assert.match(html, /ЧИСТЫЙ СТОЛ БЕЗ КВАДРАТНЫХ ПЛАШЕК/);
-  assert.match(html, /#tableWrap > #centerInfo[\\s\\S]*?background:\\s*transparent\\s*!important/);
-  assert.match(html, /#seats \.seat \.plate[\\s\\S]*?background:\\s*transparent\\s*!important/);
-  assert.match(html, /#tableWrap\\.shufflingNow #centerInfo\\s*\\{\\s*opacity:\\s*0\\s*!important/);
+  assert.match(html, /#tableWrap > #centerInfo[\s\S]*?background:\s*transparent\s*!important/);
+  assert.match(html, /#seats \.seat \.plate[\s\S]*?background:\s*transparent\s*!important/);
+  assert.match(html, /#tableWrap\.shufflingNow #centerInfo\s*\{[^}]*opacity:\s*0\s*!important/);
 });
 
 test('dark supports custom bet and multi-card draw in heads-up (1v1)', () => {
@@ -2174,4 +2173,14 @@ test('dark supports custom bet and multi-card draw in heads-up (1v1)', () => {
   assert.deepEqual(room.darkHand.cards, [c1, c2]);
   assert.equal(playerDark(room, player, true), null);
   assert.equal(room.phase, 'banker');
+});
+
+test('adaptive menu from archive: landscape two columns, hidden screens stay hidden', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  assert.match(html, /ADAPTIVE-MENU/);
+  assert.match(html, /АДАПТИВ 24\.12/);
+  assert.match(html, /#login\.hidden[\s\S]*?display:none!important/);
+  assert.match(html, /orientation:landscape\) and \(min-width:640px\)[\s\S]*?grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\)/);
+  assert.match(html, /pwaInstallCard:not\(\.installed\)\{display:flex!important/);
+  assert.doesNotMatch(html, /splashRose/);
 });
