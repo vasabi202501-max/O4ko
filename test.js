@@ -1523,8 +1523,9 @@ test('loser cards visible to whole table after outcome, winner hand closed to th
   assert.match(srv, /out\.oppHand = \(sd\.oppHand \|\| \[\]\)\.map\(\(\) => null\)/);
   assert.match(srv, /out\.bankerHand = \(sd\.bankerHand \|\| \[\]\)\.map\(\(\) => null\)/);
   assert.match(srv, /roundBoard: roundBoardFor\(room, me\)/);
-  // до исхода текущую руку соперника после ставки видит Банкир, третьи — нет
-  assert.match(srv, /me\.id === banker\.id && cur && p\.id === cur\.id/);
+  // до исхода Банкир карты и сумму соперника НЕ видит (видео 25.12 17:48)
+  assert.doesNotMatch(srv, /me\.id === banker\.id && cur && p\.id === cur\.id/);
+  assert.match(srv, /Банкир до\s*\n?\s*исхода карты и сумму соперника НЕ видит/);
 });
 
 test('ace banker choice: clean table, avatars and names, one caption, no empty panel', () => {
@@ -2282,4 +2283,48 @@ test('engraved nav, calm cards and keyboard focus only from honor theme', () => 
   assert.match(html, /💎 Бриллиант/);
   assert.match(html, /⭐ Оплачено/);
   assert.match(html, /<div class="heroEdition">ИГРА С ХАРАКТЕРОМ<\/div>/);
+});
+
+
+test('banker does not see opponent cards or total before outcome (video 25.12 17:48)', () => {
+  const { room, player } = _test.newRoom('Сергей', false, null, 3, 'ace', false,
+    { exit: 500 }, null);
+  const bots = room.players.filter(p => p.bot);
+  for (const p of room.players) { p.balance = 50000; p.waiting = false; }
+  player.role = 'banker'; room.bankerId = player.id;
+  bots[0].role = 'opponent'; bots[1].role = 'opponent';
+  player.hand = [{ r: '9', s: '♦' }];
+  bots[0].hand = [{ r: '10', s: '♣' }, { r: '8', s: '♥' }];
+  bots[1].hand = [{ r: '7', s: '♠' }, { r: '7', s: '♦' }];
+  room.turnSeat = 0; room.currentBet = 6000;
+  for (const phase of ['playerDraw', 'banker', 'darkReveal']) {
+    room.phase = phase;
+    const forBanker = _test.stateFor(room, player);
+    const oppSeat = forBanker.players.find(p => p.id === bots[0].id);
+    assert.equal(oppSeat.hand, null, phase + ': banker must not get opponent hand');
+    assert.equal(oppSeat.handTotal, null, phase + ': banker must not get opponent total');
+    assert.equal(oppSeat.cardCount, 2, phase + ': only card count is public');
+    const forThird = _test.stateFor(room, bots[1]);
+    assert.equal(forThird.players.find(p => p.id === bots[0].id).hand, null);
+    assert.equal(forThird.players.find(p => p.id === player.id).hand, null,
+      'third party does not see banker hand before outcome');
+    const forOpp = _test.stateFor(room, bots[0]);
+    assert.deepEqual(forOpp.players.find(p => p.id === bots[0].id).hand, bots[0].hand,
+      'opponent still sees own cards');
+  }
+  // после исхода: участники обе руки, третьим только проигравший
+  room.phase = 'result';
+  room.lastShowdown = { oppId: bots[0].id, bankerId: player.id, oppNick: bots[0].nick,
+    oppHand: bots[0].hand, oppTotal: 18, bankerNick: player.nick,
+    bankerHand: [{ r: '9', s: '♦' }, { r: '9', s: '♣' }], bankerTotal: 18,
+    result: 'banker', reason: '18 против 18.', bet: 6000,
+    headline: 'Банкир +6 000 ₽ (18:18)', tag: null, primaz: [] };
+  const thirdSd = _test.stateFor(room, bots[1]).lastShowdown;
+  assert.deepEqual(thirdSd.oppHand, bots[0].hand, 'third sees loser cards');
+  assert.deepEqual(thirdSd.bankerHand, [null, null], 'third does not see winner cards');
+  assert.equal(thirdSd.bankerTotal, null);
+  const bankerSd = _test.stateFor(room, player).lastShowdown;
+  assert.deepEqual(bankerSd.oppHand, bots[0].hand, 'participant sees both after outcome');
+  assert.equal(bankerSd.bankerTotal, 18);
+  _test.leavePlayer(room, player);
 });

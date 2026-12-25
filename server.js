@@ -2449,7 +2449,8 @@ function redactCards(text) {
     .replace(/ = \d+/g, '')
     .replace(/встаёт на \d+/g, 'встаёт')
     .replace(/стало \d+/g, 'карта взята')
-    .replace(/приходит 🂠, /g, '');
+    .replace(/приходит 🂠, /g, '')
+    .replace(/«[^»]*»/g, '«…»');
 }
 const canSee = (see, me) => !see || !!(me && see.includes(me.id));
 function logFor(room, me) {
@@ -2464,8 +2465,11 @@ function logFor(room, me) {
    примазавшиеся видят обе руки; третьим после исхода видны только карты
    и сумма ПРОИГРАВШЕГО/перебравшего («на чём он ушёл», правило
    24.12.2026), а рука и сумма победителя закрыты рубашками. До исхода
-   чужие карты в stateFor не попадают вовсе: свои — себе, текущую руку
-   соперника после ставки видит Банкир, на «Стуке» текущий соперник —
+   чужие карты в stateFor не попадают вовсе: свои — себе; Банкир до
+   исхода карты и сумму соперника НЕ видит (видео владельца 25.12.2026
+   17:48: он Банкир, а карты Молчуна видны у места — сервер отдавал
+   Банкиру текущую руку соперника в playerDraw/banker/darkReveal);
+   на «Стуке» текущий соперник —
    только первую карту Банкира, примазавшиеся — руку, к которой примазались.
    Неотработанная первая карта Банкира (bankerCardKept) закрыта всем. */
 function showdownFor(room, me) {
@@ -2596,10 +2600,10 @@ const PLAYER_EMOTES = new Set(['😏', '🔥', '💀', 'Банкуй!', 'Кра�
 function isAllowedPlayerEmote(text) {
   return PLAYER_EMOTES.has(String(text || ''));
 }
-function shout(room, player, text) {
+function shout(room, player, text, see) {
   if (!player || !text) return;
-  room.shout = { id: ++shoutSeq, playerId: player.id, nick: player.nick, text };
-  log(room, `💬 ${player.nick}: «${text}»`, 'shout');
+  room.shout = { id: ++shoutSeq, playerId: player.id, nick: player.nick, text, see: see || null };
+  log(room, `💬 ${player.nick}: «${text}»`, 'shout', see || null);
 }
 /* текст выкрика по руке; role: 'opp'|'banker', tag — особый исход дуэли */
 function shoutFor(hand, role, tag) {
@@ -2720,7 +2724,9 @@ function stateFor(room, me) {
     darkLookAvailable: !!(me && banker && banker.id === me.id &&
       room.phase === 'darkReveal' && room.darkHand && !room.darkRevealRequested),
     darkRevealRequested: !!room.darkRevealRequested,
-    shout: room.shout,
+    shout: room.shout && !canSee(room.shout.see, me)
+      ? { ...room.shout, text: 'Красиво!', see: undefined }
+      : (room.shout ? { ...room.shout, see: undefined } : null),
     flexId: room.flexId || null,
     botReact: room.botReact || null,
     playerEmote: room.playerEmote || null,
@@ -2765,8 +2771,6 @@ function stateFor(room, me) {
       leaveAfterRound: !!p.leaveAfterRound,
       cardCount: p.hand.length,
       handTotal: me && (p.id === me.id ||
-        (banker && me.id === banker.id && cur && p.id === cur.id &&
-         ['playerDraw', 'banker', 'darkReveal'].includes(room.phase)) ||
         (me.id !== room.bankerId && room.primaz &&
         room.primaz.oppId === p.id && (room.primaz.contributions || []).some(c =>
           c.id === me.id && Number(c.amount) > 0) &&
@@ -2781,8 +2785,6 @@ function stateFor(room, me) {
       // на «Стуке» текущий соперник видит только ПЕРВУЮ карту Банкира,
       // вторую и следующие добранные Банкир не показывает
       hand: me && p.id === me.id ? p.hand
-        : (me && banker && me.id === banker.id && cur && p.id === cur.id &&
-           ['playerDraw', 'banker', 'darkReveal'].includes(room.phase)) ? p.hand
         : (me && me.id !== room.bankerId && room.primaz && room.primaz.oppId === p.id &&
            (room.primaz.contributions || []).some(c => c.id === me.id && Number(c.amount) > 0) &&
            ['primaz', 'playerDraw', 'banker', 'darkReveal'].includes(room.phase)) ? p.hand
@@ -3335,7 +3337,8 @@ function settleDuel(room, opp, result, reason, tag) {
   // выкрик по комбинации: сначала победитель, иначе перебор на тузе у проигравшего
   const winShout = result === 'opp' ? shoutFor(opp.hand, 'opp', tag) : shoutFor(banker.hand, 'banker', tag);
   const loseShout = result === 'opp' ? shoutFor(banker.hand, 'banker', tag) : shoutFor(opp.hand, 'opp', tag);
-  if (winShout) shout(room, result === 'opp' ? opp : banker, winShout);
+  if (winShout) shout(room, result === 'opp' ? opp : banker, winShout,
+    [opp.id, banker.id, ...primazStakes.map(x => x.p.id)]);
   else if (loseShout) shout(room, result === 'opp' ? banker : opp, loseShout);
   if (tag === 'golden') botReact(room, 'golden', result === 'opp' ? opp : banker);
   // Правило владельца: карта Банкира не меняется, пока он её не отыграл.
