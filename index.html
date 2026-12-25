@@ -13511,8 +13511,11 @@ html,body{background:#07120c!important}
 </style>
 <style>
 /* 24.12 видео 23:17: паспорт без просвечивания, кнопка звука целиком, итог не ломается */
-#splash{transition:none!important;opacity:1!important}
-#splash.gone{opacity:0!important;visibility:hidden!important}
+#splash{transition:opacity .35s ease!important;opacity:1}
+#splash.gone{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+/* Аварийное скрытие заставки: не оставляем экран со звездой, даже если событие load не сработало. */
+#splash:not(.gone){animation:splashFailsafe 4s 2s forwards!important}
+@keyframes splashFailsafe{to{opacity:0;visibility:hidden;pointer-events:none}}
 #login .soundCorner{left:12px!important;right:auto!important;top:12px!important;z-index:5!important}
 #login #profileBox .profSub{font-size:12px!important;text-wrap:balance}
 #login #profileBox .profNet{white-space:nowrap}
