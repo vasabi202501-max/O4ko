@@ -1318,7 +1318,7 @@ test('i18n: dictionaries complete, autodetect, switcher, mic permission UX', () 
 test('tidy menu, clean table, bank medallion (owner video 23.12.2026)', () => {
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   // связь с владельцем: Telegram и почта кликабельной ссылкой (владелец 24.12.2026)
-  assert.match(html, /Связь с владельцем<\/span><a href="https:\/\/t\.me\/WhiteEscobars"[^>]*>@WhiteEscobars<\/a><a href="mailto:vasabi202501@gmail\.com">vasabi202501@gmail\.com<\/a>/);
+  assert.match(html, /Связь с владельцем<\/span><a href="https:\/\/t\.me\/GENTLEMAN21IGRA"[^>]*>@GENTLEMAN21IGRA<\/a><a href="mailto:vasabi202501@gmail\.com">vasabi202501@gmail\.com<\/a>/);
   // порядок меню: профиль -> катраны сразу -> сесть -> быстрая игра ->
   // настройки у верха -> задания -> языки -> установка приложения в самом низу
   const order = ['id="profileBox"', 'class="tablesHead"', 'id="createBtn"',
