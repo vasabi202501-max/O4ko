@@ -13908,6 +13908,42 @@ button:focus-visible, [role="button"]:focus-visible {
 @media (prefers-reduced-motion:reduce){
   #seats .seat .avatar,#seats .seat .cards .card,#panel button{transition:none!important}
 }
+
+/* === O4ko UI patch 25.12.2026: только CSS, логика игры не тронута === */
+/* 1. Моя рука на столе скрыта: она уже крупно внизу (#myHand) */
+html body #seats .seat.me .cards{display:none !important}
+/* 2. Соперники: закрытые карты читаемым веером у аватарки — видно, сколько взял */
+html body #seats .seat:not(.me) .cards{
+  display:flex !important;justify-content:center !important;align-items:center !important;
+  min-height:46px !important;margin:3px auto 0 !important}
+html body #seats .seat:not(.me) .cards .card{
+  width:32px !important;height:45px !important;flex:0 0 auto !important;
+  border-radius:6px !important;
+  box-shadow:0 4px 10px rgba(0,0,0,.7),0 0 0 1px rgba(212,175,55,.35) !important}
+html body #seats .seat:not(.me) .cards .card + .card{margin-left:-14px !important}
+/* 3. Вскрытая рука победителя/дуэлянта на столе: крупнее, поверх соседей */
+html body #seats .seat.winner .cards,
+html body #seats .seat.duelSide .cards{z-index:6 !important}
+html body #seats .seat.winner .cards .card,
+html body #seats .seat.duelSide .cards .card{
+  width:42px !important;height:59px !important;border-radius:7px !important;
+  box-shadow:0 6px 16px rgba(0,0,0,.85),0 0 12px rgba(243,216,130,.5) !important}
+html body #seats .seat.winner .cards .card + .card,
+html body #seats .seat.duelSide .cards .card + .card{margin-left:-17px !important}
+/* 4. Рука победителя в нижней панели — крупнее и чётче */
+html body #myHand .winShowCards .card.big{
+  width:64px !important;height:90px !important;margin:0 -8px 0 0 !important;
+  box-shadow:0 6px 16px rgba(0,0,0,.8),0 0 0 1px rgba(243,216,130,.6) !important}
+html body #myHand .winShowTotal{font-size:28px !important}
+/* 5. Цифры без «прыжков» ширины */
+.bal,.betTag,#centerMain{font-variant-numeric:tabular-nums lining-nums}
+/* 6. Тактильный отклик кнопок и без задержки тапа */
+button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button.act{transition:transform .12s ease,filter .12s ease}
+button.act:active{transform:translateY(1px) scale(.985)}
+/* 7. Лёгкая изоляция розы для плавности */
+#roseMark{will-change:transform}
+
 </style>
 
 </body>
