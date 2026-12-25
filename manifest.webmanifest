@@ -4,7 +4,7 @@
   "short_name": "Клуб 21",
   "description": "Карточный клуб «21 — Очко». Садись за катран.",
   "lang": "ru",
-  "start_url": "/?v=14",
+  "start_url": "/?v=19",
   "scope": "/",
   "display": "standalone",
   "display_override": [
@@ -16,7 +16,7 @@
   "theme_color": "#04150d",
   "icons": [
     {
-      "src": "/icon.svg?v=14",
+      "src": "/icon.svg?v=19",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"

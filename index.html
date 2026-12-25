@@ -8,10 +8,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Клуб 21">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="/manifest.webmanifest?v=14">
-<link rel="icon" href="/icon.svg?v=14" type="image/svg+xml">
-<link rel="preload" as="image" href="/splash.svg?v=14" fetchpriority="high">
-<link rel="apple-touch-icon" href="/icon.svg?v=14">
+<link rel="manifest" href="/manifest.webmanifest?v=19">
+<link rel="icon" href="/icon.svg?v=19" type="image/svg+xml">
+<link rel="preload" as="image" href="/splash.svg?v=19" fetchpriority="high">
+<link rel="apple-touch-icon" href="/icon.svg?v=19">
 <title>21 — Очко · хата</title>
 <!-- версия: неоновый круглый стол (на одобрении), без потолка ставки, классика по очереди (Бах, Моцарт, Бетховен, Шопен), ротация Банкира по часовой -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -6818,22 +6818,32 @@ html body #login .pwaInstallBtn{width:auto!important;font-size:13px!important;pa
 </head>
 <body>
 <script>
-/* v18: заставка со звездой удалена из HTML — приложение открывается сразу.
-   Обновляем Service Worker и сбрасываем старую оболочку один раз. */
-if ('serviceWorker' in navigator) {
-  let reloaded = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (reloaded) return;
-    reloaded = true;
-    try {
-      if (sessionStorage.getItem('swReloadV18')) return;
-      sessionStorage.setItem('swReloadV18', '1');
-    } catch (e) {}
-    location.reload();
-  });
-  navigator.serviceWorker.register('/sw.js?v=18', { updateViaCache: 'none' })
-    .then(reg => reg.update()).catch(() => {});
-}
+/* v19 NO-STALE-SHELL: старая оболочка со звездой держала страницу из кэша
+   старого service worker и не давала новой встать. SW больше не регистрируем:
+   снимаем все старые регистрации, сносим кэши и один раз перезагружаемся
+   свежей страницей с сети. Игра онлайновая, офлайн-оболочка ей не нужна. */
+(function(){
+  try{
+    var hadController = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
+    var done = false;
+    try{ done = sessionStorage.getItem('noStaleShellV19')==='1'; }catch(e){}
+    var jobs = [];
+    if('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations){
+      jobs.push(navigator.serviceWorker.getRegistrations().then(function(regs){
+        return Promise.all(regs.map(function(r){ return r.unregister(); }));
+      }).catch(function(){}));
+    }
+    if(window.caches && caches.keys){
+      jobs.push(caches.keys().then(function(keys){
+        return Promise.all(keys.map(function(k){ return caches.delete(k); }));
+      }).catch(function(){}));
+    }
+    if(hadController && !done){
+      try{ sessionStorage.setItem('noStaleShellV19','1'); }catch(e){}
+      Promise.all(jobs).then(function(){ location.reload(); });
+    }
+  }catch(e){}
+})();
 </script>
 <div id="app">
   <!-- Вход -->
@@ -6842,7 +6852,7 @@ if ('serviceWorker' in navigator) {
     <button class="iconbtn soundBtn soundCorner" title="Звук" aria-label="Звук">♪</button>
     <div class="loginLeft"><div class="hero">
       <div class="heroGlow" aria-hidden="true"></div>
-      <div class="heroEmblem"><img src="/gerb.svg?v=14" alt="Герб клуба 21 Джентльмен" width="1064" height="876" decoding="async" fetchpriority="high"></div>
+      <div class="heroEmblem"><img src="/gerb.svg?v=19" alt="Герб клуба 21 Джентльмен" width="1064" height="876" decoding="async" fetchpriority="high"></div>
       <div class="heroKicker"><span></span> КЛУБ <span></span></div>
       <h1>21</h1>
       <div class="heroFan" aria-hidden="true">
