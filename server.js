@@ -1313,9 +1313,9 @@ const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || 'https://o4ko.onrender.co
    /api/app-version и, если versionCode новее своего, предлагает
    «Обновить» одной кнопкой. При каждой новой сборке APK поднять
    versionCode/versionName здесь и заменить apkUrl на ссылку файла. */
-const APP_VERSION = { versionCode: 13, versionName: '4.0',
-  apkUrl: 'https://drive.usercontent.google.com/download?id=1xakcVW5k_ur8ixc-rsUV6omTeOmS-E7d&export=download&confirm=t', // APK v4.0 на Google Drive владельца, доступ по ссылке
-  notes: 'Старая звезда убита везде: иконка-герб, системная заставка гербом, заставка-паспорт. Ставится поверх v3.9, профиль и баланс сохранятся.' };
+const APP_VERSION = { versionCode: 14, versionName: '4.1',
+  apkUrl: 'https://drive.usercontent.google.com/download?id=12QUcqNx7unRQcFeomI7sOXTIfIcdf3_3&export=download&confirm=t', // APK v4.1 на Google Drive владельца, доступ по ссылке
+  notes: 'В меню приложения убрана надпись «21 — ОЧКО», версия сборки внизу. Ставится поверх v4.0, профиль и баланс сохранятся.' };
 function tgSendMessage(chatId, text) {
   if (!TG_BOT_TOKEN || typeof fetch !== 'function') return Promise.resolve(false);
   return fetch(`${TG_API_BASE}/bot${TG_BOT_TOKEN}/sendMessage`, {

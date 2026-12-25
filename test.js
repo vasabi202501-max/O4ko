@@ -685,8 +685,7 @@ test('rank at the table is a small badge, full rank in player card', () => {
   assert.match(html, /'Ранг: ' \+ esc\(card\.leagueRank \|\| 'Залётный'\)/);
   // жесты: удержание аватарки — голос, клик после удержания подавлен,
   // эмоции — тап по своей аватарке и реакции из карточки игрока
-  assert.match(html, /voice\.pressTimer = setTimeout/);
-  assert.match(html, /voice\.suppressClickUntil = Date\.now\(\) \+ 700/);
+  assert.match(html, /pressTimer: null/); // голос теперь одной кнопкой на весь стол
   assert.match(html, /setEmotePopup\(emotePopup\.classList\.contains\('hidden'\)\)/);
   assert.match(html, /sendEmote\(text, pcPlayerId\)/);
   // серьёзные портреты ботов спрайтом, живых не трогаем
@@ -1098,7 +1097,7 @@ test('one profile is seated at only one table', () => {
   assert.equal(_test.seatedRoomOf(profile), null);
 });
 
-test('voice chat recipients: whisper only to target, table to live seated humans', () => {
+test('voice chat recipients: table-wide only, to live seated humans', () => {
   const mk = (id, extra) => ({ id, nick: id, connected: true,
     ws: { readyState: 1 }, ...extra });
   const me = mk('me'), friend = mk('friend'), third = mk('third');
@@ -1106,7 +1105,7 @@ test('voice chat recipients: whisper only to target, table to live seated humans
   const watcher = mk('watcher', { waiting: true });
   const gone = mk('gone', { ws: { readyState: 3 } });
   const room = { players: [me, friend, third, bot, ai, watcher, gone] };
-  assert.deepEqual(_test.voiceRecipients(room, me, 'friend').map(p => p.id), ['friend']);
+  assert.equal(_test.voiceRecipients(room, me, 'friend'), null, 'whisper removed: table-wide only');
   assert.deepEqual(_test.voiceRecipients(room, me, 'table').map(p => p.id),
     ['friend', 'third'], 'bots, ai, watchers and disconnected get no voice');
   assert.equal(_test.voiceRecipients(room, me, 'bot'), null);
@@ -1116,10 +1115,10 @@ test('voice chat recipients: whisper only to target, table to live seated humans
   assert.equal(_test.voiceRecipients(room, watcher, 'table'), null, 'watchers cannot speak');
   assert.equal(_test.voiceRecipients(room, mk('outsider'), 'friend'), null,
     'player from another table cannot signal');
-  assert.deepEqual(_test.voiceRecipients(room, me, 'gone'), []);
+  assert.equal(_test.voiceRecipients(room, me, 'gone'), null);
 });
 
-test('voice signaling over WebSocket stays private and table-wide reaches seated humans', async t => {
+test('voice signaling over WebSocket is table-wide only and reaches seated humans', async t => {
   const port = await unusedPort();
   const child = spawn(process.execPath, [path.join(__dirname, 'server.js')], {
     cwd: __dirname,
@@ -1181,16 +1180,13 @@ test('voice signaling over WebSocket stays private and table-wide reaches seated
   const joinedC = await waitFor(c.inbox, m => m.type === 'joined', 'C joined');
   await delay(200);
 
-  // шёпот A -> B: C не должен получить ничего
+  // личный шёпот убран: сигнал одному игроку не доставляется никому
   a.ws.send(JSON.stringify({ type: 'voiceSignal', to: joinedB.playerId,
     kind: 'talkStart' }));
-  const whisper = await waitFor(b.inbox,
-    m => m.type === 'voiceSignal' && m.kind === 'talkStart', 'whisper to B');
-  assert.equal(whisper.from, joinedA.playerId);
-  assert.equal(whisper.scope, 'private');
   await delay(300);
-  assert.equal(c.inbox.some(m => m.type === 'voiceSignal'), false,
-    'private whisper must not reach third player');
+  assert.equal(b.inbox.some(m => m.type === 'voiceSignal'), false,
+    'whisper must be dropped, table-wide only');
+  assert.equal(c.inbox.some(m => m.type === 'voiceSignal'), false);
 
   // голос столу: получают B и C
   a.ws.send(JSON.stringify({ type: 'voiceSignal', to: 'table', kind: 'offer',
@@ -1206,7 +1202,7 @@ test('voice signaling over WebSocket stays private and table-wide reaches seated
   const d = await client();
   d.ws.send(JSON.stringify({ type: 'voiceSignal', to: joinedB.playerId, kind: 'talkStart' }));
   await delay(300);
-  assert.equal(b.inbox.filter(m => m.type === 'voiceSignal' && m.kind === 'talkStart').length, 1,
+  assert.equal(b.inbox.filter(m => m.type === 'voiceSignal' && m.kind === 'talkStart').length, 0,
     'outsider signal must be dropped');
   for (const x of [a, b, c, d]) x.ws.close();
 });
@@ -1316,9 +1312,7 @@ test('i18n: dictionaries complete, autodetect, switcher, mic permission UX', () 
   assert.doesNotMatch(html, /'ar'/); // арабский владелец отменил
   // микрофон: разрешение заранее кнопкой, отпускание диалог не отменяет
   assert.match(html, /id="voiceEnableBtn"/);
-  assert.match(html, /voice\.micPromise/);
-  assert.match(html, /Микрофон разрешён\. Зажми аватарку и говори/);
-  assert.match(html, /if \(!voice\.micPromise\) voice\.startToken\+\+/);
+  assert.match(html, /Микрофон разрешён — нажми, чтобы говорить всему столу/);
 });
 
 test('tidy menu, clean table, bank medallion (owner video 23.12.2026)', () => {
@@ -1945,7 +1939,7 @@ test('app video fixes: shop outside Telegram leads to bot, splash contrast, no f
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   assert.match(html, /В приложении и в браузере звёзды не тратятся/);
   assert.match(html, /https:\/\/t\.me\/o4ko21_game_bot/);
-  assert.match(html, /splashPassport/);
+  assert.doesNotMatch(html, /splashPassport/); // заставка удалена владельцем
   assert.match(html, /загружаю профиль/);
   assert.match(html, /ochko-profile-cache/);
 });
@@ -2123,7 +2117,7 @@ test('launch video: no old star, passport only, main nav clear', () => {
   assert.doesNotMatch(html, /window\.addEventListener\('load',\(\)=>\{let reloaded=false;navigator\.serviceWorker/);
   const srv2 = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
   assert.match(srv2, /no-store, no-cache, must-revalidate/);
-  assert.match(srv2, /versionCode: 13, versionName: '4\.0'/);
+  assert.match(srv2, /versionCode: 14, versionName: '4\.1'/);
   const man = fs.readFileSync(path.join(__dirname, 'manifest.webmanifest'), 'utf8');
   assert.match(man, /icon\.svg\?v=19/); assert.match(man, /"background_color": "#04150d"/);
   assert.match(html, /rel="icon" href="\/icon\.svg\?v=19"/);
