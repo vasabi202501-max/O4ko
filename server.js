@@ -5367,17 +5367,13 @@ const PUBLIC_FILES = new Map([
   ['/manifest.webmanifest', 'manifest.webmanifest'],
   ['/sw.js', 'sw.js'],
   ['/icon.svg', 'icon.svg'],
-  ['/icon-180.png', 'icon-180.png'],
-  ['/icon-192.png', 'icon-192.png'],
-  ['/icon-512.png', 'icon-512.png'],
-  ['/icon-192.png', 'icon-192.png'],
-  ['/icon-512.png', 'icon-512.png'],
   ['/bots.svg', 'bots.svg'],
   ['/owner.svg', 'owner.svg'],
   ['/gerb.svg', 'gerb.svg'],
   ['/sfx.js', 'sfx.js'],
 ]);
 const gzipCache = new Map();
+const ICON_PNG = require('./icons.js'); // герб PNG base64, см. icons.js
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
   if (url === '/telegram/webhook' && req.method === 'POST') {
@@ -5432,6 +5428,12 @@ const server = http.createServer((req, res) => {
     const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
     res.setHeader('Set-Cookie', VISITOR_COOKIE+'='+encodeURIComponent(visitorToken(visitorId))+
       '; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000'+secure);
+  }
+  if (ICON_PNG[url.slice(1)] && (req.method === 'GET' || req.method === 'HEAD')) {
+    res.writeHead(200, { 'Content-Type': 'image/png',
+      'Cache-Control': 'no-store, no-cache, must-revalidate' });
+    return res.end(req.method === 'HEAD' ? undefined
+      : Buffer.from(ICON_PNG[url.slice(1)], 'base64'));
   }
   const file = PUBLIC_FILES.get(url);
   if (!file) { res.writeHead(404); return res.end('Not found'); }

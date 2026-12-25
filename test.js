@@ -2238,12 +2238,15 @@ test('O4ko 2.0 archive merged, DM notify and read ticks preserved', () => {
   assert.match(html, /apple-touch-icon" href="\/icon-180\.png"/);
   assert.match(html, /pagehide', \(\) => voiceStop\(\)/);
   assert.match(html, /кто подсел во время разговора, тоже слышит/);
-  assert.match(srv, /\['\/icon-512\.png', 'icon-512\.png'\]/);
+  assert.match(srv, /ICON_PNG\[url\.slice\(1\)\]/);
   assert.match(srv, /if \(!msg \|\| typeof msg !== 'object'\) return;/);
   // наше обновление с сообщениями не потеряно при слиянии архива
   assert.match(html, /dmTicks/);
   assert.match(srv, /notifyDirectMessage\(auth\.profile, target, res\.message\)/);
   assert.match(srv, /readMarked/);
-  for (const f of ['icon-180.png', 'icon-192.png', 'icon-512.png'])
-    assert.ok(fs.statSync(path.join(__dirname, f)).size > 10000, f);
+  const icons = require('./icons.js');
+  for (const f of ['icon-180.png', 'icon-192.png', 'icon-512.png']) {
+    const buf = Buffer.from(icons[f], 'base64');
+    assert.ok(buf.length > 10000 && buf[0] === 0x89 && buf[1] === 0x50, f + ' настоящий PNG');
+  }
 });
