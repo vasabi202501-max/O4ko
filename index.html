@@ -69,6 +69,8 @@
   #centerInfo.near{animation:bankPulse 1.1s ease-in-out infinite}
   #centerInfo.near #bankFill{background:linear-gradient(90deg,#8c2b34,#c94f5a 70%,var(--gold))}
   #centerInfo.stuk #bankFill{background:linear-gradient(90deg,#8c2b34,#c94f5a,var(--gold))}
+  #centerInfo.stuk .big{color:#f3d882;text-shadow:0 0 12px rgba(243,216,130,.55);letter-spacing:.04em}
+  #centerInfo.stuk #bankHint{color:#f3d882;font-weight:800;text-transform:uppercase;letter-spacing:.08em}
   @keyframes bankPulse{0%,100%{box-shadow:0 6px 16px #00000055,0 0 4px #d4af5f33}
     50%{box-shadow:0 6px 16px #00000055,0 0 20px #d4af5faa}}
   #centerInfo.result #bankBarWrap,#centerInfo.result #bankHint{display:none}
@@ -11094,7 +11096,7 @@ function render(prev) {
   }
   $('bankHint').innerHTML = s.phase === 'ace'
     ? 'выход <b>' + fmt(exitSum) + ' ₽</b>'
-    : s.stuk ? ''
+    : s.stuk ? '<b>🔔 СТУК ИДЁТ · ИГРА ЗА ВЕСЬ БАНК</b>'
     : s.stukPending ? '<b>Стук со след. круга!</b>'
     : 'до Стука: <b>' + fmt(toStuk) + ' ₽' + (toStuk <= 300 ? '!' : '') + '</b>';
   if (isResult) {
@@ -11117,14 +11119,17 @@ function render(prev) {
       '<br>круг ' + (s.bankerRound ?? s.round) + (bank <= 0 ? ' · смена Банкира' : '');
   } else {
     $('centerBig').textContent = s.phase === 'ace' ? 'Т♦'
+      : s.stuk ? '🔔 СТУК ИДЁТ'
       : 'Банк ' + fmt(bank) + ' ₽';
     // ставка теперь под аватаром поставившего, в медальоне её не дублируем
     $('centerSmall').innerHTML = s.phase === 'ace' ? 'сдача на Банкира'
+      : s.stuk ? 'РЕШАЮЩИЙ КРУГ · ВЕСЬ БАНК ' + fmt(bank) + ' ₽'
       : 'круг ' + (s.bankerRound ?? s.round);
   }
   $('statusLine').textContent =
     s.phase === 'ace' ? 'Определяем Банкира по тузу буби…'
     : isResult ? '🏆 ' + (s.lastShowdown.result === 'opp' ? s.lastShowdown.oppNick : s.lastShowdown.bankerNick) + ' выиграл ' + fmt(s.lastShowdown.bet || s.lastShowdown.oppBet || 0) + ' ₽' + (bank <= 0 ? (s.lastShowdown.result === 'opp' ? ' — банк сбит!' : ' — банк у Банкира') : '')
+    : s.stuk ? (s.you.isTurn ? '🔔 СТУК ИДЁТ · твой ход' : s.you.isBankerTurn ? '🔔 СТУК ИДЁТ · ход Банкира' : '🔔 СТУК ИДЁТ · решающий круг за весь банк')
     : s.you.waiting ? (s.you.waitingReason === 'insufficientFunds' ? 'Не хватает на минимальную ставку — пропускаешь круг' : 'Ты наблюдатель — в игре со следующего круга')
     : (s.phase === 'bet' || s.phase === 'playerDraw') && s.you.isTurn ? 'Твой ход · против Банкира ' + (bankerP ? bankerP.nick : '')
     : s.phase === 'banker' && s.you.isBankerTurn ? 'Твой ход, Банкир' + (curP ? ' · против ' + curP.nick : '')
