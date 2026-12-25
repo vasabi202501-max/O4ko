@@ -11956,8 +11956,12 @@ function render(prev) {
   } else if (myBet) {
     syncBetControls(s);
     const mySeatNow = s.players && s.players.find(p => p.id === myId);
+    const activeOpps = (s.players || []).filter(p => p.role === 'opponent' && !p.waiting);
+    const isHeadsUp = !!s.duel || activeOpps.length === 1 || !!(mySeatNow && mySeatNow.isLastHand);
     $('waitLine').textContent = (s.stuk && mySeatNow && mySeatNow.isLastHand && s.you.balance < s.bank)
       ? 'Стук, последняя рука: ставь сколько есть — откроется примаз.'
+      : isHeadsUp
+      ? '1 на 1: можно бить в тёмную на любую ставку и брать несколько карт.'
       : ((s.bankerRound ?? s.round) >= 2 || s.stuk)
       ? 'Пас — карта уходит в биту'
       : 'Первая карта — от неё отталкивайся.';
@@ -13943,6 +13947,31 @@ button.act:active{transform:translateY(1px) scale(.985)}
 /* 7. Лёгкая изоляция розы для плавности */
 #roseMark{will-change:transform}
 
+
+/* Финальная полировка: компактные реплики и заметный индикатор активного места */
+#seats .seat .shoutBubble,
+#seats .seat .reactBubble {
+  max-width: min(112px, 32vw) !important;
+  font-size: 10.5px !important;
+  line-height: 1.2 !important;
+  z-index: 30 !important;
+}
+#seats .seat.posTop .shoutBubble,
+#seats .seat.posTop .reactBubble { max-width: min(108px, 30vw) !important; }
+#seats .seat.posSideLeft .shoutBubble,
+#seats .seat.posSideLeft .reactBubble,
+#seats .seat.posSideRight .shoutBubble,
+#seats .seat.posSideRight .reactBubble { max-width: min(104px, 29vw) !important; }
+@keyframes activeSeatAvatarPulse {
+  0%, 100% { box-shadow: 0 0 0 2.5px #8fe3a8, 0 0 14px rgba(143,227,168,.72); }
+  50% { box-shadow: 0 0 0 3.5px #ffe494, 0 0 20px rgba(255,228,148,.92); }
+}
+#seats .seat.active .avatar {
+  animation: activeSeatAvatarPulse 1.5s ease-in-out infinite !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  #seats .seat.active .avatar { animation: none !important; box-shadow: 0 0 0 3px #8fe3a8, 0 0 14px rgba(143,227,168,.72) !important; }
+}
 </style>
 
 </body>
