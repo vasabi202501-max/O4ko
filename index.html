@@ -10,7 +10,6 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="/manifest.webmanifest?v=19">
 <link rel="icon" href="/icon.svg?v=19" type="image/svg+xml">
-<link rel="preload" as="image" href="/splash.svg?v=19" fetchpriority="high">
 <link rel="apple-touch-icon" href="/icon.svg?v=19">
 <title>21 — Очко · хата</title>
 <!-- версия: неоновый круглый стол (на одобрении), без потолка ставки, классика по очереди (Бах, Моцарт, Бетховен, Шопен), ротация Банкира по часовой -->
@@ -6815,6 +6814,7 @@ html body #login .pwaInstallBtn{width:auto!important;font-size:13px!important;pa
   line-height: 1.25 !important;
 }
 </style>
+<style>/* Удалённая заставка: никакого стартового экрана поверх приложения. */#splash{display:none!important}</style>
 </head>
 <body>
 <script>
@@ -12573,8 +12573,7 @@ $('chatEmojiBar').addEventListener('click',e=>{
       alert('Открой меню браузера (⋮) и выбери «Установить приложение» или «Добавить на главный экран».');
     }
   });
-  /* SW регистрируется рано, сразу после заставки — см. ранний скрипт у #splash */
-})();
+  })();
 
 /* DARK_REVEAL_FX_20261223
    Запускается только на переходе darkPending: true -> false, то есть
@@ -12868,10 +12867,6 @@ body.scene-stuk #roseMark{opacity:1!important}
    !important} перебивал .hidden по специфичности — меню и лобби были
    видны одновременно и налезали друг на друга. */
 #login.hidden,#lobby.hidden,#socialScreen.hidden,#game.hidden{display:none!important}
-#splash{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;
-  background:radial-gradient(ellipse 90% 70% at 50% 42%,#17301f 0%,#0d2014 54%,#050a07 100%);
-  transition:opacity .55s ease;pointer-events:none}
-#splash.gone{opacity:0}
 @keyframes splSpin{to{transform:rotate(360deg)}}
 @keyframes splSpinR{to{transform:rotate(-360deg)}}
 /* навигация строго снизу экрана, содержимое листается над ней */
@@ -13393,11 +13388,7 @@ button.act.primary,#hitBtn,#startBtn,#fastStartBtn{
 </style>
 
 <style>
-/* видео владельца 24.12 вечер, приложение: заставка тухлая и «21» сливается,
-   тост поверх герба, подзаголовок заданий обрезан, профиль мигает «Залётный» */
-html,body{background:#07120c!important}
-#splash{background:radial-gradient(ellipse 95% 75% at 50% 40%,#1d4429 0%,#10261a 52%,#050a07 100%)!important;gap:14px!important}
-  text-shadow:0 3px 0 #6e4510,0 6px 22px #000,0 0 26px rgba(255,224,140,.65)}
+text-shadow:0 3px 0 #6e4510,0 6px 22px #000,0 0 26px rgba(255,224,140,.65)}
 /* тост не поверх герба/профиля: над нижней навигацией */
 #toast{top:auto!important;bottom:calc(88px + env(safe-area-inset-bottom))!important;
   transform:translate(-50%,10px)!important;background:rgba(10,16,12,.94)!important;
@@ -13489,9 +13480,6 @@ html,body{background:#07120c!important}
 }
 </style>
 <style>
-/* заставка-паспорт эскиз 2 владельца 24.12: герб, КЛУБ 21 ДЖЕНТЛЬМЕН, ОЧКО */
-#splash{background:#04150d!important;padding:0!important;gap:0!important}
-#splash .splashPassport{width:100%;height:100%;object-fit:contain;display:block}
 </style>
 <style>
 /* 24.12 видео запуска: только заставка-паспорт, главная без наложений навигации */
@@ -13513,11 +13501,7 @@ html,body{background:#07120c!important}
 </style>
 <style>
 /* 24.12 видео 23:17: паспорт без просвечивания, кнопка звука целиком, итог не ломается */
-#splash{transition:opacity .35s ease!important;opacity:1}
-#splash.gone{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
-/* Аварийное скрытие заставки: не оставляем экран со звездой, даже если событие load не сработало. */
-#splash:not(.gone){animation:splashFailsafe 4s 2s forwards!important}
-@keyframes splashFailsafe{to{opacity:0;visibility:hidden;pointer-events:none}}
+}
 #login .soundCorner{left:12px!important;right:auto!important;top:12px!important;z-index:5!important}
 #login #profileBox .profSub{font-size:12px!important;text-wrap:balance}
 #login #profileBox .profNet{white-space:nowrap}
