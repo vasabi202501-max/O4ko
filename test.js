@@ -2117,7 +2117,7 @@ test('launch video: no old star, passport only, main nav clear', () => {
   assert.doesNotMatch(html, /window\.addEventListener\('load',\(\)=>\{let reloaded=false;navigator\.serviceWorker/);
   const srv2 = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
   assert.match(srv2, /no-store, no-cache, must-revalidate/);
-  assert.match(srv2, /versionCode: 14, versionName: '4\.1'/);
+  assert.match(srv2, /versionCode: 15, versionName: '4\.2'/);
   const man = fs.readFileSync(path.join(__dirname, 'manifest.webmanifest'), 'utf8');
   assert.match(man, /icon\.svg\?v=19/); assert.match(man, /"background_color": "#04150d"/);
   assert.match(html, /rel="icon" href="\/icon\.svg\?v=19"/);
