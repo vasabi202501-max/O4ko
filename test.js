@@ -2250,3 +2250,20 @@ test('O4ko 2.0 archive merged, DM notify and read ticks preserved', () => {
     assert.ok(buf.length > 10000 && buf[0] === 0x89 && buf[1] === 0x50, f + ' настоящий PNG');
   }
 });
+
+test('engraved nav, calm cards and keyboard focus only from honor theme', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  assert.match(html, /ENGRAVED-NAV-CALM-CARDS/);
+  for (const tab of ['katran', 'friends', 'profile', 'history', 'rating', 'collection']) {
+    assert.match(html, new RegExp('#mainNav \\[data-tab=' + tab + '\\] \\.navIco\\{--nav-ico:url\\("data:image/svg\\+xml'));
+  }
+  assert.match(html, /#mainNav button \.navIco\{[^}]*font-size:0!important[^}]*mask:var\(--nav-ico\)/);
+  assert.match(html, /:is\(#profileBox,\.quickBar,\.tableCard,details\.settings,\.pwaInstallCard,\.socCard[\s\S]*?\{box-shadow:none!important;filter:none!important\}/);
+  assert.ok(html.includes(':is(button,input,select,textarea,a,summary,[tabindex]):focus-visible{outline:2px solid #f3d98b!important;outline-offset:3px!important}'));
+  // остальную тему не взяли: синее сукно, красный, обесцвечивание, слоган и вырезание эмодзи
+  assert.doesNotMatch(html, /honor-theme|Честь дороже выигрыша|var ORNAMENT|--navy:#141f36|--wine:#6b262c/);
+  assert.match(html, /Чифир, пайка и баланда встретили ребят/);
+  assert.match(html, /💎 Бриллиант/);
+  assert.match(html, /⭐ Оплачено/);
+  assert.match(html, /<div class="heroEdition">ИГРА С ХАРАКТЕРОМ<\/div>/);
+});

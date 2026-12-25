@@ -14122,6 +14122,21 @@ html body #login#login .hero .heroWord{position:relative!important;z-index:3!imp
 @media (orientation:landscape) and (max-height:540px){
   html body #micCornerBtn#micCornerBtn{top:2px!important;bottom:auto!important;right:92px!important;left:auto!important;width:34px!important;height:34px!important;font-size:16px!important}
 }
+
+/* ENGRAVED-NAV-CALM-CARDS 25.12: только годное из присланной темы.
+   Гравированные значки навигации, спокойные карточки и фокус с клавиатуры.
+   Зелёное сукно, герб, роза, золотой Стук, 💎 и ⭐ не трогаем. */
+html body #mainNav button .navIco{font-size:0!important;width:22px!important;height:22px!important;margin:0 auto 3px!important;display:block!important;background:currentColor!important;-webkit-mask:var(--nav-ico) center/contain no-repeat!important;mask:var(--nav-ico) center/contain no-repeat!important}
+html body #mainNav [data-tab=katran] .navIco{--nav-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6'%3E%3Crect x='6' y='3' width='12' height='18' rx='1'/%3E%3Cpath d='M12 8l3 4-3 4-3-4z'/%3E%3C/svg%3E")}
+html body #mainNav [data-tab=friends] .navIco{--nav-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6'%3E%3Ccircle cx='9' cy='8' r='3.5'/%3E%3Cpath d='M2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M15.5 5a3.5 3.5 0 010 6.5M17 14c3 .5 4.5 2.5 4.5 6'/%3E%3C/svg%3E")}
+html body #mainNav [data-tab=profile] .navIco{--nav-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21c0-5 3.5-7 8-7s8 2 8 7'/%3E%3C/svg%3E")}
+html body #mainNav [data-tab=history] .navIco{--nav-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l4 2'/%3E%3C/svg%3E")}
+html body #mainNav [data-tab=rating] .navIco{--nav-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6'%3E%3Cpath d='M4 21V11h5v10M9.5 21V4h5v17M15 21v-7h5v7M2 21h20'/%3E%3C/svg%3E")}
+html body #mainNav [data-tab=collection] .navIco{--nav-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6'%3E%3Cpath d='M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z'/%3E%3C/svg%3E")}
+@media (orientation:landscape) and (max-height:540px){html body #mainNav button .navIco{display:inline-block!important;vertical-align:-5px;margin:0 4px 0 0!important;width:18px!important;height:18px!important}}
+html body :is(#profileBox,.quickBar,.tableCard,details.settings,.pwaInstallCard,.socCard,.friendRow,.histRow,.leadRow,.ach,.medal,.titleRow,.collItem,.statCell,.pod,.daySummary,#tgLoginBox,#playerList li){box-shadow:none!important;filter:none!important}
+html body :is(.leaveCard,.onbCard,.rulesCard,.playerCard,#freeSeatActionCard,.friendChatCard,#drawer,#chatPanel,#emotePopup,.quickEmoteTray,.bankerCardsPanel){box-shadow:0 14px 34px rgba(0,0,0,.42)!important;filter:none!important}
+html body :is(button,input,select,textarea,a,summary,[tabindex]):focus-visible{outline:2px solid #f3d98b!important;outline-offset:3px!important}
 </style>
 </body>
 </html>
