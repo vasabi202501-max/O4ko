@@ -1735,7 +1735,7 @@ test('service worker caches voice, sfx and avatar sprites', () => {
   for (const asset of ['/voice.js', '/sfx.js', '/bots.svg', '/owner.svg', '/gerb.svg', '/splash.svg']) {
     assert.ok(sw.includes(asset), 'sw.js must cache ' + asset);
   }
-  assert.match(sw, /club-21-shell-v15-adaptive/);
+  assert.match(sw, /club-21-shell-v16-v7overlap/);
 });
 
 test('patch bundle: dark reveal timer stored and cleaned, chat reactions guarded, rules synced', () => {
@@ -2108,7 +2108,7 @@ test('launch video: no old star, passport only, main nav clear', () => {
   assert.match(html, /controllerchange/);
   assert.match(html, /heroEmblem\{width:min\(128px,44vw\)/);
   const sw = fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8');
-  assert.match(sw, /club-21-shell-v15-adaptive/);
+  assert.match(sw, /club-21-shell-v16-v7overlap/);
   assert.match(sw, /hadOld/);
   assert.match(sw, /c\.navigate\(c\.url\)/);
   assert.match(sw, /cache: 'no-store'/);
@@ -2137,7 +2137,7 @@ test('demo controls: big buttons, instant screens, bet panel, no OCHKO on main',
   assert.match(html, /button:not\(:disabled\):active\{ transform:scale\(\.97\)/);
   assert.match(html, /navigator\.vibrate\(10\)/);
   const sw = fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8');
-  assert.match(sw, /club-21-shell-v15-adaptive/);
+  assert.match(sw, /club-21-shell-v16-v7overlap/);
 });
 
 test('scroll fix: every screen scrolls to bottom, achievements clear of nav', () => {
@@ -2183,4 +2183,17 @@ test('adaptive menu from archive: landscape two columns, hidden screens stay hid
   assert.match(html, /orientation:landscape\) and \(min-width:640px\)[\s\S]*?grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\)/);
   assert.match(html, /pwaInstallCard:not\(\.installed\)\{display:flex!important/);
   assert.doesNotMatch(html, /splashRose/);
+});
+
+test('v7 overlap from archive: frameless seats, side cards, shuffle dims seats', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  assert.match(html, /V7-OVERLAP/);
+  assert.match(html, /#tableWrap\.shufflingNow #seats\{opacity:\.12!important\}/);
+  assert.match(html, /\.seat\.posTop \.cards\{position:absolute!important;left:calc\(100% \+ 6px\)!important/);
+  assert.match(html, /\.seat\.freeSeat\.posSideRight\.posBottomSide\{visibility:hidden!important\}/);
+  assert.match(html, /#game > #statusLine,html body #game > #turnCountdown\{position:relative!important;z-index:20!important\}/);
+  // итог в центре не прячем: детали примаза владелец требовал видеть
+  assert.doesNotMatch(html, /#centerInfo\.result \.small\{display:none!important\}/);
+  const sw = fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8');
+  assert.match(sw, /club-21-shell-v16-v7overlap/);
 });

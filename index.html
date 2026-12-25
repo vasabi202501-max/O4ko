@@ -13702,6 +13702,50 @@ html.site-web #socialContent{ overflow-y:auto!important;
  font-weight:800!important;letter-spacing:.08em!important;margin-bottom:2px!important;
  text-shadow:0 1px 5px #000!important;
 }
+
+/* V7-OVERLAP 25.12: влито из архива O4ko-v7 по смыслу поверх живой версии.
+   Игроки без квадратных рамок, карты верхнего и своего места сбоку от имени,
+   тасовка не смешивается с картами, статус и таймер поверх колеса стола.
+   Итог в центре не прячем: там детали примаза, владелец требовал их видеть. */
+html body #tableWrap #seats .seat.seat:not(.freeSeat),
+html body #tableWrap #seats .seat.seat:not(.freeSeat) .plate.plate,
+html body #mySeatRow .seat.seat,
+html body #mySeatRow .seat.seat .plate.plate{background:transparent!important;border:0!important;box-shadow:none!important;outline:0!important;animation:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;overflow:visible!important}
+html body .seat.seat:not(.freeSeat)::before,html body .seat.seat:not(.freeSeat)::after,
+html body .seat.seat .plate.plate::before,html body .seat.seat .plate.plate::after{display:none!important}
+html body .seat.seat .plate.plate{text-shadow:0 1px 3px #000,0 0 6px #000}
+html body .seat.seat.banker .plate.plate,html body .seat.seat.banker .plate.plate *{color:#ffe9a8!important}
+html body .seat.seat.banker .avatar{box-shadow:0 0 0 2px #f0d69a!important}
+html body .seat.seat.active .avatar{box-shadow:0 0 0 3px #70e898,0 0 14px #4fae7d!important}
+html body .seat.seat.winner .avatar{box-shadow:0 0 0 3px #f3d882,0 0 16px #d4af37!important}
+html body #seats .seat.seat.banker .plate .nick.nick{color:#ffe9a8!important;text-shadow:0 1px 3px #000,0 0 6px #000!important}
+/* тасовка: колода и надпись не смешиваются с картами игроков */
+html body #tableWrap.shufflingNow #seats{opacity:.12!important}
+html body #tableWrap.shufflingNow #centerInfo{opacity:0!important;visibility:hidden!important}
+/* телефон вертикально: карты верхнего и своего места сбоку от имени,
+   чтобы не залезали на банк и не обрезались краем стола */
+html body #seats .seat.seat.posTop,html body #seats .seat.seat.me{contain:none!important;content-visibility:visible!important;overflow:visible!important}
+@media (orientation:portrait) and (max-width:759px){
+  html body #seats .seat.posTop .cards{position:absolute!important;left:calc(100% + 6px)!important;top:12px!important;z-index:9!important;width:max-content!important;margin:0!important;justify-content:flex-start!important}
+  html body #seats .seat.me .cards{position:absolute!important;right:calc(100% + 6px)!important;left:auto!important;top:12px!important;z-index:9!important;width:max-content!important;margin:0!important;justify-content:flex-end!important}
+  html body #seats .seat.me .cards .card{width:36px!important;height:51px!important}
+  /* на месте нижнего правого свободного стула лежат твои карты; позвать друга можно с остальных */
+  html body #seats .seat.freeSeat.posSideRight.posBottomSide{visibility:hidden!important}
+}
+/* своё имя целиком со знаком ранга, не обрезается */
+html body #tableWrap #seats .seat.me{width:170px!important;max-width:170px!important}
+html body #tableWrap #seats .seat.me .plate.plate{max-width:170px!important}
+html body #tableWrap #seats .seat.me .nick.nick{max-width:160px!important;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1.12!important}
+/* плашки ставки/статуса не наезжают на сумму под местом */
+html body #seats .seat .balRow.balRow{transform:none!important;margin-top:2px!important}
+.winShowTitle.winShowTitle{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1.15!important}
+/* колесо стола не перекрывает строки статуса и таймера */
+html body #game > #statusLine,html body #game > #turnCountdown{position:relative!important;z-index:20!important}
+/* телефон боком: карты верхнего и своего места тоже сбоку, банк открыт */
+@media (orientation:landscape) and (max-height:540px){
+  html body #seats .seat.posTop .cards{position:absolute!important;left:calc(100% + 4px)!important;top:2px!important;width:max-content!important;margin:0!important;justify-content:flex-start!important;transform:none!important}
+  html body #seats .seat.me .cards{position:absolute!important;right:calc(100% + 4px)!important;left:auto!important;top:2px!important;width:max-content!important;margin:0!important;justify-content:flex-end!important;transform:none!important}
+}
 </style>
 </body>
 </html>
