@@ -1466,9 +1466,9 @@ test('splash passport sketch 2, nav pinned bottom, screens truly hidden', () => 
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
   // Старая заставка удалена из HTML и публичных файлов сервера.
-  assert.doesNotMatch(html, /splash\\.svg|splashPassport/);
-  assert.match(html, /#splash\\{display:none!important\\}/);
-  assert.doesNotMatch(srv, /splash\\.svg/);
+  assert.doesNotMatch(html, /splash\.svg|splashPassport/);
+  assert.match(html, /#splash\{display:none!important\}/);
+  assert.doesNotMatch(srv, /splash\.svg/);
   // навигация закреплена строго снизу
   assert.match(html, /#mainNav\{position:fixed!important;left:0!important;right:0!important;bottom:0!important/);
   // экраны прячутся по-настоящему, меню и лобби не накладываются
