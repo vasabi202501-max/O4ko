@@ -1721,16 +1721,20 @@ function directThreadData(prof, target, markRead = true) {
     return { error: 'Писать можно только друзьям. Сначала отправь запрос и дождись принятия.' };
   normalizeProfile(prof); normalizeProfile(target);
   const myRows = prof.stats.directMessages[String(target.tgId)] || [];
+  let readMarked = 0;
   if (markRead) {
     const now = Date.now(); let changed = false;
     for (const x of myRows)
-      if (x.from === String(target.tgId) && !x.readAt) { x.readAt = now; changed = true; }
+      if (x.from === String(target.tgId) && !x.readAt) {
+        x.readAt = now; changed = true; readMarked++;
+      }
     const theirRows = target.stats.directMessages[String(prof.tgId)] || [];
     for (const x of theirRows)
       if (x.from === String(target.tgId) && !x.readAt) { x.readAt = now; changed = true; }
     if (changed) saveProfiles(prof, target);
   }
   return { ok: true, type: 'friendThread', friend: friendSummary(target, prof),
+    readMarked,
     messages: myRows.map(x => ({ ...x, mine: x.from === String(prof.tgId) })) };
 }
 function sendDirectMessage(prof, target, rawText) {
@@ -1759,6 +1763,32 @@ function sendDirectMessage(prof, target, rawText) {
   prof.updatedAt = target.updatedAt = now;
   saveProfiles(prof, target);
   return { ok: true, message, target };
+}
+/* оповещение ботом о личном сообщении (решение владельца 25.12.2026):
+   написал другу в игре — бот сразу пишет получателю в Telegram, чтобы
+   веселье было сразу, а не когда он сам зайдёт. Антиспам: не чаще
+   одного оповещения в минуту от одного отправителя одному получателю,
+   остальные сообщения пачки он увидит в игре по бейджу непрочитанных. */
+const dmNotifyAt = new Map(); // "from->to" -> время последнего оповещения
+function directMessageBotText(fromProf, message) {
+  if (!fromProf || !message || !isTelegramProfile(fromProf)) return null;
+  const preview = String(message.text || '').slice(0, 200);
+  if (!preview) return null;
+  return '🎩 Клуб 21 · Джентльмен\n\n' +
+    '💬 ' + (fromProf.nick || 'Друг') + ' написал тебе в игре:\n«' +
+    preview + '»\n\nОтветить: ' + PUBLIC_BASE_URL;
+}
+function notifyDirectMessage(fromProf, target, message, nowMs) {
+  if (!target || !isTelegramProfile(target) ||
+      !/^\d+$/.test(String(target.tgId))) return false;
+  const text = directMessageBotText(fromProf, message);
+  if (!text) return false;
+  const now = nowMs === undefined ? Date.now() : Number(nowMs) || 0;
+  const key = String(fromProf.tgId) + '->' + String(target.tgId);
+  if (now - (dmNotifyAt.get(key) || 0) < 60e3) return false;
+  dmNotifyAt.set(key, now);
+  tgSendMessage(target.tgId, text);
+  return true;
 }
 function pushFriendEvent(target, event) {
   if (!target || !isTelegramProfile(target)) return;
@@ -6158,6 +6188,10 @@ wss.on('connection', (ws, req) => {
           if (res.error) return sendError(ws, res.error);
           ws.send(JSON.stringify(res));
           ws.send(JSON.stringify(socialData(auth.profile)));
+          // отправитель сразу видит галочки «прочитано», не переоткрывая чат
+          if (res.readMarked > 0)
+            pushFriendEvent(target, { kind: 'read',
+              fromId: String(auth.profile.tgId), fromNick: auth.profile.nick });
           break;
         }
         case 'friendMessage': {
@@ -6175,6 +6209,7 @@ wss.on('connection', (ws, req) => {
           pushFriendEvent(target, { kind: 'message',
             fromId: String(auth.profile.tgId), fromNick: auth.profile.nick,
             message: { ...res.message, mine: false } });
+          notifyDirectMessage(auth.profile, target, res.message);
           break;
         }
         case 'collectionSet': {
@@ -6340,7 +6375,8 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
   _social: { tablesHistory, bankerOfWeek, COLLECTION, notifyGatherFriends,
     socialData, areFriends, friendRelation, sendFriendRequest,
     respondFriendRequest, cancelFriendRequest, removeFriend,
-    directThreadData, sendDirectMessage },
+    directThreadData, sendDirectMessage, directMessageBotText,
+    notifyDirectMessage },
   _profileDb: { ensureProfileTable, loadProfilesFromDb, upsertProfilesToDb,
     profileFromRow, emptyStats, PROFILE_TABLE_SQL, PROFILE_UPSERT_SQL,
     markProfilesDirty, saveProfiles, flushProfiles, dirtyProfileIds,

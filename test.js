@@ -2060,7 +2060,22 @@ test('friends: request, accept, private messages, online, mutual remove', async 
   assert.equal(socialB.friendUnreadTotal, 1);
   assert.equal(socialB.friends[0].unread, 1);
   assert.equal(socialB.friends[0].lastMessage.text, 'Садись за катран');
+  // бот сразу оповещает получателя о личном сообщении, антиспам раз в минуту
+  const botText = _social.directMessageBotText(a, dm.message);
+  assert.match(botText, /АлисаДруг написал тебе в игре/);
+  assert.match(botText, /Садись за катран/);
+  assert.equal(_social.directMessageBotText(guest, dm.message), null);
+  const t0 = Date.now();
+  assert.equal(_social.notifyDirectMessage(a, b, dm.message, t0), true);
+  assert.equal(_social.notifyDirectMessage(a, b, dm.message, t0 + 1000), false,
+    'второе оповещение той же паре в течение минуты не шлём');
+  assert.equal(_social.notifyDirectMessage(a, b, dm.message, t0 + 61e3), true);
+  assert.equal(_social.notifyDirectMessage(a, guest, dm.message, t0 + 122e3), false,
+    'гостю бот не пишет');
   const threadB = _social.directThreadData(b, a, true);
+  assert.equal(threadB.readMarked, 1, 'открытие чата помечает прочитанным');
+  assert.equal(_social.directThreadData(b, a, true).readMarked, 0,
+    'повторное открытие уже ничего не помечает');
   assert.equal(threadB.messages.length, 1);
   assert.equal(threadB.messages[0].mine, false);
   assert.ok(threadB.messages[0].readAt > 0);
@@ -2091,6 +2106,13 @@ test('friends: request, accept, private messages, online, mutual remove', async 
   assert.match(html, /id="friendsBadge"/);
   assert.match(html, /friendRequest/);
   assert.match(html, /friendMessage/);
+  assert.match(html, /dmTicks/, 'галочки прочитано в переписке');
+  assert.match(html, /✓✓/);
+  assert.match(html, /msg\.kind === 'read'/, 'галочки обновляются вживую');
+  const srvDm = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+  assert.match(srvDm, /notifyDirectMessage\(auth\.profile, target, res\.message\)/,
+    'бот оповещает получателя при отправке личного сообщения');
+  assert.match(srvDm, /kind: 'read'/, 'отправителю уходит событие прочтения');
   const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
   assert.match(srv, /За стол можно позвать только друга/);
   assert.doesNotMatch(srv, /addMutualFriends\(auth\.profile, creatorP\.profile\)/);

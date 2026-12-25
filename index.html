@@ -9475,7 +9475,11 @@ function onFriendThread(msg) {
     esc(x.text) + '<span class="dmTime">' +
     new Date(x.at).toLocaleString('ru-RU', { day: 'numeric', month: 'short',
       hour: '2-digit', minute: '2-digit' }) +
-    (x.mine && x.readAt ? ' · прочитано' : '') + '</span></div></div>').join('')
+    (x.mine ? ' <span class="dmTicks' + (x.readAt ? ' read' : '') +
+      '" title="' + (x.readAt ? 'Прочитано' : 'Ещё не прочитано') + '">' +
+      (x.readAt ? '✓✓' : '✓') + '</span>' +
+      (x.readAt ? ' · прочитано' : ' · не прочитано') : '') +
+    '</span></div></div>').join('')
     : '<div class="dmEmpty">Пока тихо. Напиши другу первое сообщение.</div>';
   box.scrollTop = box.scrollHeight;
   const send = $('friendChatSend'); if (send) send.disabled = false;
@@ -9494,6 +9498,13 @@ function onFriendEvent(msg) {
       [{ label: 'Открыть', fn: () => {
           pendingFriendChatId = fromId; showSocial('friends');
         } }, { label: 'Позже', fn: () => {} }], 12000);
+    return;
+  }
+  if (msg.kind === 'read') {
+    // друг прочитал: галочки в открытом чате обновляются сразу
+    if (friendChatId && fromId === String(friendChatId) &&
+        !$('friendChatModal').classList.contains('hidden'))
+      ensureSend({ type: 'friendThread', tgId: fromId, ...authFields() });
     return;
   }
   if (msg.kind === 'request') {
@@ -13431,6 +13442,8 @@ text-shadow:0 3px 0 #6e4510,0 6px 22px #000,0 0 26px rgba(255,224,140,.65)}
   white-space:pre-wrap}
 .dmRow.mine .dmBubble{background:linear-gradient(180deg,#3a2d12,#241b08);border-color:rgba(243,216,130,.65)}
 .dmTime{display:block;margin-top:4px;color:#a99a73;font-size:10.5px;text-align:right}
+.dmTicks{color:#8f8468;letter-spacing:-3px;margin-right:3px;font-size:11px}
+.dmTicks.read{color:#f3d882}
 .friendChatInvite{margin:0 12px 8px}
 .friendChatForm{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));
   border-top:1px solid rgba(212,175,55,.35);background:rgba(0,0,0,.28)}
