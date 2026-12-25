@@ -2229,3 +2229,21 @@ test('final dark/pass rules and frameless avatar polish are present', () => {
   const sw = fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8');
   assert.match(sw, /NO-STALE-SHELL/); assert.match(sw, /registration\.unregister\(\)/);
 });
+
+test('O4ko 2.0 archive merged, DM notify and read ticks preserved', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+  assert.match(html, /V8 25\.12: богатая отделка/);
+  assert.match(html, /content:"v 2\.0"/);
+  assert.match(html, /apple-touch-icon" href="\/icon-180\.png"/);
+  assert.match(html, /pagehide', \(\) => voiceStop\(\)/);
+  assert.match(html, /кто подсел во время разговора, тоже слышит/);
+  assert.match(srv, /\['\/icon-512\.png', 'icon-512\.png'\]/);
+  assert.match(srv, /if \(!msg \|\| typeof msg !== 'object'\) return;/);
+  // наше обновление с сообщениями не потеряно при слиянии архива
+  assert.match(html, /dmTicks/);
+  assert.match(srv, /notifyDirectMessage\(auth\.profile, target, res\.message\)/);
+  assert.match(srv, /readMarked/);
+  for (const f of ['icon-180.png', 'icon-192.png', 'icon-512.png'])
+    assert.ok(fs.statSync(path.join(__dirname, f)).size > 10000, f);
+});

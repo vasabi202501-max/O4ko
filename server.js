@@ -3929,7 +3929,7 @@ function playerPass(room, opp) {
 }
 
 function playerStand(room, opp) {
-  log(room, opp.nick + ' говорит «Хватит» (' + opp.hand.length + ' карт). Ход Банкира.');
+  log(room, opp.nick + ' говорит «Хватит» (карт: ' + opp.hand.length + '). Ход Банкира.');
   if (opp.bot) botPhrase(room, opp, 'stand', 0.3);
   return bankerTurn(room);
 }
@@ -5367,6 +5367,9 @@ const PUBLIC_FILES = new Map([
   ['/manifest.webmanifest', 'manifest.webmanifest'],
   ['/sw.js', 'sw.js'],
   ['/icon.svg', 'icon.svg'],
+  ['/icon-180.png', 'icon-180.png'],
+  ['/icon-192.png', 'icon-192.png'],
+  ['/icon-512.png', 'icon-512.png'],
   ['/icon-192.png', 'icon-192.png'],
   ['/icon-512.png', 'icon-512.png'],
   ['/bots.svg', 'bots.svg'],
@@ -5525,6 +5528,7 @@ wss.on('connection', (ws, req) => {
     const now = Date.now();
     let msg;
     try { msg = JSON.parse(raw); } catch { return; }
+    if (!msg || typeof msg !== 'object') return;
     if (msg && msg.type === 'voiceSignal') {
       if (now - voiceWindowStartedAt >= 10000) {
         voiceWindowStartedAt = now;
