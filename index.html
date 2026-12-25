@@ -6818,6 +6818,22 @@ html body #login .pwaInstallBtn{width:auto!important;font-size:13px!important;pa
 </head>
 <body>
 <div id="splash" aria-hidden="true"><img class="splashPassport" src="/splash.svg?v=14" alt="" width="720" height="1280" fetchpriority="high" decoding="async"></div>
+<script>
+/* Скрываем заставку сразу: контроллер расположен до большого основного скрипта приложения. */
+(function(){
+  var sp=document.getElementById('splash');
+  if(!sp)return;
+  var done=false;
+  function hide(){
+    if(done)return;
+    done=true;
+    sp.classList.add('gone');
+    setTimeout(function(){if(sp.parentNode)sp.remove();},700);
+  }
+  window.addEventListener('load',function(){setTimeout(hide,250)},{once:true});
+  setTimeout(hide,2200);
+})();
+</script>
 <script>/* сайт 24.12: старый SW не должен держать старую оболочку со звездой.
    Регистрируем и обновляем сразу, не дожидаясь load; новый SW сносит старые
    кэши и перезагружает страницу один раз. */
@@ -12909,13 +12925,7 @@ body.scene-stuk #roseMark{opacity:1!important}
   #tableWrap>#centerInfo.result{top:38%!important}
 }
 </style>
-<script>
-(function(){var sp=document.getElementById('splash');if(!sp)return;
-  var hide=function(){sp.classList.add('gone');setTimeout(function(){sp.remove()},650)};
-  if(document.readyState==='complete')setTimeout(hide,350);
-  else window.addEventListener('load',function(){setTimeout(hide,350)});
-  setTimeout(hide,1800);})();
-</script>
+
 
 <style>
 /* ===== понятный исход руки, без наложений (видео владельца 24.12) ===== */
