@@ -2113,7 +2113,7 @@ test('launch video: no old star, passport only, main nav clear', () => {
   assert.match(sw, /c\.navigate\(c\.url\)/);
   assert.match(sw, /cache: 'no-store'/);
   assert.match(html, /padding-bottom:calc\(112px/);
-  assert.match(html, /#splash\{transition:none!important;opacity:1!important\}/);
+  assert.match(html, /#splash:not\(\.gone\)\{animation:splashFailsafe 4s 2s forwards!important\}/);
   assert.match(html, /profNet/);
   assert.match(html, /swReloadV11/);
   assert.match(html, /TABLE-SAMPLE/); assert.match(html, /width:min\(34vw,17dvh,148px\)/);
