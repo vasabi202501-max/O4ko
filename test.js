@@ -1514,11 +1514,27 @@ test('clear hand outcome: winner gold, loser dim, amounts at seats, no drawer du
   assert.match(html, /details\.settings\[open\]\{bottom:78px!important/);
 });
 
-test('loser cards visible to whole table after outcome, kept banker card stays closed', () => {
+test('loser cards visible to whole table after outcome, winner hand closed to third parties', () => {
   const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
   assert.match(srv, /на чём он ушёл/);
-  assert.match(srv, /function showdownFor\(room, me\) \{\s*return room\.lastShowdown \|\| null;/);
-  assert.doesNotMatch(srv, /oppHand\.map\(\(\) => null\)/);
+  assert.match(srv, /я же не\s*\n?\s*Банкир, зачем мне чужие карты вижу/);
+  // причина утечки была: вскрытие целиком всем — такого больше нет
+  assert.doesNotMatch(srv, /function showdownFor\(room, me\) \{\s*return room\.lastShowdown \|\| null;/);
+  assert.match(srv, /out\.oppHand = \(sd\.oppHand \|\| \[\]\)\.map\(\(\) => null\)/);
+  assert.match(srv, /out\.bankerHand = \(sd\.bankerHand \|\| \[\]\)\.map\(\(\) => null\)/);
+  assert.match(srv, /roundBoard: roundBoardFor\(room, me\)/);
+  // до исхода текущую руку соперника после ставки видит Банкир, третьи — нет
+  assert.match(srv, /me\.id === banker\.id && cur && p\.id === cur\.id/);
+});
+
+test('ace banker choice: clean table, avatars and names, one caption, no empty panel', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  assert.match(html, /ACE-CLEAN-TABLE/);
+  assert.match(html, /<h2>Ищем туз буби \(Т♦\)…<\/h2>/);
+  assert.doesNotMatch(html, /class="aceKicker"/);
+  assert.match(html, /aceAv\.className = 'aceAvatar'/);
+  assert.match(html, /body\.scene-ace #panel/);
+  assert.match(html, /#aceDeal \.aceItem\{background:transparent!important;border:0!important/);
 });
 
 test('first round video: dark reveal never hangs, result always shown, no overlaps', () => {

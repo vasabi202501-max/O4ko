@@ -7024,9 +7024,7 @@ html body #login .pwaInstallBtn{width:auto!important;font-size:13px!important;pa
       </div>
       <div id="aceOverlay" class="hidden">
         <div class="aceHead">
-          <div class="aceKicker">Катран замер</div>
-          <h2>Определяем Банкира</h2>
-          <div class="aceSub">Карты по очереди каждому по кругу. Последняя — Т♦ — называет Банкира.</div>
+          <h2>Ищем туз буби (Т♦)…</h2>
         </div>
         <div id="aceTable">
           <div id="aceDeal"></div>
@@ -7240,7 +7238,7 @@ html body #login .pwaInstallBtn{width:auto!important;font-size:13px!important;pa
       <li>На «Стуке» <b>Банкир показывает свою первую карту текущему сопернику</b> по очерёдности — только ему и только первую, вторую и следующие добранные не показывает; остальные за столом карту Банкира не видят.</li>
       <li>Банк опустел — цикл закрыт, следующий Банкир выходит заново.</li>
       <li><b>Табло отбоя</b> справа показывает прошлый круг только после его завершения: кто какой комбинацией выиграл и какие карты ушли в отбой. Во время круга чужие карты табло не раскрывает.</li>
-      <li>После дуэли <b>победные карты и комбинацию победителя видят все за столом</b> — видно, на что он выиграл. Карты проигравшего видит только Банкир и сам игрок.</li>
+      <li>После дуэли <b>карты проигравшего видят все за столом</b> — видно, на чём он ушёл. Руку победителя видят только участники дуэли. Карты проигравшего видит только Банкир и сам игрок.</li>
     </ul>
     <h4>Ранг за «Стуки»</h4>
     <p>Ранг растёт <b>только от «Стуков»</b>: очки даёт банк, который ты раздербанил на «Стуке», и банк, который довёз Банкиром. Очки пропорциональны размеру банка: полный банк «Стука» — 30 очков при любом выходе. Обычные победы очков не дают. Пополнить фишки можно через ежедневные задания и приглашение друзей.</p>
@@ -11168,7 +11166,7 @@ function render(prev) {
     // одна подпись под картой — в #aceText ниже, без двоения строк
     // стопки по участникам: порядок мест, ушедшие посреди сдачи не теряются
     const piles = new Map();
-    for (const p of s.players) if (!p.waiting) piles.set(p.nick, { nick: p.nick, cards: [] });
+    for (const p of s.players) if (!p.waiting) piles.set(p.nick, { nick: p.nick, player: p, cards: [] });
     for (const a of deal) {
       if (!piles.has(a.nick)) piles.set(a.nick, { nick: a.nick, cards: [] });
       piles.get(a.nick).cards.push(a);
@@ -11184,6 +11182,10 @@ function render(prev) {
       item.className = 'aceItem' +
         (top && top.isAce ? ' winAce' : '') +
         (last && pile.nick === last.nick && !last.isAce ? ' current' : '');
+      const aceAv = document.createElement('span');
+      aceAv.className = 'aceAvatar';
+      aceAv.innerHTML = avatarHTML(pile.player || { nick: pile.nick });
+      item.appendChild(aceAv);
       item.appendChild(cardEl(top ? top.card : null, false, !!(top && top.isAce), false));
       if (pile.cards.length > 1) {
         const cnt = document.createElement('span');
@@ -11203,7 +11205,10 @@ function render(prev) {
         5: [[50,84],[15,68],[15,28],[85,28],[85,68]],
         6: [[50,84],[15,68],[15,28],[50,13],[85,28],[85,68]]
       };
-      const aceSlots = aceSlotsByN[Math.min(6, Math.max(2, orderedPiles.length))];
+      const aceSlots = window.innerWidth > window.innerHeight
+        ? (aceSlotsByN[Math.min(6, Math.max(2, orderedPiles.length))] || [])
+            .map(([x, y]) => [x, y < 30 ? 24 : y > 70 ? 76 : y])
+        : aceSlotsByN[Math.min(6, Math.max(2, orderedPiles.length))];
       const aceSlot = aceSlots[Math.min(pi, aceSlots.length - 1)];
       item.style.left = aceSlot[0] + '%';
       item.style.top = aceSlot[1] + '%';
@@ -11214,11 +11219,7 @@ function render(prev) {
     const isFalseAce = !!(last && !last.isAce && last.card && last.card.r === 'Т');
     if (isFalseAce && stage.firstChild) stage.firstChild.classList.add('falseAce');
     $('aceText').innerHTML = s.aceWinner
-      ? '<span class="aceTextMain">👑 Банкир — ' + esc(s.aceWinner) + '</span>'
-      : last
-        ? '<span class="aceTextMain">' + esc(last.nick) + ' · карта ' + deal.length + '</span>' +
-          '<span class="aceTextSub">' + (isFalseAce ? 'Туз не бубновый — тянем дальше!' : 'Ищем туз буби (Т♦)…') + '</span>'
-        : '<span class="aceTextMain">Раскидка на Банкира</span>';
+      ? '<span class="aceTextMain">👑 Банкир — ' + esc(s.aceWinner) + '</span>' : '';
     if (prev && deal.length > (prev.aceDeal || []).length) {
       if (s.aceWinner && !prev.aceWinner) {
         sndGolden();
@@ -14137,6 +14138,38 @@ html body #mainNav [data-tab=collection] .navIco{--nav-ico:url("data:image/svg+x
 html body :is(#profileBox,.quickBar,.tableCard,details.settings,.pwaInstallCard,.socCard,.friendRow,.histRow,.leadRow,.ach,.medal,.titleRow,.collItem,.statCell,.pod,.daySummary,#tgLoginBox,#playerList li){box-shadow:none!important;filter:none!important}
 html body :is(.leaveCard,.onbCard,.rulesCard,.playerCard,#freeSeatActionCard,.friendChatCard,#drawer,#chatPanel,#emotePopup,.quickEmoteTray,.bankerCardsPanel){box-shadow:0 14px 34px rgba(0,0,0,.42)!important;filter:none!important}
 html body :is(button,input,select,textarea,a,summary,[tabindex]):focus-visible{outline:2px solid #f3d98b!important;outline-offset:3px!important}
+
+/* ACE-CLEAN-TABLE 25.12: выбор Банкира — чистый стол как в игре.
+   Без чёрных квадратов: только аватарка, карта и имя по кругу, одна
+   подпись сверху «Ищем туз буби», внизу ничего пустого. */
+html body.scene-ace #panel,html body.scene-ace #eventLine,
+html body.scene-ace #statusLine,html body.scene-ace #topInfo,
+html body.scene-ace #ownerStrip,html body.scene-ace #micCornerBtn{display:none!important}
+html body #aceOverlay .aceKicker,html body #aceOverlay .aceSub{display:none!important}
+html body #aceOverlay .aceHead{position:relative;z-index:3;text-align:center}
+html body #aceOverlay .aceHead h2{margin:2px 0 0!important;font-size:19px!important;letter-spacing:.06em;color:#f3d98b;text-shadow:0 2px 10px rgba(0,0,0,.8)}
+html body #aceDeal .aceItem{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;width:84px!important;display:flex!important;flex-direction:column;align-items:center;gap:2px}
+html body #aceDeal .aceItem.current{background:transparent!important;box-shadow:none!important}
+html body #aceDeal .aceAvatar{width:34px;height:34px;border-radius:50%;overflow:hidden;display:block;border:2px solid rgba(212,175,55,.55);background:rgba(0,0,0,.35)}
+html body #aceDeal .aceItem.current .aceAvatar{border-color:#ffd97a;box-shadow:0 0 0 2px rgba(255,217,122,.45),0 0 16px rgba(245,185,66,.55)}
+html body #aceDeal .aceAvatar .botAvatar,html body #aceDeal .aceAvatar .ownerAvatar,
+html body #aceDeal .aceAvatar svg{width:100%!important;height:100%!important;display:block}
+html body #aceDeal .aceItem .card{width:32px!important;height:45px!important;margin:0!important}
+html body #aceDeal .aceNick{max-width:84px!important;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;font-size:11.5px!important;line-height:1.15;text-align:center;color:#f6efdd;text-shadow:0 2px 8px #000}
+html body #aceDeal .aceItem.winAce{transform:translate(-50%,-50%) scale(1.12)!important}
+html body #aceDeal .aceItem.winAce .aceAvatar{border-color:#ffd97a;box-shadow:0 0 0 3px rgba(255,217,122,.65),0 0 26px rgba(245,185,66,.85)}
+html body #aceDeal .aceItem.winAce .aceNick{color:#ffe9b0!important;font-weight:800}
+html body #aceDeal .aceItem.winAce .card{outline:3px solid #ffd97a;box-shadow:0 0 24px #ffd97a,0 0 48px rgba(245,185,66,.7)}
+html body #aceText:empty{display:none!important}
+html body #aceStage,html body #aceDeck{display:none!important}
+html body #aceDeal .aceCount{top:-6px!important;right:10px!important}
+@media (orientation:landscape) and (max-height:540px){
+  html body.scene-ace #game{grid-template-columns:minmax(0,1fr)!important}
+  html body #aceCenter{top:44%!important}
+  html body #aceDeal .aceAvatar{width:26px;height:26px}
+  html body #aceDeal .aceItem .card{width:26px!important;height:37px!important}
+  html body #aceDeal .aceNick{font-size:10.5px!important}
+}
 </style>
 </body>
 </html>

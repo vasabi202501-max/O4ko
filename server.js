@@ -2457,18 +2457,57 @@ function logFor(room, me) {
     ? { text: l.text, kind: l.kind }
     : { text: redactCards(l.text), kind: l.kind });
 }
-/* Вскрытие дуэли после исхода руки: владелец 24.12.2026 — «тот, кто
-   проиграл или перебрал, чтобы видно было, на чём он ушёл». Поэтому
-   после исхода карты и сумма проигравшего/перебравшего видны ВСЕМ за
-   столом до следующей руки, вместе с победными. До исхода карты
-   проигравшего по-прежнему не светятся: lastShowdown создаётся только
-   в settleDuel, когда рука уже завершена. Единственное исключение —
-   неотработанная первая карта Банкира (bankerCardKept): соперник ушёл
-   перебором/21/золотым без игры Банкира, та же карта идёт против
-   следующего, поэтому она остаётся закрытой ([null], total null),
-   а карты и сумма ушедшего соперника видны полностью. */
+/* Вскрытие дуэли после исхода руки: владелец 25.12.2026 — «я же не
+   Банкир, зачем мне чужие карты вижу?». Причина была здесь: showdownFor
+   отдавал lastShowdown целиком ВСЕМ за столом, и третий игрок видел обе
+   руки дуэли — и Банкира, и соперника. Теперь: участники дуэли и
+   примазавшиеся видят обе руки; третьим после исхода видны только карты
+   и сумма ПРОИГРАВШЕГО/перебравшего («на чём он ушёл», правило
+   24.12.2026), а рука и сумма победителя закрыты рубашками. До исхода
+   чужие карты в stateFor не попадают вовсе: свои — себе, текущую руку
+   соперника после ставки видит Банкир, на «Стуке» текущий соперник —
+   только первую карту Банкира, примазавшиеся — руку, к которой примазались.
+   Неотработанная первая карта Банкира (bankerCardKept) закрыта всем. */
 function showdownFor(room, me) {
-  return room.lastShowdown || null;
+  const sd = room.lastShowdown;
+  if (!sd) return null;
+  const participant = !!(me && (me.id === sd.oppId || me.id === sd.bankerId ||
+    (sd.primaz || []).some(c => c.id === me.id)));
+  if (participant) return sd;
+  const out = { ...sd,
+    headline: String(sd.headline || '').replace(/\s*\(\d+:\d+\)\s*$/, ''),
+    reason: redactCards(sd.reason || '') };
+  if (sd.result === 'opp') { // победил соперник — его рука третьим закрыта
+    out.oppHand = (sd.oppHand || []).map(() => null);
+    out.oppTotal = null;
+  } else { // победил Банкир — его рука третьим закрыта
+    out.bankerHand = (sd.bankerHand || []).map(() => null);
+    out.bankerTotal = null;
+  }
+  return out;
+}
+/* Табло отбоя прошлого круга — та же приватность, что и вскрытие:
+   третьим по каждой дуэли видны только карты проигравшего, рука
+   победителя закрыта и из общего отбоя тоже вырезана. */
+function roundBoardFor(room, me) {
+  const board = room.lastRoundBoard;
+  if (!board) return null;
+  const hidden = new Set();
+  const entries = (board.entries || []).map(e => {
+    const participant = !!(me && (me.id === e.oppId || me.id === e.bankerId ||
+      (e.primaz || []).some(c => c.id && c.id === me.id)));
+    if (participant) return e;
+    const out = { ...e,
+      headline: String(e.headline || '').replace(/\s*\(\d+:\d+\)\s*$/, '') };
+    const winKey = e.result === 'opp' ? 'oppHand' : 'bankerHand';
+    const winTot = e.result === 'opp' ? 'oppTotal' : 'bankerTotal';
+    (e[winKey] || []).forEach(c => { if (c) hidden.add(c.r + c.s); });
+    out[winKey] = (e[winKey] || []).map(() => null);
+    out[winTot] = null;
+    return out;
+  });
+  return { ...board, entries,
+    discardCards: (board.discardCards || []).filter(c => c && !hidden.has(c.r + c.s)) };
 }
 
 /* ---------- статистика стола/вечера ---------- */
@@ -2670,7 +2709,7 @@ function stateFor(room, me) {
     deckLeft: room.deck.length,
     lastEvent: canSee(room.lastEventSee, me) ? room.lastEvent : redactCards(room.lastEvent),
     lastShowdown: showdownFor(room, me),
-    roundBoard: room.lastRoundBoard || null,
+    roundBoard: roundBoardFor(room, me),
     // Квота подсмотра видна только Банкиру; сами карты выдаются отдельным
     // приватным ответом после серверной проверки ранга и лимита.
     bankerPeekInfo: me && banker && me.id === banker.id
@@ -2725,7 +2764,10 @@ function stateFor(room, me) {
       chatMuted: !!room.chatMuted[p.id],
       leaveAfterRound: !!p.leaveAfterRound,
       cardCount: p.hand.length,
-      handTotal: me && (p.id === me.id || (me.id !== room.bankerId && room.primaz &&
+      handTotal: me && (p.id === me.id ||
+        (banker && me.id === banker.id && cur && p.id === cur.id &&
+         ['playerDraw', 'banker', 'darkReveal'].includes(room.phase)) ||
+        (me.id !== room.bankerId && room.primaz &&
         room.primaz.oppId === p.id && (room.primaz.contributions || []).some(c =>
           c.id === me.id && Number(c.amount) > 0) &&
         ['primaz', 'playerDraw', 'banker', 'darkReveal'].includes(room.phase)))
@@ -2739,6 +2781,8 @@ function stateFor(room, me) {
       // на «Стуке» текущий соперник видит только ПЕРВУЮ карту Банкира,
       // вторую и следующие добранные Банкир не показывает
       hand: me && p.id === me.id ? p.hand
+        : (me && banker && me.id === banker.id && cur && p.id === cur.id &&
+           ['playerDraw', 'banker', 'darkReveal'].includes(room.phase)) ? p.hand
         : (me && me.id !== room.bankerId && room.primaz && room.primaz.oppId === p.id &&
            (room.primaz.contributions || []).some(c => c.id === me.id && Number(c.amount) > 0) &&
            ['primaz', 'playerDraw', 'banker', 'darkReveal'].includes(room.phase)) ? p.hand
@@ -3315,6 +3359,7 @@ function settleDuel(room, opp, result, reason, tag) {
   };
   if (!room.roundDuels) room.roundDuels = [];
   room.roundDuels.push({
+    oppId: opp.id, bankerId: banker.id,
     oppNick: opp.nick, bankerNick: banker.nick,
     winnerNick: result === 'opp' ? opp.nick : banker.nick,
     loserNick: result === 'opp' ? banker.nick : opp.nick,
@@ -3324,7 +3369,7 @@ function settleDuel(room, opp, result, reason, tag) {
     oppTotal, bankerTotal: bankerCardKept ? null : bankerTotal,
     bankerCardKept,
     bet, oppBet: room.currentBet,
-    primaz: primazStakes.map(x => ({ nick: x.p.nick, amount: x.amount })),
+    primaz: primazStakes.map(x => ({ id: x.p.id, nick: x.p.nick, amount: x.amount })),
   });
   const bankBefore = room.bank;
   // рейтинговая часть каждой ставки: подъёмная часть вклада и подъёмная
@@ -4057,7 +4102,7 @@ function resolveDarkHand(room, bankerTag) {
   const ot = handTotal(opp.hand), bt = handTotal(banker.hand);
   // Флаг переносится в lastShowdown, чтобы проигравший успел увидеть свою карту.
   room.darkRevealResult = true;
-  log(room, opp.nick + ' открывает «Тёмную»: ' + handStr(opp.hand) + ' = ' + ot + '.');
+  log(room, opp.nick + ' открывает «Тёмную»: ' + handStr(opp.hand) + ' = ' + ot + '.', '', [opp.id, banker.id]);
   if (isGolden(opp.hand)) {
     settleDuel(room, opp, 'opp', '«Золотое 21» в тёмную — мгновенная победа.', 'golden');
   } else if (ot === 21) {
