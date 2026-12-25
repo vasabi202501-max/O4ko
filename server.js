@@ -5349,7 +5349,6 @@ const PUBLIC_FILES = new Map([
   ['/bots.svg', 'bots.svg'],
   ['/owner.svg', 'owner.svg'],
   ['/gerb.svg', 'gerb.svg'],
-  ['/splash.svg', 'splash.svg'],
   ['/sfx.js', 'sfx.js'],
 ]);
 const gzipCache = new Map();
@@ -5422,7 +5421,7 @@ const server = http.createServer((req, res) => {
     const headers = { 'Content-Type': types[path.extname(fp)] || 'application/octet-stream',
       ...(['index.html','sw.js'].includes(path.basename(fp)) ? { 'Clear-Site-Data': '"cache"' } : {}),
       'Cache-Control': (['index.html','sw.js','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png'].includes(path.basename(fp))) ? 'no-store, no-cache, must-revalidate'
-        : (path.extname(fp) === '.mp3' || path.basename(fp) === 'bots.svg' || path.basename(fp) === 'owner.svg' || path.basename(fp) === 'gerb.svg' || path.basename(fp) === 'splash.svg' || path.basename(fp) === 'voice.js' || path.basename(fp) === 'sfx.js') ? 'public, max-age=86400' : 'no-cache' };
+        : (path.extname(fp) === '.mp3' || path.basename(fp) === 'bots.svg' || path.basename(fp) === 'owner.svg' || path.basename(fp) === 'gerb.svg' || path.basename(fp) === 'voice.js' || path.basename(fp) === 'sfx.js') ? 'public, max-age=86400' : 'no-cache' };
     // словари языков раздули index.html — отдаём gzip, телефон качает в разы меньше
     let body = data;
     if (data.length > 10240 && /gzip/.test(req.headers['accept-encoding'] || '') &&
