@@ -14170,6 +14170,31 @@ html body #aceDeal .aceCount{top:-6px!important;right:10px!important}
   html body #aceDeal .aceItem .card{width:26px!important;height:37px!important}
   html body #aceDeal .aceNick{font-size:10.5px!important}
 }
+
+/* CLUB21-ACTIVE-PULSE-20261225: мягкая пульсация активного места без сдвига раскладки */
+/* CLUB21-ACTIVE-PULSE-20261225 */
+@keyframes club21ActivePulse {
+  0%, 100% { filter: drop-shadow(0 0 2px rgba(143,227,168,.38)); }
+  50% { filter: drop-shadow(0 0 8px rgba(255,228,148,.88)); }
+}
+#seats .seat.active .avatar,
+#seats .seat.active .ownerAvatar,
+#seats .seat.active .botPortrait {
+  animation: club21ActivePulse 1.5s ease-in-out infinite !important;
+}
+#seats .seat .shoutBubble,
+#seats .seat .reactBubble {
+  z-index: 30 !important;
+  max-width: min(136px, 40vw) !important;
+  line-height: 1.22 !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  #seats .seat.active .avatar,
+  #seats .seat.active .ownerAvatar,
+  #seats .seat.active .botPortrait {
+    animation: none !important;
+  }
+}
 </style>
 </body>
 </html>

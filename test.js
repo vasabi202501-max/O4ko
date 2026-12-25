@@ -2328,3 +2328,12 @@ test('banker does not see opponent cards or total before outcome (video 25.12 17
   assert.equal(bankerSd.bankerTotal, 18);
   _test.leavePlayer(room, player);
 });
+
+
+test('active player pulse and speech bubbles stay layered', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  assert.match(html, /CLUB21-ACTIVE-PULSE-20261225/);
+  assert.match(html, /#seats \.seat\.active \.avatar/);
+  assert.match(html, /#seats \.seat \.shoutBubble,[\s\S]*?z-index: 30 !important/);
+  assert.match(html, /prefers-reduced-motion: reduce/);
+});
