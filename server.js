@@ -2892,23 +2892,16 @@ function sendError(ws, text, code) {
     ws.send(JSON.stringify(code ? { type: 'error', text, code } : { type: 'error', text }));
 }
 
-/* Голосовой чат за столом (push-to-talk): сервер только ретранслирует
-   WebRTC-сигналинг между живыми игроками одного стола, сам голос идёт
-   напрямую между телефонами и на сервере не записывается и не хранится.
-   Адресаты: 'table' — все живые за столом, иначе id одного игрока (шёпот).
-   Боты, ИИ и наблюдатели (waiting) голос не отправляют и не получают. */
+/* Единый голосовой канал стола: сервер ретранслирует WebRTC-сигналинг
+   только всем живым игрокам; аудио напрямую между клиентами, не хранится. */
 const VOICE_KINDS = new Set(['offer', 'answer', 'ice', 'talkStart', 'talkStop']);
 function voiceEligible(p) {
   return !!(p && !p.bot && !p.ai && !p.waiting);
 }
 function voiceRecipients(room, me, to) {
-  if (!room || !voiceEligible(me) || !room.players.includes(me)) return null;
-  if (to === 'table')
-    return room.players.filter(p => p.id !== me.id && voiceEligible(p) &&
-      p.ws && p.ws.readyState === 1);
-  const target = room.players.find(p => p.id === String(to || ''));
-  if (!target || target.id === me.id || !voiceEligible(target)) return null;
-  return target.ws && target.ws.readyState === 1 ? [target] : [];
+  if (!room || !voiceEligible(me) || !room.players.includes(me) || to !== 'table') return null;
+  return room.players.filter(p => p.id !== me.id && voiceEligible(p) &&
+    p.ws && p.ws.readyState === 1);
 }
 
 /* ---------- игровой поток ---------- */
@@ -5924,8 +5917,7 @@ wss.on('connection', (ws, req) => {
         }
 
         case 'voiceSignal': {
-          // WebRTC-сигналинг голосового чата: только живые игроки одного
-          // стола; приватный шёпот третьим не ретранслируется никогда
+          // WebRTC-сигналинг только общего голосового канала стола.
           if (!room || !me) return;
           const kind = String(msg.kind || '');
           if (!VOICE_KINDS.has(kind)) return;
