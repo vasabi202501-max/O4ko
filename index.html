@@ -13746,6 +13746,35 @@ html body #game > #statusLine,html body #game > #turnCountdown{position:relative
   html body #seats .seat.posTop .cards{position:absolute!important;left:calc(100% + 4px)!important;top:2px!important;width:max-content!important;margin:0!important;justify-content:flex-start!important;transform:none!important}
   html body #seats .seat.me .cards{position:absolute!important;right:calc(100% + 4px)!important;left:auto!important;top:2px!important;width:max-content!important;margin:0!important;justify-content:flex-end!important;transform:none!important}
 }
+
+/* === GENTLEMAN POLISH · 25.12.2026 === */
+/* Числа ставок и балансов не дёргаются по ширине при смене разрядов. */
+#betAmount, #myTotal, .bal, .betTag, .primazTag, #topInfo {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+/* Статусы читаются на фактурном столе и не теряются на ярком фоне. */
+#statusLine, #eventLine {
+  text-shadow: 0 1px 3px rgba(0,0,0,.9);
+  text-wrap: pretty;
+}
+/* Аппаратное ускорение только декоративной розы — без изоляции игровых слоёв. */
+#roseMark, #roseMark svg {
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+/* Понятный клавиатурный фокус для веб-версии; не мешает касаниям. */
+button:focus-visible, [role="button"]:focus-visible {
+  outline: 2px solid #f3d882;
+  outline-offset: 3px;
+}
+/* Уважаем системную настройку уменьшения анимации. */
+@media (prefers-reduced-motion: reduce) {
+  button, .mode, .tableCard, .chip, .iconbtn {
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
 </style>
 </body>
 </html>
