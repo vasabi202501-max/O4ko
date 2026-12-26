@@ -6371,6 +6371,8 @@ wss.on('connection', (ws, req) => {
             return sendError(ws, 'Обмен возможен только с подключённым игроком.');
           if (room.phase === 'finished' || room.phase === 'ace')
             return sendError(ws, 'Сейчас обмен местами недоступен.');
+          if (room.seatSwapPending)
+            return sendError(ws, 'Обмен уже согласован — ждём начала следующего круга.');
           if (room.seatSwapRequest && room.seatSwapRequest.expiresAt > now)
             return sendError(ws, 'За столом уже есть ожидающее предложение обмена.');
           room.seatSwapRequest = {
