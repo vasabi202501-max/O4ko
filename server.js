@@ -4995,6 +4995,30 @@ function adminRoomsData() {
     players:room.players.map(p=>({nick:p.nick||'Игрок',role:p.role,connected:!!p.connected,bot:!!p.bot,ai:!!p.ai}))
   })).sort((a,b)=>Number(b.live)-Number(a.live));
 }
+function adminOverviewData() {
+  const onlineRegistered = [...onlineSockets.values()].filter(set =>
+    [...set].some(ws => ws && ws.readyState === 1)).length;
+  const onlineGuests = [...activeVisitorSockets.values()].filter(set =>
+    [...set].some(ws => ws && ws.readyState === 1)).length;
+  const liveRooms = [...rooms.values()].filter(room =>
+    room.players.some(p => !p.bot && !p.ai && p.connected)).length;
+  const activeSeats = new Set();
+  for (const room of rooms.values()) for (const p of room.players) {
+    if (!p.bot && !p.ai && p.connected)
+      activeSeats.add(p.tgId ? 'tg:' + p.tgId : 'seat:' + p.id);
+  }
+  return {
+    registered: Object.values(profiles).filter(p => !p.isGuest).length,
+    visitors: visitors.size,
+    onlineRegistered, onlineGuests, onlineNow: onlineRegistered + onlineGuests,
+    activeSeats: activeSeats.size,
+    rooms: rooms.size, liveRooms,
+    uptimeSeconds: Math.floor(process.uptime()),
+    memoryMb: Math.round(process.memoryUsage().rss / 1024 / 1024),
+    database: pgPool && pgReady ? 'postgres' : 'file',
+    at: Date.now(),
+  };
+}
 function adminRoomDetail(code) {
   const room=rooms.get(String(code||'').toUpperCase()); if(!room)return null;
   const banker=bankerOf(room), current=currentOpponent(room);
@@ -5411,7 +5435,32 @@ let selectedRoom='',roomsPoll=null;
   document.getElementById('closeWatch').onclick=()=>{selectedRoom='';loadRooms();};
  }
  function startRooms(){loadRooms();if(roomsPoll)clearInterval(roomsPoll);roomsPoll=setInterval(loadRooms,8000);}
- let auditPoll=null;
+ let auditPoll=null,overviewPoll=null;
+ async function loadOverview(){
+  const mount=document.getElementById('overviewRows');if(!mount)return;
+  try{
+   const r=await api('/admin/api/overview');
+   if(r.status!==200){mount.textContent=(r.data&&r.data.error)||'Не удалось загрузить показатели.';return;}
+   const d=r.data||{},fmt=n=>Number(n||0).toLocaleString('ru-RU');
+   const duration=Number(d.uptimeSeconds)||0,days=Math.floor(duration/86400),
+    hours=Math.floor(duration%86400/3600),minutes=Math.floor(duration%3600/60);
+   const uptime=(days?days+' д ':'')+hours+' ч '+minutes+' мин';
+   const cards=[
+    ['Онлайн всего',fmt(d.onlineNow),'зарегистрированные + гости'],
+    ['Игроки онлайн',fmt(d.onlineRegistered),'активные Telegram-подключения'],
+    ['Гости онлайн',fmt(d.onlineGuests),'активные гостевые подключения'],
+    ['За столами',fmt(d.activeSeats),'уникальные подключённые места'],
+    ['Столы в игре',fmt(d.liveRooms),'из '+fmt(d.rooms)+' комнат в памяти'],
+    ['Участники',fmt(d.registered),'постоянные профили'],
+    ['Посетители',fmt(d.visitors),'учтённые гостевые браузеры'],
+    ['Работа сервера',uptime,'с момента последнего запуска'],
+    ['Память процесса',fmt(d.memoryMb)+' МБ','текущее RSS'],
+    ['Хранилище',d.database==='postgres'?'Neon / PostgreSQL':'Файл сервера','источник профилей']
+   ];
+   mount.innerHTML=cards.map(x=>'<div class="stat"><b>'+esc(x[1])+'</b><span>'+esc(x[0])+'</span><div class="presence">'+esc(x[2])+'</div></div>').join('');
+  }catch(e){mount.textContent='Не удалось получить состояние клуба.';}
+ }
+ function startOverview(){loadOverview();if(!overviewPoll)overviewPoll=setInterval(loadOverview,15000);}
  async function loadAudit(){
   const mount=document.getElementById('auditRows');if(!mount)return;
   const r=await api('/admin/api/audit');
@@ -5490,6 +5539,7 @@ async function load(){try{
   '<div class="stat" data-scroll="members"><b>'+d.activeToday+'</b><span>активных сегодня</span></div>'+
   '<div class="stat" data-scroll="members"><b>'+money(d.totalBalance)+'</b><span>сумма балансов</span></div>'+
   '<div class="stat" data-scroll="members"><b>'+d.totalDuels+'</b><span>дуэлей сыграно</span></div></div>'+
+  '<section class="member-panel" id="adminOverview"><div class="section-head"><div><h2>♟ Состояние клуба сейчас</h2><div class="section-kicker">Живые показатели приложения · обновление каждые 15 секунд</div></div><button class="ghost" id="overviewRefresh">Обновить</button></div><div id="overviewRows" class="stats"><span class="muted">Загрузка показателей…</span></div></section>'+
   '<section class="member-panel" id="adminAudit"><div class="section-head"><div><h2>♜ Журнал действий владельца</h2><div class="section-kicker">Последние 100 административных изменений · обновление каждые 15 секунд</div></div><button class="ghost" id="auditRefresh">Обновить</button></div><div id="auditRows" class="audit-list"><span class="muted">Загрузка журнала…</span></div></section>'+
   '<section class="member-panel" id="members"><div class="section-head" style="margin:0"><div><h2>♛ Зарегистрированные участники</h2><div class="section-kicker">Профили Telegram · баланс · ранги · статистика и управление</div></div><span class="badge legend">'+d.total+' игроков</span></div>'+
   '<div class="tools"><input id="q" placeholder="Поиск: ник, @username, страна, ID" value="'+esc(query)+'">'+
@@ -5507,6 +5557,8 @@ async function load(){try{
   'Заблокированный высаживается из-за стола и больше не садится, пока не разблокируешь.</div>';
  const guestSection=view.querySelector('.guest-fold');
  if(guestSection) view.insertBefore(roomsMount,guestSection);
+ startOverview();
+ const overviewRefresh=document.getElementById('overviewRefresh');if(overviewRefresh)overviewRefresh.onclick=loadOverview;
  loadAudit();
  const auditRefresh=document.getElementById('auditRefresh');if(auditRefresh)auditRefresh.onclick=loadAudit;
  const notifyBtn=document.getElementById('notifyEnable');
@@ -5585,6 +5637,11 @@ function handleAdmin(req, res, urlObj) {
     if (!adminAuthed(req)) return adminJson(res,401,{error:'Нужен пароль владельца.'}),true;
     const d=adminRoomDetail(urlObj.searchParams.get('code'));
     return adminJson(res,d?200:404,d||{error:'Стол не найден.'}),true;
+  }
+  if (url === '/admin/api/overview' && req.method === 'GET') {
+    if (!adminPassword()) return adminJson(res,503,{error:'Админка закрыта.'}),true;
+    if (!adminAuthed(req)) return adminJson(res,401,{error:'Нужен пароль владельца.'}),true;
+    return adminJson(res,200,adminOverviewData()),true;
   }
   if (url === '/admin/api/players' && req.method === 'GET') {
     if (!adminPassword()) return adminJson(res, 503,
@@ -6676,7 +6733,7 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
     getProfiles: () => profiles },
   _guest: { ensureGuestProfile, mergeGuestProfileIntoTelegram },
   _admin: { maybeAutoRefill, adminPlayerAction, rankUpMessage, notifyRankUp, adminPlayersData,
-    countryFromHeaders, isPublicIp, countryNameOf, touchProfilePresence, trackVisitor, adminAuditData,
+    countryFromHeaders, isPublicIp, countryNameOf, touchProfilePresence, trackVisitor, adminAuditData, adminOverviewData,
     visitors, activeVisitorSockets, onlineSockets },
   _shop: { CHIP_PACKS, chipPackById, starsPayload, parseStarsPayload,
     createStarsInvoice, validateStarsPayment, creditStarsPurchase,
