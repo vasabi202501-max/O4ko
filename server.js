@@ -6354,7 +6354,7 @@ wss.on('connection', (ws, req) => {
           const target = room.players.find(p => p.id === targetId);
           if (!target || target.id === me.id || target.bot || target.ai || !target.connected)
             return sendError(ws, 'Обмен возможен только с подключённым игроком.');
-          if (!['lobby', 'result'].includes(room.phase))
+          if (room.phase !== 'lobby')
             return sendError(ws, 'Поменяться местами можно между раздачами.');
           if (room.seatSwapRequest && room.seatSwapRequest.expiresAt > now)
             return sendError(ws, 'За столом уже есть ожидающее предложение обмена.');
@@ -6377,7 +6377,7 @@ wss.on('connection', (ws, req) => {
             return sendError(ws, 'Время предложения обмена истекло.');
           }
           if (msg.accept === true) {
-            if (!['lobby', 'result'].includes(room.phase)) {
+            if (room.phase !== 'lobby') {
               room.seatSwapRequest = null;
               broadcast(room);
               return sendError(ws, 'Сейчас обмен местами недоступен.');
