@@ -8117,7 +8117,7 @@ if ($('fastStartBtn')) $('fastStartBtn').onclick = () => {
   sndChip();
   const botsN = duelSel ? 0 : Math.max(1, bots || 3);
   ensureSend({ type: 'create', nick: myNick(), bankerMode: mode,
-    bots: botsN, open: false, autoStart: true, ...authFields(),
+    bots: botsN, open: true, autoStart: true, ...authFields(),
     settings: { exit: exitSumSel, tournamentMinutes: 0, duel: false } });
 };
 $('botsMinus').onclick = () => { bots = Math.max(0, bots - 1); syncBotsSel(); };
