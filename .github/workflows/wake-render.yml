@@ -23,7 +23,7 @@ jobs:
     steps:
       - name: Wake server through the rooms API
         run: |
-          curl --fail --silent --show-error --location \\
-            --retry 5 --retry-connrefused --retry-delay 10 \\
-            --max-time 90 \\
+          curl --fail --silent --show-error --location \
+            --retry 5 --retry-connrefused --retry-delay 10 \
+            --max-time 90 \
             https://o4ko.onrender.com/api/rooms >/dev/null
