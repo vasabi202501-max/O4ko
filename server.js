@@ -1517,17 +1517,24 @@ function pushToProfile(prof, obj) {
 }
 const telegramSupportPending = new Set();
 function telegramMainKeyboard() {
-  return { inline_keyboard: [
-    [{ text: '🎮 ИГРАТЬ', web_app: { url: PUBLIC_BASE_URL } }],
-    [{ text: '👤 Мой профиль', callback_data: 'menu:profile' },
-      { text: '🏆 Рейтинг', callback_data: 'menu:rating' }],
-    [{ text: '📢 Новости клуба', callback_data: 'menu:news' },
-      { text: '🛟 Поддержка', callback_data: 'menu:support' }],
-    [{ text: '⚙️ Настройки', callback_data: 'menu:settings' }],
-  ] };
+  // Постоянная нижняя клавиатура Telegram: доступна в чате и после выхода из игры.
+  // Кнопка запуска Mini App остаётся отдельной кнопкой меню Telegram «🎮 Играть».
+  return {
+    keyboard: [
+      [{ text: '👤 Мой профиль' }, { text: '💰 Баланс' }],
+      [{ text: '📊 Статистика' }, { text: '🏆 Рейтинг' }],
+      [{ text: '📖 Правила' }, { text: '📢 Новости клуба' }],
+      [{ text: '🛟 Поддержка' }, { text: '⚙️ Настройки' }],
+      [{ text: '🏠 Главное меню' }],
+    ],
+    resize_keyboard: true,
+    is_persistent: true,
+    one_time_keyboard: false,
+    input_field_placeholder: 'Выбери раздел клуба',
+  };
 }
 function telegramBackKeyboard() {
-  return { inline_keyboard: [[{ text: '⬅️ Главное меню', callback_data: 'menu:home' }]] };
+  return telegramMainKeyboard();
 }
 async function telegramShowMenu(chatId, messageId) {
   const body = { chat_id: chatId,
@@ -1553,6 +1560,30 @@ function telegramMenuProfile(tgId) {
     '🏆 Побед: ' + (Number(st.wins) || 0) + '\n' +
     '📈 Очки рейтинга: ' + effectiveLeaguePoints(prof);
 }
+function telegramMenuBalance(tgId) {
+  const prof = profiles[String(tgId)];
+  if (!prof || !isTelegramProfile(prof))
+    return '💰 БАЛАНС\n\nПрофиль пока не найден. Нажми «🎮 Играть» и войди через Telegram.';
+  normalizeProfile(prof);
+  return '💰 ТВОЙ БАЛАНС\n\n' +
+    'На счету: ' + (Number(prof.balance) || 0).toLocaleString('ru-RU') + ' фишек.';
+}
+function telegramMenuStats(tgId) {
+  const prof = profiles[String(tgId)];
+  if (!prof || !isTelegramProfile(prof))
+    return '📊 СТАТИСТИКА\n\nПрофиль пока не найден. Нажми «🎮 Играть» и войди через Telegram.';
+  normalizeProfile(prof);
+  const st = prof.stats;
+  return '📊 ТВОЯ СТАТИСТИКА\n\n' +
+    '⚔️ Всего дуэлей: ' + (Number(st.duels) || 0) + '\n' +
+    '🏆 Побед: ' + (Number(st.wins) || 0) + '\n' +
+    '📉 Поражений: ' + (Number(st.losses) || 0) + '\n' +
+    '👑 Дуэлей Банкиром: ' + (Number(st.bankerDuels) || 0) + '\n' +
+    '💎 Побед Банкиром: ' + (Number(st.bankerWins) || 0) + '\n' +
+    '🃏 Побед игроком: ' + (Number(st.playerWins) || 0) + '\n' +
+    '🔔 Побед на «Стуке»: ' + (Number(st.stukWins) || 0) + '\n' +
+    '✨ Золотых очков: ' + (Number(st.goldenWins) || 0);
+}
 function telegramMenuRating(tgId) {
   const board = leaderboard('all', String(tgId));
   if (!board.rows.length) return '🏆 РЕЙТИНГ КЛУБА\n\nРейтинг появится после первых завершённых дуэлей.';
@@ -1567,7 +1598,11 @@ async function telegramMenuAction(action, chatId, tgId, messageId) {
   if (action === 'home') return telegramShowMenu(chatId, messageId);
   let body = '', markup = telegramBackKeyboard();
   if (action === 'profile') body = telegramMenuProfile(tgId);
+  else if (action === 'balance') body = telegramMenuBalance(tgId);
+  else if (action === 'stats') body = telegramMenuStats(tgId);
   else if (action === 'rating') body = telegramMenuRating(tgId);
+  else if (action === 'rules') body =
+    '📖 ПРАВИЛА КЛУБА\n\nПолные правила игры доступны на сайте клуба. Открой «🎮 Играть» и выбери раздел правил за игровым столом. Игровые правила в боте не изменяются.';
   else if (action === 'news') body =
     '📢 НОВОСТИ КЛУБА\n\nОфициальная площадка клуба:\n' + PUBLIC_BASE_URL +
     '\n\nСледи за обновлениями в боте и за игровым столом.';
@@ -1642,11 +1677,22 @@ async function handleTelegramUpdate(update) {
       await telegramShowMenu(chatId);
       return { ok: true, command: 'menu' };
     }
-    const commands = { '/profile': 'profile', '/rating': 'rating',
+    const commands = { '/profile': 'profile', '/balance': 'balance',
+      '/stats': 'stats', '/rating': 'rating', '/rules': 'rules',
       '/news': 'news', '/support': 'support', '/settings': 'settings' };
-    if (commands[command]) {
-      await telegramMenuAction(commands[command], chatId, tgId, null);
-      return { ok: true, command };
+    const keyboardActions = {
+      '👤 мой профиль': 'profile', '💰 баланс': 'balance',
+      '📊 статистика': 'stats', '🏆 рейтинг': 'rating',
+      '📖 правила': 'rules', '📢 новости клуба': 'news',
+      '🛟 поддержка': 'support', '⚙️ настройки': 'settings',
+      '🏠 главное меню': 'home',
+    };
+    const menuAction = commands[command] || keyboardActions[text.toLowerCase()];
+    if (menuAction) {
+      telegramSupportPending.delete(String(chatId));
+      await telegramMenuAction(menuAction, chatId, tgId, null);
+      return { ok: true, command: command.startsWith('/') ? command : 'menu_button',
+        action: menuAction };
     }
     if (telegramSupportPending.has(String(chatId)) && text && !text.startsWith('/')) {
       telegramSupportPending.delete(String(chatId));
