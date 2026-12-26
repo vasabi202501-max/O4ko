@@ -8253,6 +8253,17 @@ function connect(onOpen) {
     } else if (msg.type === 'error') {
       bankerPeekPending = false;
       unlockActions(); // сервер отклонил действие — кнопки снова живые
+      // После перезапуска процесса Render активная комната могла исчезнуть из памяти.
+      // Не оставляем игрока на старом экране «Ищем туз буби».
+      if ((msg.text === 'Комната не найдена.' || msg.text === 'Не удалось вернуться в комнату.') &&
+          localStorage.getItem('ochko-room')) {
+        const recoveryText = '⚠️ Старый стол больше не найден на сервере. Вернуться в эту партию не получилось. Зайди в катран и создай новый стол.';
+        leaving = true;
+        finishLeaveToMenu();
+        $('err').textContent = recoveryText;
+        $('err').classList.add('recoveryNotice');
+        return;
+      }
       if (['tg_login_expired', 'tg_login_invalid',
            'session_expired', 'session_invalid'].includes(msg.code) &&
           hasTelegramAuth()) {
@@ -14200,6 +14211,13 @@ html body #aceDeal .aceCount{top:-6px!important;right:10px!important}
     animation: none !important;
   }
 }
-</style>
-</body>
-</html>
+/* RECOVERY-NOTICE-20261226: понятное уведомление при потере старой комнаты */
+#err.recoveryNotice:not(:empty){
+  padding:10px 12px;
+  border:1px solid rgba(212,175,55,.55);
+  border-radius:12px;
+  background:linear-gradient(180deg,rgba(56,39,14,.62),rgba(22,16,8,.75));
+  color:#ffe7a7!important;
+  line-height:1.35;
+  box-shadow:0 6px 18px rgba(0,0,0,.24);
+}
