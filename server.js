@@ -5505,9 +5505,9 @@ async function load(){try{
   '«Задать итог» ставит баланс ровно на введённую сумму, круглыми сотнями. Очки ранга — честный счёт за «Стуки». '+
   'Особый титул держит ранг независимо от очков (как «Легенда хаты» у RI_Osman). '+
   'Заблокированный высаживается из-за стола и больше не садится, пока не разблокируешь.</div>';
- loadAudit();
  const guestSection=view.querySelector('.guest-fold');
  if(guestSection) view.insertBefore(roomsMount,guestSection);
+ loadAudit();
  const auditRefresh=document.getElementById('auditRefresh');if(auditRefresh)auditRefresh.onclick=loadAudit;
  const notifyBtn=document.getElementById('notifyEnable');
  const notifyState=document.getElementById('notifyState');
@@ -6676,7 +6676,7 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
     getProfiles: () => profiles },
   _guest: { ensureGuestProfile, mergeGuestProfileIntoTelegram },
   _admin: { maybeAutoRefill, adminPlayerAction, rankUpMessage, notifyRankUp, adminPlayersData,
-    countryFromHeaders, isPublicIp, countryNameOf, touchProfilePresence, trackVisitor,
+    countryFromHeaders, isPublicIp, countryNameOf, touchProfilePresence, trackVisitor, adminAuditData,
     visitors, activeVisitorSockets, onlineSockets },
   _shop: { CHIP_PACKS, chipPackById, starsPayload, parseStarsPayload,
     createStarsInvoice, validateStarsPayment, creditStarsPurchase,
