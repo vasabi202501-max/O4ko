@@ -5122,6 +5122,20 @@ function adminPlayersData(query, sort) {
       triedPlaying:allGuests.filter(g=>g.createdTables||g.joinedTables).length },
   };
 }
+function adminAuditData() {
+  const items = Object.values(profiles).flatMap(prof => {
+    const history = prof && prof.stats && Array.isArray(prof.stats.adminLog) ? prof.stats.adminLog : [];
+    return history.map(entry => ({
+      at: Number(entry.at) || 0, tgId: String(prof.tgId || ''),
+      nick: String(prof.nick || 'Игрок'), username: String(prof.username || ''),
+      action: String(entry.action || ''), note: String(entry.note || ''),
+      balanceBefore: Number.isFinite(Number(entry.balanceBefore)) ? Number(entry.balanceBefore) : null,
+      balanceAfter: Number.isFinite(Number(entry.balanceAfter)) ? Number(entry.balanceAfter) : null,
+    }));
+  });
+  items.sort((a, b) => b.at - a.at);
+  return { items: items.slice(0, 100), total: items.length };
+}
 /* действия владельца из админки: баланс, очки ранга, особый титул,
    блокировка. Всё пишется в профиль (stats JSONB в Neon) и сразу
    применяется к живым столам: баланс обновляется, заблокированный
@@ -5132,6 +5146,7 @@ function adminPlayerAction(body) {
   normalizeProfile(prof);
   const rankBefore = rankOfProfile(prof); // до st: normalize пересоздаёт stats
   const st = prof.stats;
+  const balanceBefore = Math.round(Number(prof.balance) || 0);
   const action = String(body.action || '');
   let note = '';
   if (action === 'setBalance') {
@@ -5189,7 +5204,8 @@ function adminPlayerAction(body) {
       note += '; автопополнение до ' + st.autoRefillTarget.toLocaleString('ru-RU') + ' ₽';
   }
   st.adminLog = [...(st.adminLog || []),
-    { at: Date.now(), action, note }].slice(-20);
+    { at: Date.now(), action, note, balanceBefore,
+      balanceAfter: Math.round(Number(prof.balance) || 0) }].slice(-20);
   prof.updatedAt = Date.now();
   saveProfiles(prof); // запись в базу профилей (Neon / файл)
   if (action === 'setTitle' || action === 'setPoints')
@@ -5287,6 +5303,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .admin-intro strong{display:block;color:#e8c97a;font-size:18px}
 .admin-intro span{display:block;color:#b9ac8f;font-size:13px;margin-top:4px}
 .tools{margin-top:12px}
+ .audit-list{display:grid;gap:8px}.audit-item{padding:12px;border:1px solid rgba(201,162,89,.25);border-radius:12px;background:rgba(20,14,10,.62)}.audit-head{display:flex;justify-content:space-between;gap:10px;align-items:center}.audit-head b{color:#e8c97a}.audit-head time{font-size:12px;color:#b9ac8f}.audit-bal{font-size:12px;color:#8fe3a8;margin-top:6px}
 @media(max-width:640px){.member-panel{padding:13px}.section-head h2{font-size:18px}.guest-fold summary{padding:15px;font-size:15px}}
 .rooms-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px}.room-card{background:rgba(20,14,10,.72);border:1px solid rgba(201,162,89,.35);border-radius:14px;padding:14px}.room-card h3{margin:0 0 7px;color:#e8c97a}.room-card .meta{font-size:13px;color:#b9ac8f;line-height:1.55}.room-card button{margin-top:10px}.room-detail pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#100d09;padding:12px;border-radius:10px;color:#efe6d5;font-size:13px}
 #msg{min-height:22px;color:#8fe3a8;font-size:14px;margin:4px 0 10px}
@@ -5394,6 +5411,16 @@ let selectedRoom='',roomsPoll=null;
   document.getElementById('closeWatch').onclick=()=>{selectedRoom='';loadRooms();};
  }
  function startRooms(){loadRooms();if(roomsPoll)clearInterval(roomsPoll);roomsPoll=setInterval(loadRooms,8000);}
+ let auditPoll=null;
+ async function loadAudit(){
+  const mount=document.getElementById('auditRows');if(!mount)return;
+  const r=await api('/admin/api/audit');
+  if(r.status!==200){mount.textContent=(r.data&&r.data.error)||'Не удалось загрузить журнал.';return;}
+  const items=r.data.items||[];
+  const labels={setBalance:'Задание баланса',addBalance:'Пополнение владельцем',setAutoRefill:'Автопополнение',setPoints:'Изменение очков',setTitle:'Изменение титула',setBlocked:'Блокировка игрока'};
+  mount.innerHTML=items.length?'<div class="audit-list">'+items.map(x=>'<article class="audit-item"><div class="audit-head"><b>'+esc(x.nick)+'</b><time>'+date(x.at)+'</time></div><div class="meta">'+esc(labels[x.action]||x.action)+' · '+esc(x.note)+'</div><div class="audit-bal">Баланс: '+(x.balanceBefore===null?'история до обновления':roomMoney(x.balanceBefore)+' → '+roomMoney(x.balanceAfter))+'</div></article>').join('')+'</div>':'<div class="muted">Пока нет действий владельца.</div>';
+ }
+ function startAudit(){loadAudit();if(!auditPoll)auditPoll=setInterval(loadAudit,15000);}
  let sort='date',query='';
 async function load(){try{
  const r=await api('/admin/api/players?sort='+sort+'&q='+encodeURIComponent(query));
@@ -5405,6 +5432,7 @@ async function load(){try{
  startRegistrationWatcher(d.players);
  document.getElementById('logout').style.display='';
  startRooms();
+ startAudit();
  const guests=d.visitors||[];
  const guestBlock='<details class="guest-fold"><summary><span>♟ Гости и посетители · '+((d.visitorTotals||{}).total||0)+'<small style="display:block;font-size:12px;font-weight:500;color:#b9ac8f;margin-top:3px">Отдельная база · нажмите, чтобы развернуть список</small></span></summary>'+
  '<div class="guest-content"><div class="guest-stats">Онлайн сейчас: '+((d.visitorTotals||{}).online||0)+' · Сегодня заходили: '+((d.visitorTotals||{}).visitedToday||0)+' · Новых гостей сегодня: '+((d.visitorTotals||{}).newToday||0)+' · Пробовали играть: '+((d.visitorTotals||{}).triedPlaying||0)+' · Показано по поиску: '+((d.visitorTotals||{}).shown||0)+'</div>'+
@@ -5462,6 +5490,7 @@ async function load(){try{
   '<div class="stat" data-scroll="members"><b>'+d.activeToday+'</b><span>активных сегодня</span></div>'+
   '<div class="stat" data-scroll="members"><b>'+money(d.totalBalance)+'</b><span>сумма балансов</span></div>'+
   '<div class="stat" data-scroll="members"><b>'+d.totalDuels+'</b><span>дуэлей сыграно</span></div></div>'+
+  '<section class="member-panel" id="adminAudit"><div class="section-head"><div><h2>♜ Журнал действий владельца</h2><div class="section-kicker">Последние 100 административных изменений · обновление каждые 15 секунд</div></div><button class="ghost" id="auditRefresh">Обновить</button></div><div id="auditRows" class="audit-list"><span class="muted">Загрузка журнала…</span></div></section>'+
   '<section class="member-panel" id="members"><div class="section-head" style="margin:0"><div><h2>♛ Зарегистрированные участники</h2><div class="section-kicker">Профили Telegram · баланс · ранги · статистика и управление</div></div><span class="badge legend">'+d.total+' игроков</span></div>'+
   '<div class="tools"><input id="q" placeholder="Поиск: ник, @username, страна, ID" value="'+esc(query)+'">'+
   '<select id="sort"><option value="date">Сначала новые</option><option value="online">Онлайн сейчас</option>'+
@@ -5478,6 +5507,7 @@ async function load(){try{
   'Заблокированный высаживается из-за стола и больше не садится, пока не разблокируешь.</div>';
  const guestSection=view.querySelector('.guest-fold');
  if(guestSection) view.insertBefore(roomsMount,guestSection);
+ const auditRefresh=document.getElementById('auditRefresh');if(auditRefresh)auditRefresh.onclick=loadAudit;
  const notifyBtn=document.getElementById('notifyEnable');
  const notifyState=document.getElementById('notifyState');
  if(notifyBtn){
@@ -5561,6 +5591,11 @@ function handleAdmin(req, res, urlObj) {
     if (!adminAuthed(req)) return adminJson(res, 401, { error: 'Нужен пароль владельца.' }), true;
     return adminJson(res, 200,
       adminPlayersData(urlObj.searchParams.get('q'), urlObj.searchParams.get('sort'))), true;
+  }
+  if (url === '/admin/api/audit' && req.method === 'GET') {
+    if (!adminPassword()) return adminJson(res,503,{error:'Админка закрыта.'}),true;
+    if (!adminAuthed(req)) return adminJson(res,401,{error:'Нужен пароль владельца.'}),true;
+    return adminJson(res,200,adminAuditData()),true;
   }
   if (url === '/admin/api/player' && req.method === 'POST') {
     if (!adminPassword()) return adminJson(res, 503,
