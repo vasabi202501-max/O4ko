@@ -2485,6 +2485,7 @@ function newRoom(creatorNick, aiBanker, testDeck, bots, bankerMode, open, settin
     chat: [], chatSeq: 0, chatMuted: Object.create(null), chatRateAt: Object.create(null),
     playerEmote: null,    // адресная реакция не сбрасывается на границе круга
     seatSwapRequest: null, // одноразовый запрос обмена местами между двумя игроками
+    seatSwapPending: null, // подтверждённый обмен применяется только на границе кругов
     bankerCycleId: null,
     bankerCycleNet: {},
     lastSummary: null,
@@ -3410,6 +3411,20 @@ function endRoundWithoutEligibleOpponents(room) {
 
 function newRound(room) {
   if (!applyPendingBotRemovals(room)) return;
+  // Подтверждённая пересадка выполняется только сейчас — после завершения
+  // предыдущего круга, до раздачи новых карт. Текущую раздачу не трогаем.
+  if (room.seatSwapPending) {
+    const pending = room.seatSwapPending;
+    const a = room.players.findIndex(p => p.id === pending.fromId);
+    const b = room.players.findIndex(p => p.id === pending.toId);
+    if (a >= 0 && b >= 0) {
+      [room.players[a], room.players[b]] = [room.players[b], room.players[a]];
+      log(room, `${pending.fromNick} и ${pending.toNick} поменялись местами — следующий круг начинается на новых местах.`, 'shout');
+    } else {
+      log(room, 'Обмен местами отменён: один из игроков покинул стол.');
+    }
+    room.seatSwapPending = null;
+  }
   // В круг входят только игроки, у которых хватает баланса на минимум.
   // Недостаток средств означает пропуск круга, а не бесплатные подъёмные.
   for (const p of room.players) {
@@ -6354,8 +6369,8 @@ wss.on('connection', (ws, req) => {
           const target = room.players.find(p => p.id === targetId);
           if (!target || target.id === me.id || target.bot || target.ai || !target.connected)
             return sendError(ws, 'Обмен возможен только с подключённым игроком.');
-          if (room.phase !== 'lobby')
-            return sendError(ws, 'Поменяться местами можно между раздачами.');
+          if (room.phase === 'finished' || room.phase === 'ace')
+            return sendError(ws, 'Сейчас обмен местами недоступен.');
           if (room.seatSwapRequest && room.seatSwapRequest.expiresAt > now)
             return sendError(ws, 'За столом уже есть ожидающее предложение обмена.');
           room.seatSwapRequest = {
@@ -6377,11 +6392,6 @@ wss.on('connection', (ws, req) => {
             return sendError(ws, 'Время предложения обмена истекло.');
           }
           if (msg.accept === true) {
-            if (room.phase !== 'lobby') {
-              room.seatSwapRequest = null;
-              broadcast(room);
-              return sendError(ws, 'Сейчас обмен местами недоступен.');
-            }
             const fromIndex = room.players.findIndex(p => p.id === request.fromId);
             const toIndex = room.players.findIndex(p => p.id === request.toId);
             if (fromIndex < 0 || toIndex < 0) {
@@ -6389,9 +6399,15 @@ wss.on('connection', (ws, req) => {
               broadcast(room);
               return sendError(ws, 'Один из игроков уже покинул стол.');
             }
-            [room.players[fromIndex], room.players[toIndex]] =
-              [room.players[toIndex], room.players[fromIndex]];
-            log(room, `${request.fromNick} и ${request.toNick} поменялись местами.`, 'shout');
+            if (room.phase === 'lobby') {
+              [room.players[fromIndex], room.players[toIndex]] =
+                [room.players[toIndex], room.players[fromIndex]];
+              log(room, `${request.fromNick} и ${request.toNick} поменялись местами.`, 'shout');
+            } else {
+              room.seatSwapPending = { fromId: request.fromId, toId: request.toId,
+                fromNick: request.fromNick, toNick: request.toNick };
+              log(room, `${request.fromNick} и ${request.toNick} согласовали обмен. Пересадка будет после текущего круга.`, 'shout');
+            }
           } else {
             log(room, `${me.nick} отказался от обмена местами.`, 'shout');
           }
