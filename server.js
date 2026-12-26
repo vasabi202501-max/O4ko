@@ -133,7 +133,9 @@ function tasksState(prof, now = Date.now()) {
   };
 }
 function creditTaskReward(prof, amount) {
+  const balanceBefore = Number(prof.balance) || 0;
   prof.balance += amount;
+  recordBalanceLog(prof, 'task_reward', balanceBefore, 'Награда за задание или приглашение');
   // игрок сейчас за столом: его место тоже пополняем, иначе syncProfile
   // затёр бы начисление старым балансом места
   try { for (const r of rooms.values()) for (const x of r.players)
@@ -264,7 +266,7 @@ const emptyStats = () => ({ duels: 0, wins: 0, losses: 0, net: 0, bankerDuels: 0
   // управление владельца из админки: блокировка, особый титул
   // (titleOverride null = титул по списку хаты, {rank:null} = снят,
   // {rank,points} = выдан владельцем), журнал действий админки
-  blocked: 0, titleOverride: null, adminLog: [],
+  blocked: 0, titleOverride: null, adminLog: [], balanceLog: [],
   tasks: emptyTasks(),
   // покупки фишек за Telegram Stars: журнал платежей для идемпотентности
   purchases: [], starsSpent: 0, chipsBought: 0,
@@ -384,6 +386,8 @@ function normalizeProfile(prof) {
       points: Math.max(0, Number(st.titleOverride.points) || 0) };
   else st.titleOverride = null;
   if (!Array.isArray(st.adminLog)) st.adminLog = [];
+  if (!Array.isArray(st.balanceLog)) st.balanceLog = [];
+  st.balanceLog = st.balanceLog.filter(x => x && typeof x === 'object').slice(-200);
   st.lastNotifyAt = Math.max(0, Number(st.lastNotifyAt) || 0);
   st.bankerRounds = Math.max(0, Number(st.bankerRounds) || 0);
   if (!Array.isArray(st.bankerPeekUses)) st.bankerPeekUses = [];
@@ -417,6 +421,21 @@ function normalizeProfile(prof) {
   st.weekly = Object.assign({ key: '', net: 0, duels: 0, wins: 0, bankerRounds: 0 }, st.weekly || {});
   st.weekly.bankerRounds = Math.max(0, Number(st.weekly.bankerRounds) || 0);
   return prof;
+}
+function recordBalanceLog(prof, type, before, note, extra) {
+  if (!prof || !Number.isFinite(Number(before))) return null;
+  normalizeProfile(prof);
+  const balanceBefore = Math.round(Number(before) || 0);
+  const balanceAfter = Math.round(Number(prof.balance) || 0);
+  const delta = balanceAfter - balanceBefore;
+  if (!delta) return null;
+  const item = Object.assign({
+    id: crypto.randomUUID(), at: Date.now(), type: String(type || 'balance_change'),
+    before: balanceBefore, after: balanceAfter, delta,
+    note: String(note || '').slice(0, 240),
+  }, extra || {});
+  prof.stats.balanceLog = [...(prof.stats.balanceLog || []), item].slice(-200);
+  return item;
 }
 for (const prof of Object.values(profiles)) normalizeProfile(prof);
 const weekKeyOf = (d = new Date()) => {
@@ -861,7 +880,11 @@ function mergeGuestProfileIntoTelegram(visitorId, telegramProfile) {
   // свой старт уже получил, существующему старт задним числом не положен.
   // Переносится только то, что гость поднял сверх старта (выигрыш/пополнения).
   const guestGrant = Math.max(0, Math.round(Number(gs.startBalanceGrant) || 0));
-  target.balance += Math.max(0, Math.round(Number(guest.balance) || 0) - guestGrant);
+  const balanceBefore = Number(target.balance) || 0;
+  const transferred = Math.max(0, Math.round(Number(guest.balance) || 0) - guestGrant);
+  target.balance += transferred;
+  if (transferred > 0) recordBalanceLog(target, 'guest_transfer', balanceBefore,
+    'Перенос заработанного остатка из гостевого профиля', { visitorId: String(visitorId) });
   guest.balance = 0; // перенесено целиком — второй раз с этого гостя не снять
   target.updatedAt = Date.now();
   refreshAchievements(target);
@@ -1107,8 +1130,10 @@ function maybeAutoRefill(player) {
   if (room && room.currentBet > 0 && room.phase !== 'result') return false;
   const target = normalizeProfile(prof).stats.autoRefillTarget;
   if (!(target > AUTO_REFILL_THRESHOLD) || player.balance > AUTO_REFILL_THRESHOLD) return false;
+  const balanceBefore = Number(prof.balance) || 0;
   player.balance = target;
   prof.balance = target;
+  recordBalanceLog(prof, 'auto_refill', balanceBefore, 'Автопополнение до ' + target.toLocaleString('ru-RU'));
   prof.updatedAt = Date.now();
   return true;
 }
@@ -1431,7 +1456,11 @@ function creditStarsPurchase(fromId, payment) {
   const { prof, pack } = v;
   if (prof.stats.purchases.some(x => x.id === chargeId))
     return { ok: true, duplicate: true, prof, pack, balance: prof.balance };
+  const balanceBefore = Number(prof.balance) || 0;
   prof.balance += pack.chips;
+  recordBalanceLog(prof, 'stars_purchase', balanceBefore,
+    'Покупка ' + pack.chips.toLocaleString('ru-RU') + ' фишек за ' + pack.stars + ' ⭐',
+    { stars: pack.stars, purchaseId: String(chargeId) });
   prof.stats.purchases.push({ id: chargeId, pack: pack.id,
     chips: pack.chips, stars: pack.stars, at: Date.now() });
   prof.stats.starsSpent += pack.stars;
@@ -5146,6 +5175,57 @@ function adminPlayersData(query, sort) {
       triedPlaying:allGuests.filter(g=>g.createdTables||g.joinedTables).length },
   };
 }
+function adminFinanceData(query, limit) {
+  const q = String(query || '').trim().toLowerCase();
+  const max = Math.max(1, Math.min(500, Number(limit) || 250));
+  const items = [];
+  for (const prof of Object.values(profiles)) {
+    if (!prof || !prof.stats) continue;
+    const nick = String(prof.nick || 'Игрок');
+    const tgId = String(prof.tgId || '');
+    const username = String(prof.username || '');
+    const matches = !q || nick.toLowerCase().includes(q) ||
+      username.toLowerCase().includes(q) || tgId.includes(q);
+    if (!matches) continue;
+    for (const x of (Array.isArray(prof.stats.balanceLog) ? prof.stats.balanceLog : [])) {
+      items.push({
+        at: Number(x.at) || 0, tgId, nick, username,
+        kind: String(x.type || 'balance_change'),
+        delta: Number(x.delta) || 0,
+        before: Number.isFinite(Number(x.before)) ? Number(x.before) : null,
+        after: Number.isFinite(Number(x.after)) ? Number(x.after) : null,
+        stars: Number(x.stars) || 0,
+        note: String(x.note || ''),
+      });
+    }
+    // Существующая история дуэлей дополняет новый журнал: старые игровые
+    // результаты доступны сразу, без пересчёта и без изменения балансов.
+    for (const h of (Array.isArray(prof.stats.history) ? prof.stats.history : [])) {
+      const net = Number(h.net) || 0;
+      items.push({
+        at: Number(h.at) || 0, tgId, nick, username, kind: 'duel',
+        delta: net, before: null, after: null, stars: 0,
+        note: (h.role === 'banker' ? 'Банкир' : 'Соперник') +
+          ' · ' + (h.result === 'win' ? 'победа' : 'проигрыш') +
+          ' · против ' + String(h.foeNick || '—') +
+          ' · стол ' + String(h.code || '—') +
+          (h.stuk ? ' · Стук' : '') +
+          (h.tag ? ' · ' + String(h.tag) : ''),
+        bet: Number(h.bet) || 0, ratedNet: Number(h.ratedNet) || 0,
+      });
+    }
+  }
+  items.sort((a, b) => b.at - a.at);
+  const recent = items.slice(0, max);
+  return {
+    items: recent, total: items.length,
+    positive: recent.reduce((n, x) => n + Math.max(0, Number(x.delta) || 0), 0),
+    negative: recent.reduce((n, x) => n + Math.min(0, Number(x.delta) || 0), 0),
+    duelNet: recent.filter(x => x.kind === 'duel').reduce((n, x) => n + (Number(x.delta) || 0), 0),
+    balanceEvents: recent.filter(x => x.kind !== 'duel').length,
+    duelEvents: recent.filter(x => x.kind === 'duel').length,
+  };
+}
 function adminAuditData() {
   const items = Object.values(profiles).flatMap(prof => {
     const history = prof && prof.stats && Array.isArray(prof.stats.adminLog) ? prof.stats.adminLog : [];
@@ -5227,6 +5307,8 @@ function adminPlayerAction(body) {
     if (action !== 'setAutoRefill')
       note += '; автопополнение до ' + st.autoRefillTarget.toLocaleString('ru-RU') + ' ₽';
   }
+  recordBalanceLog(prof, 'admin_' + action, balanceBefore,
+    'Изменение баланса владельцем: ' + note);
   st.adminLog = [...(st.adminLog || []),
     { at: Date.now(), action, note, balanceBefore,
       balanceAfter: Math.round(Number(prof.balance) || 0) }].slice(-20);
@@ -5470,6 +5552,20 @@ let selectedRoom='',roomsPoll=null;
   mount.innerHTML=items.length?'<div class="audit-list">'+items.map(x=>'<article class="audit-item"><div class="audit-head"><b>'+esc(x.nick)+'</b><time>'+date(x.at)+'</time></div><div class="meta">'+esc(labels[x.action]||x.action)+' · '+esc(x.note)+'</div><div class="audit-bal">Баланс: '+(x.balanceBefore===null?'история до обновления':roomMoney(x.balanceBefore)+' → '+roomMoney(x.balanceAfter))+'</div></article>').join('')+'</div>':'<div class="muted">Пока нет действий владельца.</div>';
  }
  function startAudit(){loadAudit();if(!auditPoll)auditPoll=setInterval(loadAudit,15000);}
+ let financePoll=null;
+ async function loadFinance(){
+  const mount=document.getElementById('financeRows'),summary=document.getElementById('financeSummary');
+  if(!mount||!summary)return;
+  try{
+   const r=await api('/admin/api/finance?limit=250');
+   if(r.status!==200){mount.textContent=(r.data&&r.data.error)||'Не удалось загрузить историю.';return;}
+   const d=r.data||{},items=d.items||[],fmt=n=>Number(n||0).toLocaleString('ru-RU');
+   summary.innerHTML=[['Операций',fmt(d.total)],['Плюс в выборке','+'+fmt(d.positive)],['Минус в выборке',fmt(d.negative)],['Итог дуэлей', (d.duelNet>0?'+':'')+fmt(d.duelNet)]].map(x=>'<div class="stat"><b>'+esc(x[1])+'</b><span>'+esc(x[0])+'</span></div>').join('');
+   const labels={duel:'Дуэль',task_reward:'Награда задания',auto_refill:'Автопополнение',stars_purchase:'Покупка за ⭐',guest_transfer:'Перенос гостевого баланса',admin_setBalance:'Баланс задан владельцем',admin_addBalance:'Пополнение владельцем',admin_setAutoRefill:'Автопополнение владельцем'};
+   mount.innerHTML=items.length?items.map(x=>'<article class="audit-item"><div class="audit-head"><b>'+esc(x.nick)+' · '+esc(labels[x.kind]||x.kind)+'</b><time>'+date(x.at)+'</time></div><div class="meta">'+esc(x.note||'')+(x.stars?' · '+fmt(x.stars)+' ⭐':'')+'</div><div class="audit-bal '+(x.delta>=0?'pos':'neg')+'">'+(x.delta>0?'+':'')+fmt(x.delta)+' фишек'+(x.before!==null&&x.after!==null?' · '+roomMoney(x.before)+' → '+roomMoney(x.after):'')+'</div></article>').join(''):'<div class="muted">Пока нет сохранённых операций.</div>';
+  }catch(e){mount.textContent='Не удалось загрузить историю балансов.';}
+ }
+ function startFinance(){loadFinance();if(!financePoll)financePoll=setInterval(loadFinance,30000);}
  let sort='date',query='';
 async function load(){try{
  const r=await api('/admin/api/players?sort='+sort+'&q='+encodeURIComponent(query));
@@ -5482,6 +5578,7 @@ async function load(){try{
  document.getElementById('logout').style.display='';
  startRooms();
  startAudit();
+ startFinance();
  const guests=d.visitors||[];
  const guestBlock='<details class="guest-fold"><summary><span>♟ Гости и посетители · '+((d.visitorTotals||{}).total||0)+'<small style="display:block;font-size:12px;font-weight:500;color:#b9ac8f;margin-top:3px">Отдельная база · нажмите, чтобы развернуть список</small></span></summary>'+
  '<div class="guest-content"><div class="guest-stats">Онлайн сейчас: '+((d.visitorTotals||{}).online||0)+' · Сегодня заходили: '+((d.visitorTotals||{}).visitedToday||0)+' · Новых гостей сегодня: '+((d.visitorTotals||{}).newToday||0)+' · Пробовали играть: '+((d.visitorTotals||{}).triedPlaying||0)+' · Показано по поиску: '+((d.visitorTotals||{}).shown||0)+'</div>'+
@@ -5540,7 +5637,7 @@ async function load(){try{
   '<div class="stat" data-scroll="members"><b>'+money(d.totalBalance)+'</b><span>сумма балансов</span></div>'+
   '<div class="stat" data-scroll="members"><b>'+d.totalDuels+'</b><span>дуэлей сыграно</span></div></div>'+
   '<section class="member-panel" id="adminOverview"><div class="section-head"><div><h2>♟ Состояние клуба сейчас</h2><div class="section-kicker">Живые показатели приложения · обновление каждые 15 секунд</div></div><button class="ghost" id="overviewRefresh">Обновить</button></div><div id="overviewRows" class="stats"><span class="muted">Загрузка показателей…</span></div></section>'+
-  '<section class="member-panel" id="adminAudit"><div class="section-head"><div><h2>♜ Журнал действий владельца</h2><div class="section-kicker">Последние 100 административных изменений · обновление каждые 15 секунд</div></div><button class="ghost" id="auditRefresh">Обновить</button></div><div id="auditRows" class="audit-list"><span class="muted">Загрузка журнала…</span></div></section>'+
+  '<section class="member-panel" id="adminAudit"><div class="section-head"><div><h2>♜ Журнал действий владельца</h2><div class="section-kicker">Последние 100 административных изменений · обновление каждые 15 секунд</div></div><button class="ghost" id="auditRefresh">Обновить</button></div><div id="auditRows" class="audit-list"><span class="muted">Загрузка журнала…</span></div></section>'+\n  '<section class="member-panel" id="adminFinance"><div class="section-head"><div><h2>💰 История балансов и дуэлей</h2><div class="section-kicker">Новые системные начисления и изменения баланса + сохранённая история дуэлей</div></div><button class="ghost" id="financeRefresh">Обновить</button></div><div id="financeSummary" class="stats"><span class="muted">Загрузка итогов…</span></div><div id="financeRows" class="audit-list"><span class="muted">Загрузка операций…</span></div><div class="sub">История дуэлей берётся из профиля (последние до 100 записей на игрока). Детальные изменения баланса записываются с момента включения этого журнала; старые изменения задним числом не восстанавливаются.</div></section>'+
   '<section class="member-panel" id="members"><div class="section-head" style="margin:0"><div><h2>♛ Зарегистрированные участники</h2><div class="section-kicker">Профили Telegram · баланс · ранги · статистика и управление</div></div><span class="badge legend">'+d.total+' игроков</span></div>'+
   '<div class="tools"><input id="q" placeholder="Поиск: ник, @username, страна, ID" value="'+esc(query)+'">'+
   '<select id="sort"><option value="date">Сначала новые</option><option value="online">Онлайн сейчас</option>'+
@@ -5561,6 +5658,7 @@ async function load(){try{
  const overviewRefresh=document.getElementById('overviewRefresh');if(overviewRefresh)overviewRefresh.onclick=loadOverview;
  loadAudit();
  const auditRefresh=document.getElementById('auditRefresh');if(auditRefresh)auditRefresh.onclick=loadAudit;
+ const financeRefresh=document.getElementById('financeRefresh');if(financeRefresh)financeRefresh.onclick=loadFinance;
  const notifyBtn=document.getElementById('notifyEnable');
  const notifyState=document.getElementById('notifyState');
  if(notifyBtn){
@@ -5649,6 +5747,11 @@ function handleAdmin(req, res, urlObj) {
     if (!adminAuthed(req)) return adminJson(res, 401, { error: 'Нужен пароль владельца.' }), true;
     return adminJson(res, 200,
       adminPlayersData(urlObj.searchParams.get('q'), urlObj.searchParams.get('sort'))), true;
+  }
+  if (url === '/admin/api/finance' && req.method === 'GET') {
+    if (!adminPassword()) return adminJson(res,503,{error:'Админка закрыта.'}),true;
+    if (!adminAuthed(req)) return adminJson(res,401,{error:'Нужен пароль владельца.'}),true;
+    return adminJson(res,200,adminFinanceData(urlObj.searchParams.get('q'), urlObj.searchParams.get('limit'))),true;
   }
   if (url === '/admin/api/audit' && req.method === 'GET') {
     if (!adminPassword()) return adminJson(res,503,{error:'Админка закрыта.'}),true;
