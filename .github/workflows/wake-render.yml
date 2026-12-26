@@ -2,10 +2,10 @@ name: Wake O4ko Render Free server
 
 on:
   schedule:
-    # Wake every 20 minutes during the planned 07:00-01:00 Europe/Samara window.
-    - cron: "7,27,47 7-23 * * *"
+    # Wake every 15 minutes during the planned 07:00-01:00 Europe/Samara window.
+    - cron: "7,22,37,52 7-23 * * *"
       timezone: "Europe/Samara"
-    - cron: "7,27,47 0-1 * * *"
+    - cron: "7,22,37,52 0-1 * * *"
       timezone: "Europe/Samara"
   workflow_dispatch:
 
