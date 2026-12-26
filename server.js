@@ -5578,8 +5578,6 @@ async function load(){try{
  startRegistrationWatcher(d.players);
  document.getElementById('logout').style.display='';
  startRooms();
- startAudit();
- startFinance();
  const guests=d.visitors||[];
  const guestBlock='<details class="guest-fold"><summary><span>♟ Гости и посетители · '+((d.visitorTotals||{}).total||0)+'<small style="display:block;font-size:12px;font-weight:500;color:#b9ac8f;margin-top:3px">Отдельная база · нажмите, чтобы развернуть список</small></span></summary>'+
  '<div class="guest-content"><div class="guest-stats">Онлайн сейчас: '+((d.visitorTotals||{}).online||0)+' · Сегодня заходили: '+((d.visitorTotals||{}).visitedToday||0)+' · Новых гостей сегодня: '+((d.visitorTotals||{}).newToday||0)+' · Пробовали играть: '+((d.visitorTotals||{}).triedPlaying||0)+' · Показано по поиску: '+((d.visitorTotals||{}).shown||0)+'</div>'+
@@ -5637,8 +5635,6 @@ async function load(){try{
   '<div class="stat" data-scroll="members"><b>'+d.activeToday+'</b><span>активных сегодня</span></div>'+
   '<div class="stat" data-scroll="members"><b>'+money(d.totalBalance)+'</b><span>сумма балансов</span></div>'+
   '<div class="stat" data-scroll="members"><b>'+d.totalDuels+'</b><span>дуэлей сыграно</span></div></div>'+
-  '<section class="member-panel" id="adminOverview"><div class="section-head"><div><h2>♟ Состояние клуба сейчас</h2><div class="section-kicker">Живые показатели приложения · обновление каждые 15 секунд</div></div><button class="ghost" id="overviewRefresh">Обновить</button></div><div id="overviewRows" class="stats"><span class="muted">Загрузка показателей…</span></div></section>'+
-  '<section class="member-panel" id="adminAudit"><div class="section-head"><div><h2>♜ Журнал действий владельца</h2><div class="section-kicker">Последние 100 административных изменений · обновление каждые 15 секунд</div></div><button class="ghost" id="auditRefresh">Обновить</button></div><div id="auditRows" class="audit-list"><span class="muted">Загрузка журнала…</span></div></section>'+\n  '<section class="member-panel" id="adminFinance"><div class="section-head"><div><h2>💰 История балансов и дуэлей</h2><div class="section-kicker">Новые системные начисления и изменения баланса + сохранённая история дуэлей</div></div><button class="ghost" id="financeRefresh">Обновить</button></div><div id="financeSummary" class="stats"><span class="muted">Загрузка итогов…</span></div><div id="financeRows" class="audit-list"><span class="muted">Загрузка операций…</span></div><div class="sub">История дуэлей берётся из профиля (последние до 100 записей на игрока). Детальные изменения баланса записываются с момента включения этого журнала; старые изменения задним числом не восстанавливаются.</div></section>'+
   '<section class="member-panel" id="members"><div class="section-head" style="margin:0"><div><h2>♛ Зарегистрированные участники</h2><div class="section-kicker">Профили Telegram · баланс · ранги · статистика и управление</div></div><span class="badge legend">'+d.total+' игроков</span></div>'+
   '<div class="tools"><input id="q" placeholder="Поиск: ник, @username, страна, ID" value="'+esc(query)+'">'+
   '<select id="sort"><option value="date">Сначала новые</option><option value="online">Онлайн сейчас</option>'+
@@ -5655,11 +5651,6 @@ async function load(){try{
   'Заблокированный высаживается из-за стола и больше не садится, пока не разблокируешь.</div>';
  const guestSection=view.querySelector('.guest-fold');
  if(guestSection) view.insertBefore(roomsMount,guestSection);
- startOverview();
- const overviewRefresh=document.getElementById('overviewRefresh');if(overviewRefresh)overviewRefresh.onclick=loadOverview;
- loadAudit();
- const auditRefresh=document.getElementById('auditRefresh');if(auditRefresh)auditRefresh.onclick=loadAudit;
- const financeRefresh=document.getElementById('financeRefresh');if(financeRefresh)financeRefresh.onclick=loadFinance;
  const notifyBtn=document.getElementById('notifyEnable');
  const notifyState=document.getElementById('notifyState');
  if(notifyBtn){
