@@ -171,6 +171,13 @@ test('admin enables auto-refill only for the selected profile', async t => {
   assert.ok(auditEntry, 'owner audit feed must include the admin change');
   assert.equal(auditEntry.balanceBefore, 900);
   assert.equal(auditEntry.balanceAfter, 15000);
+  const overview = _admin.adminOverviewData();
+  assert.ok(overview.registered >= 2, 'overview counts registered profiles');
+  assert.ok(Number.isInteger(overview.onlineNow), 'overview reports current online count');
+  assert.ok(Number.isInteger(overview.rooms), 'overview reports rooms in memory');
+  assert.ok(Number.isInteger(overview.uptimeSeconds) && overview.uptimeSeconds >= 0);
+  assert.ok(Number.isFinite(overview.memoryMb) && overview.memoryMb > 0);
+  assert.ok(['postgres', 'file'].includes(overview.database));
   assert.equal(untouched.stats.autoRefillTarget, 0);
   assert.equal(untouched.balance, 900);
 });
