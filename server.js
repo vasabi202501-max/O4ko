@@ -1515,6 +1515,103 @@ function pushToProfile(prof, obj) {
   for (const ws of set)
     if (ws.readyState === 1) { try { ws.send(JSON.stringify(obj)); } catch (e) {} }
 }
+const telegramSupportPending = new Set();
+function telegramMainKeyboard() {
+  return { inline_keyboard: [
+    [{ text: '🎮 ИГРАТЬ', web_app: { url: PUBLIC_BASE_URL } }],
+    [{ text: '👤 Мой профиль', callback_data: 'menu:profile' },
+      { text: '🏆 Рейтинг', callback_data: 'menu:rating' }],
+    [{ text: '📢 Новости клуба', callback_data: 'menu:news' },
+      { text: '🛟 Поддержка', callback_data: 'menu:support' }],
+    [{ text: '⚙️ Настройки', callback_data: 'menu:settings' }],
+  ] };
+}
+function telegramBackKeyboard() {
+  return { inline_keyboard: [[{ text: '⬅️ Главное меню', callback_data: 'menu:home' }]] };
+}
+async function telegramShowMenu(chatId, messageId) {
+  const body = { chat_id: chatId,
+    text: '🎩 КЛУБ 21 · ДЖЕНТЛЬМЕН\n\nДобро пожаловать за катран.\nВыбери нужный раздел:',
+    reply_markup: telegramMainKeyboard() };
+  if (messageId != null) {
+    const edited = await tgApi('editMessageText', { ...body, message_id: messageId });
+    if (edited) return true;
+  }
+  return !!(await tgApi('sendMessage', body));
+}
+function telegramMenuProfile(tgId) {
+  const prof = profiles[String(tgId)];
+  if (!prof || !isTelegramProfile(prof))
+    return '👤 МОЙ ПРОФИЛЬ\n\nПрофиль пока не найден. Нажми «🎮 ИГРАТЬ» и войди через Telegram — тогда здесь появятся твои данные.';
+  normalizeProfile(prof);
+  const st = prof.stats;
+  return '👤 МОЙ ПРОФИЛЬ\n\n' +
+    '🎩 Ник: ' + (prof.nick || 'Игрок') + '\n' +
+    '🏅 Ранг: ' + rankOfProfile(prof) + '\n' +
+    '💰 Баланс: ' + (Number(prof.balance) || 0).toLocaleString('ru-RU') + ' фишек\n' +
+    '⚔️ Дуэлей: ' + (Number(st.duels) || 0) + '\n' +
+    '🏆 Побед: ' + (Number(st.wins) || 0) + '\n' +
+    '📈 Очки рейтинга: ' + effectiveLeaguePoints(prof);
+}
+function telegramMenuRating(tgId) {
+  const board = leaderboard('all', String(tgId));
+  if (!board.rows.length) return '🏆 РЕЙТИНГ КЛУБА\n\nРейтинг появится после первых завершённых дуэлей.';
+  const lines = board.rows.slice(0, 7).map(r =>
+    (r.me ? '👉 ' : '') + r.place + '. ' + r.nick + ' — ' +
+    r.net.toLocaleString('ru-RU') + ' фишек' + (r.me ? '  ← ты' : ''));
+  const mine = board.me && board.me.place > 7
+    ? '\n\nТвоё место: №' + board.me.place + ' · ' + board.me.nick : '';
+  return '🏆 РЕЙТИНГ КЛУБА\n\n' + lines.join('\n') + mine;
+}
+async function telegramMenuAction(action, chatId, tgId, messageId) {
+  if (action === 'home') return telegramShowMenu(chatId, messageId);
+  let body = '', markup = telegramBackKeyboard();
+  if (action === 'profile') body = telegramMenuProfile(tgId);
+  else if (action === 'rating') body = telegramMenuRating(tgId);
+  else if (action === 'news') body =
+    '📢 НОВОСТИ КЛУБА\n\nОфициальная площадка клуба:\n' + PUBLIC_BASE_URL +
+    '\n\nСледи за обновлениями в боте и за игровым столом.';
+  else if (action === 'support') {
+    telegramSupportPending.add(String(chatId));
+    body = '🛟 ПОДДЕРЖКА\n\nНапиши следующим сообщением, что случилось. Обращение будет передано администрации клуба. Не отправляй пароли и коды подтверждения.';
+  } else if (action === 'settings') {
+    const prof = profiles[String(tgId)];
+    if (!prof || !isTelegramProfile(prof)) {
+      body = '⚙️ НАСТРОЙКИ\n\nСначала войди в игру через Telegram — настройки будут привязаны к твоему профилю.';
+    } else {
+      normalizeProfile(prof);
+      body = '⚙️ НАСТРОЙКИ\n\n🔔 Уведомления о сборе за столом: ' +
+        (prof.stats.notifyGather ? 'Включены' : 'Выключены') +
+        '\n\nЭта настройка управляет только приглашениями от друзей.';
+      markup = { inline_keyboard: [
+        [{ text: prof.stats.notifyGather ? '🔕 Выключить уведомления' : '🔔 Включить уведомления',
+          callback_data: 'menu:toggle_gather' }],
+        [{ text: '⬅️ Главное меню', callback_data: 'menu:home' }],
+      ] };
+    }
+  } else if (action === 'toggle_gather') {
+    const prof = profiles[String(tgId)];
+    if (!prof || !isTelegramProfile(prof)) body = 'Профиль не найден. Сначала войди через Telegram.';
+    else {
+      normalizeProfile(prof);
+      prof.stats.notifyGather = prof.stats.notifyGather ? 0 : 1;
+      prof.updatedAt = Date.now();
+      saveProfiles(prof);
+      body = '⚙️ НАСТРОЙКИ\n\n🔔 Уведомления о сборе за столом: ' +
+        (prof.stats.notifyGather ? 'Включены' : 'Выключены') +
+        '\n\nНастройка сохранена в твоём профиле.';
+      markup = { inline_keyboard: [
+        [{ text: prof.stats.notifyGather ? '🔕 Выключить уведомления' : '🔔 Включить уведомления',
+          callback_data: 'menu:toggle_gather' }],
+        [{ text: '⬅️ Главное меню', callback_data: 'menu:home' }],
+      ] };
+    }
+  } else return false;
+  const edited = messageId != null && await tgApi('editMessageText', {
+    chat_id: chatId, message_id: messageId, text: body, reply_markup: markup });
+  if (!edited) await tgApi('sendMessage', { chat_id: chatId, text: body, reply_markup: markup });
+  return true;
+}
 async function handleTelegramUpdate(update) {
   if (!update || typeof update !== 'object') return { ok: false };
   const pcq = update.pre_checkout_query;
@@ -1526,22 +1623,52 @@ async function handleTelegramUpdate(update) {
       : { pre_checkout_query_id: pcq.id, ok: true });
     return { ok: !v.error, preCheckout: true };
   }
+  const cq = update.callback_query;
+  if (cq && cq.from && cq.message && cq.message.chat) {
+    const chatId = cq.message.chat.id, tgId = cq.from.id;
+    const action = String(cq.data || '').startsWith('menu:')
+      ? String(cq.data).slice(5) : '';
+    await tgApi('answerCallbackQuery', { callback_query_id: cq.id });
+    if (action) await telegramMenuAction(action, chatId, tgId, cq.message.message_id);
+    return { ok: true, callback: action || 'ignored' };
+  }
   const msg = update.message;
-  // Обычные личные сообщения боту: /start и /test.
-  // chat.id берём только из входящего сообщения Telegram — username сам по
-  // себе не является адресом для sendMessage и не используется как ID.
   if (msg && msg.chat && msg.chat.id != null && msg.from) {
-    const chatId = msg.chat.id;
+    const chatId = msg.chat.id, tgId = msg.from.id;
     const text = String(msg.text || '').trim();
-    const command = text.split(/\\s+/, 1)[0].split('@')[0].toLowerCase();
-    if (command === '/start') {
+    const command = text.split(/\s+/, 1)[0].split('@')[0].toLowerCase();
+    if (command === '/start' || command === '/menu') {
+      telegramSupportPending.delete(String(chatId));
+      await telegramShowMenu(chatId);
+      return { ok: true, command: 'menu' };
+    }
+    const commands = { '/profile': 'profile', '/rating': 'rating',
+      '/news': 'news', '/support': 'support', '/settings': 'settings' };
+    if (commands[command]) {
+      await telegramMenuAction(commands[command], chatId, tgId, null);
+      return { ok: true, command };
+    }
+    if (telegramSupportPending.has(String(chatId)) && text && !text.startsWith('/')) {
+      telegramSupportPending.delete(String(chatId));
+      const sender = (msg.from.first_name || 'Игрок') +
+        (msg.from.username ? ' (@' + msg.from.username + ')' : '');
+      const report = '🛟 Обращение в поддержку клуба\n\nОт: ' + sender +
+        '\nTelegram ID: ' + tgId + '\n\n' + text.slice(0, 3500);
+      let delivered = 0;
+      for (const ownerId of OWNER_TG_IDS) {
+        if (/^\d+$/.test(String(ownerId)) &&
+            await tgApi('sendMessage', { chat_id: ownerId, text: report })) delivered++;
+      }
       await tgApi('sendMessage', { chat_id: chatId,
-        text: '🎩 Клуб 21 · Джентльмен\\n\\nБот на связи. Чтобы проверить личные уведомления, отправь команду /test.' });
-      return { ok: true, command: 'start' };
+        text: delivered ? '✅ Обращение передано администрации. Спасибо.' :
+          '⚠️ Не удалось доставить обращение. Попробуй позже или открой поддержку на сайте.',
+        reply_markup: telegramMainKeyboard() });
+      return { ok: true, supportDelivered: delivered };
     }
     if (command === '/test') {
       await tgApi('sendMessage', { chat_id: chatId,
-        text: '✅ Тестовое сообщение от бота «Клуб 21 · Джентльмен». Личные сообщения работают.' });
+        text: '✅ Бот на связи. Главное меню доступно по /start.' ,
+        reply_markup: telegramMainKeyboard() });
       return { ok: true, command: 'test' };
     }
   }
@@ -1574,11 +1701,23 @@ async function setupTelegramWebhook() {
   const ok = await tgApi('setWebhook', {
     url: PUBLIC_BASE_URL + '/telegram/webhook',
     secret_token: telegramWebhookSecret(),
-    allowed_updates: ['pre_checkout_query', 'message'],
+    allowed_updates: ['pre_checkout_query', 'message', 'callback_query'],
     drop_pending_updates: false,
   });
-  if (ok) console.log('Telegram webhook для оплаты звёздами установлен.');
-  else console.error('Не удалось установить Telegram webhook: оплата звёздами может не начислять фишки.');
+  if (ok) {
+    await tgApi('setMyCommands', { commands: [
+      { command: 'start', description: 'Главное меню клуба' },
+      { command: 'profile', description: 'Мой профиль' },
+      { command: 'rating', description: 'Рейтинг клуба' },
+      { command: 'news', description: 'Новости клуба' },
+      { command: 'support', description: 'Поддержка' },
+      { command: 'settings', description: 'Настройки' },
+    ] });
+    await tgApi('setChatMenuButton', { menu_button: {
+      type: 'web_app', text: '🎮 Играть', web_app: { url: PUBLIC_BASE_URL }
+    } });
+    console.log('Telegram webhook и меню клуба настроены.');
+  } else console.error('Не удалось установить Telegram webhook: оплата звёздами может не начислять фишки.');
   return !!ok;
 }
 
