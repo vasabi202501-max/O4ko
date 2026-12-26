@@ -529,7 +529,7 @@ test('browser and server WebSocket message contracts stay in sync', () => {
     assert.ok(serverCases.has(type), 'client sends unsupported message: ' + type);
 
   const emitted = new Set([...server.matchAll(/type\s*:\s*['"]([A-Za-z][\w]*)['"]/g)]
-    .map(match => match[1]));
+    .map(match => match[1]).filter(type => type !== 'web_app')); // Telegram Bot API payload, не WebSocket-событие клиента
   const handled = new Set([...client.matchAll(/msg\.type\s*===?\s*['"]([A-Za-z][\w]*)['"]/g)]
     .map(match => match[1]));
   for (const type of emitted)
