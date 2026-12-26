@@ -5505,6 +5505,7 @@ async function load(){try{
   '«Задать итог» ставит баланс ровно на введённую сумму, круглыми сотнями. Очки ранга — честный счёт за «Стуки». '+
   'Особый титул держит ранг независимо от очков (как «Легенда хаты» у RI_Osman). '+
   'Заблокированный высаживается из-за стола и больше не садится, пока не разблокируешь.</div>';
+ loadAudit();
  const guestSection=view.querySelector('.guest-fold');
  if(guestSection) view.insertBefore(roomsMount,guestSection);
  const auditRefresh=document.getElementById('auditRefresh');if(auditRefresh)auditRefresh.onclick=loadAudit;
