@@ -8930,14 +8930,14 @@ function openQuickEmoteTray(playerId, seat) {
   swapButton.textContent = '↔';
   swapButton.title = 'Предложить обмен местами';
   swapButton.setAttribute('aria-label', 'Предложить обмен местами');
-  swapButton.disabled = !state || state.phase !== 'lobby' ||
+  swapButton.disabled = !state ||
     !player || player.bot || player.ai || !player.connected;
   swapButton.onclick = e => {
     e.stopPropagation();
     if (swapButton.disabled) return;
     closeQuickEmoteTray();
     send({ type: 'seatSwapRequest', targetPlayerId: playerId });
-    showToast('Предложение обмена отправлено.');
+    showToast('Предложение отправлено. При согласии пересадка будет после текущего круга.');
   };
   tray.appendChild(swapButton);
   const profileButton = document.createElement('button');
