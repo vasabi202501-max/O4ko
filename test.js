@@ -1737,6 +1737,28 @@ test('design-polish by meaning: club chrome, brass nav, no red/blur center', () 
   assert.ok(html.lastIndexOf('design-polish по смыслу 24.12') > html.lastIndexOf('стол по маркеру владельца'));
 });
 
+test('admin finance feed combines duel history and recorded balance events', () => {
+  const { _admin, _profileDb } = require('./server');
+  const profiles = _profileDb.getProfiles();
+  const id = 'admin-finance-test-' + process.pid;
+  const prof = { tgId: id, nick: 'ФинансовыйТест', username: 'finance_test',
+    balance: 52000, stats: _profileDb.emptyStats(), createdAt: Date.now(), updatedAt: Date.now() };
+  prof.stats.history = [{ at: Date.now() - 1000, code: 'TEST21', role: 'opponent',
+    foeNick: 'БанкирТест', result: 'win', bet: 2000, net: 2000, ratedNet: 2000, stuk: true, tag: '21' }];
+  prof.stats.balanceLog = [{ id: 'evt-test', at: Date.now(), type: 'task_reward',
+    before: 50000, after: 52000, delta: 2000, note: 'Награда за тест' }];
+  profiles[id] = prof;
+  try {
+    const data = _admin.adminFinanceData('finance_test', 20);
+    assert.equal(data.total, 2);
+    assert.equal(data.items[0].kind, 'task_reward');
+    assert.equal(data.items[0].delta, 2000);
+    assert.ok(data.items.some(x => x.kind === 'duel' && x.delta === 2000 && /TEST21/.test(x.note)));
+    assert.equal(data.positive, 4000);
+    assert.equal(data.duelNet, 2000);
+  } finally { delete profiles[id]; }
+});
+
 test('admin rejects guest profile modifications', () => {
   const { _guest, _admin, _profileDb } = require('./server');
   const profiles = _profileDb.getProfiles();
