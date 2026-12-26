@@ -1,0 +1,30 @@
+name: Wake O4ko Render Free server
+
+on:
+  schedule:
+    # Activity in Render startup logs was observed from about 07:00 to 01:00
+    # Europe/Samara time. Run at :07 to avoid GitHub's top-of-hour queue.
+    - cron: "7 7-23 * * *"
+      timezone: "Europe/Samara"
+    - cron: "7 0-1 * * *"
+      timezone: "Europe/Samara"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: o4ko-render-wake
+  cancel-in-progress: false
+
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Wake server through the rooms API
+        run: |
+          curl --fail --silent --show-error --location \
+            --retry 5 --retry-connrefused --retry-delay 10 \
+            --max-time 90 \
+            https://o4ko.onrender.com/api/rooms >/dev/null
