@@ -8930,7 +8930,7 @@ function openQuickEmoteTray(playerId, seat) {
   swapButton.textContent = '↔';
   swapButton.title = 'Предложить обмен местами';
   swapButton.setAttribute('aria-label', 'Предложить обмен местами');
-  swapButton.disabled = !state || !['lobby', 'result'].includes(state.phase) ||
+  swapButton.disabled = !state || state.phase !== 'lobby' ||
     !player || player.bot || player.ai || !player.connected;
   swapButton.onclick = e => {
     e.stopPropagation();
