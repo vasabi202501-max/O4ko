@@ -1527,6 +1527,24 @@ async function handleTelegramUpdate(update) {
     return { ok: !v.error, preCheckout: true };
   }
   const msg = update.message;
+  // Обычные личные сообщения боту: /start и /test.
+  // chat.id берём только из входящего сообщения Telegram — username сам по
+  // себе не является адресом для sendMessage и не используется как ID.
+  if (msg && msg.chat && msg.chat.id != null && msg.from) {
+    const chatId = msg.chat.id;
+    const text = String(msg.text || '').trim();
+    const command = text.split(/\\s+/, 1)[0].split('@')[0].toLowerCase();
+    if (command === '/start') {
+      await tgApi('sendMessage', { chat_id: chatId,
+        text: '🎩 Клуб 21 · Джентльмен\\n\\nБот на связи. Чтобы проверить личные уведомления, отправь команду /test.' });
+      return { ok: true, command: 'start' };
+    }
+    if (command === '/test') {
+      await tgApi('sendMessage', { chat_id: chatId,
+        text: '✅ Тестовое сообщение от бота «Клуб 21 · Джентльмен». Личные сообщения работают.' });
+      return { ok: true, command: 'test' };
+    }
+  }
   const payment = msg && msg.successful_payment;
   if (payment) {
     const res = creditStarsPurchase(msg.from && msg.from.id, payment);
