@@ -424,7 +424,8 @@ function normalizeProfile(prof) {
 }
 function recordBalanceLog(prof, type, before, note, extra) {
   if (!prof || !Number.isFinite(Number(before))) return null;
-  normalizeProfile(prof);
+  if (!prof.stats || typeof prof.stats !== 'object') normalizeProfile(prof);
+  if (!Array.isArray(prof.stats.balanceLog)) prof.stats.balanceLog = [];
   const balanceBefore = Math.round(Number(before) || 0);
   const balanceAfter = Math.round(Number(prof.balance) || 0);
   const delta = balanceAfter - balanceBefore;
@@ -6836,7 +6837,7 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
     getProfiles: () => profiles },
   _guest: { ensureGuestProfile, mergeGuestProfileIntoTelegram },
   _admin: { maybeAutoRefill, adminPlayerAction, rankUpMessage, notifyRankUp, adminPlayersData,
-    countryFromHeaders, isPublicIp, countryNameOf, touchProfilePresence, trackVisitor, adminAuditData, adminOverviewData,
+    countryFromHeaders, isPublicIp, countryNameOf, touchProfilePresence, trackVisitor, adminAuditData, adminFinanceData, adminOverviewData,
     visitors, activeVisitorSockets, onlineSockets },
   _shop: { CHIP_PACKS, chipPackById, starsPayload, parseStarsPayload,
     createStarsInvoice, validateStarsPayment, creditStarsPurchase,
