@@ -799,6 +799,12 @@
 
   /* ===== социальное: друзья, профиль, история, рейтинг, коллекция ===== */
   #mainNav{flex:none;display:flex;gap:2px;padding:6px 2px 2px;border-top:1px solid var(--gold-dim);}
+  .dmQuickBtn{position:relative;flex:none}
+  #dmQuickBadge{position:absolute;right:-5px;top:-5px;min-width:17px;height:17px;padding:0 4px;
+    display:none;align-items:center;justify-content:center;border-radius:99px;
+    background:#b72f36;color:#fff;font:800 10px/17px Arial,sans-serif;
+    border:1px solid #f5d6a0;box-shadow:0 2px 8px #000}
+  #dmQuickBadge:not(.hidden){display:flex}
   #mainNav button{flex:1;background:none;border:none;color:#cbbd93;font-family:inherit;
     font-size:11px;font-weight:700;padding:5px 0 3px;cursor:pointer;border-radius:12px;line-height:1.25}
   #mainNav button .navIco{display:block;font-size:19px;line-height:1.15}
@@ -6976,6 +6982,7 @@ html body #login .pwaInstallBtn{width:auto!important;font-size:13px!important;pa
       <span id="topInfo"></span>
       <button id="bankerCardsBtn" class="bankerCardsBtn hidden" type="button">♠ Карты <span id="bankerCardsCount">0</span></button>
       <button class="iconbtn" id="chatToggleBtn" type="button" title="Чат игрового стола" aria-label="Открыть чат">💬<span id="chatUnread" class="hidden">0</span></button>
+      <button class="iconbtn dmQuickBtn" id="dmQuickBtn" type="button" title="Личные сообщения" aria-label="Открыть личные сообщения">✉️<span id="dmQuickBadge" class="hidden">0</span></button>
       <button class="iconbtn" id="menuBtn" title="Меню и настройки" aria-label="Меню и настройки" aria-haspopup="true" aria-expanded="false">⋮</button>
     </div>
     <div id="ownerStrip" class="hidden" aria-label="Профиль владельца">
@@ -9435,10 +9442,17 @@ $('lobbyCopyBtn').onclick = () => copyInvite(state && state.code);
 let knownAchievements = null;
 
 function updateFriendsBadge(count) {
-  const b = $('friendsBadge'); if (!b) return;
   const n = Math.max(0, Number(count) || 0);
-  b.textContent = n > 99 ? '99+' : String(n);
-  b.classList.toggle('show', n > 0);
+  const b = $('friendsBadge');
+  if (b) {
+    b.textContent = n > 99 ? '99+' : String(n);
+    b.classList.toggle('show', n > 0);
+  }
+  const quick = $('dmQuickBadge');
+  if (quick) {
+    quick.textContent = n > 99 ? '99+' : String(n);
+    quick.classList.toggle('hidden', n <= 0);
+  }
 }
 function friendBadgeCount(d) {
   if (!d || d.guest) return 0;
@@ -9511,11 +9525,17 @@ function onFriendEvent(msg) {
       return;
     }
     sndMug(); buzz([35, 40, 35]);
-    showToast('💬 ' + msg.fromNick + ': ' +
+    showToast('✉️ Новое сообщение от ' + msg.fromNick + ': ' +
       String((msg.message && msg.message.text) || '').slice(0, 90),
       [{ label: 'Открыть', fn: () => {
-          pendingFriendChatId = fromId; showSocial('friends');
-        } }, { label: 'Позже', fn: () => {} }], 12000);
+          const f = socialCache && (socialCache.friends || [])
+            .find(x => String(x.tgId) === fromId);
+          if (f) openFriendChat(fromId, f);
+          else {
+            pendingFriendChatId = fromId;
+            ensureSend({ type: 'social', ...authFields() });
+          }
+        } }, { label: 'Позже', fn: () => {} }], 15000);
     return;
   }
   if (msg.kind === 'read') {
@@ -9546,6 +9566,18 @@ function sendFriendChatMessage() {
   input.value = '';
   setTimeout(() => { const b = $('friendChatSend'); if (b) b.disabled = false; }, 2500);
 }
+$('dmQuickBtn').onclick = () => {
+  const d = socialCache;
+  const unread = d && (d.friends || [])
+    .filter(f => Number(f.unread) > 0)
+    .sort((a, b) => Number(b.unread) - Number(a.unread))[0];
+  if (unread) {
+    openFriendChat(unread.tgId, unread);
+    return;
+  }
+  showSocial('friends');
+  ensureSend({ type: 'social', ...authFields() });
+};
 $('friendChatClose').onclick = closeFriendChat;
 $('friendChatModal').onclick = e => {
   if (e.target === $('friendChatModal')) closeFriendChat();
