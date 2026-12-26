@@ -1929,7 +1929,7 @@
   .cycleNetTag.neg{color:#ff9b91;border-color:#ff817855}
   .cycleNetTag.zero{color:#d9ceae}
   .quickEmoteTray{position:fixed;left:0;top:0;z-index:50;display:flex;align-items:center;gap:4px;
-    width:min(310px,calc(100vw - 20px));padding:6px;visibility:hidden;
+    width:min(354px,calc(100vw - 20px));padding:6px;visibility:hidden;
     border-radius:12px;background:#141716f5;border:1px solid rgba(212,175,55,.65);
     box-shadow:0 12px 28px rgba(0,0,0,.85)}
   .quickEmoteTray button{flex:1;min-width:0;min-height:34px;padding:3px 4px;border-radius:8px;
@@ -8847,6 +8847,32 @@ function setEmotePopup(open) {
   emoteToggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
   if (!open) flushToast();
 }
+function renderSeatSwapPrompt(s) {
+  const req = s && s.seatSwapRequest;
+  let node = document.getElementById('seatSwapPrompt');
+  if (!req || !req.incoming) {
+    if (node) node.remove();
+    return;
+  }
+  if (!node) {
+    node = document.createElement('div');
+    node.id = 'seatSwapPrompt';
+    node.style.cssText = 'position:fixed;z-index:80;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 86px);transform:translateX(-50%);width:min(340px,calc(100vw - 24px));padding:12px;border:1px solid rgba(212,175,55,.8);border-radius:14px;background:#141916f5;color:#f5ead0;box-shadow:0 12px 30px #000b;text-align:center;font:600 13px system-ui';
+    document.body.appendChild(node);
+  }
+  node.innerHTML = '<div style="margin-bottom:9px">↔ <b>' + esc(req.fromNick) +
+    '</b> предлагает поменяться местами</div><div style="display:flex;gap:8px">' +
+    '<button type="button" data-swap-accept style="flex:1;padding:9px;border-radius:9px;background:#b58a35;color:#17120a;font-weight:800;border:0">Принять</button>' +
+    '<button type="button" data-swap-decline style="flex:1;padding:9px;border-radius:9px;background:#292d2a;color:#eee;border:1px solid #777">Отказаться</button></div>';
+  node.querySelector('[data-swap-accept]').onclick = () => {
+    send({ type: 'seatSwapRespond', accept: true });
+    node.remove();
+  };
+  node.querySelector('[data-swap-decline]').onclick = () => {
+    send({ type: 'seatSwapRespond', accept: false });
+    node.remove();
+  };
+}
 function closeQuickEmoteTray() {
   if (!quickEmoteTargetId) return;
   quickEmoteTargetId = null;
@@ -8898,6 +8924,22 @@ function openQuickEmoteTray(playerId, seat) {
     };
     tray.appendChild(button);
   });
+  const swapButton = document.createElement('button');
+  swapButton.type = 'button';
+  swapButton.className = 'quickProfile';
+  swapButton.textContent = '↔';
+  swapButton.title = 'Предложить обмен местами';
+  swapButton.setAttribute('aria-label', 'Предложить обмен местами');
+  swapButton.disabled = !state ||
+    !player || player.bot || player.ai || !player.connected;
+  swapButton.onclick = e => {
+    e.stopPropagation();
+    if (swapButton.disabled) return;
+    closeQuickEmoteTray();
+    send({ type: 'seatSwapRequest', targetPlayerId: playerId });
+    showToast('Предложение отправлено. При согласии пересадка будет после текущего круга.');
+  };
+  tray.appendChild(swapButton);
   const profileButton = document.createElement('button');
   profileButton.type = 'button';
   profileButton.className = 'quickProfile';
@@ -10872,6 +10914,7 @@ function prettyHand(cards, total) {
 }
 function render(prev) {
   const s = state;
+  renderSeatSwapPrompt(s);
   if (s && s.code && s.code !== lastBetRoomCode) { lastBetRoomCode = s.code; lastMyBet = 0; }
   renderChat(s, prev);
   if (quickEmoteTargetId && !s.players.some(p => p.id === quickEmoteTargetId))
@@ -11440,12 +11483,11 @@ function render(prev) {
       bubble.textContent = chatBubbleMsg.text;
       seat.appendChild(bubble);
     }
-    // Жесты: нажал игрока один раз — его профиль с полным рангом;
-    // зажал аватарку и держишь — голос (клик после удержания подавляется
-    // в voice-части, профиль после отпускания не открывается).
+    // Короткое нажатие по месту другого игрока открывает быстрые реакции,
+    // профиль и предложение обмена; удержание аватарки остаётся голосовым жестом.
     if (!isMe) seat.onclick = e => {
       e.stopPropagation();
-      openPlayerProfile(p.id);
+      openQuickEmoteTray(p.id, seat);
     };
     // эмоции: короткий тап по СВОЕЙ аватарке (и кнопка «Реплики»);
     // реакции конкретному игроку — из его карточки профиля
