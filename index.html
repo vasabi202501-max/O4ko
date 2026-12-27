@@ -11224,7 +11224,7 @@ function render(prev) {
       : 'Банк ' + fmt(bank) + ' ₽';
     // ставка теперь под аватаром поставившего, в медальоне её не дублируем
     $('centerSmall').innerHTML = s.phase === 'ace' ? 'сдача на Банкира'
-      : s.stuk ? 'РЕШАЮЩИЙ КРУГ · ВЕСЬ БАНК ' + fmt(bank) + ' ₽'
+      : s.stuk ? 'ГЛАВНЫЙ РЕШАЮЩИЙ КРУГ ЗА ВЕСЬ БАНК! · ' + fmt(bank) + ' ₽'
       : s.stukPending ? 'СО СЛЕДУЮЩЕГО КРУГА · ВЕСЬ БАНК ' + fmt(bank) + ' ₽'
       : 'круг ' + (s.bankerRound ?? s.round);
   }
