@@ -3180,6 +3180,15 @@ setInterval(() => {
         advance(room); broadcast(room); continue;
       }
       const actor = turnActor(room);
+      // Защита перехода: если активный ход уже назначен, но broadcast/таймер
+      // потерялся при смене фазы (в том числе сразу после объявления «Стука»),
+      // не ждём несуществующий deadline — немедленно восстанавливаем ход и UI.
+      if (actor && !room.turnTimer && !room.turnDeadline) {
+        room.turnKey = '';
+        log(room, `Сторож восстановил ход: ${actor.nick} — ${room.phase}.`, 'stuk');
+        broadcast(room);
+        continue;
+      }
       if (actor && room.turnDeadline && now > room.turnDeadline + 1500 && !room.turnTimer) {
         room.turnKey = ''; armTurnTimer(room);
         // срок уже вышел: ужимаем ожидание до мгновения
