@@ -2373,3 +2373,12 @@ test('active player pulse and speech bubbles stay layered', () => {
   assert.match(html, /#seats \.seat \.shoutBubble,[\s\S]*?z-index: 30 !important/);
   assert.match(html, /prefers-reduced-motion: reduce/);
 });
+
+
+test('all table modes require 10,000 balance to enter', () => {
+  const { tableEntryBalanceError, TABLE_ENTRY_MIN_BALANCE } = _test;
+  assert.equal(TABLE_ENTRY_MIN_BALANCE, 10000);
+  assert.match(tableEntryBalanceError({ balance: 9999 }), /10.?000/);
+  assert.equal(tableEntryBalanceError({ balance: 10000 }), null);
+  assert.equal(tableEntryBalanceError({ balance: 50000 }), null);
+});
