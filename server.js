@@ -3189,6 +3189,18 @@ setInterval(() => {
         broadcast(room);
         continue;
       }
+      // Последняя рука могла оставить turnSeat за пределами списка соперников
+      // (например, после выхода игрока или восстановления после ошибки).
+      // Такой стол не имеет turnActor и не попадёт в обычный watchdog ходов.
+      if (room.phase === 'bet' && room.turnSeat >= opponentsOf(room).length) {
+        log(room, 'Сторож завершает зависший переход после последней руки.', 'stuk');
+        room.phase = 'result';
+        room.resultTimer = null;
+        room.resultTimerAt = 0;
+        advance(room);
+        broadcast(room);
+        continue;
+      }
       const actor = turnActor(room);
       // Защита перехода: если активный ход уже назначен, но broadcast/таймер
       // потерялся при смене фазы (в том числе сразу после объявления «Стука»),
@@ -3790,8 +3802,16 @@ function settleDuel(room, opp, result, reason, tag) {
       advance(room);
     } catch (err) {
       console.error('Ошибка в advance после settleDuel:', err);
-      room.phase = 'bet';
+      // Не переводим незавершённый результат в bet: при последней руке
+      // currentOpponent уже отсутствует, и стол остаётся без активного хода.
+      // Оставляем фазу result — сторож повторит переход и не потеряет круг.
+      room.phase = 'result';
+      room.resultTimer = null;
+      room.resultTimerAt = Date.now() - 12000;
+      clearTurnTimer(room);
       room.turnKey = '';
+      room.turnDeadline = null;
+      room.turnActorId = null;
     }
     broadcast(room);
   }, pace(primazStakes.length ? 9000 : wasDarkBet ? 7000 : 4500));
