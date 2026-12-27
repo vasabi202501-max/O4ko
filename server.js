@@ -6122,7 +6122,6 @@ wss.on('connection', (ws, req) => {
             [200,500,1000,1500,2000,5000].includes(guestExit) ? guestExit * 4 : 2000);
           if ((!auth || !auth.profile) && !guest) return sendError(ws, 'Не удалось восстановить гостевой профиль. Обнови страницу.');
           const creatorProfile = (auth && auth.profile) || guest;
-          const selectedExit = EXIT_OPTIONS.includes(guestExit) ? guestExit : 500;
           const entryError = tableEntryBalanceError(creatorProfile);
           if (entryError) {
             if (ws.readyState === 1) ws.send(JSON.stringify({
