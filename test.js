@@ -1528,16 +1528,17 @@ test('clear hand outcome: winner gold, loser dim, amounts at seats, no drawer du
   assert.match(html, /details\.settings\[open\]\{bottom:78px!important/);
 });
 
-test('loser cards visible to whole table after outcome, winner hand closed to third parties', () => {
+test('third parties never receive duel cards; only duel participants see the showdown', () => {
   const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
   assert.match(srv, /на чём он ушёл/);
   assert.match(srv, /я же не\s*\n?\s*Банкир, зачем мне чужие карты вижу/);
-  // причина утечки была: вскрытие целиком всем — такого больше нет
-  assert.doesNotMatch(srv, /function showdownFor\(room, me\) \{\s*return room\.lastShowdown \|\| null;/);
-  assert.match(srv, /out\.oppHand = \(sd\.oppHand \|\| \[\]\)\.map\(\(\) => null\)/);
-  assert.match(srv, /out\.bankerHand = \(sd\.bankerHand \|\| \[\]\)\.map\(\(\) => null\)/);
+  // Вскрытие адресное: третьим лицам обе руки и суммы скрыты.
+  assert.match(srv, /function showdownFor\(room, me\)/);
+  assert.match(srv, /const participant = !!\(me && \(me\.id === sd\.oppId \|\| me\.id === sd\.bankerId\)\)/);
+  assert.match(srv, /oppHand: \(sd\.oppHand \|\| \[\]\)\.map\(\(\) => null\)/);
+  assert.match(srv, /bankerHand: \(sd\.bankerHand \|\| \[\]\)\.map\(\(\) => null\)/);
   assert.match(srv, /roundBoard: roundBoardFor\(room, me\)/);
-  // до исхода Банкир карты и сумму соперника НЕ видит (видео 25.12 17:48)
+  // До исхода Банкир карты и сумму соперника НЕ видит.
   assert.doesNotMatch(srv, /me\.id === banker\.id && cur && p\.id === cur\.id/);
   assert.match(srv, /Банкир до\s*\n?\s*исхода карты и сумму соперника НЕ видит/);
 });
