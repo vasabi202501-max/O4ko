@@ -3183,7 +3183,9 @@ setInterval(() => {
         }
         broadcast(room); continue;
       }
-      if (room.phase === 'result' && (!room.resultTimer || now - (room.resultTimerAt || 0) > 11000)) {
+      const resultMaxWait = (room.lastShowdown && room.lastShowdown.primaz && room.lastShowdown.primaz.length)
+        ? 10000 : (room.lastShowdown && room.lastShowdown.darkBet) ? 8000 : 5500;
+      if (room.phase === 'result' && (!room.resultTimer || now - (room.resultTimerAt || 0) > resultMaxWait)) {
         if (room.resultTimer) { clearTimeout(room.resultTimer); room.resultTimer = null; }
         advance(room);
         broadcast(room);
@@ -3881,7 +3883,7 @@ function advance(room) {
     room.stats.stukCount += 1;
     room.stats.biggestBank = Math.max(room.stats.biggestBank, room.bank);
     log(room, `Банк достиг ${money(room.bank)} («Стук» на ${money(stukOf(room))}) — «Стук»! Главный решающий круг за весь банк. На ход — 25 секунд, покубаторьте.`, 'stuk');
-    cycleSummary(room, '«Стук» объявлен!');
+    cycleSummary(room, '«Стук» — главный решающий круг начался!');
     const botAtTable = room.players.find(p => p.bot);
     if (botAtTable) botPhrase(room, botAtTable, 'stuk', 0.85);
   } else {
