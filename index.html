@@ -11219,8 +11219,8 @@ function render(prev) {
       '<br>круг ' + (s.bankerRound ?? s.round) + (bank <= 0 ? ' · смена Банкира' : '');
   } else {
     $('centerBig').textContent = s.phase === 'ace' ? 'Т♦'
-      : s.stuk ? '🔔 СТУК ИДЁТ'
-      : s.stukPending ? '🔔 СТУК ОБЪЯВЛЕН'
+      : s.stuk ? 'СТУК'
+      : s.stukPending ? 'СТУК ОБЪЯВЛЕН'
       : 'Банк ' + fmt(bank) + ' ₽';
     // ставка теперь под аватаром поставившего, в медальоне её не дублируем
     $('centerSmall').innerHTML = s.phase === 'ace' ? 'сдача на Банкира'
@@ -11231,8 +11231,8 @@ function render(prev) {
   $('statusLine').textContent =
     s.phase === 'ace' ? 'Определяем Банкира по тузу буби…'
     : isResult ? '🏆 ' + (s.lastShowdown.result === 'opp' ? s.lastShowdown.oppNick : s.lastShowdown.bankerNick) + ' выиграл ' + fmt(s.lastShowdown.bet || s.lastShowdown.oppBet || 0) + ' ₽' + (bank <= 0 ? (s.lastShowdown.result === 'opp' ? ' — банк сбит!' : ' — банк у Банкира') : '')
-    : s.stuk ? (s.you.isTurn ? '🔔 СТУК ИДЁТ · твой ход' : s.you.isBankerTurn ? '🔔 СТУК ИДЁТ · ход Банкира' : '🔔 СТУК ИДЁТ · решающий круг за весь банк')
-    : s.stukPending ? '🔔 СТУК ОБЪЯВЛЕН · решающий круг начнётся после завершения текущего результата'
+    : s.stuk ? (s.you.isTurn ? 'СТУК · РЕШАЮЩИЙ КРУГ · твой ход' : s.you.isBankerTurn ? 'СТУК · РЕШАЮЩИЙ КРУГ · ход Банкира' : 'СТУК · РЕШАЮЩИЙ КРУГ ЗА ВЕСЬ БАНК')
+    : s.stukPending ? 'Стук объявлен · завершается текущий круг'
     : s.you.waiting ? (s.you.waitingReason === 'insufficientFunds' ? 'Не хватает на минимальную ставку — пропускаешь круг' : 'Ты наблюдатель — в игре со следующего круга')
     : (s.phase === 'bet' || s.phase === 'playerDraw') && s.you.isTurn ? 'Твой ход · против Банкира ' + (bankerP ? bankerP.nick : '')
     : s.phase === 'banker' && s.you.isBankerTurn ? 'Твой ход, Банкир' + (curP ? ' · против ' + curP.nick : '')
@@ -13761,20 +13761,13 @@ button.act,.socBtn{ min-height:54px!important;padding:13px 12px!important;font-s
   });
 })();
 
-/* CLUB21-UNIFIED-PATCH-20261227 */
-(function initUnifiedClub21Patch(){
+/* CLUB21-UNIFIED-PATCH-20261227: только ограничение частоты звуков карт; без вмешательства в отображение и ход игры. */
+(function(){
  if(typeof window.playSfx==='function'&&!window.playSfx._patched){
   const original=window.playSfx;let lastCardTs=0;
   const wrapped=function(name,vol){if(name==='card'||name==='deal'||name==='shuffle'){const now=performance.now();if(now-lastCardTs<65)return;lastCardTs=now;}return original.apply(this,arguments);};
   wrapped._patched=true;window.playSfx=wrapped;
  }
- let wasStuk=false,toastEl=null;
- function showToast(){if(!toastEl){toastEl=document.createElement('div');toastEl.className='stuk-start-toast';toastEl.textContent='НАЧАЛСЯ СТУК · ИГРА ЗА ВЕСЬ БАНК';document.body.appendChild(toastEl);}toastEl.classList.add('show');clearTimeout(toastEl._t);toastEl._t=setTimeout(()=>toastEl.classList.remove('show'),2200);}
- function update(){const center=document.getElementById('centerInfo')||document.querySelector('.table-center,.center-info');if(!center){wasStuk=false;return;}let active=false;
-  center.querySelectorAll('*').forEach(el=>{if(el.children.length||!el.textContent)return;const t=el.textContent.trim();if(/^(🔔|🛎|🛎️)$/.test(t)){el.style.display='none';active=true;}else if(/СТУК ИДЁТ/i.test(t)){active=true;el.classList.add('stuk-clean-pill');el.textContent='СТУК ИДЁТ';}else if(/ИГРА ЗА ВЕСЬ БАНК/i.test(t)){active=true;el.textContent='игра за весь банк';el.style.fontSize='11px';el.style.opacity='.85';}});
-  center.classList.toggle('is-stuk',active);if(active&&!wasStuk)showToast();wasStuk=active;
- }
- const observer=new MutationObserver(update);observer.observe(document.body,{childList:true,subtree:true,characterData:true});update();
 })();
 </script>
 
@@ -14329,16 +14322,9 @@ html body #aceDeal .aceCount{top:-6px!important;right:10px!important}
   box-shadow:0 6px 18px rgba(0,0,0,.24);
 }
 
-/* CLUB21-UNIFIED-PATCH-20261227: чистый индикатор Стука */
+/* Чёткий визуальный статус решающего круга без колокольчиков и всплывающих уведомлений. */
 #centerInfo.is-stuk,.table-center.is-stuk{border-color:rgba(212,175,55,.85)!important;box-shadow:0 0 26px rgba(212,175,55,.28),inset 0 0 18px rgba(212,175,55,.14)!important;transition:box-shadow .3s ease,border-color .3s ease}
-.stuk-clean-pill{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:3px 10px;margin-bottom:3px;border-radius:999px;background:rgba(212,175,55,.18);border:1px solid rgba(212,175,55,.65);color:#ffe27a;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;line-height:1.1;white-space:nowrap}
-.stuk-clean-pill::before{content:"";width:6px;height:6px;border-radius:50%;background:#ffd24d;box-shadow:0 0 8px #ffd24d;animation:stukPulse 1.4s infinite ease-in-out}
-@keyframes stukPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.8)}}
-#centerInfo svg,#centerInfo .bell,#centerInfo .stuk-icon,.table-stuk-overlay,.stuk-big-overlay{display:none!important}
-#centerInfo .stuk-next-badge,.center-stuk-banner{font-size:11px!important;line-height:1.2!important;padding:2px 8px!important;margin-top:2px!important;max-width:170px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .seat.banker .say-bubble{bottom:calc(100% + 4px)!important;top:auto!important;z-index:18;pointer-events:none}
-.stuk-start-toast{position:fixed;top:68px;left:50%;transform:translateX(-50%) translateY(-10px);background:linear-gradient(135deg,#2b220d,#1a1508);border:1px solid rgba(212,175,55,.85);color:#ffe27a;padding:8px 18px;border-radius:999px;font-size:13px;font-weight:800;letter-spacing:.04em;box-shadow:0 8px 24px rgba(0,0,0,.55),0 0 18px rgba(212,175,55,.25);z-index:9999;opacity:0;pointer-events:none;transition:opacity .25s ease,transform .25s ease}
-.stuk-start-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 </style>
 
 <style>
