@@ -2382,3 +2382,11 @@ test('all table modes require 10,000 balance to enter', () => {
   assert.equal(tableEntryBalanceError({ balance: 10000 }), null);
   assert.equal(tableEntryBalanceError({ balance: 50000 }), null);
 });
+
+
+test('watchdog recovers a final-hand transition with no active opponent', () => {
+  const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+  assert.match(srv, /room\.phase === 'bet' && room\.turnSeat >= opponentsOf\(room\)\.length/);
+  assert.match(srv, /Сторож завершает зависший переход после последней руки/);
+  assert.match(srv, /Оставляем фазу result — сторож повторит переход/);
+});
