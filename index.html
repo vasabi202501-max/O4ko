@@ -7919,8 +7919,14 @@ function sfxWarm() {
     } catch (e) {}
   }
 }
+let _lastCardSfxAt = 0;
 function playSfx(name, vol) {
   if (!soundOn) return;
+  if (name === 'card' || name === 'shuffle' || name === 'shuffleLong') {
+    const now = performance.now();
+    if (now - _lastCardSfxAt < 65) return;
+    _lastCardSfxAt = now;
+  }
   try {
     sfxPreload();
     const base = sfxCache[name];
