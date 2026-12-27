@@ -45,9 +45,10 @@ const PROFILE_DB_PATH = process.env.PROFILE_DB_PATH || path.join(__dirname, 'pro
 const DATABASE_URL = process.env.DATABASE_URL || '';
 // Анонимные посетители: постоянный случайный ID в подписанной cookie.
 const VISITOR_COOKIE = 'ochko_visitor';
-const VISITOR_SECRET = process.env.TELEGRAM_BOT_TOKEN || process.env.ADMIN_PASSWORD || crypto.randomBytes(32).toString('hex');
+const VISITOR_SECRET = process.env.VISITOR_SECRET || process.env.TELEGRAM_BOT_TOKEN || crypto.randomBytes(32).toString('hex');
 const MAX_ACTIVE_ROOMS = 500;
 const MAX_GZIP_CACHE_ENTRIES = 50;
+const MAX_VISITORS_CACHE = 10000;
 const IP_HASH_SECRET = process.env.VISITOR_IP_SECRET || VISITOR_SECRET;
 const visitors = new Map();
 const VISITOR_TABLE_SQL = `CREATE TABLE IF NOT EXISTS visitors (
@@ -614,6 +615,10 @@ function trackVisitor(id, action, nick, ipHash, geo) {
   const g = normalizeGeo(geo);
   if (g) { v.countryCode = g.code; v.countryName = g.name; }
   v.lastSeen=now; v.lastAction=action;
+  if (!visitors.has(id) && visitors.size >= MAX_VISITORS_CACHE) {
+    const oldestId = visitors.keys().next().value;
+    if (oldestId !== undefined) visitors.delete(oldestId);
+  }
   visitors.set(id,v);
   saveVisitor(v);
   return v;
@@ -761,7 +766,7 @@ function saveProfiles(...changed) {
     profileSaveTimer = null;
     flushProfiles().catch(e =>
       console.error('Не удалось сохранить профили в Postgres:', e.message));
-  }, 150);
+  }, (pgReady ? 60000 : 150));
   if (profileSaveTimer.unref) profileSaveTimer.unref();
 }
 /* проверка подписи Telegram Mini App initData (документация Telegram):
@@ -6090,10 +6095,12 @@ wss.on('connection', (ws, req) => {
           const selectedExit = EXIT_OPTIONS.includes(guestExit) ? guestExit : 500;
           const requiredBalance = selectedExit === 5000 ? 20000 : selectedExit * 4;
           if (creatorProfile && Number(creatorProfile.balance) < requiredBalance) {
-            return send(ws, {
+            const text = `Для этого стола нужно минимум ${requiredBalance.toLocaleString('ru-RU')} ₽`;
+            if (ws.readyState === 1) ws.send(JSON.stringify({
               type: 'error', code: 'INSUFFICIENT_FUNDS', required: requiredBalance,
-              message: `Для этого стола нужно минимум ${requiredBalance.toLocaleString('ru-RU')} ₽`
-            });
+              text, message: text
+            }));
+            return;
           }
           const { room: r, player } = newRoom(msg.nick, msg.aiBanker, testDeck, msg.bots, msg.bankerMode, msg.open, msg.settings, (auth && auth.profile) || guest);
           if (!auth || !auth.profile) trackVisitor(visitorId,'create',player.nick,visitorIpHash,ws._geo);
