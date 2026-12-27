@@ -2349,7 +2349,7 @@ test('banker does not see opponent cards or total before outcome (video 25.12 17
     assert.deepEqual(forOpp.players.find(p => p.id === bots[0].id).hand, bots[0].hand,
       'opponent still sees own cards');
   }
-  // после исхода: участники обе руки, третьим только проигравший
+  // после исхода обе руки видят только участники дуэли; третьим всё закрыто
   room.phase = 'result';
   room.lastShowdown = { oppId: bots[0].id, bankerId: player.id, oppNick: bots[0].nick,
     oppHand: bots[0].hand, oppTotal: 18, bankerNick: player.nick,
@@ -2357,11 +2357,12 @@ test('banker does not see opponent cards or total before outcome (video 25.12 17
     result: 'banker', reason: '18 против 18.', bet: 6000,
     headline: 'Банкир +6 000 ₽ (18:18)', tag: null, primaz: [] };
   const thirdSd = _test.stateFor(room, bots[1]).lastShowdown;
-  assert.deepEqual(thirdSd.oppHand, bots[0].hand, 'third sees loser cards');
-  assert.deepEqual(thirdSd.bankerHand, [null, null], 'third does not see winner cards');
+  assert.deepEqual(thirdSd.oppHand, [null, null], 'third party does not see opponent cards');
+  assert.deepEqual(thirdSd.bankerHand, [null, null], 'third party does not see banker cards');
+  assert.equal(thirdSd.oppTotal, null);
   assert.equal(thirdSd.bankerTotal, null);
   const bankerSd = _test.stateFor(room, player).lastShowdown;
-  assert.deepEqual(bankerSd.oppHand, bots[0].hand, 'participant sees both after outcome');
+  assert.deepEqual(bankerSd.oppHand, bots[0].hand, 'duel participant sees opponent hand after outcome');
   assert.equal(bankerSd.bankerTotal, 18);
   _test.leavePlayer(room, player);
 });
