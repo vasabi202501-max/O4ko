@@ -2167,6 +2167,13 @@ const SUITS = ['♠', '♥', '♦', '♣'];
 const RANKS = [['7', 7], ['8', 8], ['9', 9], ['10', 10], ['В', 2], ['Д', 3], ['К', 4], ['Т', 11]];
 const MAX_OPPONENTS = 5, MAX_PLAYERS = 6;
 const EXIT_OPTIONS = [200, 500, 1000, 1500, 2000, 5000];
+const TABLE_ENTRY_MIN_BALANCE = 10000;
+function tableEntryBalanceError(profile) {
+  const balance = Math.max(0, Number(profile && profile.balance) || 0);
+  return balance < TABLE_ENTRY_MIN_BALANCE
+    ? `Для входа за любой стол нужно минимум ${TABLE_ENTRY_MIN_BALANCE.toLocaleString('ru-RU')} ₽. Твой баланс: ${balance.toLocaleString('ru-RU')} ₽.`
+    : null;
+}
 const TOURNAMENT_OPTIONS = [0, 15, 30, 60];
 // Настройки стола (правила владельца 20.12.2026): выход Банкира — круглый,
 // «Стук» = x3 выхода, стартовый баланс = 4 выхода (при выходе 500 — 2 000 ₽).
@@ -6116,12 +6123,11 @@ wss.on('connection', (ws, req) => {
           if ((!auth || !auth.profile) && !guest) return sendError(ws, 'Не удалось восстановить гостевой профиль. Обнови страницу.');
           const creatorProfile = (auth && auth.profile) || guest;
           const selectedExit = EXIT_OPTIONS.includes(guestExit) ? guestExit : 500;
-          const requiredBalance = selectedExit === 5000 ? 10000 : selectedExit * 4;
-          if (creatorProfile && Number(creatorProfile.balance) < requiredBalance) {
-            const text = `Для этого стола нужно минимум ${requiredBalance.toLocaleString('ru-RU')} ₽`;
+          const entryError = tableEntryBalanceError(creatorProfile);
+          if (entryError) {
             if (ws.readyState === 1) ws.send(JSON.stringify({
-              type: 'error', code: 'INSUFFICIENT_FUNDS', required: requiredBalance,
-              text, message: text
+              type: 'error', code: 'INSUFFICIENT_FUNDS', required: TABLE_ENTRY_MIN_BALANCE,
+              text: entryError, message: entryError
             }));
             return;
           }
@@ -6173,6 +6179,10 @@ wss.on('connection', (ws, req) => {
             bind(r, existing);
             break;
           }
+          // Единый порог действует при входе в любой режим и на любую роль.
+          // Возврат на уже занятое место выше разрешён даже после игровых потерь.
+          const entryError = tableEntryBalanceError((auth && auth.profile) || guest);
+          if (entryError) return sendError(ws, entryError, 'INSUFFICIENT_FUNDS');
           const seatedJoin = seatedRoomOf((auth && auth.profile) || guest);
           if (seatedJoin && seatedJoin !== r)
             return sendError(ws, ONE_TABLE_TEXT, 'one_table');
@@ -6994,4 +7004,4 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
     handleTelegramUpdate, telegramWebhookSecret,
     purchaseOwnerMessage, notifyOwnerPurchase, newPlayerOwnerMessage, notifyOwnerNewPlayer },
   _tasks: { tasksState, claimTask, recordTaskProgress, attachReferral, payReferralIfFirstHand, taskDayKey, TASK_STREAK_REWARDS, TASK_DAILY, TASK_DAILY_CAP, TASK_REFERRAL_REWARD },
-  _test: { bankerRoundOf, newRound, newCycle, stateFor, seatedRoomOf, syncProfile, newRoom, voiceRecipients, turnIceServersFromEnv, resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek, collectionState, playerDark, playerPass, playerSkipRound, markAfkAuto, markAfkManual } };
+  _test: { bankerRoundOf, newRound, newCycle, stateFor, seatedRoomOf, syncProfile, newRoom, voiceRecipients, turnIceServersFromEnv, resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf, tableEntryBalanceError, TABLE_ENTRY_MIN_BALANCE, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek, collectionState, playerDark, playerPass, playerSkipRound, markAfkAuto, markAfkManual } };
