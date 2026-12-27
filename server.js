@@ -3882,7 +3882,7 @@ function advance(room) {
     room.stuk = true;
     room.stats.stukCount += 1;
     room.stats.biggestBank = Math.max(room.stats.biggestBank, room.bank);
-    log(room, `Банк достиг ${money(room.bank)} («Стук» на ${money(stukOf(room))}) — «Стук»! Главный решающий круг за весь банк. На ход — 25 секунд, покубаторьте.`, 'stuk');
+    log(room, `Банк достиг ${money(room.bank)} («Стук» на ${money(stukOf(room))}) — «Стук»! Начинается главный решающий круг за весь банк. На ход — 25 секунд, покубаторьте.`, 'stuk');
     cycleSummary(room, '«Стук» — главный решающий круг начался!');
     const botAtTable = room.players.find(p => p.bot);
     if (botAtTable) botPhrase(room, botAtTable, 'stuk', 0.85);
