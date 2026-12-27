@@ -940,6 +940,10 @@ function profileFromTelegramUser(user, verified, refCode) {
     attachReferral(prof, refCode); // только новый профиль может стать рефералом
   }
   prof.username = user.username || prof.username || '';
+  const freshFullName = [user.first_name, user.last_name].filter(Boolean).join(' ').trim();
+  if (!prof.stats.nickChosen && freshFullName) {
+    prof.nick = String(freshFullName).slice(0, 20);
+  }
   prof.updatedAt = Date.now(); // последняя активность — для админки владельца
   saveProfiles(prof);
   return { profile: prof, verified, isNew };
@@ -1624,9 +1628,14 @@ function telegramMenuStats(tgId) {
 function telegramMenuRating(tgId) {
   const board = leaderboard('all', String(tgId));
   if (!board.rows.length) return '🏆 РЕЙТИНГ КЛУБА\n\nРейтинг появится после первых завершённых дуэлей.';
-  const lines = board.rows.slice(0, 7).map(r =>
-    (r.me ? '👉 ' : '') + r.place + '. ' + r.nick + ' — ' +
-    r.net.toLocaleString('ru-RU') + ' фишек' + (r.me ? '  ← ты' : ''));
+  const lines = board.rows.slice(0, 7).map(r => {
+    const prof = profiles[String(r.tgId)];
+    const actualNick = (prof && prof.nick) ? prof.nick : r.nick;
+    const bal = prof ? (Number(prof.balance) || 0) : (Number(r.balance) || 0);
+    const rank = prof ? rankOfProfile(prof) : (r.leagueRank || 'Залётный');
+    return (r.me ? '👉 ' : '') + r.place + '. ' + actualNick + ' — ' +
+      bal.toLocaleString('ru-RU') + ' фишек · ' + rank + (r.me ? '  ← ты' : '');
+  });
   const mine = board.me && board.me.place > 7
     ? '\n\nТвоё место: №' + board.me.place + ' · ' + board.me.nick : '';
   return '🏆 РЕЙТИНГ КЛУБА\n\n' + lines.join('\n') + mine;
@@ -6812,6 +6821,15 @@ wss.on('connection', (ws, req) => {
           if (!nick) return sendError(ws, 'Напиши ник.');
           prof.nick = nick; prof.stats.nickChosen = 1;
           prof.updatedAt = Date.now(); saveProfiles(prof);
+          for (const r of rooms.values()) {
+            let changed = false;
+            for (const p of r.players) {
+              if (p.tgId && String(p.tgId) === String(prof.tgId) && p.nick !== nick) {
+                p.nick = nick; changed = true;
+              }
+            }
+            if (changed) broadcast(r);
+          }
           if (me && me.profile && String(me.profile.tgId) === String(prof.tgId)) {
             me.nick = nick; if (room) broadcast(room);
           }
