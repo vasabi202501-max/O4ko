@@ -2349,6 +2349,28 @@ test('banker does not see opponent cards or total before outcome (video 25.12 17
     assert.deepEqual(forOpp.players.find(p => p.id === bots[0].id).hand, bots[0].hand,
       'opponent still sees own cards');
   }
+  // На «Стуке» текущий соперник видит только первую карту Банкира.
+  room.stuk = true;
+  player.hand = [{ r: '9', s: '♦' }, { r: '8', s: '♣' }, { r: '7', s: '♥' }];
+  room.phase = 'banker';
+  const stukOpponent = _test.stateFor(room, bots[0]);
+  assert.deepEqual(stukOpponent.players.find(p => p.id === player.id).hand,
+    [player.hand[0], null, null], 'Stuk opponent sees only the first banker card');
+  const stukThird = _test.stateFor(room, bots[1]);
+  assert.equal(stukThird.players.find(p => p.id === player.id).hand, null,
+    'other players do not see any banker cards during Stuk');
+  // Если первая карта Банкира осталась неотыгранной, участник уже видел её
+  // с начала дуэли; на результате показываем только её, не следующие карты.
+  room.phase = 'result';
+  room.lastShowdown = { oppId: bots[0].id, bankerId: player.id, oppNick: bots[0].nick,
+    oppHand: bots[0].hand, oppTotal: 22, bankerNick: player.nick,
+    bankerHand: [player.hand[0]], bankerTotal: null, bankerCardKept: true,
+    result: 'banker', reason: 'Перебор соперника (22).', bet: 6000,
+    headline: 'Перебор (22) · Банкир +6 000 ₽', tag: 'bustOpp', primaz: [] };
+  assert.deepEqual(_test.stateFor(room, bots[0]).lastShowdown.bankerHand, [player.hand[0]],
+    'duel opponent retains visibility of the exposed first banker card');
+  assert.deepEqual(_test.stateFor(room, bots[1]).lastShowdown.bankerHand, [null],
+    'third party still cannot see the exposed banker card');
   // после исхода обе руки видят только участники дуэли; третьим всё закрыто
   room.phase = 'result';
   room.lastShowdown = { oppId: bots[0].id, bankerId: player.id, oppNick: bots[0].nick,
