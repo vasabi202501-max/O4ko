@@ -695,7 +695,7 @@ test('rank at the table is a small badge, full rank in player card', () => {
   assert.match(html, /#seats \.seat \.rankBadge\{position:absolute!important;left:25px!important;top:-8px!important;\s*z-index:6!important;width:18px!important;height:18px!important;/);
   // тап по игроку открывает карточку профиля с полным рангом
   assert.match(html, /function openPlayerProfile\(playerId\)/);
-  assert.match(html, /openPlayerProfile\(p\.id\)/);
+  assert.match(html, /openPlayerProfile\(playerId\)/);
   assert.match(html, /'Ранг: ' \+ esc\(card\.leagueRank \|\| 'Залётный'\)/);
   // жесты: удержание аватарки — голос, клик после удержания подавлен,
   // эмоции — тап по своей аватарке и реакции из карточки игрока
@@ -740,7 +740,7 @@ test('seating: oval slots keep top seat at edge and center free', () => {
   // реплики верхнего места сбоку, а не в центр и не на заголовок
   assert.match(html, /#seats \.seat\.posTop \.shoutBubble,[^}]*left:calc\(100% \+ 4px\)!important/);
   // верхняя строка короткая, без обрезки баланса
-  assert.match(html, /Банк ' \+ fmt\(bank\) \+ ' ₽' \+\s*\(s\.stuk \|\| bank >= stukSum \? ' • СТУК!' : ' · Стук '/);
+  assert.match(html, /Банк ' \+ fmt\(bank\) \+ ' ₽' \+\s*\(s\.stuk \? ' • СТУК ИДЁТ!' : s\.stukPending \? ' • СТУК СО СЛЕДУЮЩЕГО КРУГА' :\s*bank >= stukSum \? ' • ПОРОГ СТУКА ДОСТИГНУТ'/);
 });
 
 
