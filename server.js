@@ -45,7 +45,9 @@ const PROFILE_DB_PATH = process.env.PROFILE_DB_PATH || path.join(__dirname, 'pro
 const DATABASE_URL = process.env.DATABASE_URL || '';
 // Анонимные посетители: постоянный случайный ID в подписанной cookie.
 const VISITOR_COOKIE = 'ochko_visitor';
-const VISITOR_SECRET = process.env.TELEGRAM_BOT_TOKEN || process.env.ADMIN_PASSWORD || 'visitor-fallback-secret';
+const VISITOR_SECRET = process.env.TELEGRAM_BOT_TOKEN || process.env.ADMIN_PASSWORD || crypto.randomBytes(32).toString('hex');
+const MAX_ACTIVE_ROOMS = 500;
+const MAX_GZIP_CACHE_ENTRIES = 50;
 const IP_HASH_SECRET = process.env.VISITOR_IP_SECRET || VISITOR_SECRET;
 const visitors = new Map();
 const VISITOR_TABLE_SQL = `CREATE TABLE IF NOT EXISTS visitors (
@@ -4322,6 +4324,15 @@ function beginDarkReveal(room, bankerTag) {
       if (!err) broadcast(room);
     }, pace(900));
     if (room.darkRevealTimer.unref) room.darkRevealTimer.unref();
+  } else if (banker) {
+    // Живой Банкир не может навсегда удерживать комнату на закрытой карте.
+    room.darkRevealTimer = setTimeout(() => {
+      room.darkRevealTimer = null;
+      if (room.phase !== 'darkReveal' || !room.darkHand || room.darkRevealRequested) return;
+      const err = requestDarkLook(room, banker);
+      if (!err) broadcast(room);
+    }, 15000);
+    if (room.darkRevealTimer.unref) room.darkRevealTimer.unref();
   }
   return true;
 }
@@ -4728,7 +4739,7 @@ function leavePlayer(room, me) {
   const wasCreator = me.id === room.creatorId;
   const oppIdx = opponentsOf(room).findIndex(x => x.id === me.id);
   const isCurrent = oppIdx >= 0 && oppIdx === room.turnSeat &&
-    ['bet', 'primaz', 'playerDraw', 'banker', 'result'].includes(room.phase);
+    ['bet', 'primaz', 'playerDraw', 'banker', 'darkReveal', 'result'].includes(room.phase);
   // Примазался — отмазаться нельзя: вклад ушедшего не возвращается,
   // остаётся в ставке и рассчитывается по исходу руки (выигрыш придёт
   // в профиль, даже если вкладчик уже вышел из-за стола).
@@ -4813,7 +4824,7 @@ function leavePlayer(room, me) {
     advance(room);
     return;
   }
-  if (isCurrent && (room.phase === 'playerDraw' || room.phase === 'banker')) {
+  if (isCurrent && (room.phase === 'playerDraw' || room.phase === 'banker' || room.phase === 'darkReveal')) {
     if (room.darkHand && room.darkHand.oppId === me.id && room.darkHand.cards && room.darkHand.cards.length) {
       room.darkHand.oppLeft = true;
       room.darkHand.oppNick = me.nick;
@@ -4823,8 +4834,14 @@ function leavePlayer(room, me) {
       room.players = room.players.filter(p => p.id !== me.id);
       if (!humanPlayers(room).length) return closeRoom(room);
       if (wasCreator) { const h = humanPlayers(room)[0]; if (h) room.creatorId = h.id; }
-      log(room, me.nick + ' вышел после хода «В тёмную» — закрытые карты лежат на столе до команды Банкира «Смотри».');
+      log(room, me.nick + ' вышел после хода «В тёмную» — закрытые карты остаются на столе.');
       if (room.phase === 'playerDraw') bankerTurn(room);
+      else if (room.phase === 'darkReveal') {
+        clearTimeout(room.darkRevealTimer);
+        room.darkRevealTimer = null;
+        resolveDarkHand(room, room.darkRevealTag || null);
+        broadcast(room);
+      }
       return;
     }
     const banker = bankerOf(room);
@@ -5926,7 +5943,13 @@ const server = http.createServer((req, res) => {
     if (data.length > 10240 && /gzip/.test(req.headers['accept-encoding'] || '') &&
         ['.html', '.js', '.svg', '.webmanifest'].includes(path.extname(fp))) {
       const key = fp + ':' + data.length;
-      if (!gzipCache.has(key)) gzipCache.set(key, zlib.gzipSync(data));
+      if (!gzipCache.has(key)) {
+        if (gzipCache.size >= MAX_GZIP_CACHE_ENTRIES) {
+          const firstKey = gzipCache.keys().next().value;
+          if (firstKey !== undefined) gzipCache.delete(firstKey);
+        }
+        gzipCache.set(key, zlib.gzipSync(data));
+      }
       body = gzipCache.get(key);
       headers['Content-Encoding'] = 'gzip';
       headers['Vary'] = 'Accept-Encoding';
@@ -6052,6 +6075,8 @@ wss.on('connection', (ws, req) => {
           const seatedCreate = seatedRoomOf((auth && auth.profile) ||
             (visitorId ? profiles['guest:' + visitorId] : null));
           if (seatedCreate) return sendError(ws, ONE_TABLE_TEXT, 'one_table');
+          if (rooms.size >= MAX_ACTIVE_ROOMS)
+            return sendError(ws, 'Сервер перегружен, все столы заняты. Попробуйте через минуту.');
           const testDeck = ALLOW_TEST_DECK && Array.isArray(msg.testDeck) ? msg.testDeck : null;
           const guestExit = Number(msg.settings && msg.settings.exit);
           if (auth && auth.profile && !normalizeProfile(auth.profile).stats.nickChosen && msg.nick) {
@@ -6061,6 +6086,15 @@ wss.on('connection', (ws, req) => {
           const guest = auth && auth.profile ? null : ensureGuestProfile(visitorId, msg.nick,
             [200,500,1000,1500,2000,5000].includes(guestExit) ? guestExit * 4 : 2000);
           if ((!auth || !auth.profile) && !guest) return sendError(ws, 'Не удалось восстановить гостевой профиль. Обнови страницу.');
+          const creatorProfile = (auth && auth.profile) || guest;
+          const selectedExit = EXIT_OPTIONS.includes(guestExit) ? guestExit : 500;
+          const requiredBalance = selectedExit === 5000 ? 20000 : selectedExit * 4;
+          if (creatorProfile && Number(creatorProfile.balance) < requiredBalance) {
+            return send(ws, {
+              type: 'error', code: 'INSUFFICIENT_FUNDS', required: requiredBalance,
+              message: `Для этого стола нужно минимум ${requiredBalance.toLocaleString('ru-RU')} ₽`
+            });
+          }
           const { room: r, player } = newRoom(msg.nick, msg.aiBanker, testDeck, msg.bots, msg.bankerMode, msg.open, msg.settings, (auth && auth.profile) || guest);
           if (!auth || !auth.profile) trackVisitor(visitorId,'create',player.nick,visitorIpHash,ws._geo);
           log(r, `Стол: выход Банкира ${money(exitOf(r))}, минимум ${money(minBetOf(r))}, «Стук» на ${money(stukOf(r))}` +
