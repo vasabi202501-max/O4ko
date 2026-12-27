@@ -14340,10 +14340,45 @@ html body #aceDeal .aceCount{top:-6px!important;right:10px!important}
 .stuk-start-toast{position:fixed;top:68px;left:50%;transform:translateX(-50%) translateY(-10px);background:linear-gradient(135deg,#2b220d,#1a1508);border:1px solid rgba(212,175,55,.85);color:#ffe27a;padding:8px 18px;border-radius:999px;font-size:13px;font-weight:800;letter-spacing:.04em;box-shadow:0 8px 24px rgba(0,0,0,.55),0 0 18px rgba(212,175,55,.25);z-index:9999;opacity:0;pointer-events:none;transition:opacity .25s ease,transform .25s ease}
 .stuk-start-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 </style>
-</body>
-</html>
 
 <style>
 /* Объявленный, но ещё не начавшийся Стук: отдельный спокойный янтарный сигнал. */
 body.scene-stuk-pending #statusLine{color:#ffe0a0;text-shadow:0 1px 5px #000,0 0 16px rgba(255,190,75,.55)}
 </style>
+<script>
+(function(){
+  var origWS = window.WebSocket;
+  var connectTimer = null;
+  function showStatus(msg) {
+    var err = document.getElementById('err');
+    if (err) err.textContent = msg;
+    if (typeof window.showToast === 'function') {
+      try { window.showToast(msg, null, 2800); } catch (e) {}
+    }
+  }
+  window.WebSocket = function(url, protocols) {
+    var sock = protocols ? new origWS(url, protocols) : new origWS(url);
+    clearTimeout(connectTimer);
+    connectTimer = setTimeout(function() {
+      if (sock.readyState !== 1) showStatus('Сервер просыпается… подожди пару секунд и нажми снова.');
+    }, 4500);
+    sock.addEventListener('open', function() {
+      clearTimeout(connectTimer);
+      var err = document.getElementById('err');
+      if (err && /Подключаемся|просыпается|Нет связи/.test(err.textContent)) err.textContent = '';
+    });
+    sock.addEventListener('error', function() {
+      clearTimeout(connectTimer);
+      showStatus('Нет связи с сервером — проверяем подключение…');
+    });
+    return sock;
+  };
+  window.WebSocket.prototype = origWS.prototype;
+  window.WebSocket.CONNECTING = origWS.CONNECTING;
+  window.WebSocket.OPEN = origWS.OPEN;
+  window.WebSocket.CLOSING = origWS.CLOSING;
+  window.WebSocket.CLOSED = origWS.CLOSED;
+})();
+</script>
+</body>
+</html>
