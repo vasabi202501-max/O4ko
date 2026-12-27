@@ -3764,6 +3764,11 @@ function settleDuel(room, opp, result, reason, tag) {
 }
 
 function advance(room) {
+  if (!room || room.phase === 'finished' || room.phase === 'lobby') return;
+  // Переход круга — единственная точка закрытия отложенного результата.
+  // Если advance вызван сторожем/выходом игрока раньше таймера, старый
+  // callback не должен повторно продвинуть тот же круг через несколько секунд.
+  if (room.resultTimer) { clearTimeout(room.resultTimer); room.resultTimer = null; }
   room.flexId = null;
   if (room.tournament.timeUp) { finalizeRoundBoard(room); return finishTournament(room); }
   if (room.bank <= 0) {
