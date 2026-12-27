@@ -7527,6 +7527,7 @@ Object.keys(add).forEach(function(l){d[l]=d[l]||{};d[l][k]=add[l]});window.__I18
 'use strict';
 const $ = id => document.getElementById(id);
 let ws = null, state = null, myId = null, bet = 100, primazAmt = 100, bots = 3, mode = 'ace', openTable = true, duelSel = false;
+let reconnectTimer = null, reconnectDelay = 1200;
 let exitSumSel = 500, emoteCooldownUntil = 0, quickEmoteTargetId = null;
 let soundOn = localStorage.getItem('ochko-sound') !== '0', audioCtx = null;
 let tgProfile = null; // профиль Telegram с сервера: ник, баланс, статистика
@@ -8133,9 +8134,18 @@ syncBotsSel();
 /* ---------- сеть ---------- */
 
 function connect(onOpen) {
+  if (leaving) return;
+  if (ws && (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN)) return;
+  clearTimeout(reconnectTimer);
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  ws = new WebSocket(proto + '://' + location.host);
+  const socket = new WebSocket(proto + '://' + location.host);
+  ws = socket;
   ws.onopen = () => {
+    if (ws !== socket) return;
+    clearTimeout(reconnectTimer);
+    reconnectDelay = 1200;
+    const status = $('err');
+    if (status && /Подключаемся|просыпается|Нет связи/.test(status.textContent)) status.textContent = '';
     unlockActions(); // сеть моргнула на нажатии — кнопки не остаются заперты
     if (state) render(state);
     // вход через Telegram один раз на соединении: сервер проверит подпись
@@ -8289,11 +8299,23 @@ function connect(onOpen) {
     }
   };
   ws.onclose = () => {
+    if (ws !== socket) return;
+    ws = null;
     voiceCleanup();
-    setTimeout(() => {
-      const saved = JSON.parse(localStorage.getItem('ochko-room') || 'null');
-      if (saved) connect(() => ws.send(JSON.stringify({ type: 'reconnect', code: saved.code, token: saved.token, ...authFields() })));
-    }, 1500);
+    if (leaving) return;
+    const status = $('err');
+    if (status) status.textContent = 'Связь прервалась. Восстанавливаем соединение…';
+    clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(() => {
+      if (leaving || (ws && (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN))) return;
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem('ochko-room') || 'null'); } catch (e) {}
+      connect(() => {
+        if (saved && ws && ws.readyState === WebSocket.OPEN)
+          ws.send(JSON.stringify({ type: 'reconnect', code: saved.code, token: saved.token, ...authFields() }));
+      });
+      reconnectDelay = Math.min(Math.round(reconnectDelay * 1.7), 15000);
+    }, reconnectDelay);
   };
 }
 const send = obj => ws && ws.readyState === 1 && ws.send(JSON.stringify(obj));
