@@ -4788,7 +4788,17 @@ function leavePlayer(room, me) {
   // текущий соперник уходит посреди своей дуэли: ставка остаётся в банке
   if (isCurrent && room.phase === 'primaz') {
     refundPrimaz(room, 'последняя рука ушла из-за стола');
-    if (room.currentBet > 0) { me.balance += room.currentBet; room.currentBet = 0; }
+    if (room.currentBet > 0) {
+      // Уход во время примаза не отменяет уже поставленную ставку последней руки.
+      const rescuePart = Math.min(rescueDebtOf(me), room.currentBet);
+      if (rescuePart > 0) {
+        room.bankRescueOther = (room.bankRescueOther || 0) + rescuePart;
+        repayRescueDebt(me, rescuePart);
+      }
+      room.bank += room.currentBet;
+      log(room, `Ставка последней руки ${money(room.currentBet)} остаётся в банке после выхода игрока.`);
+      room.currentBet = 0;
+    }
     room.discard.push(...me.hand); me.hand = [];
     room.players = room.players.filter(p => p.id !== me.id);
     if (!humanPlayers(room).length) return closeRoom(room);
