@@ -3034,24 +3034,17 @@ function stateFor(room, me) {
       chatMuted: !!room.chatMuted[p.id],
       leaveAfterRound: !!p.leaveAfterRound,
       cardCount: p.hand.length,
-      handTotal: me && (p.id === me.id ||
-        (me.id !== room.bankerId && room.primaz &&
-        room.primaz.oppId === p.id && (room.primaz.contributions || []).some(c =>
-          c.id === me.id && Number(c.amount) > 0) &&
-        ['primaz', 'playerDraw', 'banker', 'darkReveal'].includes(room.phase)))
+      // Чужие карты и их сумма передаются только Банкиру.
+      // Обычный игрок получает только собственную руку.
+      handTotal: me && (p.id === me.id || me.id === room.bankerId)
         ? handTotal(p.hand) : null,
       primazSharedHand: !!(me && me.id !== room.bankerId && room.primaz &&
         room.primaz.oppId === p.id && (room.primaz.contributions || []).some(c =>
           c.id === me.id && Number(c.amount) > 0)),
-      // свои карты — только себе. Исключение владельца: на «Стуке» Банкир
-      // показывает первую карту текущему сопернику по очерёдности — только
-      // ему, остальным сервер карту Банкира не отправляет.
-      // на «Стуке» текущий соперник видит только ПЕРВУЮ карту Банкира,
-      // вторую и следующие добранные Банкир не показывает
-      hand: me && p.id === me.id ? p.hand
-        : (me && me.id !== room.bankerId && room.primaz && room.primaz.oppId === p.id &&
-           (room.primaz.contributions || []).some(c => c.id === me.id && Number(c.amount) > 0) &&
-           ['primaz', 'playerDraw', 'banker', 'darkReveal'].includes(room.phase)) ? p.hand
+      // Полные руки соперников получает только Банкир. Каждый игрок видит
+      // собственные карты. Существующее исключение «Стука» сохраняется:
+      // текущий соперник видит только первую карту Банкира.
+      hand: me && (p.id === me.id || me.id === room.bankerId) ? p.hand
         : (me && room.stuk && p.role === 'banker' && cur &&
            ['bet', 'primaz', 'playerDraw', 'banker'].includes(room.phase) && p.hand.length &&
            (me.id === cur.id || (room.primaz && room.primaz.oppId === cur.id &&
