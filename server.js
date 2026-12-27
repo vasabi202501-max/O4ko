@@ -6116,7 +6116,7 @@ wss.on('connection', (ws, req) => {
           if ((!auth || !auth.profile) && !guest) return sendError(ws, 'Не удалось восстановить гостевой профиль. Обнови страницу.');
           const creatorProfile = (auth && auth.profile) || guest;
           const selectedExit = EXIT_OPTIONS.includes(guestExit) ? guestExit : 500;
-          const requiredBalance = selectedExit === 5000 ? 20000 : selectedExit * 4;
+          const requiredBalance = selectedExit === 5000 ? 10000 : selectedExit * 4;
           if (creatorProfile && Number(creatorProfile.balance) < requiredBalance) {
             const text = `Для этого стола нужно минимум ${requiredBalance.toLocaleString('ru-RU')} ₽`;
             if (ws.readyState === 1) ws.send(JSON.stringify({
