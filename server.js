@@ -2733,20 +2733,15 @@ function logFor(room, me) {
 function showdownFor(room, me) {
   const sd = room.lastShowdown;
   if (!sd) return null;
-  const participant = !!(me && (me.id === sd.oppId || me.id === sd.bankerId ||
-    (sd.primaz || []).some(c => c.id === me.id)));
+  // Вскрытие видят только двое участников: Банкир и конкретный соперник.
+  // Примазавшиеся и остальные места за столом чужие руки не получают.
+  const participant = !!(me && (me.id === sd.oppId || me.id === sd.bankerId));
   if (participant) return sd;
-  const out = { ...sd,
+  return { ...sd, oppHand: (sd.oppHand || []).map(() => null),
+    bankerHand: (sd.bankerHand || []).map(() => null),
+    oppTotal: null, bankerTotal: null,
     headline: String(sd.headline || '').replace(/\s*\(\d+:\d+\)\s*$/, ''),
     reason: redactCards(sd.reason || '') };
-  if (sd.result === 'opp') { // победил соперник — его рука третьим закрыта
-    out.oppHand = (sd.oppHand || []).map(() => null);
-    out.oppTotal = null;
-  } else { // победил Банкир — его рука третьим закрыта
-    out.bankerHand = (sd.bankerHand || []).map(() => null);
-    out.bankerTotal = null;
-  }
-  return out;
 }
 /* Табло отбоя прошлого круга — та же приватность, что и вскрытие:
    третьим по каждой дуэли видны только карты проигравшего, рука
@@ -2756,17 +2751,14 @@ function roundBoardFor(room, me) {
   if (!board) return null;
   const hidden = new Set();
   const entries = (board.entries || []).map(e => {
-    const participant = !!(me && (me.id === e.oppId || me.id === e.bankerId ||
-      (e.primaz || []).some(c => c.id && c.id === me.id)));
+    const participant = !!(me && (me.id === e.oppId || me.id === e.bankerId));
     if (participant) return e;
-    const out = { ...e,
+    (e.oppHand || []).forEach(c => { if (c) hidden.add(c.r + c.s); });
+    (e.bankerHand || []).forEach(c => { if (c) hidden.add(c.r + c.s); });
+    return { ...e, oppHand: (e.oppHand || []).map(() => null),
+      bankerHand: (e.bankerHand || []).map(() => null),
+      oppTotal: null, bankerTotal: null,
       headline: String(e.headline || '').replace(/\s*\(\d+:\d+\)\s*$/, '') };
-    const winKey = e.result === 'opp' ? 'oppHand' : 'bankerHand';
-    const winTot = e.result === 'opp' ? 'oppTotal' : 'bankerTotal';
-    (e[winKey] || []).forEach(c => { if (c) hidden.add(c.r + c.s); });
-    out[winKey] = (e[winKey] || []).map(() => null);
-    out[winTot] = null;
-    return out;
   });
   return { ...board, entries,
     discardCards: (board.discardCards || []).filter(c => c && !hidden.has(c.r + c.s)) };
@@ -3034,22 +3026,16 @@ function stateFor(room, me) {
       chatMuted: !!room.chatMuted[p.id],
       leaveAfterRound: !!p.leaveAfterRound,
       cardCount: p.hand.length,
-      // Чужие карты и их сумма передаются только Банкиру.
-      // Обычный игрок получает только собственную руку.
-      handTotal: me && (p.id === me.id || me.id === room.bankerId)
+      // Игрок видит только свою руку. Банкир видит руку только текущего
+      // соперника и только после завершения его хода — при ходе Банкира.
+      // Все остальные игроки и все прочие руки остаются закрытыми.
+      handTotal: me && (p.id === me.id ||
+        (me.id === room.bankerId && cur && p.id === cur.id && room.phase === 'banker'))
         ? handTotal(p.hand) : null,
-      primazSharedHand: !!(me && me.id !== room.bankerId && room.primaz &&
-        room.primaz.oppId === p.id && (room.primaz.contributions || []).some(c =>
-          c.id === me.id && Number(c.amount) > 0)),
-      // Полные руки соперников получает только Банкир. Каждый игрок видит
-      // собственные карты. Существующее исключение «Стука» сохраняется:
-      // текущий соперник видит только первую карту Банкира.
-      hand: me && (p.id === me.id || me.id === room.bankerId) ? p.hand
-        : (me && room.stuk && p.role === 'banker' && cur &&
-           ['bet', 'primaz', 'playerDraw', 'banker'].includes(room.phase) && p.hand.length &&
-           (me.id === cur.id || (room.primaz && room.primaz.oppId === cur.id &&
-             (room.primaz.contributions || []).some(c => c.id === me.id && c.amount > 0))))
-          ? p.hand.slice(0, 1) : null,
+      primazSharedHand: false,
+      hand: me && p.id === me.id ? p.hand
+        : (me && me.id === room.bankerId && cur && p.id === cur.id &&
+           room.phase === 'banker') ? p.hand : null,
       isTurn: !!(cur && p.id === cur.id && (room.phase === 'bet' || room.phase === 'playerDraw')),
       isBankerTurn: !!(banker && p.id === banker.id && room.phase === 'banker'),
     })),
