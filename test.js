@@ -2349,6 +2349,16 @@ test('banker does not see opponent cards or total before outcome (video 25.12 17
     assert.deepEqual(forOpp.players.find(p => p.id === bots[0].id).hand, bots[0].hand,
       'opponent still sees own cards');
   }
+  // В обычной игре неотыгранная карта Банкира остаётся закрытой.
+  room.stuk = false;
+  room.phase = 'result';
+  room.lastShowdown = { oppId: bots[0].id, bankerId: player.id, oppNick: bots[0].nick,
+    oppHand: bots[0].hand, oppTotal: 22, bankerNick: player.nick,
+    bankerHand: [null], bankerTotal: null, bankerCardKept: true,
+    result: 'banker', reason: 'Перебор соперника (22).', bet: 6000,
+    headline: 'Перебор (22) · Банкир +6 000 ₽', tag: 'bustOpp', primaz: [] };
+  assert.deepEqual(_test.stateFor(room, bots[0]).lastShowdown.bankerHand, [null],
+    'ordinary duel must not expose an unplayed banker card');
   // На «Стуке» текущий соперник видит только первую карту Банкира.
   room.stuk = true;
   player.hand = [{ r: '9', s: '♦' }, { r: '8', s: '♣' }, { r: '7', s: '♥' }];
