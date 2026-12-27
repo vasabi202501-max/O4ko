@@ -3183,8 +3183,11 @@ setInterval(() => {
         }
         broadcast(room); continue;
       }
-      if (room.phase === 'result' && !room.resultTimer) {
-        advance(room); broadcast(room); continue;
+      if (room.phase === 'result' && (!room.resultTimer || now - (room.resultTimerAt || 0) > 11000)) {
+        if (room.resultTimer) { clearTimeout(room.resultTimer); room.resultTimer = null; }
+        advance(room);
+        broadcast(room);
+        continue;
       }
       const actor = turnActor(room);
       // Защита перехода: если активный ход уже назначен, но broadcast/таймер
@@ -3443,6 +3446,14 @@ function endRoundWithoutEligibleOpponents(room) {
 
 function newRound(room) {
   if (!applyPendingBotRemovals(room)) return;
+  // Гарантированный сброс зависших таймеров перед раздачей нового круга (особенно на Стуке)
+  clearTurnTimer(room);
+  clearPrimazTimers(room);
+  room.primaz = null;
+  room.darkHand = null;
+  room.darkRevealRequested = false;
+  if (room.botTimer) { clearTimeout(room.botTimer); room.botTimer = null; }
+  if (room.aiTimer) { clearTimeout(room.aiTimer); room.aiTimer = null; }
   // Подтверждённая пересадка выполняется только сейчас — после завершения
   // предыдущего круга, до раздачи новых карт. Текущую раздачу не трогаем.
   if (room.seatSwapPending) {
@@ -3772,64 +3783,78 @@ function settleDuel(room, opp, result, reason, tag) {
   // пауза с крупным результатом: карты вскрыты, ход следующему — только после неё
   room.phase = 'result';
   clearTimeout(room.resultTimer);
+  room.resultTimerAt = Date.now();
   room.resultTimer = setTimeout(() => {
     room.resultTimer = null;
-    advance(room);
+    try {
+      advance(room);
+    } catch (err) {
+      console.error('Ошибка в advance после settleDuel:', err);
+      room.phase = 'bet';
+      room.turnKey = '';
+    }
     broadcast(room);
-  }, pace(primazStakes.length ? 9000 : wasDarkBet ? 7000 : 4500)); // итог примаза — дольше и плавно: кто на чём стал и кто сколько получил по вкладам
+  }, pace(primazStakes.length ? 9000 : wasDarkBet ? 7000 : 4500));
 }
 
 function advance(room) {
   if (!room || room.phase === 'finished' || room.phase === 'lobby') return;
-  // Переход круга — единственная точка закрытия отложенного результата.
-  // Если advance вызван сторожем/выходом игрока раньше таймера, старый
-  // callback не должен повторно продвинуть тот же круг через несколько секунд.
   if (room.resultTimer) { clearTimeout(room.resultTimer); room.resultTimer = null; }
+  room.resultTimerAt = 0;
+  if (room.botTimer) { clearTimeout(room.botTimer); room.botTimer = null; }
+  if (room.aiTimer) { clearTimeout(room.aiTimer); room.aiTimer = null; }
+  clearTurnTimer(room);
   room.flexId = null;
-  if (room.tournament.timeUp) { finalizeRoundBoard(room); return finishTournament(room); }
+
+  if (room.tournament && room.tournament.timeUp) {
+    finalizeRoundBoard(room);
+    return finishTournament(room);
+  }
+
   if (room.bank <= 0) {
     room.bankRescueOwn = 0; room.bankRescueOther = 0;
     room.stats.cycles += 1;
-    // банк мог опустеть посреди круга: ждавшие соперники свою руку не
-    // сыграли — честно пишем, что их карты уходят в отбой и будет пересдача
     const unplayed = opponentsOf(room).slice(room.turnSeat + 1).filter(p => p.hand.length);
     log(room, unplayed.length
       ? `Банк опустел посреди круга — цикл закрыт. Неотработанные карты (${unplayed.map(p => p.nick).join(', ')}) уходят в отбой, сдаём заново новому Банкиру.`
       : 'Банк опустел — цикл закрыт.');
     cycleSummary(room, 'Цикл закрыт.');
     finalizeRoundBoard(room);
-    if (room.tournament.timeUp) return finishTournament(room);
+    if (room.tournament && room.tournament.timeUp) return finishTournament(room);
     return newCycle(room, false);
   }
+
   if (!room.stuk && room.bank >= stukOf(room)) room.stukPending = true;
+
   room.turnSeat += 1;
-  if (room.turnSeat < opponentsOf(room).length) {
-    // следующая рука по часовой стрелке; новая первая карта Банкиру —
-    // только после отыгранной руки, неотработанная карта сохраняется
-    if (!bankerOf(room).hand.length) {
-      const c = drawCard(room); if (c) bankerOf(room).hand.push(c);
+  const activeOpps = opponentsOf(room);
+  if (room.turnSeat < activeOpps.length) {
+    const banker = bankerOf(room);
+    if (banker && !banker.hand.length) {
+      const c = drawCard(room);
+      if (c) banker.hand.push(c);
     }
     room.phase = 'bet';
     const cur = currentOpponent(room);
-    log(room, `Ход переходит по часовой стрелке: ${cur.nick} (${room.turnSeat + 1}-я рука).`);
+    if (cur) log(room, `Ход переходит по часовой стрелке: ${cur.nick} (${room.turnSeat + 1}-я рука).`);
     return;
   }
-  // круг завершён: только теперь табло отбоя можно показать всем
+
   finalizeRoundBoard(room);
+
   if (room.stuk) {
     const banker = bankerOf(room);
     log(room, `Банкир устоял до последней руки и забирает весь банк ${money(room.bank)}. Цикл закрыт.`, 'stuk');
-    // ранг за «Стук»: очки Банкиру пропорционально размеру банка, который
-    // он довёз/удержал, без подъёмной части банка
     const ratedBank = Math.max(0, room.bank -
       (room.bankRescueOwn || 0) - (room.bankRescueOther || 0));
     awardStukRankPoints(room, banker, ratedBank, 'banker');
     bankerTakesBank(room, banker);
     room.stats.cycles += 1;
     cycleSummary(room, '«Стук» отбит, цикл закрыт.');
-    if (room.tournament.timeUp) return finishTournament(room);
+    if (room.tournament && room.tournament.timeUp) return finishTournament(room);
     return newCycle(room, false);
   }
+
   if (room.stukPending && room.bank >= stukOf(room)) {
     room.stukPending = false;
     room.stuk = true;
@@ -3839,12 +3864,12 @@ function advance(room) {
     cycleSummary(room, '«Стук» объявлен!');
     const botAtTable = room.players.find(p => p.bot);
     if (botAtTable) botPhrase(room, botAtTable, 'stuk', 0.85);
+  } else {
+    room.stukPending = false;
   }
-  // банк мог упасть ниже порога после взведения флага — «Стука» нет, флаг сброшен
-  room.stukPending = false;
+
   newRound(room);
 }
-
 /* ---------- действия соперника ---------- */
 function placeBet(room, opp, amount) {
   if (room.flexId === opp.id) room.flexId = null;
