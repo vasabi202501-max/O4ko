@@ -11196,7 +11196,7 @@ function render(prev) {
   }
   $('bankHint').innerHTML = s.phase === 'ace'
     ? 'выход <b>' + fmt(exitSum) + ' ₽</b>'
-    : s.stuk ? '<b>🔔 СТУК ИДЁТ · ИГРА ЗА ВЕСЬ БАНК</b>'
+    : s.stuk ? '<b>СТУК · РЕШАЮЩИЙ КРУГ</b>'
     : s.stukPending ? '<b>Стук со след. круга!</b>'
     : 'до Стука: <b>' + fmt(toStuk) + ' ₽' + (toStuk <= 300 ? '!' : '') + '</b>';
   if (isResult) {
@@ -11224,14 +11224,14 @@ function render(prev) {
       : 'Банк ' + fmt(bank) + ' ₽';
     // ставка теперь под аватаром поставившего, в медальоне её не дублируем
     $('centerSmall').innerHTML = s.phase === 'ace' ? 'сдача на Банкира'
-      : s.stuk ? 'ГЛАВНЫЙ РЕШАЮЩИЙ КРУГ ЗА ВЕСЬ БАНК! · ' + fmt(bank) + ' ₽'
+      : s.stuk ? 'РЕШАЮЩИЙ КРУГ · ' + fmt(bank) + ' ₽'
       : s.stukPending ? 'СО СЛЕДУЮЩЕГО КРУГА · ВЕСЬ БАНК ' + fmt(bank) + ' ₽'
       : 'круг ' + (s.bankerRound ?? s.round);
   }
   $('statusLine').textContent =
     s.phase === 'ace' ? 'Определяем Банкира по тузу буби…'
     : isResult ? '🏆 ' + (s.lastShowdown.result === 'opp' ? s.lastShowdown.oppNick : s.lastShowdown.bankerNick) + ' выиграл ' + fmt(s.lastShowdown.bet || s.lastShowdown.oppBet || 0) + ' ₽' + (bank <= 0 ? (s.lastShowdown.result === 'opp' ? ' — банк сбит!' : ' — банк у Банкира') : '')
-    : s.stuk ? (s.you.isTurn ? 'СТУК · РЕШАЮЩИЙ КРУГ · твой ход' : s.you.isBankerTurn ? 'СТУК · РЕШАЮЩИЙ КРУГ · ход Банкира' : 'СТУК · РЕШАЮЩИЙ КРУГ ЗА ВЕСЬ БАНК')
+    : s.stuk ? (s.you.isTurn ? 'СТУК · РЕШАЮЩИЙ КРУГ · твой ход' : s.you.isBankerTurn ? 'СТУК · РЕШАЮЩИЙ КРУГ · ход Банкира' : 'СТУК · РЕШАЮЩИЙ КРУГ')
     : s.stukPending ? 'Стук объявлен · завершается текущий круг'
     : s.you.waiting ? (s.you.waitingReason === 'insufficientFunds' ? 'Не хватает на минимальную ставку — пропускаешь круг' : 'Ты наблюдатель — в игре со следующего круга')
     : (s.phase === 'bet' || s.phase === 'playerDraw') && s.you.isTurn ? 'Твой ход · против Банкира ' + (bankerP ? bankerP.nick : '')
