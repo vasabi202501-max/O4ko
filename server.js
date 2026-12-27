@@ -3034,16 +3034,12 @@ function stateFor(room, me) {
       chatMuted: !!room.chatMuted[p.id],
       leaveAfterRound: !!p.leaveAfterRound,
       cardCount: p.hand.length,
-      // Игрок видит только свою руку. Банкир видит руку только текущего
-      // соперника и только после завершения его хода — при ходе Банкира.
-      // Все остальные игроки и все прочие руки остаются закрытыми.
-      handTotal: me && (p.id === me.id ||
-        (me.id === room.bankerId && cur && p.id === cur.id && room.phase === 'banker'))
-        ? handTotal(p.hand) : null,
+      // До исхода каждый видит только собственную руку.
+      // Банкир получает карты соперника только в персональном вскрытии после исхода.
+      // Остальные места не получают чужие карты ни до, ни после дуэли.
+      handTotal: me && p.id === me.id ? handTotal(p.hand) : null,
       primazSharedHand: false,
-      hand: me && p.id === me.id ? p.hand
-        : (me && me.id === room.bankerId && cur && p.id === cur.id &&
-           room.phase === 'banker') ? p.hand : null,
+      hand: me && p.id === me.id ? p.hand : null,
       isTurn: !!(cur && p.id === cur.id && (room.phase === 'bet' || room.phase === 'playerDraw')),
       isBankerTurn: !!(banker && p.id === banker.id && room.phase === 'banker'),
     })),
