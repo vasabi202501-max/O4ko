@@ -2833,11 +2833,19 @@ function statsState(room, meId) {
     cycles: room.stats.cycles, rows };
 }
 function cycleSummary(room, title) {
-  const st = statsState(room);
-  const top = st.rows.slice(0, 3)
-    .map(r => `${r.nick} ${r.net >= 0 ? '+' : ''}${money(r.net)}`).join(' · ');
-  room.lastSummary = { title, text: top, at: Date.now() };
-  log(room, `${title} Итоги вечера: ${top}. Самый крупный банк: ${money(st.biggestBank)}. «Стуков»: ${st.stukCount}.`, 'stuk');
+  try {
+    const st = statsState(room);
+    const top = Array.isArray(st.rows)
+      ? st.rows.slice(0, 3)
+        .map(r => `${r.nick} ${r.net >= 0 ? '+' : ''}${money(r.net)}`).join(' · ')
+      : '';
+    room.lastSummary = { title, text: top, at: Date.now() };
+    log(room, `${title} Итоги вечера: ${top}. Самый крупный банк: ${money(st.biggestBank)}. «Стуков»: ${st.stukCount}.`, 'stuk');
+  } catch (e) {
+    console.error('cycleSummary error:', e);
+    room.lastSummary = { title, text: '', at: Date.now() };
+    log(room, title, 'stuk');
+  }
 }
 
 /* ---------- выкрики по комбинациям (пузырь у места + роспись) ---------- */
@@ -3166,7 +3174,13 @@ setInterval(() => {
         ? 10000 : (room.lastShowdown && room.lastShowdown.darkBet) ? 8000 : 5500;
       if (room.phase === 'result' && (!room.resultTimer || now - (room.resultTimerAt || 0) > resultMaxWait)) {
         if (room.resultTimer) { clearTimeout(room.resultTimer); room.resultTimer = null; }
-        advance(room);
+        try {
+          advance(room);
+        } catch (err) {
+          console.error('advance error:', err);
+          room.stukPending = false;
+          newRound(room);
+        }
         broadcast(room);
         continue;
       }
@@ -3865,6 +3879,9 @@ function advance(room) {
     cycleSummary(room, '«Стук» — главный решающий круг начался!');
     const botAtTable = room.players.find(p => p.bot);
     if (botAtTable) botPhrase(room, botAtTable, 'stuk', 0.85);
+  } else if (room.stukPending) {
+    room.stukPending = false;
+    log(room, `«Стук» сбит: в банке осталось ${money(room.bank)} (нужно от ${money(stukOf(room))}). Игра продолжается до нового «Стука».`, 'stuk');
   } else {
     room.stukPending = false;
   }
