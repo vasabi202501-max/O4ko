@@ -3655,7 +3655,7 @@ function settleDuel(room, opp, result, reason, tag) {
     oppId: opp.id, bankerId: banker.id,
     oppNick: opp.nick, oppHand: opp.hand, oppTotal,
     bankerNick: banker.nick,
-    bankerHand: bankerCardKept ? [banker.hand[0]] : banker.hand,
+    bankerHand: bankerCardKept ? (room.stuk ? [banker.hand[0]] : [null]) : banker.hand,
     bankerTotal: bankerCardKept ? null : bankerTotal,
     bankerCardKept,
     result, reason, bet, headline, tag: tag || null,
