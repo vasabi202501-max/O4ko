@@ -3039,7 +3039,9 @@ function stateFor(room, me) {
       // Остальные места не получают чужие карты ни до, ни после дуэли.
       handTotal: me && p.id === me.id ? handTotal(p.hand) : null,
       primazSharedHand: false,
-      hand: me && p.id === me.id ? p.hand : null,
+      hand: me && p.id === me.id ? p.hand :
+        (room.stuk && me && cur && me.id === cur.id && banker && p.id === banker.id && banker.hand.length
+          ? [banker.hand[0], ...banker.hand.slice(1).map(() => null)] : null),
       isTurn: !!(cur && p.id === cur.id && (room.phase === 'bet' || room.phase === 'playerDraw')),
       isBankerTurn: !!(banker && p.id === banker.id && room.phase === 'banker'),
     })),
@@ -3653,7 +3655,7 @@ function settleDuel(room, opp, result, reason, tag) {
     oppId: opp.id, bankerId: banker.id,
     oppNick: opp.nick, oppHand: opp.hand, oppTotal,
     bankerNick: banker.nick,
-    bankerHand: bankerCardKept ? [null] : banker.hand,
+    bankerHand: bankerCardKept ? [banker.hand[0]] : banker.hand,
     bankerTotal: bankerCardKept ? null : bankerTotal,
     bankerCardKept,
     result, reason, bet, headline, tag: tag || null,
