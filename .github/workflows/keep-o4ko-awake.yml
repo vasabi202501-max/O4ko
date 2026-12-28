@@ -2,7 +2,7 @@ name: Keep O4ko awake
 
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "*/14 * * * *"
   workflow_dispatch:
 
 permissions:
