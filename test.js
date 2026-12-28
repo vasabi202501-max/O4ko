@@ -2424,3 +2424,14 @@ test('watchdog recovers a final-hand transition with no active opponent', () => 
   assert.match(srv, /Сторож завершает зависший переход после последней руки/);
   assert.match(srv, /Оставляем фазу result — сторож повторит переход/);
 });
+
+
+test('SVG card polish keeps vector rendering crisp and respects reduced motion', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  assert.match(html, /CLUB21-HIDPI-SVG-POLISH-20261228/);
+  assert.match(html, /\.card svg\{[\s\S]*?shape-rendering:geometricPrecision/);
+  assert.match(html, /\.card\.big\{[\s\S]*?box-shadow:/);
+  assert.match(html, /prefers-reduced-motion:reduce\)[\s\S]*?\.card\.deal[\s\S]*?animation:none!important/);
+  assert.match(html, /function cardSVG\(rank, suit, big\)/);
+  assert.match(html, /function cardEl\(c, big, aceWin, animate, extraCls\)/);
+});
