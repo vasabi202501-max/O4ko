@@ -14366,5 +14366,30 @@ body.scene-stuk-pending #statusLine{color:#ffe0a0;text-shadow:0 1px 5px #000,0 0
   window.WebSocket.CLOSED = origWS.CLOSED;
 })();
 </script>
+
+<style>
+/* CLUB21-HIDPI-SVG-POLISH-20261228: vector cards stay crisp without a second renderer. */
+html body .card{
+  box-shadow:0 3px 7px rgba(0,0,0,.42),0 0 0 1px rgba(212,175,55,.24);
+  -webkit-backface-visibility:hidden;
+  backface-visibility:hidden;
+}
+html body .card.big{
+  box-shadow:0 5px 12px rgba(0,0,0,.48),0 0 0 1px rgba(212,175,55,.30);
+}
+html body .card svg{
+  shape-rendering:geometricPrecision;
+  text-rendering:geometricPrecision;
+}
+@media (prefers-reduced-motion:reduce){
+  html body .card.deal,
+  html body #seats .seat.active .avatar,
+  html body #seats .seat.active .ownerAvatar,
+  html body #seats .seat.active .botPortrait{
+    animation:none!important;
+  }
+}
+</style>
+
 </body>
 </html>
