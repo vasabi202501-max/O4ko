@@ -1,0 +1,33 @@
+name: Keep O4ko awake
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: o4ko-keepalive
+  cancel-in-progress: true
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check O4ko service
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://o4ko.onrender.com/"
+          echo "Checking $URL"
+          STATUS="$(curl --location --silent --show-error --output /tmp/o4ko-response.html --write-out '%{http_code}' --max-time 45 "$URL")"
+          echo "HTTP status: $STATUS"
+          if [[ "$STATUS" -lt 200 || "$STATUS" -ge 400 ]]; then
+            echo "::error::O4ko returned HTTP $STATUS"
+            head -c 1000 /tmp/o4ko-response.html || true
+            exit 1
+          fi
+          echo "O4ko responded successfully."
