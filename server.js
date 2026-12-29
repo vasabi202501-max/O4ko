@@ -1714,15 +1714,34 @@ const CLUB_NEWS_BROADCAST_TEXT =
   'Открой «🎮 Играть» → «Мой профиль» → «Изменить аватар».\n\n' +
   'Добро пожаловать в клуб, джентльмены! 🎩\n\n' + PUBLIC_BASE_URL;
 
+const CLUB_NEWS_VERSION = '2026-12-29-avatar-vpn-v1';
+
+async function sendLatestClubNewsOnStart(tgId, chatId) {
+  const prof = profiles[String(tgId)];
+  if (prof && isTelegramProfile(prof)) {
+    normalizeProfile(prof);
+    if (prof.stats.lastClubNewsId === CLUB_NEWS_VERSION) return false;
+  }
+  const sent = await tgApi('sendMessage', { chat_id: chatId, text: CLUB_NEWS_BROADCAST_TEXT });
+  if (sent && prof && isTelegramProfile(prof)) {
+    prof.stats.lastClubNewsId = CLUB_NEWS_VERSION;
+    saveProfiles(prof);
+  }
+  return !!sent;
+}
+
 async function broadcastClubNews() {
   const recipients = [...new Set(Object.values(profiles)
     .filter(p => isTelegramProfile(p) && /^\d+$/.test(String(p.tgId)))
     .map(p => String(p.tgId)))];
   let sent = 0, failed = 0;
   for (const id of recipients) {
+    const prof = profiles[String(id)];
     const result = await tgApi('sendMessage', { chat_id: id, text: CLUB_NEWS_BROADCAST_TEXT });
-    if (result) sent++; else failed++;
-    // Соблюдаем лимиты Telegram при массовой рассылке.
+    if (result) {
+      sent++;
+      if (prof) { normalizeProfile(prof); prof.stats.lastClubNewsId = CLUB_NEWS_VERSION; saveProfiles(prof); }
+    } else failed++;
     await new Promise(resolve => setTimeout(resolve, 40));
   }
   return { total: recipients.length, sent, failed };
@@ -1768,7 +1787,8 @@ async function handleTelegramUpdate(update) {
     if (command === '/start' || command === '/menu') {
       telegramSupportPending.delete(String(chatId));
       await telegramShowMenu(chatId);
-      return { ok: true, command: 'menu' };
+      const newsShown = await sendLatestClubNewsOnStart(tgId, chatId);
+      return { ok: true, command: 'menu', newsShown };
     }
     const commands = { '/profile': 'profile', '/balance': 'balance',
       '/stats': 'stats', '/rating': 'rating', '/rules': 'rules',
