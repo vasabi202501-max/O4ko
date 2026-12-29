@@ -1716,7 +1716,7 @@ const CLUB_NEWS_BROADCAST_TEXT =
 
 async function broadcastClubNews() {
   const recipients = [...new Set(Object.values(profiles)
-    .filter(p => isTelegramProfile(p) && /^\\d+$/.test(String(p.tgId)))
+    .filter(p => isTelegramProfile(p) && /^\d+$/.test(String(p.tgId)))
     .map(p => String(p.tgId)))];
   let sent = 0, failed = 0;
   for (const id of recipients) {
