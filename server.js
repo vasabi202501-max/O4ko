@@ -1156,7 +1156,7 @@ const publicProfile = (prof, verified) => prof ? {
   // личные сообщения и входящие запросы не гоняем в каждом профиле:
   // они отдаются только в social/friendThread самому владельцу
   stats: (() => { const st = { ...normalizeProfile(prof).stats };
-    delete st.directMessages; delete st.friendRequestsIn; return st; })(),
+    delete st.directMessages; delete st.friendRequestsIn; delete st.avatarDataUrl; return st; })(),
   collection: normalizeProfile(prof).stats.collection,
   isOwner: isOwnerProfile(prof),
   honoraryRank: (honoraryTitleOf(prof) || {}).rank || null,
@@ -1835,7 +1835,6 @@ function friendSummary(fp, me) {
   const rows = me ? (normalizeProfile(me).stats.directMessages[String(fp.tgId)] || []) : [];
   const last = rows.length ? rows[rows.length - 1] : null;
   return { tgId: String(fp.tgId), nick: fp.nick, username: fp.username || '',
-    avatar: fp.stats.avatarDataUrl || null,
     isOwner: isOwnerProfile(fp), leagueRank: rankOfProfile(fp),
     honoraryRank: (honoraryTitleOf(fp) || {}).rank || null,
     leaguePoints: effectiveLeaguePoints(fp), balance: fp.balance,
@@ -7028,10 +7027,10 @@ wss.on('connection', (ws, req) => {
           const prof = normalizeProfile(auth.profile);
           const data = String(msg.avatar || '');
           const match = data.match(/^data:image[/](jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/);
-          if (!match || data.length > 250000)
-            return sendError(ws, 'Не удалось принять фото. Выбери изображение JPG, PNG или WebP до 180 КБ.');
+          if (!match || data.length > 60000)
+            return sendError(ws, 'Не удалось принять фото. Выбери изображение JPG, PNG или WebP.');
           const bytes = Buffer.from(match[2], 'base64');
-          if (!bytes.length || bytes.length > 180 * 1024 || bytes.toString('base64') !== match[2])
+          if (!bytes.length || bytes.length > 45 * 1024 || bytes.toString('base64') !== match[2])
             return sendError(ws, 'Фото слишком большое или повреждено. Попробуй другое изображение.');
           prof.stats.avatarDataUrl = data;
           prof.updatedAt = Date.now();
