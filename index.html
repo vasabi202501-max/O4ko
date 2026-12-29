@@ -7742,7 +7742,7 @@ function showPlayerCard(card) {
   if (!card) return;
   pcCard = card;
   closeOverlays('playerCard');
-  $('pcAvatar').innerHTML = avatarHTML({ bot: card.bot, nick: card.nick, isOwner: card.isOwner });
+  $('pcAvatar').innerHTML = avatarHTML({ bot: card.bot, nick: card.nick, isOwner: card.isOwner, avatar: card.avatar });
   $('pcNick').textContent = card.nick;
   const roleText = card.role === 'banker' ? 'Банкир за этим столом' : 'За катраном';
   if (card.bot) {
