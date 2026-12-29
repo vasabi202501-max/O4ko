@@ -2127,7 +2127,7 @@ function findProfileByQuery(query) {
 /* запись дуэли в профиль: история, неделя, достижения. Очки ранга здесь
    не начисляются: ранг растёт только от «Стуков» (awardStukRankPoints).
    Базовую статистику уже посчитал statDuel — здесь только оболочка. */
-function applyProfileDuel(room, p, isWin, role, foe, banker, bet, ratedBet, tag, myTotal, foeTotal, bankBefore) {
+function applyProfileDuel(room, p, isWin, role, foe, banker, bet, ratedBet, tag, myTotal, foeTotal, bankBefore, duelId) {
   if (!p.profile) return;
   const prof = normalizeProfile(p.profile), st = prof.stats;
   const wk = weekKeyOf();
@@ -2145,7 +2145,7 @@ function applyProfileDuel(room, p, isWin, role, foe, banker, bet, ratedBet, tag,
       st.ratedAllIns = (st.ratedAllIns || 0) + 1;
     }
   }
-  st.history.unshift({ at: Date.now(), code: room.code, role,
+  st.history.unshift({ duelId: String(duelId || ''), at: Date.now(), code: room.code,
     foeNick: foe.nick, bankerNick: banker.nick, result: isWin ? 'win' : 'loss',
     bet, net: isWin ? bet : -bet, ratedNet: isWin ? ratedBet : -ratedBet,
     myTotal, foeTotal,
@@ -2156,10 +2156,11 @@ function applyProfileDuel(room, p, isWin, role, foe, banker, bet, ratedBet, tag,
 }
 function recordProfileDuel(room, opp, banker, result, bet, tag, oppTotal, bankerTotal, bankBefore, ratedBet) {
   if (ratedBet === undefined) ratedBet = bet; // рейтинговая часть ставки (без подъёмных)
+  const duelId = crypto.randomUUID();
   applyProfileDuel(room, opp, result === 'opp', 'opponent', banker, banker,
-    bet, ratedBet, tag, oppTotal, bankerTotal, bankBefore);
+    bet, ratedBet, tag, oppTotal, bankerTotal, bankBefore, duelId);
   applyProfileDuel(room, banker, result === 'banker', 'banker', opp, banker,
-    bet, ratedBet, tag, bankerTotal, oppTotal, bankBefore);
+    bet, ratedBet, tag, bankerTotal, oppTotal, bankBefore, duelId);
   saveProfiles(opp.profile, banker.profile);
 }
 
@@ -5354,24 +5355,64 @@ function adminFinanceData(query, limit) {
 }
 function adminGameHistoryData(query, limit) {
   const q = String(query || '').trim().toLowerCase();
-  const max = Math.max(1, Math.min(500, Number(limit) || 250));
-  const items = [];
+  const max = Math.max(1, Math.min(1000, Number(limit) || 500));
+  const players = [];
   for (const prof of Object.values(profiles)) {
     if (!prof || !prof.stats) continue;
     const nick = String(prof.nick || 'Игрок'), username = String(prof.username || '');
     const tgId = String(prof.tgId || '');
     for (const h of (Array.isArray(prof.stats.history) ? prof.stats.history : [])) {
-      const item = { at:Number(h.at)||0, code:String(h.code||''), nick, username, tgId,
-        role:h.role==='banker'?'Банкир':'Соперник', foeNick:String(h.foeNick||'—'),
-        bankerNick:String(h.bankerNick||'—'), result:h.result==='win'?'Победа':'Поражение',
-        bet:Number(h.bet)||0, net:Number(h.net)||0, myTotal:Number(h.myTotal)||0,
-        foeTotal:Number(h.foeTotal)||0, stuk:!!h.stuk, round:Number(h.round)||0, tag:String(h.tag||'') };
+      const item = { duelId:String(h.duelId||''), at:Number(h.at)||0, code:String(h.code||''),
+        nick, username, tgId, role:h.role==='banker'?'Банкир':'Соперник',
+        foeNick:String(h.foeNick||'—'), bankerNick:String(h.bankerNick||'—'),
+        result:h.result==='win'?'Победа':'Поражение', bet:Number(h.bet)||0,
+        net:Number(h.net)||0, myTotal:Number(h.myTotal)||0, foeTotal:Number(h.foeTotal)||0,
+        stuk:!!h.stuk, round:Number(h.round)||0, tag:String(h.tag||'') };
       if (q && ![nick,username,tgId,item.foeNick,item.bankerNick,item.code,item.result,item.role].join(' ').toLowerCase().includes(q)) continue;
-      items.push(item);
+      players.push(item);
     }
   }
-  items.sort((a,b)=>b.at-a.at);
-  return { items:items.slice(0,max), total:items.length };
+  players.sort((a,b)=>b.at-a.at);
+  const unique = [];
+  for (const item of players) {
+    const opponentNick = item.role === 'Соперник' ? item.nick : item.foeNick;
+    const bankerNick = item.role === 'Банкир' ? item.nick : item.bankerNick;
+    const oppTotal = item.role === 'Соперник' ? item.myTotal : item.foeTotal;
+    const bankerTotal = item.role === 'Банкир' ? item.myTotal : item.foeTotal;
+    let existing = item.duelId ? unique.find(x => x.duelId === item.duelId) : null;
+    if (!existing && !item.duelId) existing = unique.find(x => !x.duelId &&
+      x.code === item.code && x.opponentNick === opponentNick && x.bankerNick === bankerNick &&
+      x.bet === item.bet && x.stuk === item.stuk && x.round === item.round &&
+      x.oppTotal === oppTotal && x.bankerTotal === bankerTotal &&
+      x.role !== item.role && Math.abs(x.at-item.at) <= 5000);
+    if (existing) {
+      if (!existing.participants.some(p => p.tgId === item.tgId))
+        existing.participants.push({nick:item.nick,tgId:item.tgId,role:item.role,result:item.result,net:item.net});
+      if (item.role === 'Соперник') {
+        existing.opponentNick=item.nick; existing.opponentResult=item.result;
+        existing.oppTotal=item.myTotal; existing.bankerTotal=item.foeTotal;
+        existing.winnerNick=item.result==='Победа'?item.nick:existing.bankerNick;
+      }
+      continue;
+    }
+    const opponentWon = item.role === 'Соперник' ? item.result === 'Победа' : item.result === 'Поражение';
+    unique.push({ duelId:item.duelId, at:item.at, code:item.code,
+      opponentNick, bankerNick, winnerNick:opponentWon?opponentNick:bankerNick,
+      role:item.role, result:item.result, bet:item.bet, net:item.net,
+      myTotal:item.myTotal, foeTotal:item.foeTotal, oppTotal, bankerTotal,
+      stuk:item.stuk, round:item.round, tag:item.tag,
+      participants:[{nick:item.nick,tgId:item.tgId,role:item.role,result:item.result,net:item.net}] });
+  }
+  unique.sort((a,b)=>b.at-a.at);
+  const tableMap = new Map();
+  for (const duel of unique) {
+    const code = duel.code || 'Без кода';
+    if (!tableMap.has(code)) tableMap.set(code,{code,duels:[]});
+    tableMap.get(code).duels.push(duel);
+  }
+  return { items:unique.slice(0,max), players:players.slice(0,max),
+    tables:[...tableMap.values()].map(t=>({code:t.code,duels:t.duels.slice(0,max)})),
+    total:unique.length, playerTotal:players.length };
 }
 function adminAuditData() {
   const items = Object.values(profiles).flatMap(prof => {
@@ -5541,6 +5582,14 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:22px 0 12px}
 .section-head h2{margin:0;color:#e8c97a;font-size:21px;letter-spacing:.01em}
 .section-kicker{color:#b9ac8f;font-size:12px;margin-top:3px}
+.history-mode{border:1px solid #d4af5f55;background:#ffffff0b;color:var(--cream);border-radius:999px;padding:9px 16px;font-weight:700;cursor:pointer}
+.history-mode.active{background:#d4af5f22;border-color:#d4af5f;color:#f5d98b}
+.history-chip{display:inline;border:0;background:#d4af5f18;color:#f2d58a;border-radius:999px;padding:2px 8px;font:inherit;font-weight:700;cursor:pointer}
+.history-table-group{margin:8px 0 14px;padding:8px;border:1px solid #d4af5f33;border-radius:14px;background:#ffffff05}
+.history-table-group>header{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#e9d39a;font-weight:800;margin:2px 2px 8px}
+.history-table-group>header span{font-size:12px;opacity:.75}
+.audit-bal.pos,.pos{color:#a8e6a1!important}.audit-bal.neg,.neg{color:#ffabab!important}
+.high-bet{display:inline-block;margin-left:4px;padding:2px 7px;border-radius:999px;background:#8b5a16;color:#ffe4a3;font-size:10px;font-weight:900;letter-spacing:.3px}
 .member-panel{padding:18px;margin:14px 0 18px;background:linear-gradient(145deg,rgba(35,29,18,.94),rgba(14,24,18,.96));border:1px solid rgba(201,162,89,.42);border-radius:18px;box-shadow:0 14px 36px rgba(0,0,0,.28)}
 .member-panel .cards{margin-top:14px}
 .guest-fold{margin:20px 0 26px;border:1px solid rgba(201,162,89,.32);border-radius:16px;background:rgba(15,20,16,.82);overflow:hidden}
@@ -5699,25 +5748,51 @@ let selectedRoom='',roomsPoll=null;
   mount.innerHTML=items.length?'<div class="audit-list">'+items.map(x=>'<article class="audit-item"><div class="audit-head"><b>'+esc(x.nick)+'</b><time>'+date(x.at)+'</time></div><div class="meta">'+esc(labels[x.action]||x.action)+' · '+esc(x.note)+'</div><div class="audit-bal">Баланс: '+(x.balanceBefore===null?'история до обновления':roomMoney(x.balanceBefore)+' → '+roomMoney(x.balanceAfter))+'</div></article>').join('')+'</div>':'<div class="muted">Пока нет действий владельца.</div>';
  }
  function startAudit(){loadAudit();if(!auditPoll)auditPoll=setInterval(loadAudit,15000);}
- let gameHistoryTimer=null;
+ let gameHistoryTimer=null,gameHistoryMode='tables';
+ function gameHistoryFilter(value){
+  const input=document.getElementById('gameHistoryQuery');
+  if(input){input.value=value;loadGameHistory();}
+ }
+ function renderGameHistory(data){
+  const mount=document.getElementById('gameHistoryRows');
+  const items=gameHistoryMode==='players'?(data.players||[]):(data.items||[]);
+  const chip=(label,value)=>'<button type="button" class="history-chip" data-history-filter="'+esc(value)+'" title="Фильтр: '+esc(value)+'">'+esc(label)+'</button>';
+  const row=x=>{
+   const high=Number(x.bet)>=5000;
+   if(gameHistoryMode==='players') return '<article class="audit-item"><div class="audit-head"><b>'+chip(x.nick,x.nick)+' · <span class="'+(x.result==='Победа'?'pos':'neg')+'">'+esc(x.result)+'</span></b><time>'+date(x.at)+'</time></div>'+
+    '<div class="meta">'+chip('Стол '+(x.code||'—'),x.code)+' · '+esc(x.role)+' · соперник: '+chip(x.foeNick,x.foeNick)+' · банкир: '+chip(x.bankerNick,x.bankerNick)+(x.stuk?' · <b>СТУК</b>':'')+(x.round?' · круг '+x.round:'')+(x.tag?' · '+esc(x.tag):'')+'</div>'+
+    '<div class="audit-bal '+(x.result==='Победа'?'pos':'neg')+'">Ставка: '+roomMoney(x.bet)+(high?' <span class="high-bet">КРУПНАЯ СТАВКА</span>':'')+' · результат: '+(x.net>0?'+':'')+roomMoney(x.net)+' · очки: '+x.myTotal+' : '+x.foeTotal+'</div></article>';
+   return '<article class="audit-item"><div class="audit-head"><b>'+chip(x.opponentNick,x.opponentNick)+' против '+chip(x.bankerNick,x.bankerNick)+' — <span class="'+(x.winnerNick===x.opponentNick?'pos':'neg')+'">Победил '+esc(x.winnerNick)+'</span></b><time>'+date(x.at)+'</time></div>'+
+    '<div class="meta">'+chip('Стол '+(x.code||'—'),x.code)+(x.stuk?' · <b>СТУК</b>':'')+(x.round?' · круг '+x.round:'')+(x.tag?' · '+esc(x.tag):'')+'</div>'+
+    '<div class="audit-bal">Ставка: '+roomMoney(x.bet)+(high?' <span class="high-bet">КРУПНАЯ СТАВКА</span>':'')+' · очки: '+x.oppTotal+' : '+x.bankerTotal+'</div></article>';
+  };
+  if(gameHistoryMode==='tables'){
+   const groups=new Map();
+   for(const x of items){const k=x.code||'Без кода';if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x);}
+   mount.innerHTML=groups.size?[...groups.entries()].map(([code,duels])=>'<section class="history-table-group"><header>'+chip('Стол '+code,code)+'<span>'+duels.length+' дуэлей</span></header>'+duels.map(row).join('')+'</section>').join(''):'<div class="muted">Сохранённых дуэлей по этому запросу нет.</div>';
+  }else mount.innerHTML=items.length?items.map(row).join(''):'<div class="muted">Сохранённых дуэлей по этому запросу нет.</div>';
+ }
  async function loadGameHistory(){
   const mount=document.getElementById('gameHistoryRows'),count=document.getElementById('gameHistoryCount');
   const input=document.getElementById('gameHistoryQuery');
   if(!mount||!count)return;
   try{
-   const r=await api('/admin/api/games?limit=250&q='+encodeURIComponent(input?input.value:''));
+   const r=await api('/admin/api/games?limit=500&q='+encodeURIComponent(input?input.value:''));
    if(r.status!==200){mount.textContent=(r.data&&r.data.error)||'Не удалось загрузить историю игр.';return;}
-   const items=(r.data&&r.data.items)||[];
-   count.textContent='Найдено записей: '+Number(r.data.total||0)+' · показано: '+items.length+' · в профилях сохраняются последние 100 дуэлей на игрока.';
-   mount.innerHTML=items.length?items.map(x=>'<article class="audit-item"><div class="audit-head"><b>'+esc(x.nick)+' · '+esc(x.result)+'</b><time>'+date(x.at)+'</time></div>'+
-    '<div class="meta">Стол '+esc(x.code||'—')+' · '+esc(x.role)+' · соперник: '+esc(x.foeNick)+' · банкир: '+esc(x.bankerNick)+(x.stuk?' · <b>СТУК</b>':'')+(x.round?' · круг '+x.round:'')+(x.tag?' · '+esc(x.tag):'')+'</div>'+
-    '<div class="audit-bal '+(x.net>=0?'pos':'neg')+'">Ставка: '+roomMoney(x.bet)+' · результат: '+(x.net>0?'+':'')+roomMoney(x.net)+' · очки: '+x.myTotal+' : '+x.foeTotal+'</div></article>').join(''):'<div class="muted">Сохранённых дуэлей по этому запросу нет.</div>';
+   const d=r.data||{};
+   count.textContent='Уникальных дуэлей: '+Number(d.total||0)+' · записей в профилях: '+Number(d.playerTotal||0)+' · режим: '+(gameHistoryMode==='tables'?'по столам':'по игрокам')+'.';
+   renderGameHistory(d);
   }catch(e){mount.textContent='Не удалось загрузить историю игр.';}
  }
  function startGameHistory(){
   loadGameHistory();
   const input=document.getElementById('gameHistoryQuery');
   if(input)input.oninput=()=>{clearTimeout(gameHistoryTimer);gameHistoryTimer=setTimeout(loadGameHistory,250);};
+  const mount=document.getElementById('gameHistoryRows');
+  if(mount)mount.onclick=e=>{const b=e.target.closest('[data-history-filter]');if(b){e.preventDefault();gameHistoryFilter(b.getAttribute('data-history-filter')||'');}};
+  const tables=document.getElementById('gameHistoryTables'),players=document.getElementById('gameHistoryPlayers');
+  if(tables)tables.onclick=()=>{gameHistoryMode='tables';tables.classList.add('active');if(players)players.classList.remove('active');loadGameHistory();};
+  if(players)players.onclick=()=>{gameHistoryMode='players';players.classList.add('active');if(tables)tables.classList.remove('active');loadGameHistory();};
   if(gameHistoryTimer)clearInterval(gameHistoryTimer);
   gameHistoryTimer=setInterval(loadGameHistory,30000);
  }
@@ -5813,8 +5888,9 @@ async function load(){try{
   '<div class="sub">Показано игроков: '+d.shown+' из '+d.total+' · гостей по поиску: '+((d.visitorTotals||{}).shown||0)+' · страна определяется по IP при заходе · источник: '+(d.source==='postgres'?'база Neon':'файл на сервере')+'</div>'+
   '<div id="msg"></div>'+
   '<div class="cards">'+(cards||'<div class="card muted">Никого не нашлось.</div>')+'</div></section>'+guestBlock+
-  '<section class="member-panel" id="gameHistory"><div class="section-head" style="margin:0"><div><h2>♠ История игр</h2><div class="section-kicker">Сохранённые дуэли всех зарегистрированных игроков · результаты завершённых дуэлей</div></div></div>'+
+  '<section class="member-panel" id="gameHistory"><div class="section-head" style="margin:0"><div><h2>♠ История игр</h2><div class="section-kicker">Одна дуэль — одна строка в общей ленте; подробные записи доступны в режиме «По игрокам»</div></div></div>'+
    '<div class="tools"><input id="gameHistoryQuery" placeholder="Поиск: игрок, соперник, стол, Telegram ID"></div>'+
+   '<div class="tools"><button type="button" class="history-mode active" id="gameHistoryTables">По столам</button><button type="button" class="history-mode" id="gameHistoryPlayers">По игрокам</button></div>'+
    '<div class="sub" id="gameHistoryCount">Загрузка истории…</div><div id="gameHistoryRows" class="audit-list"></div></section>'+
   '<div class="sub" style="margin-top:12px">Кнопки «+500 / +1 000 / +2 000 ₽» прибавляют к балансу. '+
   '«Задать итог» ставит баланс ровно на введённую сумму, круглыми сотнями. Очки ранга — честный счёт за «Стуки». '+
