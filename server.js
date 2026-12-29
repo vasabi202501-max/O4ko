@@ -1151,6 +1151,7 @@ function maybeAutoRefill(player) {
 }
 const publicProfile = (prof, verified) => prof ? {
   tgId: prof.tgId, nick: prof.nick,
+  avatar: normalizeProfile(prof).stats.avatarDataUrl || null,
   balance: (ensureOwnerMoney(prof), prof.balance),
   // личные сообщения и входящие запросы не гоняем в каждом профиле:
   // они отдаются только в social/friendThread самому владельцу
@@ -1834,6 +1835,7 @@ function friendSummary(fp, me) {
   const rows = me ? (normalizeProfile(me).stats.directMessages[String(fp.tgId)] || []) : [];
   const last = rows.length ? rows[rows.length - 1] : null;
   return { tgId: String(fp.tgId), nick: fp.nick, username: fp.username || '',
+    avatar: fp.stats.avatarDataUrl || null,
     isOwner: isOwnerProfile(fp), leagueRank: rankOfProfile(fp),
     honoraryRank: (honoraryTitleOf(fp) || {}).rank || null,
     leaguePoints: effectiveLeaguePoints(fp), balance: fp.balance,
@@ -2103,6 +2105,7 @@ function socialData(prof) {
         allIns: st.allIns || 0, bestWin: st.bestWin || 0,
         rescueDebt: st.rescueDebt || 0, rescueTotal: st.rescueTotal || 0 },
       notifyGather: !!st.notifyGather,
+      avatar: st.avatarDataUrl || null,
       leaguePoints: rankPts, leagueRank: rankOfProfile(prof),
       nextRank: nextRank ? { name: nextRank[1], points: nextRank[0] } : null },
     friends, friendRequestsIn, friendRequestsOut, friendUnreadTotal,
@@ -3030,6 +3033,7 @@ function stateFor(room, me) {
       : null,
     players: room.players.map(p => ({
       id: p.id, nick: p.nick, role: p.role, balance: p.balance, waiting: !!p.waiting,
+      avatar: p.profile && p.profile.stats ? (p.profile.stats.avatarDataUrl || null) : null,
       waitingReason: p.waitingReason || null,
       skippedRound: p.skippedRound === room.round,
       isOwner: isOwnerPlayer(p),
@@ -6872,6 +6876,7 @@ wss.on('connection', (ws, req) => {
             const rel = friendRelation(me.profile, prof);
             card = { bot: false, guest: false, nick: target.nick,
               username: prof.username || '', tgId: String(prof.tgId),
+              avatar: st.avatarDataUrl || null,
               role: target.role, balance: target.balance, isOwner: owner,
               honoraryRank: (honoraryTitleOf(prof) || {}).rank || null,
               leagueRank: rankOfProfile(prof),
@@ -7009,6 +7014,33 @@ wss.on('connection', (ws, req) => {
             return sendError(ws, 'Ещё закрыто: ' + item.hint + '.');
           prof.stats.collection[kind] = item.id;
           prof.updatedAt = Date.now(); saveProfiles(prof);
+          ws.send(JSON.stringify(socialData(prof)));
+          ws.send(JSON.stringify({ type: 'profile',
+            profile: publicProfile(prof, auth.verified),
+            sessionToken: issueSessionToken(prof, auth.verified) }));
+          break;
+        }
+        case 'setAvatar': {
+          // Аватар хранится в stats JSONB профиля Neon и не влияет на игру.
+          const auth = resolveProfile(msg, ws);
+          if (!auth || auth.error || !isTelegramProfile(auth.profile))
+            return sendError(ws, 'Смена аватара доступна после входа через Telegram.', auth && auth.code);
+          const prof = normalizeProfile(auth.profile);
+          const data = String(msg.avatar || '');
+          const match = data.match(/^data:image\\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/);
+          if (!match || data.length > 250000)
+            return sendError(ws, 'Не удалось принять фото. Выбери изображение JPG, PNG или WebP до 180 КБ.');
+          const bytes = Buffer.from(match[2], 'base64');
+          if (!bytes.length || bytes.length > 180 * 1024 || bytes.toString('base64') !== match[2])
+            return sendError(ws, 'Фото слишком большое или повреждено. Попробуй другое изображение.');
+          prof.stats.avatarDataUrl = data;
+          prof.updatedAt = Date.now();
+          saveProfiles(prof);
+          // Обновляем аватар во всех активных столах этого Telegram-профиля.
+          for (const r of rooms.values()) {
+            if (r.players.some(p => p.profile && String(p.profile.tgId) === String(prof.tgId)))
+              broadcast(r);
+          }
           ws.send(JSON.stringify(socialData(prof)));
           ws.send(JSON.stringify({ type: 'profile',
             profile: publicProfile(prof, auth.verified),
