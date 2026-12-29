@@ -10626,7 +10626,7 @@ const BOT_PORTRAITS = {
 };
 function avatarHTML(p) {
   const nick = String(p.nick || '?').trim();
-  if (p.avatar && /^data:image\\/(jpeg|png|webp);base64,/.test(p.avatar))
+  if (p.avatar && /^data:image[/](jpeg|png|webp);base64,/.test(p.avatar))
     return '<img class="customAvatar" src="' + esc(p.avatar) + '" alt="Аватар игрока">';
   if (p.isOwner)
     return '<span class="ownerAvatar" role="img" aria-label="Аватарка владельца"></span>';
