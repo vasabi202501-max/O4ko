@@ -9217,6 +9217,7 @@ const esc = t => String(t).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;'
 /* ---------- социальное: друзья, профиль, история, рейтинг, коллекция ----------
    Оболочка вокруг игры: правила стола не трогает, коллекция — косметика. */
 let socialCache = null, socialTab = 'friends', ratingPeriod = 'week';
+let pendingAvatarData = null;
 let collectionSel = { back: 'carved', felt: 'green' };
 try { collectionSel = Object.assign(collectionSel,
   JSON.parse(localStorage.getItem('ochko-collection') || '{}')); } catch (e) {}
@@ -9860,7 +9861,13 @@ function renderProfileTab(d) {
     '<p style="font-size:12px;opacity:.75;margin:3px 0">JPG, PNG или WebP. Фото будет видно за столом и друзьям.</p></div>' +
     '<button class="socBtn gold" id="profileAvatarChooseBtn">📷 ' +
     (me.avatar ? 'Изменить аватар' : 'Загрузить аватар') + '</button></div>' +
-    '<input id="profileAvatarInput" type="file" accept="image/jpeg,image/png,image/webp" style="display:none"></div>';
+    '<input id="profileAvatarInput" type="file" accept="image/jpeg,image/png,image/webp" style="display:none">' +
+    '<div id="avatarPreviewWrap" class="hidden" style="margin-top:14px;padding:12px;border:1px solid #c9a25966;border-radius:14px;background:#100d08">' +
+    '<p style="font-weight:700;margin-bottom:8px">Предпросмотр новой фотографии</p>' +
+    '<img id="avatarPreviewImg" alt="Предпросмотр аватара" style="width:88px;height:88px;object-fit:cover;border-radius:50%;display:block;margin:0 auto 12px;border:2px solid #c9a259">' +
+    '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">' +
+    '<button class="socBtn gold" id="profileAvatarSaveBtn">Сохранить фотографию</button>' +
+    '<button class="socBtn" id="profileAvatarCancelBtn">Отмена</button></div></div></div>';
   h += '<div class="socCard"><h3>🔔 Напоминание своим</h3>' +
     '<p>Когда друг откроет катран, бот напишет тебе в Telegram: ' +
     '«За катраном собираются, заходи». Только если сам включишь, ' +
@@ -10206,6 +10213,20 @@ function bindSocial() {
     const input = $('profileAvatarInput');
     if (input) input.click();
   });
+  on('profileAvatarSaveBtn', () => {
+    if (!pendingAvatarData) return;
+    ensureSend({ type: 'setAvatar', avatar: pendingAvatarData, ...authFields() });
+    pendingAvatarData = null;
+    const wrap = $('avatarPreviewWrap');
+    if (wrap) wrap.classList.add('hidden');
+    showToast('Сохраняю новую фотографию…');
+  });
+  on('profileAvatarCancelBtn', () => {
+    pendingAvatarData = null;
+    const wrap = $('avatarPreviewWrap'), preview = $('avatarPreviewImg');
+    if (wrap) wrap.classList.add('hidden');
+    if (preview) preview.removeAttribute('src');
+  });
   const avatarInput = $('profileAvatarInput');
   if (avatarInput) avatarInput.onchange = async () => {
     const file = avatarInput.files && avatarInput.files[0];
@@ -10237,8 +10258,13 @@ function bindSocial() {
             showToast('Фото не удалось сжать до нужного размера. Выбери другое.');
             return;
           }
-          ensureSend({ type: 'setAvatar', avatar: data, ...authFields() });
-          showToast('Отправляю новую фотографию…');
+          pendingAvatarData = data;
+          const preview = $('avatarPreviewImg'), wrap = $('avatarPreviewWrap');
+          if (preview && wrap) {
+            preview.src = data;
+            wrap.classList.remove('hidden');
+            showToast('Посмотри фотографию и нажми «Сохранить фотографию».');
+          } else showToast('Не удалось показать предпросмотр. Открой профиль ещё раз.');
         } catch (e) {
           showToast('Не удалось обработать фотографию.');
         } finally { URL.revokeObjectURL(objectUrl); }
