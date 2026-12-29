@@ -7027,7 +7027,7 @@ wss.on('connection', (ws, req) => {
             return sendError(ws, 'Смена аватара доступна после входа через Telegram.', auth && auth.code);
           const prof = normalizeProfile(auth.profile);
           const data = String(msg.avatar || '');
-          const match = data.match(/^data:image\\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/);
+          const match = data.match(/^data:image[/](jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/);
           if (!match || data.length > 250000)
             return sendError(ws, 'Не удалось принять фото. Выбери изображение JPG, PNG или WebP до 180 КБ.');
           const bytes = Buffer.from(match[2], 'base64');
