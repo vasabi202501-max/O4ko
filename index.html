@@ -280,6 +280,7 @@
   .seat .plate{backdrop-filter:blur(6px)}
   .seat .avatar{overflow:hidden;padding:0;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair}
   .seat .avatar svg{width:100%;height:100%;display:block}
+  .seat .avatar .customAvatar,.friendAva .customAvatar{width:100%;height:100%;display:block;object-fit:cover;border-radius:50%}
   .seat.banker{border:1px solid #e3c078aa;}
   .seat.me{border:1px solid #e3c07877;
     border-radius:22px;backdrop-filter:blur(8px)}
@@ -9808,8 +9809,7 @@ function renderProfileTab(d) {
   let h = '<div class="socCard" style="text-align:center">' +
     '<div class="friendAva' + (me.isOwner ? ' ownerAva' : '') +
     '" style="width:62px;height:62px;font-size:27px;margin:0 auto">' +
-    (me.isOwner ? avatarHTML({ nick: me.nick, isOwner: true })
-      : esc((me.nick || '?').charAt(0).toUpperCase())) + '</div>' +
+    avatarHTML({ nick: me.nick, isOwner: me.isOwner, avatar: me.avatar }) + '</div>' +
     '<h3 style="font-size:21px;margin-top:8px">' + esc(me.nick) + '</h3>' +
     (me.isOwner ? '<p style="margin-top:4px"><span class="diamondTag">' +
       '💎 БРИЛЛИАНТ</span></p>'
@@ -9852,7 +9852,15 @@ function renderProfileTab(d) {
     'Аккаунт привязан к твоему Telegram ID, ник личность не определяет.</p>' +
     '<div class="profileNickRow"><input id="profileNickInput" type="text" maxlength="20" value="' +
     esc(me.nick) + '" placeholder="Твой ник">' +
-    '<button class="socBtn gold" id="profileNickSaveBtn">Сохранить</button></div></div>';
+    '<button class="socBtn gold" id="profileNickSaveBtn">Сохранить</button></div>' +
+    '<div style="display:flex;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap">' +
+    '<div class="friendAva" style="width:48px;height:48px;flex:none">' +
+    avatarHTML({ nick: me.nick, isOwner: me.isOwner, avatar: me.avatar }) + '</div>' +
+    '<div style="flex:1;min-width:150px"><b>Фотография профиля</b>' +
+    '<p style="font-size:12px;opacity:.75;margin:3px 0">JPG, PNG или WebP. Фото будет видно за столом и друзьям.</p></div>' +
+    '<button class="socBtn gold" id="profileAvatarChooseBtn">📷 ' +
+    (me.avatar ? 'Изменить аватар' : 'Загрузить аватар') + '</button></div>' +
+    '<input id="profileAvatarInput" type="file" accept="image/jpeg,image/png,image/webp" style="display:none"></div>';
   h += '<div class="socCard"><h3>🔔 Напоминание своим</h3>' +
     '<p>Когда друг откроет катран, бот напишет тебе в Telegram: ' +
     '«За катраном собираются, заходи». Только если сам включишь, ' +
@@ -10194,6 +10202,51 @@ function bindSocial() {
     sndCard(); hideSocial();
     if (!state) showToast('Сядь за катран — задание засчитается по игре.');
   });
+  on('profileAvatarChooseBtn', () => {
+    const input = $('profileAvatarInput');
+    if (input) input.click();
+  });
+  const avatarInput = $('profileAvatarInput');
+  if (avatarInput) avatarInput.onchange = async () => {
+    const file = avatarInput.files && avatarInput.files[0];
+    avatarInput.value = '';
+    if (!file) return;
+    if (!/^image\\/(jpeg|png|webp)$/.test(file.type)) {
+      showToast('Выбери фотографию JPG, PNG или WebP.');
+      return;
+    }
+    if (file.size > 12 * 1024 * 1024) {
+      showToast('Исходное фото слишком большое. Выбери файл до 12 МБ.');
+      return;
+    }
+    try {
+      const objectUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const side = Math.min(img.naturalWidth, img.naturalHeight);
+          const sx = Math.round((img.naturalWidth - side) / 2);
+          const sy = Math.round((img.naturalHeight - side) / 2);
+          const canvas = document.createElement('canvas');
+          canvas.width = canvas.height = 256;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, sx, sy, side, side, 0, 0, 256, 256);
+          let data = canvas.toDataURL('image/jpeg', 0.84);
+          if (data.length > 250000) data = canvas.toDataURL('image/jpeg', 0.68);
+          if (data.length > 250000) {
+            showToast('Фото не удалось сжать до нужного размера. Выбери другое.');
+            return;
+          }
+          ensureSend({ type: 'setAvatar', avatar: data, ...authFields() });
+          showToast('Отправляю новую фотографию…');
+        } catch (e) {
+          showToast('Не удалось обработать фотографию.');
+        } finally { URL.revokeObjectURL(objectUrl); }
+      };
+      img.onerror = () => { URL.revokeObjectURL(objectUrl); showToast('Не удалось открыть это изображение.'); };
+      img.src = objectUrl;
+    } catch (e) { showToast('Не удалось загрузить фотографию.'); }
+  };
   on('profileNickSaveBtn', () => {
     const nick = $('profileNickInput').value.trim().slice(0, 20);
     if (!nick) { showToast('Напиши ник.'); return; }
@@ -10573,6 +10626,8 @@ const BOT_PORTRAITS = {
 };
 function avatarHTML(p) {
   const nick = String(p.nick || '?').trim();
+  if (p.avatar && /^data:image\\/(jpeg|png|webp);base64,/.test(p.avatar))
+    return '<img class="customAvatar" src="' + esc(p.avatar) + '" alt="Аватар игрока">';
   if (p.isOwner)
     return '<span class="ownerAvatar" role="img" aria-label="Аватарка владельца"></span>';
   if ((p.bot || p.ai) && BOT_PORTRAITS[nick])
