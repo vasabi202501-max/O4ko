@@ -5352,6 +5352,27 @@ function adminFinanceData(query, limit) {
     duelEvents: recent.filter(x => x.kind === 'duel').length,
   };
 }
+function adminGameHistoryData(query, limit) {
+  const q = String(query || '').trim().toLowerCase();
+  const max = Math.max(1, Math.min(500, Number(limit) || 250));
+  const items = [];
+  for (const prof of Object.values(profiles)) {
+    if (!prof || !prof.stats) continue;
+    const nick = String(prof.nick || 'Игрок'), username = String(prof.username || '');
+    const tgId = String(prof.tgId || '');
+    for (const h of (Array.isArray(prof.stats.history) ? prof.stats.history : [])) {
+      const item = { at:Number(h.at)||0, code:String(h.code||''), nick, username, tgId,
+        role:h.role==='banker'?'Банкир':'Соперник', foeNick:String(h.foeNick||'—'),
+        bankerNick:String(h.bankerNick||'—'), result:h.result==='win'?'Победа':'Поражение',
+        bet:Number(h.bet)||0, net:Number(h.net)||0, myTotal:Number(h.myTotal)||0,
+        foeTotal:Number(h.foeTotal)||0, stuk:!!h.stuk, round:Number(h.round)||0, tag:String(h.tag||'') };
+      if (q && ![nick,username,tgId,item.foeNick,item.bankerNick,item.code,item.result,item.role].join(' ').toLowerCase().includes(q)) continue;
+      items.push(item);
+    }
+  }
+  items.sort((a,b)=>b.at-a.at);
+  return { items:items.slice(0,max), total:items.length };
+}
 function adminAuditData() {
   const items = Object.values(profiles).flatMap(prof => {
     const history = prof && prof.stats && Array.isArray(prof.stats.adminLog) ? prof.stats.adminLog : [];
@@ -5770,10 +5791,14 @@ async function load(){try{
   '<div class="sub">Показано игроков: '+d.shown+' из '+d.total+' · гостей по поиску: '+((d.visitorTotals||{}).shown||0)+' · страна определяется по IP при заходе · источник: '+(d.source==='postgres'?'база Neon':'файл на сервере')+'</div>'+
   '<div id="msg"></div>'+
   '<div class="cards">'+(cards||'<div class="card muted">Никого не нашлось.</div>')+'</div></section>'+guestBlock+
+  '<section class="member-panel" id="gameHistory"><div class="section-head" style="margin:0"><div><h2>♠ История игр</h2><div class="section-kicker">Сохранённые дуэли всех зарегистрированных игроков · результаты завершённых дуэлей</div></div></div>'+
+   '<div class="tools"><input id="gameHistoryQuery" placeholder="Поиск: игрок, соперник, стол, Telegram ID"></div>'+
+   '<div class="sub" id="gameHistoryCount">Загрузка истории…</div><div id="gameHistoryRows" class="audit-list"></div></section>'+
   '<div class="sub" style="margin-top:12px">Кнопки «+500 / +1 000 / +2 000 ₽» прибавляют к балансу. '+
   '«Задать итог» ставит баланс ровно на введённую сумму, круглыми сотнями. Очки ранга — честный счёт за «Стуки». '+
   'Особый титул держит ранг независимо от очков (как «Легенда хаты» у RI_Osman). '+
   'Заблокированный высаживается из-за стола и больше не садится, пока не разблокируешь.</div>';
+ startGameHistory();
  const guestSection=view.querySelector('.guest-fold');
  if(guestSection) view.insertBefore(roomsMount,guestSection);
  const notifyBtn=document.getElementById('notifyEnable');
@@ -5869,6 +5894,11 @@ function handleAdmin(req, res, urlObj) {
     if (!adminPassword()) return adminJson(res,503,{error:'Админка закрыта.'}),true;
     if (!adminAuthed(req)) return adminJson(res,401,{error:'Нужен пароль владельца.'}),true;
     return adminJson(res,200,adminFinanceData(urlObj.searchParams.get('q'), urlObj.searchParams.get('limit'))),true;
+  }
+  if (url === '/admin/api/games' && req.method === 'GET') {
+    if (!adminPassword()) return adminJson(res,503,{error:'Админка закрыта.'}),true;
+    if (!adminAuthed(req)) return adminJson(res,401,{error:'Нужен пароль владельца.'}),true;
+    return adminJson(res,200,adminGameHistoryData(urlObj.searchParams.get('q'),urlObj.searchParams.get('limit'))),true;
   }
   if (url === '/admin/api/audit' && req.method === 'GET') {
     if (!adminPassword()) return adminJson(res,503,{error:'Админка закрыта.'}),true;
