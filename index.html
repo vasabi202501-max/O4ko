@@ -10228,12 +10228,12 @@ function bindSocial() {
           const sx = Math.round((img.naturalWidth - side) / 2);
           const sy = Math.round((img.naturalHeight - side) / 2);
           const canvas = document.createElement('canvas');
-          canvas.width = canvas.height = 256;
+          canvas.width = canvas.height = 192;
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, sx, sy, side, side, 0, 0, 256, 256);
-          let data = canvas.toDataURL('image/jpeg', 0.84);
-          if (data.length > 250000) data = canvas.toDataURL('image/jpeg', 0.68);
-          if (data.length > 250000) {
+          let data = canvas.toDataURL('image/jpeg', 0.76);
+          if (data.length > 60000) data = canvas.toDataURL('image/jpeg', 0.58);
+          if (data.length > 60000) {
             showToast('Фото не удалось сжать до нужного размера. Выбери другое.');
             return;
           }
