@@ -15,19 +15,27 @@ concurrency:
 jobs:
   ping:
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 8
     steps:
-      - name: Check O4ko service
+      - name: Wake O4ko and retry cold-start responses
         shell: bash
         run: |
           set -euo pipefail
           URL="https://o4ko.onrender.com/"
-          echo "Checking $URL"
-          STATUS="$(curl --location --silent --show-error --output /tmp/o4ko-response.html --write-out '%{http_code}' --max-time 45 "$URL")"
-          echo "HTTP status: $STATUS"
-          if [[ "$STATUS" -lt 200 || "$STATUS" -ge 400 ]]; then
-            echo "::error::O4ko returned HTTP $STATUS"
-            head -c 1000 /tmp/o4ko-response.html || true
-            exit 1
-          fi
-          echo "O4ko responded successfully."
+          echo "Waking $URL"
+          for attempt in 1 2 3 4 5 6; do
+            echo "Attempt $attempt/6"
+            STATUS="$(curl --location --silent --show-error --output /tmp/o4ko-response.html --write-out '%{http_code}' --max-time 60 "$URL" || true)"
+            echo "HTTP status: ${STATUS:-connection failed}"
+            if [[ "$STATUS" =~ ^[0-9]{3}$ ]] && [[ "$STATUS" -ge 200 && "$STATUS" -lt 400 ]]; then
+              echo "O4ko responded successfully."
+              exit 0
+            fi
+            if [[ "$attempt" -lt 6 ]]; then
+              echo "Service is starting or temporarily unavailable; retrying in 10 seconds."
+              sleep 10
+            fi
+          done
+          echo "::error::O4ko did not become available after 6 attempts."
+          head -c 1000 /tmp/o4ko-response.html || true
+          exit 1
