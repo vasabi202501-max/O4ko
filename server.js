@@ -1702,6 +1702,32 @@ async function telegramMenuAction(action, chatId, tgId, messageId) {
   if (!edited) await tgApi('sendMessage', { chat_id: chatId, text: body, reply_markup: markup });
   return true;
 }
+const CLUB_NEWS_BROADCAST_TEXT =
+  '🎩 НОВОСТИ КЛУБА 21 ДЖЕНТЛЬМЕН\n\n' +
+  '📸 Теперь можно менять аватарку!\n\n' +
+  'Каждый игрок может самостоятельно выбрать фотографию для своего профиля.\n\n' +
+  '• Выбери фото из галереи телефона.\n' +
+  '• Посмотри предварительный вариант.\n' +
+  '• Подтверди сохранение — и аватар появится в профиле и за игровым столом.\n\n' +
+  'Изменение бесплатное. Фишки за смену фотографии не списываются.\n\n' +
+  '⚠️ ВАЖНО: сейчас в игру пока можно зайти только через VPN. Если сайт или игра не открываются, включи VPN и попробуй снова.\n\n' +
+  'Открой «🎮 Играть» → «Мой профиль» → «Изменить аватар».\n\n' +
+  'Добро пожаловать в клуб, джентльмены! 🎩\n\n' + PUBLIC_BASE_URL;
+
+async function broadcastClubNews() {
+  const recipients = [...new Set(Object.values(profiles)
+    .filter(p => isTelegramProfile(p) && /^\\d+$/.test(String(p.tgId)))
+    .map(p => String(p.tgId)))];
+  let sent = 0, failed = 0;
+  for (const id of recipients) {
+    const result = await tgApi('sendMessage', { chat_id: id, text: CLUB_NEWS_BROADCAST_TEXT });
+    if (result) sent++; else failed++;
+    // Соблюдаем лимиты Telegram при массовой рассылке.
+    await new Promise(resolve => setTimeout(resolve, 40));
+  }
+  return { total: recipients.length, sent, failed };
+}
+
 async function handleTelegramUpdate(update) {
   if (!update || typeof update !== 'object') return { ok: false };
   const pcq = update.pre_checkout_query;
@@ -1727,6 +1753,18 @@ async function handleTelegramUpdate(update) {
     const chatId = msg.chat.id, tgId = msg.from.id;
     const text = String(msg.text || '').trim();
     const command = text.split(/\s+/, 1)[0].split('@')[0].toLowerCase();
+    if (command === '/newsbroadcast') {
+      if (!OWNER_TG_IDS.has(String(tgId))) {
+        await tgApi('sendMessage', { chat_id: chatId, text: 'Эта команда доступна только администрации клуба.' });
+        return { ok: true, command: 'newsbroadcast', denied: true };
+      }
+      const result = await broadcastClubNews();
+      await tgApi('sendMessage', { chat_id: chatId,
+        text: '📢 Рассылка новости клуба завершена.\\n' +
+          'Успешно отправлено: ' + result.sent + ' из ' + result.total +
+          (result.failed ? '\\nНе доставлено: ' + result.failed : '') });
+      return { ok: true, command: 'newsbroadcast', ...result };
+    }
     if (command === '/start' || command === '/menu') {
       telegramSupportPending.delete(String(chatId));
       await telegramShowMenu(chatId);
