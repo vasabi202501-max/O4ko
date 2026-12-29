@@ -2465,12 +2465,22 @@ const money = n => n.toLocaleString('ru-RU') + ' ₽';
 
 /* ---------- комнаты ---------- */
 const rooms = new Map();
-// Один человек — один стол: место профиля ищем по всем комнатам.
-function seatedRoomOf(profile) {
+// Один человек — один стол. После обрыва связи даём 30 секунд на
+// автоматическое переподключение; затем освобождаем забытое место штатным
+// leavePlayer(), чтобы не оставлять игрока навечно за несуществующим столом.
+const DISCONNECTED_SEAT_GRACE_MS = 30 * 1000;
+function seatedRoomOf(profile, now = Date.now()) {
   if (!profile) return null;
-  for (const r of rooms.values())
-    if (r.players.some(x => !x.bot && !x.ai && x.tgId &&
-        String(x.tgId) === String(profile.tgId))) return r;
+  for (const r of rooms.values()) {
+    const seated = r.players.find(x => !x.bot && !x.ai && x.tgId &&
+      String(x.tgId) === String(profile.tgId));
+    if (!seated) continue;
+    if (seated.connected || (seated.ws && seated.ws.readyState === 1)) return r;
+    if (seated.disconnectedAt && now - seated.disconnectedAt < DISCONNECTED_SEAT_GRACE_MS)
+      return r;
+    // Старые записи без отметки disconnect тоже считаем осиротевшими.
+    leavePlayer(r, seated);
+  }
   return null;
 }
 const ONE_TABLE_TEXT = 'Ты уже сидишь за другим столом. Сначала выйди с него — потом садись за новый.';
@@ -6218,7 +6228,7 @@ wss.on('connection', (ws, req) => {
     if (p.ws && p.ws !== ws && p.ws.readyState === 1) {
       try { p.ws.close(4001, 'Место перехвачено новым подключением'); } catch (e) {}
     }
-    p.ws = ws; p.connected = true;
+    p.ws = ws; p.connected = true; p.disconnectedAt = 0;
     if (p.profile) registerSocket(ws, p.profile);
     ws.send(JSON.stringify({ type: 'joined', code: r.code, playerId: p.id, token: p.token }));
     broadcast(r);
@@ -6438,6 +6448,8 @@ wss.on('connection', (ws, req) => {
           const seatedReconnect = seatedRoomOf(p.profile);
           if (seatedReconnect && seatedReconnect !== r)
             return sendError(ws, ONE_TABLE_TEXT, 'one_table');
+          if (!r.players.includes(p))
+            return sendError(ws, 'Место уже освобождено. Займи свободное место за столом.');
           bind(r, p);
           break;
         }
@@ -7112,6 +7124,7 @@ wss.on('connection', (ws, req) => {
       syncProfile(me); // фиксируем текущий остаток и гостя, и Telegram-игрока при обрыве связи
       me.connected = false;
       me.ws = null;
+      me.disconnectedAt = Date.now();
       if (!humanPlayers(room).some(p => p.connected)) {
         clearTimeout(room.botTimer); room.botTimer = null;
         clearTimeout(room.aiTimer); room.aiTimer = null;
