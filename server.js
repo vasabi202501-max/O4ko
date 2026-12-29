@@ -5699,6 +5699,28 @@ let selectedRoom='',roomsPoll=null;
   mount.innerHTML=items.length?'<div class="audit-list">'+items.map(x=>'<article class="audit-item"><div class="audit-head"><b>'+esc(x.nick)+'</b><time>'+date(x.at)+'</time></div><div class="meta">'+esc(labels[x.action]||x.action)+' · '+esc(x.note)+'</div><div class="audit-bal">Баланс: '+(x.balanceBefore===null?'история до обновления':roomMoney(x.balanceBefore)+' → '+roomMoney(x.balanceAfter))+'</div></article>').join('')+'</div>':'<div class="muted">Пока нет действий владельца.</div>';
  }
  function startAudit(){loadAudit();if(!auditPoll)auditPoll=setInterval(loadAudit,15000);}
+ let gameHistoryTimer=null;
+ async function loadGameHistory(){
+  const mount=document.getElementById('gameHistoryRows'),count=document.getElementById('gameHistoryCount');
+  const input=document.getElementById('gameHistoryQuery');
+  if(!mount||!count)return;
+  try{
+   const r=await api('/admin/api/games?limit=250&q='+encodeURIComponent(input?input.value:''));
+   if(r.status!==200){mount.textContent=(r.data&&r.data.error)||'Не удалось загрузить историю игр.';return;}
+   const items=(r.data&&r.data.items)||[];
+   count.textContent='Найдено записей: '+Number(r.data.total||0)+' · показано: '+items.length+' · в профилях сохраняются последние 100 дуэлей на игрока.';
+   mount.innerHTML=items.length?items.map(x=>'<article class="audit-item"><div class="audit-head"><b>'+esc(x.nick)+' · '+esc(x.result)+'</b><time>'+date(x.at)+'</time></div>'+
+    '<div class="meta">Стол '+esc(x.code||'—')+' · '+esc(x.role)+' · соперник: '+esc(x.foeNick)+' · банкир: '+esc(x.bankerNick)+(x.stuk?' · <b>СТУК</b>':'')+(x.round?' · круг '+x.round:'')+(x.tag?' · '+esc(x.tag):'')+'</div>'+
+    '<div class="audit-bal '+(x.net>=0?'pos':'neg')+'">Ставка: '+roomMoney(x.bet)+' · результат: '+(x.net>0?'+':'')+roomMoney(x.net)+' · очки: '+x.myTotal+' : '+x.foeTotal+'</div></article>').join(''):'<div class="muted">Сохранённых дуэлей по этому запросу нет.</div>';
+  }catch(e){mount.textContent='Не удалось загрузить историю игр.';}
+ }
+ function startGameHistory(){
+  loadGameHistory();
+  const input=document.getElementById('gameHistoryQuery');
+  if(input)input.oninput=()=>{clearTimeout(gameHistoryTimer);gameHistoryTimer=setTimeout(loadGameHistory,250);};
+  if(gameHistoryTimer)clearInterval(gameHistoryTimer);
+  gameHistoryTimer=setInterval(loadGameHistory,30000);
+ }
  let financePoll=null;
  async function loadFinance(){
   const mount=document.getElementById('financeRows'),summary=document.getElementById('financeSummary');
