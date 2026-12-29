@@ -2435,3 +2435,25 @@ test('SVG card polish keeps vector rendering crisp and respects reduced motion',
   assert.match(html, /function cardSVG\(rank, suit, big\)/);
   assert.match(html, /function cardEl\(c, big, aceWin, animate, extraCls\)/);
 });
+
+
+test('disconnected stale seat is released after reconnect grace period', () => {
+  const { newRoom, seatedRoomOf } = _test;
+  const profileA = { tgId: 'stale-seat-a', nick: 'A', balance: 50000, stats: {} };
+  const profileB = { tgId: 'stale-seat-b', nick: 'B', balance: 50000, stats: {} };
+  const { room, player } = newRoom('A', false, null, 0, 'me', true,
+    { exit: 500 }, profileA);
+  player.connected = false;
+  player.ws = null;
+  player.disconnectedAt = 1000;
+  room.players.push({ id: 'stale-seat-b', tgId: 'stale-seat-b', profile: profileB,
+    nick: 'B', bot: false, ai: false, connected: true, role: 'opponent',
+    balance: 50000, hand: [], waiting: false });
+  assert.equal(seatedRoomOf(profileA, 1000 + 29_000), room,
+    'short disconnect keeps the seat available for reconnect');
+  assert.equal(seatedRoomOf(profileA, 1000 + 31_000), null,
+    'expired disconnect releases the seat');
+  assert.equal(room.players.some(p => p.tgId === profileA.tgId), false);
+  assert.equal(seatedRoomOf(profileB, 1000 + 31_000), room,
+    'another connected player keeps the table alive');
+});
