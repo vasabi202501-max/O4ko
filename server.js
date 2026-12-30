@@ -1032,6 +1032,7 @@ function resolveProfile(msg, ws) {
 const OWNER_TG_IDS = new Set(String(process.env.OWNER_TG_ID || '')
   .split(/[,\s]+/).filter(Boolean));
 const OWNER_RANK = 'Бриллиант';
+const OWNER_BALANCE_FLOOR = 10000;
 if (!OWNER_TG_IDS.size)
   console.error('OWNER_TG_ID не задан: привилегии владельца отключены до настройки Telegram ID.');
 function isOwnerProfile(prof) {
@@ -1123,12 +1124,21 @@ function consumeBankerPeek(player, room) {
   }
   return bankerPeekStatus(player, room);
 }
-/* Совместимость со старыми вызовами: владелец использует обычный баланс,
-   без скрытого минимального остатка и без автоматического списания долга. */
-function ensureOwnerMoney() { return false; }
+/* деньги создателя всегда есть: тихий подъём до порога и списание долга
+   подъёмных, без записей в роспись и без rescueDebt (привилегия владельца,
+   восстановлена 30.12.2026 по его слову «чини все») */
+function ensureOwnerMoney(prof) {
+  if (!isOwnerProfile(prof)) return false;
+  const st = normalizeProfile(prof).stats;
+  let changed = false;
+  if (!(prof.balance >= OWNER_BALANCE_FLOOR)) { prof.balance = OWNER_BALANCE_FLOOR; changed = true; }
+  if (st.rescueDebt) { st.rescueDebt = 0; changed = true; }
+  if (changed) { prof.updatedAt = Date.now(); saveProfiles(prof); }
+  return changed;
+}
 function maybeAutoRefill(player) {
   const prof = player && player.profile;
-  if (!prof || player.tournament) return false;
+  if (!prof || player.tournament || isOwnerPlayer(player)) return false;
   const room = [...rooms.values()].find(r => r.players.includes(player));
   if (room && room.currentBet > 0 && room.phase !== 'result') return false;
   const target = normalizeProfile(prof).stats.autoRefillTarget;
@@ -1143,7 +1153,7 @@ function maybeAutoRefill(player) {
 const publicProfile = (prof, verified) => prof ? {
   tgId: prof.tgId, nick: prof.nick,
   avatar: normalizeProfile(prof).stats.avatarDataUrl || null,
-  balance: prof.balance,
+  balance: (ensureOwnerMoney(prof), prof.balance),
   // личные сообщения и входящие запросы не гоняем в каждом профиле:
   // они отдаются только в social/friendThread самому владельцу
   stats: (() => { const st = { ...normalizeProfile(prof).stats };
@@ -1160,6 +1170,10 @@ function syncProfile(player) {
   if (!prof) return;
   if (player.tournament) return; // турнирный стек в постоянный профиль не пишем
   if (maybeAutoRefill(player)) saveProfiles(prof);
+  if (isOwnerProfile(prof) && player.balance < OWNER_BALANCE_FLOOR) {
+    player.balance = OWNER_BALANCE_FLOOR; // деньги создателя всегда есть, тихо
+    ensureOwnerMoney(prof);
+  }
   // Telegram ID — постоянная личность. Ник профиля фиксируется при первом
   // входе и не перезаписывается значением из клиентского сообщения/места.
   if (prof.balance !== player.balance) {
@@ -1402,8 +1416,8 @@ function parseStarsPayload(payload) {
   if (!pack || !/^\d+$/.test(parts[2])) return null;
   return { tgId: parts[2], pack };
 }
-async function tgApi(method, body) {
-  if (!TG_BOT_TOKEN || typeof fetch !== 'function') return null;
+async function tgApiRaw(method, body) {
+  if (!TG_BOT_TOKEN || typeof fetch !== 'function') return { ok: false, error_code: 0 };
   try {
     const r = await fetch(`${TG_API_BASE}/bot${TG_BOT_TOKEN}/${method}`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -1411,8 +1425,26 @@ async function tgApi(method, body) {
       signal: AbortSignal.timeout(8000),
     });
     const data = await r.json().catch(() => null);
-    return data && data.ok ? data.result : null;
-  } catch (e) { return null; }
+    if (data && data.ok) return { ok: true, result: data.result };
+    return { ok: false, error_code: (data && data.error_code) || r.status,
+      retry_after: data && data.parameters && Number(data.parameters.retry_after) || 0 };
+  } catch (e) { return { ok: false, error_code: 0 }; }
+}
+async function tgApi(method, body) {
+  const r = await tgApiRaw(method, body);
+  return r.ok ? r.result : null;
+}
+/* Отправка с уважением к лимиту Telegram: на 429 ждём retry_after
+   (не дольше минуты) и повторяем, максимум 3 попытки. */
+async function tgSendWithRetry(body) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const r = await tgApiRaw('sendMessage', body);
+    if (r.ok) return r.result;
+    if (r.error_code !== 429 || attempt === 2) return null;
+    const waitMs = Math.min(60000, Math.max(1000, (r.retry_after || 1) * 1000));
+    await new Promise(resolve => setTimeout(resolve, waitMs));
+  }
+  return null;
 }
 async function createStarsInvoice(prof, packId) {
   if (!isTelegramProfile(prof) || !/^\d+$/.test(String(prof.tgId)))
@@ -1644,7 +1676,7 @@ async function telegramMenuAction(action, chatId, tgId, messageId) {
     '• Посмотри предварительный вариант.\n' +
     '• Подтверди сохранение — и аватар появится в профиле и за игровым столом.\n\n' +
     'Изменение бесплатное. Фишки за смену фотографии не списываются.\n\n' +
-    '⚠️ ВАЖНО: сейчас в игру пока можно зайти только через VPN. Если сайт или игра не открываются, включи VPN и попробуй снова.\\n\\n' +
+    '⚠️ ВАЖНО: сейчас в игру пока можно зайти только через VPN. Если сайт или игра не открываются, включи VPN и попробуй снова.\n\n' +
     'Открой «🎮 Играть» → «Мой профиль» → «Изменить аватар».\n\n' +
     'Добро пожаловать в клуб, джентльмены! 🎩\n\n' + PUBLIC_BASE_URL;
   else if (action === 'support') {
@@ -1702,35 +1734,46 @@ const CLUB_NEWS_BROADCAST_TEXT =
 
 const CLUB_NEWS_VERSION = '2026-12-29-avatar-vpn-v1';
 
+const clubNewsShownNoProfile = new Map(); // tgId -> версия: без профиля новость показываем один раз за запуск сервера
 async function sendLatestClubNewsOnStart(tgId, chatId) {
   const prof = profiles[String(tgId)];
   if (prof && isTelegramProfile(prof)) {
     normalizeProfile(prof);
     if (prof.stats.lastClubNewsId === CLUB_NEWS_VERSION) return false;
+  } else if (clubNewsShownNoProfile.get(String(tgId)) === CLUB_NEWS_VERSION) {
+    return false; // профиля ещё нет — не спамим новостью при каждом /start
   }
-  const sent = await tgApi('sendMessage', { chat_id: chatId, text: CLUB_NEWS_BROADCAST_TEXT });
+  const sent = await tgSendWithRetry({ chat_id: chatId, text: CLUB_NEWS_BROADCAST_TEXT });
   if (sent && prof && isTelegramProfile(prof)) {
     prof.stats.lastClubNewsId = CLUB_NEWS_VERSION;
     saveProfiles(prof);
+  } else if (sent) {
+    clubNewsShownNoProfile.set(String(tgId), CLUB_NEWS_VERSION);
   }
   return !!sent;
 }
 
-async function broadcastClubNews() {
+/* Рассылка новости: тем, кто эту версию уже получил (lastClubNewsId),
+   повторно не шлём. Повтор всем — только явным /newsbroadcast force. */
+async function broadcastClubNews(force = false) {
   const recipients = [...new Set(Object.values(profiles)
     .filter(p => isTelegramProfile(p) && /^\d+$/.test(String(p.tgId)))
     .map(p => String(p.tgId)))];
-  let sent = 0, failed = 0;
+  let sent = 0, failed = 0, skipped = 0;
   for (const id of recipients) {
     const prof = profiles[String(id)];
-    const result = await tgApi('sendMessage', { chat_id: id, text: CLUB_NEWS_BROADCAST_TEXT });
+    if (!force && prof) {
+      normalizeProfile(prof);
+      if (prof.stats.lastClubNewsId === CLUB_NEWS_VERSION) { skipped++; continue; }
+    }
+    const result = await tgSendWithRetry({ chat_id: id, text: CLUB_NEWS_BROADCAST_TEXT });
     if (result) {
       sent++;
       if (prof) { normalizeProfile(prof); prof.stats.lastClubNewsId = CLUB_NEWS_VERSION; saveProfiles(prof); }
     } else failed++;
     await new Promise(resolve => setTimeout(resolve, 40));
   }
-  return { total: recipients.length, sent, failed };
+  return { total: recipients.length, sent, failed, skipped };
 }
 
 async function handleTelegramUpdate(update) {
@@ -1763,11 +1806,14 @@ async function handleTelegramUpdate(update) {
         await tgApi('sendMessage', { chat_id: chatId, text: 'Эта команда доступна только администрации клуба.' });
         return { ok: true, command: 'newsbroadcast', denied: true };
       }
-      const result = await broadcastClubNews();
+      const force = /\b(force|повторно|всем)\b/i.test(text);
+      const result = await broadcastClubNews(force);
       await tgApi('sendMessage', { chat_id: chatId,
-        text: '📢 Рассылка новости клуба завершена.\\n' +
+        text: '📢 Рассылка новости клуба завершена.\n' +
           'Успешно отправлено: ' + result.sent + ' из ' + result.total +
-          (result.failed ? '\\nНе доставлено: ' + result.failed : '') });
+          (result.skipped ? '\nУже получали эту новость, пропущено: ' + result.skipped +
+            ' (повтор всем — /newsbroadcast force)' : '') +
+          (result.failed ? '\nНе доставлено: ' + result.failed : '') });
       return { ok: true, command: 'newsbroadcast', ...result };
     }
     if (command === '/start' || command === '/menu') {
@@ -2261,10 +2307,10 @@ const rankUnitOf = room => stukOf(room) / 30;
      любом исходе, нерейтинговый выигрыш Банкира при взятии банка — тоже.
    Бесконечно сливать и получать можно только ради самой игры: рейтинг,
    достижения и эффективный баланс (баланс минус долг) от этого не растут. */
-const rescueDebtOf = p => (p && p.profile)
+const rescueDebtOf = p => (p && p.profile && !isOwnerPlayer(p))
   ? Math.max(0, normalizeProfile(p.profile).stats.rescueDebt || 0) : 0;
 function addRescueDebt(p, amount) {
-  if (!p || !p.profile || !(amount > 0)) return 0;
+  if (!p || !p.profile || !(amount > 0) || isOwnerPlayer(p)) return 0;
   const st = normalizeProfile(p.profile).stats;
   st.rescueDebt = Math.max(0, (st.rescueDebt || 0) + amount);
   p.profile.updatedAt = Date.now();
@@ -2523,6 +2569,24 @@ const rooms = new Map();
 // автоматическое переподключение; затем освобождаем забытое место штатным
 // leavePlayer(), чтобы не оставлять игрока навечно за несуществующим столом.
 const DISCONNECTED_SEAT_GRACE_MS = 30 * 1000;
+/* Периодическая чистка забытых мест: отключившийся дольше грейса
+   освобождает место штатным leavePlayer(), не дожидаясь своей попытки
+   сесть. Грейс не укорачиваем — мобильному переподключению нужно время. */
+function cleanupStaleSeats(now = Date.now()) {
+  let removed = 0;
+  for (const room of [...rooms.values()]) {
+    const stale = room.players.filter(p => !p.bot && !p.ai &&
+      !p.connected && !(p.ws && p.ws.readyState === 1) &&
+      p.disconnectedAt && now - p.disconnectedAt >= DISCONNECTED_SEAT_GRACE_MS);
+    for (const p of stale) {
+      if (!room.players.includes(p)) continue;
+      leavePlayer(room, p);
+      removed++;
+    }
+    if (stale.length && rooms.has(room.code)) broadcast(room);
+  }
+  return removed;
+}
 function seatedRoomOf(profile, now = Date.now()) {
   if (!profile) return null;
   for (const r of rooms.values()) {
@@ -2795,18 +2859,25 @@ function logFor(room, me) {
    на «Стуке» текущий соперник —
    только первую карту Банкира, примазавшиеся — руку, к которой примазались.
    Неотработанная первая карта Банкира (bankerCardKept) закрыта всем. */
+function redactShowdown(sd, me) {
+  const participant = !!(me && (me.id === sd.oppId || me.id === sd.bankerId));
+  const primaz = !!(me && Array.isArray(sd.primaz) && sd.primaz.some(c => c.id === me.id));
+  if (participant || primaz) return sd; // участники и примазавшиеся видят обе руки
+  // Третьим после исхода виден только проигравший: его карты и сумма
+  // («на чём он ушёл»), рука и сумма победителя закрыты рубашками.
+  const oppLost = sd.result === 'banker';
+  return { ...sd,
+    oppHand: oppLost ? sd.oppHand : (sd.oppHand || []).map(() => null),
+    bankerHand: oppLost ? (sd.bankerHand || []).map(() => null) : sd.bankerHand,
+    oppTotal: oppLost ? sd.oppTotal : null,
+    bankerTotal: oppLost ? null : sd.bankerTotal,
+    headline: String(sd.headline || '').replace(/\s*\(\d+:\d+\)\s*$/, ''),
+    reason: redactCards(sd.reason || '') };
+}
 function showdownFor(room, me) {
   const sd = room.lastShowdown;
   if (!sd) return null;
-  // Вскрытие видят только двое участников: Банкир и конкретный соперник.
-  // Примазавшиеся и остальные места за столом чужие руки не получают.
-  const participant = !!(me && (me.id === sd.oppId || me.id === sd.bankerId));
-  if (participant) return sd;
-  return { ...sd, oppHand: (sd.oppHand || []).map(() => null),
-    bankerHand: (sd.bankerHand || []).map(() => null),
-    oppTotal: null, bankerTotal: null,
-    headline: String(sd.headline || '').replace(/\s*\(\d+:\d+\)\s*$/, ''),
-    reason: redactCards(sd.reason || '') };
+  return redactShowdown(sd, me);
 }
 /* Табло отбоя прошлого круга — та же приватность, что и вскрытие:
    третьим по каждой дуэли видны только карты проигравшего, рука
@@ -2816,14 +2887,12 @@ function roundBoardFor(room, me) {
   if (!board) return null;
   const hidden = new Set();
   const entries = (board.entries || []).map(e => {
-    const participant = !!(me && (me.id === e.oppId || me.id === e.bankerId));
-    if (participant) return e;
-    (e.oppHand || []).forEach(c => { if (c) hidden.add(c.r + c.s); });
-    (e.bankerHand || []).forEach(c => { if (c) hidden.add(c.r + c.s); });
-    return { ...e, oppHand: (e.oppHand || []).map(() => null),
-      bankerHand: (e.bankerHand || []).map(() => null),
-      oppTotal: null, bankerTotal: null,
-      headline: String(e.headline || '').replace(/\s*\(\d+:\d+\)\s*$/, '') };
+    const out = redactShowdown(e, me);
+    if (out !== e) {
+      const winnerHand = e.result === 'banker' ? e.bankerHand : e.oppHand;
+      (winnerHand || []).forEach(c => { if (c) hidden.add(c.r + c.s); });
+    }
+    return out;
   });
   return { ...board, entries,
     discardCards: (board.discardCards || []).filter(c => c && !hidden.has(c.r + c.s)) };
@@ -3104,10 +3173,15 @@ function stateFor(room, me) {
       // Банкир получает карты соперника только в персональном вскрытии после исхода.
       // Остальные места не получают чужие карты ни до, ни после дуэли.
       handTotal: me && p.id === me.id ? handTotal(p.hand) : null,
-      primazSharedHand: false,
+      primazSharedHand: !!(me && ((room.primaz && room.primaz.oppId === p.id &&
+          room.primaz.contributions.some(c => c.id === me.id)) ||
+        (room.lastShowdown && room.lastShowdown.oppId === p.id &&
+          (room.lastShowdown.primaz || []).some(c => c.id === me.id)))),
       hand: me && p.id === me.id ? p.hand :
+        (me && room.primaz && room.primaz.oppId === p.id &&
+          room.primaz.contributions.some(c => c.id === me.id) ? p.hand :
         (room.stuk && me && cur && me.id === cur.id && banker && p.id === banker.id && banker.hand.length
-          ? [banker.hand[0], ...banker.hand.slice(1).map(() => null)] : null),
+          ? [banker.hand[0], ...banker.hand.slice(1).map(() => null)] : null)),
       isTurn: !!(cur && p.id === cur.id && (room.phase === 'bet' || room.phase === 'playerDraw')),
       isBankerTurn: !!(banker && p.id === banker.id && room.phase === 'banker'),
     })),
@@ -3192,7 +3266,7 @@ function armTurnTimer(room) {
       playerStand(room, a);
     } else if (room.phase === 'banker') {
       const t = handTotal(a.hand);
-      if (a.hand.length < 2 || t === 15) {
+      if (a.hand.length < 2 || t === 15 || t < 14) {
         log(room, `Время вышло: Банкир ${a.nick} обязан брать — карта сама.`, 'stuk');
         bankerHit(room);
       } else {
@@ -3219,6 +3293,7 @@ function broadcast(room) {
    истёкший лимит хода без срабатывания. Игра не стоит никогда. */
 setInterval(() => {
   const now = Date.now();
+  try { cleanupStaleSeats(now); } catch (e) { console.error('stale seats', e); }
   for (const room of rooms.values()) {
     try {
       if (room.phase === 'darkReveal' && room.darkHand &&
@@ -3289,7 +3364,7 @@ setInterval(() => {
             } else if (room.phase === 'playerDraw') playerStand(room, a);
             else if (room.phase === 'banker') {
               const t = handTotal(a.hand);
-              if (a.hand.length < 2 || t === 15) bankerHit(room);
+              if (a.hand.length < 2 || t === 15 || t < 14) bankerHit(room);
               else bankerStand(room); // «Казна» 17 вскрывает сама
             }
             broadcast(room);
@@ -4415,21 +4490,14 @@ function playerDark(room, opp, finish = false, customBet = null) {
   if (room.darkHand) return 'Сначала должна завершиться текущая тёмная рука.';
   if (!Array.isArray(opp.hand) || opp.hand.length !== 1) return '«В тёмную» доступно только с первой открытой картой.';
   if (!room.deck.length && !room.discard.length) return 'Колода и отбой пусты — взять карту невозможно.';
-  const minBet = minBetOf(room);
-  let targetBet;
-  if (headsUp) {
-    const raw = Number(customBet);
-    targetBet = (Number.isSafeInteger(raw) && raw > 0) ? raw : Math.min(room.bank, opp.balance);
-    if (targetBet < minBet || targetBet % minBet !== 0)
-      return `Ставка в тёмную — от ${minBet} ₽ и кратна ${minBet} ₽.`;
-    if (targetBet > room.bank) return 'Ставка в тёмную не может превышать банк.';
-    if (targetBet > opp.balance) return 'Ставка в тёмную не может превышать твой баланс.';
-  } else {
-    if (opp.balance < room.bank)
-      return 'В тёмную можно только за весь банк: нужно ' + money(room.bank) +
-        ', у тебя ' + money(Math.max(0, opp.balance)) + '. Играй в открытую.';
-    targetBet = room.bank;
-  }
+  // Правило владельца: «В тёмную» — только за весь банк целиком и только
+  // при балансе не меньше банка, в том числе один на один и последняя рука.
+  if (opp.balance < room.bank)
+    return 'В тёмную можно только за весь банк: нужно ' + money(room.bank) +
+      ', у тебя ' + money(Math.max(0, opp.balance)) + '. Играй в открытую.';
+  if (customBet != null && Number(customBet) !== room.bank)
+    return 'В тёмную можно только за весь банк: нужно ' + money(room.bank) + '.';
+  const targetBet = room.bank;
   const hiddenCard = drawCard(room);
   if (!hiddenCard) return 'Колода и отбой пусты — взять карту невозможно.';
   if (targetBet >= room.bank) statEntry(room, opp).allIns += 1;
@@ -4439,7 +4507,7 @@ function playerDark(room, opp, finish = false, customBet = null) {
   markAfkManual(room, opp);
   if (headsUp) {
     room.phase = 'playerDraw';
-    log(room, opp.nick + ' идёт «В тёмную» на ' + money(targetBet) +
+    log(room, opp.nick + ' идёт «В тёмную» за весь банк: ' + money(targetBet) +
       '. Взята 1 закрытая карта — можно взять ещё в тёмную или сказать «Хватит».');
     return null;
   }
@@ -4641,6 +4709,7 @@ function bankerStand(room) {
   const t = handTotal(banker.hand);
   if (banker.hand.length < 2) return 'Банкир сначала берёт вторую карту.';
   if (t === 15) return '«Петля»: на 15 встать нельзя, обязан брать.';
+  if (t < 14) return 'Банкир встаёт с 14: на ' + t + ' надо брать.';
   if (t === 17) { kaznaReveal(room, banker); return null; }
   log(room, `Банкир встаёт на ${t}.`, '', [banker.id, ...(currentOpponent(room) ? [currentOpponent(room).id] : [])]);
   if (banker.bot) botPhrase(room, banker, 'stand', 0.25);
@@ -5521,6 +5590,7 @@ function adminPlayerAction(body) {
     prof.balance = next;
     note = '+' + v.toLocaleString('ru-RU') + ' ₽, баланс ' + next.toLocaleString('ru-RU') + ' ₽';
   } else if (action === 'setAutoRefill') {
+    if (isOwnerProfile(prof)) return { code: 400, error: 'Автопополнение для создателя не требуется.' };
     const raw = Number(body.value);
     if (!Number.isFinite(raw)) return { code: 400, error: 'Укажи цель автопополнения.' };
     if (raw === 0) {
@@ -7267,4 +7337,6 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
     handleTelegramUpdate, telegramWebhookSecret,
     purchaseOwnerMessage, notifyOwnerPurchase, newPlayerOwnerMessage, notifyOwnerNewPlayer },
   _tasks: { tasksState, claimTask, recordTaskProgress, attachReferral, payReferralIfFirstHand, taskDayKey, TASK_STREAK_REWARDS, TASK_DAILY, TASK_DAILY_CAP, TASK_REFERRAL_REWARD },
-  _test: { bankerRoundOf, newRound, newCycle, stateFor, seatedRoomOf, syncProfile, newRoom, voiceRecipients, turnIceServersFromEnv, resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf, tableEntryBalanceError, TABLE_ENTRY_MIN_BALANCE, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek, collectionState, playerDark, playerPass, playerSkipRound, markAfkAuto, markAfkManual } };
+  _test: { bankerRoundOf, newRound, newCycle, stateFor, seatedRoomOf, syncProfile, newRoom, voiceRecipients, turnIceServersFromEnv, resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf, tableEntryBalanceError, TABLE_ENTRY_MIN_BALANCE, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek, collectionState, playerDark, playerPass, playerSkipRound, markAfkAuto, markAfkManual,
+    showdownFor, roundBoardFor, bankerStand, cleanupStaleSeats,
+    broadcastClubNews, sendLatestClubNewsOnStart, ensureOwnerMoney } };
