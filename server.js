@@ -1032,7 +1032,6 @@ function resolveProfile(msg, ws) {
 const OWNER_TG_IDS = new Set(String(process.env.OWNER_TG_ID || '')
   .split(/[,\s]+/).filter(Boolean));
 const OWNER_RANK = 'Бриллиант';
-const OWNER_BALANCE_FLOOR = 10000;
 if (!OWNER_TG_IDS.size)
   console.error('OWNER_TG_ID не задан: привилегии владельца отключены до настройки Telegram ID.');
 function isOwnerProfile(prof) {
@@ -1124,20 +1123,12 @@ function consumeBankerPeek(player, room) {
   }
   return bankerPeekStatus(player, room);
 }
-/* деньги создателя всегда есть: тихий подъём до порога и списание долга
-   подъёмных, без записей в роспись и без rescueDebt */
-function ensureOwnerMoney(prof) {
-  if (!isOwnerProfile(prof)) return false;
-  const st = normalizeProfile(prof).stats;
-  let changed = false;
-  if (!(prof.balance >= OWNER_BALANCE_FLOOR)) { prof.balance = OWNER_BALANCE_FLOOR; changed = true; }
-  if (st.rescueDebt) { st.rescueDebt = 0; changed = true; }
-  if (changed) { prof.updatedAt = Date.now(); saveProfiles(prof); }
-  return changed;
-}
+/* Совместимость со старыми вызовами: владелец использует обычный баланс,
+   без скрытого минимального остатка и без автоматического списания долга. */
+function ensureOwnerMoney() { return false; }
 function maybeAutoRefill(player) {
   const prof = player && player.profile;
-  if (!prof || player.tournament || isOwnerPlayer(player)) return false;
+  if (!prof || player.tournament) return false;
   const room = [...rooms.values()].find(r => r.players.includes(player));
   if (room && room.currentBet > 0 && room.phase !== 'result') return false;
   const target = normalizeProfile(prof).stats.autoRefillTarget;
@@ -1152,7 +1143,7 @@ function maybeAutoRefill(player) {
 const publicProfile = (prof, verified) => prof ? {
   tgId: prof.tgId, nick: prof.nick,
   avatar: normalizeProfile(prof).stats.avatarDataUrl || null,
-  balance: (ensureOwnerMoney(prof), prof.balance),
+  balance: prof.balance,
   // личные сообщения и входящие запросы не гоняем в каждом профиле:
   // они отдаются только в social/friendThread самому владельцу
   stats: (() => { const st = { ...normalizeProfile(prof).stats };
@@ -1169,11 +1160,6 @@ function syncProfile(player) {
   if (!prof) return;
   if (player.tournament) return; // турнирный стек в постоянный профиль не пишем
   if (maybeAutoRefill(player)) saveProfiles(prof);
-  if (!player.tournament && isOwnerProfile(prof) &&
-      player.balance < OWNER_BALANCE_FLOOR) {
-    player.balance = OWNER_BALANCE_FLOOR; // деньги создателя всегда есть, тихо
-    ensureOwnerMoney(prof);
-  }
   // Telegram ID — постоянная личность. Ник профиля фиксируется при первом
   // входе и не перезаписывается значением из клиентского сообщения/места.
   if (prof.balance !== player.balance) {
@@ -2275,10 +2261,10 @@ const rankUnitOf = room => stukOf(room) / 30;
      любом исходе, нерейтинговый выигрыш Банкира при взятии банка — тоже.
    Бесконечно сливать и получать можно только ради самой игры: рейтинг,
    достижения и эффективный баланс (баланс минус долг) от этого не растут. */
-const rescueDebtOf = p => (p && p.profile && !isOwnerPlayer(p))
+const rescueDebtOf = p => (p && p.profile)
   ? Math.max(0, normalizeProfile(p.profile).stats.rescueDebt || 0) : 0;
 function addRescueDebt(p, amount) {
-  if (!p || !p.profile || !(amount > 0) || isOwnerPlayer(p)) return 0;
+  if (!p || !p.profile || !(amount > 0)) return 0;
   const st = normalizeProfile(p.profile).stats;
   st.rescueDebt = Math.max(0, (st.rescueDebt || 0) + amount);
   p.profile.updatedAt = Date.now();
@@ -5535,7 +5521,6 @@ function adminPlayerAction(body) {
     prof.balance = next;
     note = '+' + v.toLocaleString('ru-RU') + ' ₽, баланс ' + next.toLocaleString('ru-RU') + ' ₽';
   } else if (action === 'setAutoRefill') {
-    if (isOwnerProfile(prof)) return { code: 400, error: 'Автопополнение для создателя не требуется.' };
     const raw = Number(body.value);
     if (!Number.isFinite(raw)) return { code: 400, error: 'Укажи цель автопополнения.' };
     if (raw === 0) {
