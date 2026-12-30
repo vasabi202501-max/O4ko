@@ -1101,6 +1101,14 @@ test('tournaments are disabled server-side and tournament stack never syncs to p
   _test.leavePlayer(room, player);
 });
 
+test('owner balance follows the same rules as every player', () => {
+  const profile = { tgId: 'peek-diamond-test', nick: 'Владелец', balance: 3200, stats: {} };
+  const player = { profile, balance: 3200, tournament: false };
+  _test.syncProfile(player);
+  assert.equal(player.balance, 3200, 'owner balance must not be silently raised to a protected floor');
+  assert.equal(profile.balance, 3200, 'profile balance must persist the actual table balance');
+});
+
 test('one profile is seated at only one table', () => {
   const profile = { tgId: 'one-table-' + process.pid, nick: 'Тестер', balance: 7000, stats: {} };
   assert.equal(_test.seatedRoomOf(profile), null);
