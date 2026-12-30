@@ -6865,7 +6865,7 @@ html body #login .pwaInstallBtn{width:auto!important;font-size:13px!important;pa
       <div class="heroWord">ДЖЕНТЛЬМЕН</div>
       <div class="heroEdition">ИГРА С ХАРАКТЕРОМ</div>
       <div class="heroChips" aria-hidden="true"><span></span><span></span><span></span></div>
-      <p class="heroTag">Чифир, пайка и баланда встретили ребят</p>
+      <p class="heroTag">Живой Банкир · банк, «Стук» и честное вскрытие</p>
      <div class="ownerContacts"><span>Связь с владельцем</span><a href="https://t.me/GENTLEMAN21IGRA" target="_blank" rel="noopener">@GENTLEMAN21IGRA</a><a href="mailto:vasabi202501@gmail.com">vasabi202501@gmail.com</a></div>
     </div></div>
     <div class="loginRight">
@@ -7584,9 +7584,8 @@ if (tg) { try { tg.ready(); tg.expand();
   if (tg.setBackgroundColor) tg.setBackgroundColor('#0a100e');
   if (tg.setBottomBarColor) tg.setBottomBarColor('#0a100e');
   if (tg.disableVerticalSwipes) tg.disableVerticalSwipes();
-  const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
-  if (u && !localStorage.getItem('ochko-nick'))
-    localStorage.setItem('ochko-nick', (u.first_name || u.username || 'Игрок').slice(0, 20));
+  // ник берём только из профиля сервера, не из first_name Telegram:
+  // иначе в меню «Вася», а за столом профильный ник
 } catch (e) {} }
 const tgInitData = () => (tg && tg.initData) ? tg.initData : undefined;
 /* В Telegram нельзя незаметно продолжать как гость: иначе создаётся
@@ -7810,9 +7809,9 @@ $('pcFriendBtn').onclick = () => {
 function renderProfile() {
   const counters = state && state.you ? state.you.quests : null;
   const q = questState(counters);
-  const nick = (state && state.you && state.you.nick) || localStorage.getItem('ochko-nick') ||
-    (tgProfile && tgProfile.nick) || 'Игрок';
   const prof = (state && state.you && state.you.profile) || tgProfile;
+  const nick = (prof && prof.nick) || (state && state.you && state.you.nick) ||
+    localStorage.getItem('ochko-nick') || 'Игрок';
   const rank = prof && prof.isOwner
     ? '💎 Бриллиант'
     : prof && prof.leagueRank
@@ -7827,7 +7826,7 @@ function renderProfile() {
     (q.title ? ' · 🏅 ' + esc(q.title) : '') + '</span>' +
     (prof ? '<span class="profSub">✈️ Баланс: <b>' + prof.balance.toLocaleString('ru-RU') + ' ₽</b>' +
       ' · дуэлей: ' + prof.stats.duels + ' · побед: ' + prof.stats.wins +
-      ' · <span class="profNet">итог: ' + (() => { const net = prof.isOwner ? Math.max(0, prof.stats.net || 0) : (prof.stats.net || 0);
+      ' · <span class="profNet">итог: ' + (() => { const net = prof.stats.net || 0; // итог честный: сходится с дуэлями и победами
         return (net > 0 ? '+' : net < 0 ? '−' : '') + Math.abs(net).toLocaleString('ru-RU'); })() + ' ₽</span></span>' : '') +
     (counters ? '<br>Игроком: ' + counters.playerWins + '/' + counters.playerDuels +
       ' · Банкиром: ' + counters.bankerWins + '/' + counters.bankerDuels +
@@ -8242,7 +8241,8 @@ function connect(onOpen) {
       }
       if (tgProfile && tgProfile.collection) applyCollection(tgProfile.collection);
       maybeAutoInvite();
-      if (tgProfile && tgProfile.nick && !$('nick').value) {
+      if (tgProfile && tgProfile.nick) {
+        // профиль — единственный источник ника: меню, стол и поле ввода совпадают
         $('nick').value = tgProfile.nick;
         localStorage.setItem('ochko-nick', tgProfile.nick);
       }
@@ -8758,9 +8758,7 @@ $('darkBtn').onclick = () => {
   const activeOpps = state ? (state.players || []).filter(p => p.role === 'opponent' && !p.waiting) : [];
   const isHeadsUp = !!(state && (state.duel || activeOpps.length === 1 ||
     (activeOpps.length && activeOpps[activeOpps.length - 1].id === state.you.id)));
-  const amount = state && state.phase === 'bet' && isHeadsUp
-    ? Math.min(Number(bet) || 0, state.bank, state.you.balance) : undefined;
-  if (!send({ type: 'dark', ...(amount ? { amount } : {}) })) unlockActions();
+  if (!send({ type: 'dark' })) unlockActions(); // в тёмную — только за весь банк
 };
 $('darkDoneBtn').onclick = () => {
   if (actionLock) return;
@@ -8828,11 +8826,7 @@ function syncBetControls(s) {
   const activeOpps = (s.players || []).filter(p => p.role === 'opponent' && !p.waiting);
   const isHeadsUp = !!s.duel || activeOpps.length === 1 ||
     !!(activeOpps.length && activeOpps[activeOpps.length - 1].id === s.you.id);
-  const darkAmount = Math.min(Number(bet) || 0, s.bank, s.you.balance);
-  if (isHeadsUp) {
-    dark.innerHTML = 'В тёмную<br><span class="actSub">' + fmt(darkAmount) + ' ₽</span>';
-    dark.disabled = !!actionLock || darkAmount < (s.minBet || 1);
-  } else if (s.you.balance >= s.bank) {
+  if (s.you.balance >= s.bank) { // в тёмную — только за весь банк, и один на один тоже
     dark.innerHTML = 'В тёмную<br><span class="actSub">' + fmt(s.bank) + ' ₽</span>';
     dark.disabled = !!actionLock;
   } else {
@@ -11152,7 +11146,7 @@ function render(prev) {
   if (ownerStrip) {
     const ownerProfile = s.you.profile || tgProfile || {};
     const isDiamondOwner = !!(ownerProfile.isOwner || s.you.isOwner);
-    $('ownerName').textContent = s.you.nick || localStorage.getItem('ochko-nick') || 'Игрок';
+    $('ownerName').textContent = (s.you.profile && s.you.profile.nick) || s.you.nick || 'Игрок';
     $('ownerRank').textContent = isDiamondOwner ? '💎 БРИЛЛИАНТ' :
       (ownerProfile.leagueRank || 'УЧАСТНИК');
     ownerStrip.classList.toggle('ownerDiamond', isDiamondOwner);
@@ -11787,8 +11781,9 @@ function render(prev) {
     else if (combo && winCards.length) notes.push(combo);
     if (sdWin.primaz && sdWin.primaz.length) {
       const sign = winnerOpp ? '+' : '−';
-      notes.push('На чём стали: ' + sdWin.oppNick + ' ' + sdWin.oppTotal +
-        ' · Банкир ' + sdWin.bankerNick + ' ' + (sdWin.bankerTotal ?? '—'));
+      if (sdWin.oppTotal != null && sdWin.bankerTotal != null)
+        notes.push('На чём стали: ' + sdWin.oppNick + ' ' + sdWin.oppTotal +
+          ' · Банкир ' + sdWin.bankerNick + ' ' + sdWin.bankerTotal);
       notes.push('Рука ' + sdWin.oppNick + ': ' + sign + fmt(sdWin.oppBet || 0) + ' ₽');
       sdWin.primaz.forEach(c => notes.push('Примаз ' + c.nick + ': ' + sign + fmt(c.amount) + ' ₽'));
       notes.push(winnerOpp ? 'Выиграла рука с примазом — каждый забрал вклад с выигрышем'
@@ -12053,8 +12048,9 @@ function render(prev) {
   $('flexBtn').classList.toggle('hidden', !(flexEligible || flexMine));
   $('flexBtn').classList.toggle('on', flexMine);
   $('flexBtn').textContent = flexMine ? '✨ Светится' : '✨ Гляньте!';
+  $('panel').classList.toggle('shufflingPanel', !!s.shuffling);
   $('betBtn').classList.toggle('hidden', !myBet);
-  $('passCardBtn').classList.toggle('hidden', !(myBet && (s.bankerRound ?? s.round) >= 2));
+  $('passCardBtn').classList.toggle('hidden', !myBet); // Пас — всегда в свой ход на ставке
   const myDarkPending = !!s.darkPending;
   $('darkBtn').classList.toggle('hidden', !myBet && !(s.phase === 'playerDraw' && myDarkPending));
   $('vabankBtn').classList.toggle('hidden', !myBet);
@@ -12077,7 +12073,7 @@ function render(prev) {
       s.phase === 'result' && s.lastShowdown) {
     enqueueNotify({ key: 'result:' + s.round + ':' + (s.lastShowdown.oppId || ''),
       kind: 'result', prio: NOTIFY_PRIO.result,
-      ms: (s.lastShowdown.primaz && s.lastShowdown.primaz.length) ? 9000 : s.lastShowdown.darkBet ? 7000 : 4500, ttl: 24000, noResume: true,
+      ms: (s.lastShowdown.primaz && s.lastShowdown.primaz.length) ? 3500 : s.lastShowdown.darkBet ? 3400 : 3200, ttl: 24000, noResume: true,
       show: () => {}, hide: () => {} });
   }
   if (s.phase === 'result' && s.lastShowdown) {
@@ -12086,7 +12082,7 @@ function render(prev) {
       const bar = rp.querySelector('i');
       bar.style.transition = 'none'; bar.style.width = '0';
       requestAnimationFrame(() => requestAnimationFrame(() => {
-        const resultMs = (s.lastShowdown.primaz && s.lastShowdown.primaz.length) ? 9000 : s.lastShowdown.darkBet ? 7000 : 4500;
+        const resultMs = (s.lastShowdown.primaz && s.lastShowdown.primaz.length) ? 3500 : s.lastShowdown.darkBet ? 3400 : 3200;
         bar.style.transition = 'width ' + resultMs + 'ms linear'; bar.style.width = '100%';
       }));
     }
@@ -12131,9 +12127,7 @@ function render(prev) {
       ? 'Стук, последняя рука: ставь сколько есть — откроется примаз.'
       : isHeadsUp
       ? '1 на 1: можно бить в тёмную на любую ставку и брать несколько карт.'
-      : ((s.bankerRound ?? s.round) >= 2 || s.stuk)
-      ? 'Пас — карта уходит в биту'
-      : 'Первая карта — от неё отталкивайся.';
+      : 'Пас — карта уходит в биту, ставка не списывается.';
   } else if (myBanker) {
     const t = s.you.handTotal, n = s.you.hand.length;
     $('hitBtn').disabled = n >= 2 && t === 17;
@@ -12164,12 +12158,17 @@ function render(prev) {
     $('standBtn').disabled = true;
   } else if (myBet) {
     $('betBtn').disabled = false;
-    $('passCardBtn').disabled = !((s.bankerRound ?? s.round) >= 2);
+    $('passCardBtn').disabled = !!s.shuffling;
   } else {
     $('passCardBtn').disabled = true;
   }
   if (!myBet && !(s.phase === 'playerDraw' && myDarkPending)) $('darkBtn').disabled = true;
   if (!myBet) $('vabankBtn').disabled = true;
+  if (s.shuffling) { // тасовка: панель неактивна, ход начнётся после неё
+    ['betBtn','passCardBtn','darkBtn','vabankBtn','betMinus','betPlus']
+      .forEach(id => { $(id).disabled = true; });
+    $('waitLine').textContent = 'Мешаем колоду… ход начнётся после тасовки.';
+  }
   $('darkDoneBtn').disabled = !!actionLock || !(s.phase === 'playerDraw' && myDarkPending);
   $('darkLookBtn').disabled = !!actionLock || !s.darkLookAvailable;
 
@@ -13655,8 +13654,6 @@ button.act.primary,#hitBtn,#startBtn,#fastStartBtn{
 }
 </style>
 <style>
-</style>
-<style>
 /* 24.12 видео запуска: только заставка-паспорт, главная без наложений навигации */
 @media (orientation:portrait) and (max-height:880px){
   #login{gap:6px!important;padding-top:6px!important}
@@ -13671,11 +13668,11 @@ button.act.primary,#hitBtn,#startBtn,#fastStartBtn{
   #login .heroTag{font-size:12px!important;margin:3px 0 0!important}
   #login .ownerContacts{margin:4px 0 0!important;font-size:12px!important}
   #login .tablesHead{margin-top:4px!important;position:relative!important;z-index:2!important}
+}
 #login{scroll-padding-bottom:calc(112px + env(safe-area-inset-bottom))!important;padding-bottom:calc(112px + env(safe-area-inset-bottom))!important}
 </style>
 <style>
 /* 24.12 видео 23:17: паспорт без просвечивания, кнопка звука целиком, итог не ломается */
-}
 #login .soundCorner{left:12px!important;right:auto!important;top:12px!important;z-index:5!important}
 #login #profileBox .profSub{font-size:12px!important;text-wrap:balance}
 #login #profileBox .profNet{white-space:nowrap}
@@ -14536,6 +14533,56 @@ button.gold:active,
 @media(prefers-reduced-motion:reduce){
   button.gold,#createBtn,#quickBar button,.quickExits button,
   #fastStartBtn,.pwaInstallBtn{transition:none}
+}
+</style>
+<style>
+/* FIX 30.12 (видео владельца): контакты отдельными строками, цифры ставки
+   не налезают, панель на тасовке неактивна, подписи левых/правых мест
+   разнесены по строкам без обрезки; стол и карты не уменьшаем. */
+#login .ownerContacts{display:flex!important;flex-direction:column!important;align-items:center!important;
+  gap:3px!important;font-size:13px!important;line-height:1.35!important;white-space:normal!important}
+#login .ownerContacts span{flex-basis:auto!important;font-size:11px!important;letter-spacing:.14em!important;
+  text-transform:uppercase!important;opacity:.75}
+#login .ownerContacts a{display:block!important;max-width:100%!important;overflow-wrap:anywhere!important;
+  padding:2px 6px!important}
+#betRow{grid-template-columns:54px minmax(0,1fr) 54px!important}
+#betAmount{min-width:0!important;font-size:clamp(20px,7vw,27px)!important;letter-spacing:-.02em!important;
+  font-variant-numeric:tabular-nums!important;overflow:hidden!important;text-overflow:clip!important}
+#betActions .actSub{display:block!important;font-size:clamp(11px,3.4vw,13px)!important;
+  letter-spacing:-.01em!important;font-variant-numeric:tabular-nums!important}
+#panel.shufflingPanel #betRow,#panel.shufflingPanel #betActions{opacity:.45!important;pointer-events:none!important}
+@media (orientation:portrait) and (max-width:759px){
+  /* боковые места (Батя/Дед слева): ставка, баланс и таймер — каждая
+     подпись своей строкой в потоке места, без абсолютных наложений */
+  html body #app #tableWrap#tableWrap #seats .seat.seat.seat.posSideLeft:not(.freeSeat),
+  html body #app #tableWrap#tableWrap #seats .seat.seat.seat.posSideRight:not(.freeSeat){
+    display:flex!important;flex-direction:column!important;align-items:center!important;
+    justify-content:flex-start!important;gap:2px!important;width:118px!important;max-width:118px!important;
+    height:auto!important;min-height:0!important}
+  html body #app #tableWrap#tableWrap #seats .seat.seat.seat.posSideLeft > *,
+  html body #app #tableWrap#tableWrap #seats .seat.seat.seat.posSideRight > *{
+    position:relative!important;inset:auto!important;transform:none!important;
+    margin:0!important;max-width:118px!important}
+  html body #app #tableWrap#tableWrap #seats .seat.seat.seat.posSideLeft > .plate,
+  html body #app #tableWrap#tableWrap #seats .seat.seat.seat.posSideRight > .plate{order:1!important}
+  html body #app #tableWrap#tableWrap #seats .seat.seat.seat.posSideLeft > .statusTag,
+  html body #app #tableWrap#tableWrap #seats .seat.seat.seat.posSideRight > .statusTag{order:2!important}
+  html body #app #tableWrap#tableWrap #seats .seat.seat.seat.posSideLeft > .betTag,
+  html body #app #tableWrap#tableWrap #seats .seat.seat.seat.posSideRight > .betTag{order:3!important;
+    white-space:nowrap!important;overflow:visible!important}
+  html body #app #tableWrap#tableWrap #seats .seat.seat.seat.posSideLeft > .cards,
+  html body #app #tableWrap#tableWrap #seats .seat.seat.seat.posSideRight > .cards{order:4!important}
+  html body #app #tableWrap#tableWrap #seats .seat.seat.seat.posSideLeft > .balRow,
+  html body #app #tableWrap#tableWrap #seats .seat.seat.seat.posSideRight > .balRow{order:5!important;
+    white-space:nowrap!important;overflow:visible!important}
+  html body #app #tableWrap#tableWrap #seats .seat.seat.seat.posSideLeft > .cycleNetTag,
+  html body #app #tableWrap#tableWrap #seats .seat.seat.seat.posSideRight > .cycleNetTag{order:6!important}
+  html body #app #tableWrap#tableWrap #seats .seat.seat.seat.posSideLeft > .turnTimer,
+  html body #app #tableWrap#tableWrap #seats .seat.seat.seat.posSideRight > .turnTimer{order:7!important;
+    width:92px!important;max-width:92px!important}
+  html body #app #tableWrap#tableWrap #seats .seat.seat.seat.posSideLeft .nick,
+  html body #app #tableWrap#tableWrap #seats .seat.seat.seat.posSideRight .nick{
+    max-width:78px!important;overflow:visible!important;text-overflow:clip!important}
 }
 </style>
 </body>

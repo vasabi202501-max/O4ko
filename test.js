@@ -972,7 +972,7 @@ test('three consecutive unanswered turns lift a player from the table; a manual 
   assert.equal(markAfkAuto(room, player), false);
 });
 
-test('pass is unavailable in the first round but allowed on the stuk', () => {
+test('pass is always available on own bet turn, including first round and stuk', () => {
   const card = { r: '8', s: '♥', v: 8 };
   const bankerCard = { r: 'К', s: '♠', v: 4 };
   const banker = { id: 'banker', role: 'banker', hand: [bankerCard] };
@@ -981,9 +981,14 @@ test('pass is unavailable in the first round but allowed on the stuk', () => {
   const makeRoom = (round, stuk) => ({
     phase: 'bet', round, stuk, turnSeat: 0, currentBet: 0, bank: 500,
     deck: [], discard: [], flexId: null, tournament: { timeUp: false },
+    settings: { exit: 500 }, stats: { players: {}, cycles: 0, stukCount: 0, biggestBank: 0 },
     players: [banker, player, next], log: [],
   });
-  assert.match(_test.playerPass(makeRoom(1, false), player), /со второго круга/);
+  const firstRoom = makeRoom(1, false);
+  player.hand = [card];
+  assert.equal(_test.playerPass(firstRoom, player), null, 'pass in first round too');
+  assert.deepEqual(firstRoom.discard, [card]);
+  player.hand = [card];
   const stukRoom = makeRoom(2, true);
   assert.equal(_test.playerPass(stukRoom, player), null);
   assert.deepEqual(stukRoom.deck, []);
@@ -1455,7 +1460,7 @@ test('menu without room code, club crest, faster bots', () => {
   // боты примерно вдвое быстрее
   assert.match(srv, /room\.stuk \? 1600 \+ Math\.random\(\) \* 800 : 900 \+ Math\.random\(\) \* 500/);
   assert.match(srv, /pace\(room\.stuk \? 1400 : 900\)/);
-  assert.match(srv, /pace\(primazStakes\.length \? 9000 : wasDarkBet \? 7000 : 4500\)/);
+  assert.match(srv, /pace\(primazStakes\.length \? 3500 : wasDarkBet \? 3400 : 3200\)/);
   // lite легче: вращения медленнее, пульсация Стука выключена
   assert.match(html, /body\.lite #roseMark \.medInner\{animation-duration:160s/);
   assert.match(html, /body\.lite\.scene-stuk #tableWrap\{animation:none/);
@@ -1538,10 +1543,9 @@ test('clear hand outcome: winner gold, loser dim, amounts at seats, no drawer du
   assert.match(html, /details\.settings\[open\]\{bottom:78px!important/);
 });
 
-test('showdown privacy: third parties see only the loser, primaz sees both hands', () => {
+test('showdown privacy: third parties see no cards or totals, primaz sees both hands', () => {
   const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
-  assert.match(srv, /на чём он ушёл/);
-  assert.match(srv, /я же не\s*\n?\s*Банкир, зачем мне чужие карты вижу/);
+  assert.match(srv, /Третьим НЕ отдаём ничьи карты и суммы рук/);
   assert.match(srv, /function showdownFor\(room, me\)/);
   assert.match(srv, /function redactShowdown\(sd, me\)/);
   // функционально: все роли после исхода
@@ -1549,16 +1553,20 @@ test('showdown privacy: third parties see only the loser, primaz sees both hands
   const oppHand = [{ r: 'В', s: '♠', v: 2 }, { r: '9', s: '♥', v: 9 }];
   const bankerHand = [{ r: 'К', s: '♣', v: 4 }, { r: '6', s: '♦', v: 6 }];
   const mk = result => ({ lastShowdown: { oppId: 'o', bankerId: 'b', result,
-    oppHand, bankerHand, oppTotal: 11, bankerTotal: 10, headline: 'Итог (11:10)',
+    oppNick: 'Игрок', bankerNick: 'Банкир', bet: 6000, tag: 'beton',
+    oppHand, bankerHand, oppTotal: 11, bankerTotal: 10, headline: 'Бетон 20 · Банкир +6 000 ₽',
     reason: '11 против 10', primaz: [{ id: 'pr', nick: 'П', amount: 100 }] } });
-  // соперник проиграл: третий видит его руку и сумму, Банкир закрыт
-  let third = showdownFor(mk('banker'), { id: 'third' });
-  assert.deepEqual(third.oppHand, oppHand); assert.equal(third.oppTotal, 11);
-  assert.deepEqual(third.bankerHand, [null, null]); assert.equal(third.bankerTotal, null);
-  // Банкир проиграл: третий видит Банкира, соперник закрыт
-  third = showdownFor(mk('opp'), { id: 'third' });
-  assert.deepEqual(third.bankerHand, bankerHand); assert.equal(third.bankerTotal, 10);
-  assert.deepEqual(third.oppHand, [null, null]); assert.equal(third.oppTotal, null);
+  // третий при любом исходе: ничьих карт и сумм, только победитель и деньги
+  for (const result of ['banker', 'opp']) {
+    const third = showdownFor(mk(result), { id: 'third' });
+    assert.deepEqual(third.oppHand, [null, null]);
+    assert.deepEqual(third.bankerHand, [null, null]);
+    assert.equal(third.oppTotal, null); assert.equal(third.bankerTotal, null);
+    assert.equal(third.tag, null, 'tag would leak hand total (beton=20)');
+    assert.doesNotMatch(third.headline, /Бетон|20|11|10/);
+    assert.match(third.headline, /\+6\s000 ₽/);
+    assert.doesNotMatch(third.reason, /11|10/);
+  }
   // участники и примазавшийся видят обе руки
   for (const id of ['o', 'b', 'pr']) {
     const v = showdownFor(mk('opp'), { id });
@@ -1567,7 +1575,7 @@ test('showdown privacy: third parties see only the loser, primaz sees both hands
   assert.match(srv, /roundBoard: roundBoardFor\(room, me\)/);
   // До исхода Банкир карты и сумму соперника НЕ видит.
   assert.doesNotMatch(srv, /me\.id === banker\.id && cur && p\.id === cur\.id/);
-  assert.match(srv, /Банкир до\s*\n?\s*исхода карты и сумму соперника НЕ видит/);
+  assert.match(srv, /Банкир до исхода карты соперника не видит/);
 });
 
 test('ace banker choice: clean table, avatars and names, one caption, no empty panel', () => {
@@ -1585,7 +1593,7 @@ test('first round video: dark reveal never hangs, result always shown, no overla
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   assert.match(srv, /darkRevealAt = Date\.now\(\)/);
   assert.match(srv, /раскрытие тёмной не висит/);
-  assert.match(srv, /pace\(primazStakes\.length \? 9000 : wasDarkBet \? 7000 : 4500\)/);
+  assert.match(srv, /pace\(primazStakes\.length \? 3500 : wasDarkBet \? 3400 : 3200\)/);
   assert.match(html, /ниже результата руки: итог сначала, тасовка после/);
   assert.match(html, /#seats \.seat \.cards \.card\+\.card\{margin-left:-19px/);
   assert.match(html, /Твоя рука: /);
@@ -1611,7 +1619,7 @@ test('owner voice video: start above invite, own name, shuffle between rounds, c
   assert.match(html, /Date\.now\(\) - actionLockAt > 2500/);
   // раскрытие тёмной спокойное, итог после тёмной долгий
   assert.match(srv, /pace\(2600\)/);
-  assert.match(html, /darkBet \? 7000 : 4500/);
+  assert.match(html, /darkBet \? 3400 : 3200/);
 });
 
 test('smooth video: only rose spins slowly, bank taken is clear, no sharp resets', () => {
@@ -1644,8 +1652,8 @@ test('primaz video: rose very slow only, table to frames, primaz outcome long an
   assert.match(html, /#tableWrap\{width:calc\(100% - 4px\)!important;flex:1 1 auto!important/);
   assert.match(html, /На чём стали: /);
   assert.match(html, /Примаз ' \+ c\.nick/);
-  assert.match(html, /primaz\.length\) \? 9000/);
-  assert.match(srv, /primazStakes\.length \? 9000/);
+  assert.match(html, /primaz\.length\) \? 3500/);
+  assert.match(srv, /primazStakes\.length \? 3500/);
   assert.match(srv, /aiTimerAt/);
   assert.match(html, /#primazInfo\{white-space:normal!important/);
   assert.match(html, /#login \.langSwitcher\{flex-wrap:nowrap!important/);
@@ -2350,7 +2358,7 @@ test('engraved nav, calm cards and keyboard focus only from honor theme', () => 
   assert.ok(html.includes(':is(button,input,select,textarea,a,summary,[tabindex]):focus-visible{outline:2px solid #f3d98b!important;outline-offset:3px!important}'));
   // остальную тему не взяли: синее сукно, красный, обесцвечивание, слоган и вырезание эмодзи
   assert.doesNotMatch(html, /honor-theme|Честь дороже выигрыша|var ORNAMENT|--navy:#141f36|--wine:#6b262c/);
-  assert.match(html, /Чифир, пайка и баланда встретили ребят/);
+  assert.match(html, /Живой Банкир · банк, «Стук» и честное вскрытие/);
   assert.match(html, /💎 Бриллиант/);
   assert.match(html, /⭐ Оплачено/);
   assert.match(html, /<div class="heroEdition">ИГРА С ХАРАКТЕРОМ<\/div>/);
@@ -2415,7 +2423,7 @@ test('banker does not see opponent cards or total before outcome (video 25.12 17
     'duel opponent retains visibility of the exposed first banker card');
   assert.deepEqual(_test.stateFor(room, bots[1]).lastShowdown.bankerHand, [null],
     'third party still cannot see the exposed banker card');
-  // после исхода участники видят обе руки; третьим виден только проигравший
+  // после исхода участники видят обе руки; третьим — ничьи карты и суммы
   room.phase = 'result';
   room.lastShowdown = { oppId: bots[0].id, bankerId: player.id, oppNick: bots[0].nick,
     oppHand: bots[0].hand, oppTotal: 18, bankerNick: player.nick,
@@ -2423,9 +2431,9 @@ test('banker does not see opponent cards or total before outcome (video 25.12 17
     result: 'banker', reason: '18 против 18.', bet: 6000,
     headline: 'Банкир +6 000 ₽ (18:18)', tag: null, primaz: [] };
   const thirdSd = _test.stateFor(room, bots[1]).lastShowdown;
-  assert.deepEqual(thirdSd.oppHand, bots[0].hand, 'third party sees the loser hand');
+  assert.deepEqual(thirdSd.oppHand, [null, null], 'third party does not see loser cards');
   assert.deepEqual(thirdSd.bankerHand, [null, null], 'third party does not see winner cards');
-  assert.equal(thirdSd.oppTotal, 18);
+  assert.equal(thirdSd.oppTotal, null);
   assert.equal(thirdSd.bankerTotal, null);
   const bankerSd = _test.stateFor(room, player).lastShowdown;
   assert.deepEqual(bankerSd.oppHand, bots[0].hand, 'duel participant sees opponent hand after outcome');
@@ -2521,4 +2529,87 @@ test('club news broadcast skips players who already received this version', asyn
   assert.doesNotMatch(newsPart, /\\\\n/, 'no literal double-escaped newlines in news texts');
   assert.match(srv, /clubNewsShownNoProfile/);
   assert.match(srv, /error_code !== 429/);
+});
+
+test('privacy roles before/during/after + stuk first card + shuffle gate (30.12)', () => {
+  const { room, player } = _test.newRoom('Сергей', false, null, 4, 'ace', false,
+    { exit: 500 }, null);
+  const bots = room.players.filter(p => p.bot);
+  for (const p of room.players) { p.balance = 50000; p.waiting = false; }
+  player.role = 'banker'; room.bankerId = player.id;
+  bots.forEach(b => { b.role = 'opponent'; });
+  const [opp, primazP, third] = bots;
+  player.hand = [{ r: '9', s: '♦', v: 9 }];
+  opp.hand = [{ r: '10', s: '♣', v: 10 }, { r: '8', s: '♥', v: 8 }];
+  primazP.hand = []; third.hand = [{ r: '7', s: '♠', v: 7 }];
+  room.turnSeat = 0; room.currentBet = 6000; room.bank = 20000;
+  room.primaz = { oppId: opp.id, contributions: [{ id: primazP.id, nick: primazP.nick, amount: 1000 }],
+    total: 1000, stage: 'offer', queue: [], passed: [], deadline: Date.now() + 10000 };
+  const seatOf = (st, id) => st.players.find(p => p.id === id);
+  for (const phase of ['bet', 'playerDraw', 'banker']) {
+    room.phase = phase; room.stuk = false;
+    // банкир и третий не видят руку соперника; примаз видит руку, к которой примазался
+    assert.equal(seatOf(_test.stateFor(room, player), opp.id).hand, null, phase + ' banker backs');
+    assert.equal(seatOf(_test.stateFor(room, third), opp.id).hand, null, phase + ' third backs');
+    assert.equal(seatOf(_test.stateFor(room, third), player.id).hand, null, phase + ' third banker backs');
+    const forPrimaz = _test.stateFor(room, primazP);
+    assert.deepEqual(seatOf(forPrimaz, opp.id).hand, opp.hand, phase + ' primaz sees joined hand');
+    assert.equal(seatOf(forPrimaz, opp.id).handTotal, 18, phase + ' primaz sees joined total');
+    assert.equal(seatOf(forPrimaz, player.id).hand, null, phase + ' primaz no banker card off stuk');
+  }
+  // Стук: текущий соперник и примаз видят первую карту Банкира, третий — нет
+  room.stuk = true; room.phase = 'bet';
+  assert.deepEqual(seatOf(_test.stateFor(room, opp), player.id).hand, [player.hand[0]],
+    'stuk current opponent sees banker first card face, not back');
+  assert.deepEqual(seatOf(_test.stateFor(room, primazP), player.id).hand, [player.hand[0]],
+    'stuk primaz sees banker first card');
+  assert.equal(seatOf(_test.stateFor(room, third), player.id).hand, null,
+    'stuk third sees no banker card');
+  assert.equal(seatOf(_test.stateFor(room, opp), player.id).handTotal, null,
+    'stuk first card does not leak banker total');
+  // после исхода: участники+примаз обе руки, третий — только победитель и деньги
+  room.phase = 'result';
+  room.lastShowdown = { oppId: opp.id, bankerId: player.id, oppNick: opp.nick,
+    oppHand: opp.hand, oppTotal: 18, bankerNick: player.nick,
+    bankerHand: [{ r: '9', s: '♦', v: 9 }, { r: '9', s: '♣', v: 9 }], bankerTotal: 18,
+    result: 'banker', reason: '18 против 18.', bet: 7000, tag: null,
+    headline: 'Банкир +7 000 ₽ (18:18)',
+    primaz: [{ id: primazP.id, nick: primazP.nick, amount: 1000 }] };
+  for (const who of [opp, player, primazP]) {
+    const sd = _test.stateFor(room, who).lastShowdown;
+    assert.deepEqual(sd.oppHand, opp.hand); assert.equal(sd.bankerTotal, 18);
+  }
+  const sdThird = _test.stateFor(room, third).lastShowdown;
+  assert.deepEqual(sdThird.oppHand, [null, null]);
+  assert.deepEqual(sdThird.bankerHand, [null, null]);
+  assert.equal(sdThird.oppTotal, null); assert.equal(sdThird.bankerTotal, null);
+  assert.doesNotMatch(sdThird.headline, /18/); assert.match(sdThird.headline, /7\s000/);
+  // отбой прошлого круга третьему не отдаёт карты чужих дуэлей
+  room.lastRoundBoard = { round: 1, bankerRound: 1, stuk: false,
+    entries: [{ ...room.lastShowdown }], discardCards: [...opp.hand,
+      { r: '9', s: '♦', v: 9 }, { r: '9', s: '♣', v: 9 }, { r: '7', s: '♠', v: 7 }] };
+  const boardThird = _test.stateFor(room, third).roundBoard;
+  assert.deepEqual(boardThird.discardCards, [{ r: '7', s: '♠', v: 7 }],
+    'discard board must not leak duel cards to thirds');
+  // тасовка: панель/ход закрыты, таймера хода нет
+  room.phase = 'bet'; room.shuffleUntil = Date.now() + 60000;
+  const stShuffle = _test.stateFor(room, opp);
+  assert.equal(stShuffle.shuffling, true);
+  assert.equal(stShuffle.turnDeadline, null);
+  assert.match(_test.playerPass(room, opp), /Мешаем колоду/);
+  room.shuffleUntil = 0;
+  _test.leavePlayer(room, player);
+});
+
+test('menu name from profile, honest net, contacts separate (30.12)', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+  assert.doesNotMatch(html, /u\.first_name \|\| u\.username/);
+  assert.match(html, /const nick = \(prof && prof\.nick\)/);
+  assert.doesNotMatch(srv + html, /Math\.max\(0, (?:src\.|st\.|fp\.stats\.)?net/);
+  assert.doesNotMatch(html, /prof\.isOwner \? Math\.max\(0, prof\.stats\.net/);
+  assert.match(html, /#login \.ownerContacts\{display:flex!important;flex-direction:column!important/);
+  assert.match(html, /@GENTLEMAN21IGRA<\/a><a href="mailto:vasabi202501@gmail\.com">vasabi202501@gmail\.com<\/a>/);
+  assert.match(html, /\$\('passCardBtn'\)\.classList\.toggle\('hidden', !myBet\)/);
+  assert.match(html, /shufflingPanel/);
 });
