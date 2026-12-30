@@ -14474,3 +14474,71 @@ html body .card svg{
 
 </body>
 </html>
+
+
+<style>
+/* CLUB21-BRASS-POLISH-20261230: verified selectors, visual-only */
+:root{
+  --brass1:#e8c56a;
+  --brass2:#b98f3e;
+  --brass3:#8a6a2a;
+}
+/* Brass buttons: highlight, fine edge and tactile press */
+button.gold,
+#createBtn,
+#quickBar button,
+.quickExits button,
+#fastStartBtn,
+.pwaInstallBtn{
+  background:linear-gradient(180deg,#f3d98a 0%,var(--brass1) 38%,var(--brass2) 100%)!important;
+  border:1px solid #6f5622!important;
+  color:#211807!important;
+  box-shadow:inset 0 1px 0 rgba(255,244,200,.85),
+    inset 0 -2px 0 rgba(90,66,18,.55),
+    0 4px 14px rgba(0,0,0,.45)!important;
+  transition:transform .08s ease,filter .15s ease;
+}
+button.gold:active,
+#createBtn:active,
+#quickBar button:active,
+.quickExits button:active,
+#fastStartBtn:active,
+.pwaInstallBtn:active{
+  transform:scale(.97);
+  filter:brightness(.92);
+}
+/* Club header/profile spacing and navigation hierarchy */
+#profileBox{margin-top:.35em}
+#profileBox,
+#mainNav button{
+  text-shadow:0 1px 2px rgba(0,0,0,.6);
+}
+#mainNav button{letter-spacing:.025em}
+#mainNav button.sel{
+  color:#f3d98a!important;
+  border-color:var(--brass2)!important;
+}
+/* Sound control: actual project selector is .soundBtn */
+.soundBtn{
+  border:1px solid var(--brass2)!important;
+  box-shadow:0 0 0 3px rgba(185,143,62,.18),
+    0 2px 10px rgba(0,0,0,.5)!important;
+}
+/* Empty tables invitation */
+#tablesEmpty:not(.hidden){
+  border:1px dashed rgba(185,143,62,.55);
+  border-radius:16px;
+  padding:22px 14px;
+  color:#cdb06a;
+  text-align:center;
+  background:linear-gradient(180deg,rgba(185,143,62,.07),rgba(185,143,62,.02));
+}
+/* Toast and table status: readable text without extra panels */
+#toast,#statusLine,#eventLine{
+  text-shadow:0 2px 6px rgba(0,0,0,.85),0 0 18px rgba(0,0,0,.6);
+}
+@media(prefers-reduced-motion:reduce){
+  button.gold,#createBtn,#quickBar button,.quickExits button,
+  #fastStartBtn,.pwaInstallBtn{transition:none}
+}
+</style>
