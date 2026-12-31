@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" style="background:#04150d">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -15,8 +15,15 @@
 <!-- версия: неоновый круглый стол (на одобрении), без потолка ставки, классика по очереди (Бах, Моцарт, Бетховен, Шопен), ротация Банкира по часовой -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Oswald:wght@500;700&display=swap" rel="stylesheet">
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Oswald:wght@500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Oswald:wght@500;700&display=swap" rel="stylesheet"></noscript>
+<script>/* Telegram WebApp нужен только внутри Mini App (там в адресе #tgWebAppData).
+   В обычном браузере внешний скрипт telegram.org синхронно блокировал
+   парсинг всей страницы: если telegram.org висит, владелец видел чёрный
+   экран (31.12.2026). В Mini App грузим как раньше, синхронно и до кода ниже. */
+if (/[#&]tgWebApp(Data|Version)=/.test(location.hash)) {
+  document.write('<script src="https://telegram.org/js/telegram-web-app.js"><\/script>');
+}</script>
 <script>/* SITE_WEB_CONTEXT: browser website gets the premium desktop presentation; Telegram Mini App stays compact. */
 (function(){var w=window.Telegram&&window.Telegram.WebApp;var inTelegram=!!(w&&w.initData);if(!inTelegram)document.documentElement.classList.add("site-web");})();
 </script>
