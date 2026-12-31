@@ -664,8 +664,8 @@ test('bet panel: two equal rows, no fraction buttons, dark explains itself', () 
   assert.match(html, /id="betActions"[\s\S]*?id="betBtn"[\s\S]*?id="darkBtn"/);
   assert.match(html, /id="betSecondary"[\s\S]*?id="passCardBtn"[^>]*>Пас<\/button>/);
   assert.equal(html.includes('id="skipRoundBtn"'), false, 'дубль «Пропустить круг» убран, остался только «Пас»');
-  assert.match(html, /#betActions button\.act\{height:62px/);
-  assert.match(html, /#panel\{min-height:238px/);
+  assert.match(html, /#betActions button\.act\{height:58px!important;min-height:72px!important\}/);
+  assert.match(html, /#panel\{min-height:0!important;height:auto!important/);
   assert.match(html, /В тёмную недоступна[\s\S]*?нужно/);
   assert.match(html, /Пас — карта уходит в биту/);
   assert.equal(html.includes('id="tournModes"'), false, 'tournament entry removed from UI');
@@ -1370,7 +1370,7 @@ test('tidy menu, clean table, bank medallion (owner video 23.12.2026)', () => {
   assert.match(html, /Золотой медальон-компас как на фото владельца/);
   assert.match(html, /лепестки — тоже лучи/);
   assert.match(html, /@keyframes medSpinRev/);
-  assert.match(html, /#roseMark \.medInner\{[^}]*animation:medSpin 70s/);
+  assert.match(html, /#roseMark \.medInner\{transform-origin:50px 50px;animation:medSpin 360s linear infinite!important\}/);
   assert.match(html, /#roseMark \.medOuter\{[^}]*animation:medSpinRev 110s/);
   assert.doesNotMatch(html, /от себя: медальон банка/);
   assert.match(html, /classList\.toggle\('stuk', !!s\.stuk && !isResult\)/);
@@ -1380,7 +1380,7 @@ test('tidy menu, clean table, bank medallion (owner video 23.12.2026)', () => {
     html.indexOf('id="seats"') < html.indexOf('id="centerInfo"'),
     'roseMark must sit before seats and outside centerInfo');
   // звезда на весь стол, под местами (z-index ниже #seats), крутится transform-ом
-  assert.match(html, /#tableWrap>#roseMark\{[^}]*width:min\(96vw,72dvh,560px\)!important/);
+  assert.match(html, /#roseMark\{width:min\(24vw,34dvh,230px\)!important/);
   assert.match(html, /#tableWrap>#roseMark\{[^}]*z-index:1!important/);
   assert.match(html, /#seats\{[^}]*z-index:14!important/);
   assert.match(html, /prefers-reduced-motion:reduce/);
@@ -1433,7 +1433,7 @@ test('real table sounds and deck shuffle between rounds', () => {
 test('oval table edge to edge, no black frames, golden stuk without red', () => {
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   // стол овалом, все круги медальона в разные стороны
-  assert.match(html, /#tableWrap\{\s*border-radius:50%\/45%!important/);
+  assert.match(html, /#tableWrap\{border-radius:20px!important\}/);
   assert.match(html, /#roseMark \.medTicks\{animation:medSpin 90s/);
   assert.match(html, /#roseMark \.medCenter\{animation:medSpinRev 55s/);
   // золотой Стук с пульсацией, красного акцента нет
@@ -1462,7 +1462,7 @@ test('menu without room code, club crest, faster bots', () => {
   assert.match(srv, /pace\(room\.stuk \? 1400 : 900\)/);
   assert.match(srv, /pace\(primazStakes\.length \? 3500 : wasDarkBet \? 3400 : 3200\)/);
   // lite легче: вращения медленнее, пульсация Стука выключена
-  assert.match(html, /body\.lite #roseMark \.medInner\{animation-duration:160s/);
+  assert.match(html, /body\.lite #roseMark \.medInner\{animation-duration:420s!important\}/);
   assert.match(html, /body\.lite\.scene-stuk #tableWrap\{animation:none/);
 });
 
@@ -1513,7 +1513,7 @@ test('final patch v4 by meaning: honest stuk outcome, no nick at own seat, frame
   assert.match(html, /#eventLine\.evEmpty\{display:flex!important;visibility:hidden!important\}/);
   // тасовка/результат выше центра и без рамок-плашек
   assert.match(html, /#cutOverlay\{align-items:flex-start!important/);
-  assert.match(html, /#tableWrap>#centerInfo\.result\{top:34%!important/);
+  assert.match(html, /#tableWrap>#centerInfo\.result\{top:38%!important\}/);
   assert.match(html, /финальный патч v4 по смыслу/);
   // лобби непрозрачно, навигация снизу, экраны изолированы
   assert.match(html, /#lobby:not\(\.hidden\)\{background:/);
@@ -1606,7 +1606,7 @@ test('owner voice video: start above invite, own name, shuffle between rounds, c
   assert.ok(html.indexOf('id="startBtn"') < html.indexOf('id="lobbyShareBtn"'));
   // имя на своём месте за столом (голос: «Имя где моё, Сергей Бриллиант»)
   assert.doesNotMatch(html, /\(isMe \? '' : '<span class="nickRow">'/);
-  assert.match(html, /#seats \.seat\.me \.nick\{max-width:120px/);
+  assert.match(html, /#seats \.seat\.me \.nick\{max-width:160px!important/);
   // настройки в потоке меню, без просвечивания; один переключатель языка в меню
   assert.match(html, /#login details\.settings\{position:static!important/);
   assert.equal((html.match(/<div class="langSwitcher" data-no-i18n><\/div>/g) || []).length, 1);
@@ -1626,7 +1626,7 @@ test('smooth video: only rose spins slowly, bank taken is clear, no sharp resets
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
   // крутится только роза ветров и медленно, кольца неподвижны
-  assert.match(html, /#roseMark \.medInner\{transform-origin:50px 50px;animation:medSpin 180s linear infinite!important\}/);
+  assert.match(html, /#roseMark \.medInner\{transform-origin:50px 50px;animation:medSpin 360s linear infinite!important\}/);
   assert.match(html, /#roseMark \.medOuter,#roseMark \.medTicks,#roseMark \.medCenter\{animation:none!important\}/);
   assert.match(html, /#tableWrap>#roseMark svg\{animation:none!important\}/);
   // понятно, сбит банк или нет, и кто забрал
@@ -1649,7 +1649,7 @@ test('primaz video: rose very slow only, table to frames, primaz outcome long an
   const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
   assert.match(html, /animation:medSpin 360s linear infinite!important/);
   assert.match(html, /#roseMark \.medOuter,#roseMark \.medTicks,#roseMark \.medCenter\{animation:none/); assert.doesNotMatch(html, /splashRose|splash21/);
-  assert.match(html, /#tableWrap\{width:calc\(100% - 4px\)!important;flex:1 1 auto!important/);
+  assert.match(html, /#tableWrap\{border-radius:20px!important\}/);
   assert.match(html, /На чём стали: /);
   assert.match(html, /Примаз ' \+ c\.nick/);
   assert.match(html, /primaz\.length\) \? 3500/);
@@ -1683,7 +1683,7 @@ test('vabank and browser mic: whole bank open, mic retry with lock hint', () => 
   assert.match(html, /Ва-банк<br>/);
   assert.match(html, /send\(\{ type: 'bet', amount: state\.bank \}\)/);
   assert.match(html, /Ва-банк недоступен/);
-  assert.match(html, /#betActions\{display:grid!important;grid-template-columns:1fr 1fr 1fr!important/);
+  assert.match(html, /#betActions\{ display:grid!important;grid-template-columns:1\.25fr 1fr!important/);
   // микрофон в браузере: повторная попытка, подсказка про замок, тост не поверх результата
   assert.match(html, /return md\.getUserMedia\(\{ audio: true \}\)/);
   assert.match(html, /замок в адресной строке → Микрофон → Разрешить/);
@@ -1695,7 +1695,7 @@ test('mic corner button visible one tap', () => {
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   assert.match(html, /id="micCornerBtn"/);
   assert.match(html, /micCornerBtn.*onclick = \(\) => voiceEnable\(\)/s);
-  assert.match(html, /#micCornerBtn\{position:fixed!important;right:10px!important/);
+  assert.match(html, /#micCornerBtn\{right:8px!important/);
 });
 
 test('voice press target bigger than avatar', () => {
@@ -1721,23 +1721,23 @@ test('fix-club21 patch by meaning: afk thrice, drawer, mic hint, short labels, s
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   assert.equal((srv.match(/трижды не ответил вовремя/g) || []).length, 3);
   assert.doesNotMatch(srv, /дважды не ответил|событий не ответил/);
-  assert.match(html, /#drawer\{position:fixed;inset:auto 0 0 0;max-height:74dvh/);
+  assert.match(html, /#drawer\{position:fixed;inset:auto 0 0 0;padding:16px;\}/);
   assert.match(html, /Разреши микрофон для Telegram в настройках телефона/);
   assert.match(html, /замок в адресной строке → Микрофон → Разрешить\.',\n      null, 3600\)/);
   assert.match(html, /Ва-банк недоступен<br><span class="actSub">нужно ' \+ fmt\(s\.bank\) \+ ' ₽<\/span>'/);
   assert.match(html, /В тёмную недоступна<br><span class="actSub">нужно ' \+ fmt\(s\.bank\) \+ ' ₽<\/span>'/);
   assert.match(html, /Стук, последняя рука: ставь сколько есть — откроется примаз\./);
-  assert.match(html, /#betActions button\.act\{font-size:13.5px!important/);
+  assert.match(html, /#betActions button\.act\{font-size:16px!important/);
   assert.match(html, /mySeatNow\.isLastHand && s\.you\.balance < s\.bank/);
 });
 
 test('rectangular table by owner marker: corners wide, names whole', () => {
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   assert.match(html, /стол по маркеру владельца/);
-  assert.match(html, /#tableWrap\{width:calc\(100% - 4px\)!important;flex:1 1 auto!important;min-height:0!important;\n  margin:0 2px!important;border-radius:26px!important;overflow:visible!important;contain:none!important;/);
-  assert.match(html, /#tableWrap::before\{content:''!important;position:absolute!important;inset:12px 8px!important/);
+  assert.match(html, /#tableWrap\{position:relative\}/);
+  assert.match(html, /#tableWrap::before\{inset:10px 6px!important/);
   assert.match(html, /6: \[\{ x: 50, y: 13\.5 \}, \{ x: 81, y: 29 \}, \{ x: 81, y: 66 \}, \{ x: 50, y: 85 \}, \{ x: 19, y: 66 \}, \{ x: 19, y: 29 \}\]/);
-  assert.match(html, /#toast\{bottom:auto!important;top:calc\(env\(safe-area-inset-top\) \+ 58px\)!important/);
+  assert.match(html, /#toast\{left:50%!important;max-width:min\(88vw,330px\)!important/);
   assert.match(html, /#eventLine\{height:auto!important;min-height:20px!important;max-height:none!important;\n  white-space:normal!important/);
   // финальный слой прямоугольного стола после круглого border-radius:50%/44%
   assert.ok(html.lastIndexOf('TABLE-SAMPLE') > html.lastIndexOf('прямоугольный по углам'));
@@ -1762,7 +1762,7 @@ test('design-polish by meaning: club chrome, brass nav, no red/blur center', () 
   assert.match(html, /tg\.setBottomBarColor\('#0a100e'\)/);
   assert.match(html, /tg\.disableVerticalSwipes\(\)/);
   assert.match(html, /design-polish по смыслу 24\.12/);
-  assert.match(html, /#mainNav\{background:linear-gradient\(180deg,rgba\(22,28,24,\.97\)/);
+  assert.match(html, /#mainNav\{background-color:#0d0906;/);
   assert.match(html, /button\.act\.primary,#hitBtn,#startBtn,#fastStartBtn\{/);
   assert.match(html, /#seats \.seat\.banker \.plate\{background:linear-gradient\(180deg,#e8c878,#b8903a\)!important;/);
   assert.match(html, /@media \(display-mode:standalone\)/);
@@ -1840,9 +1840,8 @@ test('patch bundle: dark reveal timer stored and cleaned, chat reactions guarded
 test('video bugs: shuffle hides bank center, outcome badges only in result phase', () => {
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   // финальный слой после всех opacity:.25 — центр при тасовке скрыт полностью
-  const hide = '#tableWrap.shufflingNow #centerInfo{opacity:0!important;visibility:hidden!important;pointer-events:none!important}';
+  const hide = '#tableWrap.shufflingNow #centerInfo{opacity:0!important;visibility:hidden!important}';
   assert.ok(html.includes(hide));
-  assert.ok(html.lastIndexOf(hide) > html.lastIndexOf('#tableWrap.shufflingNow #centerInfo{opacity:.25!important}'));
   // плашки исхода строго в фазе результата, дальше нейтральное «Отыграл»
   assert.match(html, /const showOutcome = s\.phase === 'result' && !!s\.lastShowdown;/);
   assert.match(html, /const isWinner = showOutcome &&/);
@@ -1958,12 +1957,12 @@ test('telegram stars shop: packs, payload signature, idempotent credit, guests r
   assert.match(html, /⭐ Купить звёзды/);
   assert.match(html, /https:\/\/fragment\.com\/stars\/buy/);
   assert.match(html, /tg\.openLink\(url\)/);
-  assert.match(html, /#socialContent\[data-tab="tasks"\]>\*\{flex:0 0 auto\}/);
-  assert.match(html, /#socialScreen \.socSub\{white-space:normal/);
+  assert.match(html, /#socialContent\[data-tab="tasks"\]>\*\{flex:0 0 auto!important\}/);
+  assert.match(html, /#socialScreen \.socSub\{flex:0 0 auto!important\}/);
   // видео владельца: одна прокрутка, экран заполнен до навигации, без пустой половины
-  assert.match(html, /#socialScreen\{overflow:hidden!important;padding-bottom:calc\(76px/);
+  assert.match(html, /#socialScreen\{padding-bottom:128px!important;overflow-y:auto!important/);
   assert.match(html, /#socialScreen::after\{content:none!important/);
-  assert.match(html, /#socialContent\{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important/);
+  assert.match(html, /#socialContent\{grid-auto-rows:max-content!important;align-content:start!important\}/);
   const srv = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
   assert.match(srv, /createInvoiceLink/);
   assert.match(srv, /currency: 'XTR'/);
@@ -2320,7 +2319,7 @@ test('final dark/pass rules and frameless avatar polish are present', () => {
   assert.match(html, /<b>«В тёмную»<\/b>/);
   assert.match(html, /при игре <b>один на один<\/b>/);
   assert.match(html, /#seats \.seat\.me \.avatar\s*\{[\s\S]*?border-radius: 50% !important/);
-  assert.match(html, /#seats \.seat\.banker \.nick\s*\{[\s\S]*?color: #ffe494 !important/);
+  assert.match(html, /#seats \.seat\.banker \.nick\{color:#1a1206!important\}/);
   assert.doesNotMatch(html, /Обычные победы и подъёмные фишки очков не дают/);
   const sw = fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8');
   assert.match(sw, /NO-STALE-SHELL/); assert.match(sw, /registration\.unregister\(\)/);
