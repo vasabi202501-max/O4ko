@@ -1,5 +1,9 @@
 name: Keep O4ko awake
 
+# GitHub schedule is best-effort: a */14 cron was observed firing only
+# every 35-58 minutes, and Render free sleeps after ~15 idle minutes.
+# So each run stays alive and pings every 14 minutes for ~56 minutes;
+# a newer scheduled run cancels this one and pings immediately.
 on:
   schedule:
     - cron: "*/14 * * * *"
@@ -15,27 +19,45 @@ concurrency:
 jobs:
   ping:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 70
     steps:
-      - name: Wake O4ko and retry cold-start responses
+      - name: Ping O4ko every 14 minutes for about 56 minutes
         shell: bash
         run: |
-          set -euo pipefail
+          set -uo pipefail
           URL="https://o4ko.onrender.com/"
-          echo "Waking $URL"
-          for attempt in 1 2 3 4 5 6; do
-            echo "Attempt $attempt/6"
-            STATUS="$(curl --location --silent --show-error --output /tmp/o4ko-response.html --write-out '%{http_code}' --max-time 60 "$URL" || true)"
-            echo "HTTP status: ${STATUS:-connection failed}"
-            if [[ "$STATUS" =~ ^[0-9]{3}$ ]] && [[ "$STATUS" -ge 200 && "$STATUS" -lt 400 ]]; then
+
+          ping_once() {
+            for attempt in 1 2 3 4 5 6; do
+              STATUS="$(curl --location --silent --show-error --output /tmp/o4ko-response.html --write-out '%{http_code}' --max-time 60 "$URL" || true)"
+              echo "$(date -u +%H:%M:%S) UTC attempt $attempt/6 HTTP ${STATUS:-connection failed}"
+              if [[ "$STATUS" =~ ^[0-9]{3}$ ]] && [[ "$STATUS" -ge 200 && "$STATUS" -lt 400 ]]; then
+                return 0
+              fi
+              if [[ "$attempt" -lt 6 ]]; then
+                sleep 10
+              fi
+            done
+            return 1
+          }
+
+          LAST_OK=0
+          for round in 1 2 3 4 5; do
+            echo "Ping round $round/5"
+            if ping_once; then
               echo "O4ko responded successfully."
-              exit 0
+              LAST_OK=1
+            else
+              echo "::warning::O4ko did not respond in round $round; will retry next round."
+              LAST_OK=0
             fi
-            if [[ "$attempt" -lt 6 ]]; then
-              echo "Service is starting or temporarily unavailable; retrying in 10 seconds."
-              sleep 10
+            if [[ "$round" -lt 5 ]]; then
+              sleep 840
             fi
           done
-          echo "::error::O4ko did not become available after 6 attempts."
-          head -c 1000 /tmp/o4ko-response.html || true
-          exit 1
+
+          if [[ "$LAST_OK" -ne 1 ]]; then
+            echo "::error::O4ko did not become available."
+            head -c 1000 /tmp/o4ko-response.html || true
+            exit 1
+          fi
