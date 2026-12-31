@@ -253,9 +253,6 @@ const emptyStats = () => ({ duels: 0, wins: 0, losses: 0, net: 0, bankerDuels: 0
   // и «При деньгах» считаются без них — слить подъёмные другу и накрутить
   // рейтинг/баланс нельзя, бесплатные фишки помечены долгом до отыгрыша.
   rescueDebt: 0, rescueTotal: 0, rescueCount: 0, lastRescueAt: 0, balanceRounded100: 0,
-  // кредитная линия порога владельца: подъём до 10 000 записывается сюда
-  // и гасится из выигрыша, чтобы порог не печатал деньги при ставках
-  ownerFloorCredit: 0,
   autoRefillTarget: 0, registrationBonusGranted: 0, guestBonusMerged: 0, nickChosen: 1,
   startBalanceGrant: 0,
   ratedDuels: 0, ratedWins: 0, ratedBankerDuels: 0, ratedStukWins: 0,
@@ -1130,22 +1127,17 @@ function consumeBankerPeek(player, room) {
 /* деньги создателя всегда есть: тихий подъём до порога и списание долга
    подъёмных, без записей в роспись и без rescueDebt (привилегия владельца,
    восстановлена 30.12.2026 по его слову «чини все»).
-   Подъём — кредитная линия, а не печать денег: сумма подъёма пишется в
-   ownerFloorCredit и гасится из баланса выше порога (выигрыша). Иначе
-   ставка ниже порога тут же возвращалась подъёмом, а выигрыш платился
-   второй раз поверх него (видео владельца 31.12.2026: +3 700 из воздуха). */
+   По прямому слову владельца 31.12.2026: баланс не опускается ниже
+   10 000, а выигрыш плюсуется полностью поверх порога. Подъём до порога
+   из выигрыша НЕ гасится — это осознанная привилегия создателя, а не
+   кредитная линия. Только владелец по OWNER_TG_ID, обычным игрокам
+   порог не применяется. */
 function ensureOwnerMoney(prof) {
   if (!isOwnerProfile(prof)) return false;
   const st = normalizeProfile(prof).stats;
   let changed = false;
-  st.ownerFloorCredit = Math.max(0, Number(st.ownerFloorCredit) || 0);
-  if (!(prof.balance >= OWNER_BALANCE_FLOOR)) {
-    st.ownerFloorCredit += OWNER_BALANCE_FLOOR - (Number(prof.balance) || 0);
-    prof.balance = OWNER_BALANCE_FLOOR; changed = true;
-  } else if (st.ownerFloorCredit > 0 && prof.balance > OWNER_BALANCE_FLOOR) {
-    const repay = Math.min(st.ownerFloorCredit, prof.balance - OWNER_BALANCE_FLOOR);
-    prof.balance -= repay; st.ownerFloorCredit -= repay; changed = true;
-  }
+  if (st.ownerFloorCredit) { st.ownerFloorCredit = 0; changed = true; } // наследие кредитной линии 68e5099
+  if (!(prof.balance >= OWNER_BALANCE_FLOOR)) { prof.balance = OWNER_BALANCE_FLOOR; changed = true; }
   if (st.rescueDebt) { st.rescueDebt = 0; changed = true; }
   if (changed) { prof.updatedAt = Date.now(); saveProfiles(prof); }
   return changed;
@@ -1185,8 +1177,8 @@ function syncProfile(player) {
   if (player.tournament) return; // турнирный стек в постоянный профиль не пишем
   if (maybeAutoRefill(player)) saveProfiles(prof);
   if (isOwnerProfile(prof)) {
-    // сначала текущий остаток за столом в профиль, потом порог/гашение
-    // кредита — иначе подъём считался бы от устаревшего баланса профиля
+    // сначала текущий остаток за столом в профиль, потом порог —
+    // иначе подъём считался бы от устаревшего баланса профиля
     prof.balance = player.balance;
     ensureOwnerMoney(prof);
     player.balance = prof.balance;
