@@ -1114,6 +1114,35 @@ test('owner balance floor privilege is restored', () => {
   assert.equal(player.balance, 10000, 'owner balance is quietly raised to the 10000 floor');
   assert.equal(profile.balance, 10000);
   assert.equal(profile.stats.rescueDebt, 0, 'owner rescue debt is written off');
+  assert.equal(profile.stats.ownerFloorCredit, 6800,
+    'floor top-up is a credit line, not printed money');
+});
+
+test('owner floor does not print money on bets: video 31.12.2026 scenario', () => {
+  // Видео владельца: баланс 12 300, ставка 3 500 проиграна, затем
+  // ва-банк 2 500 на остаток банка выигран (выплата 5 000).
+  // Честный итог: 12 300 − 3 500 + 2 500 = 11 300, а не 15 000.
+  const profile = { tgId: 'peek-diamond-test', nick: 'Сергей Сергеевич',
+    balance: 12300, stats: {} };
+  const player = { profile, balance: 12300, tournament: false };
+  player.balance -= 3500; // ставка списана при постановке
+  _test.syncProfile(player); // broadcast после ставки
+  assert.equal(player.balance, 10000, 'floor quietly tops the balance up');
+  assert.equal(profile.stats.ownerFloorCredit, 1200, 'top-up recorded as credit');
+  // проигрыш: ставка ушла в банк, выплаты нет, баланс остаётся на пороге
+  _test.syncProfile(player);
+  assert.equal(player.balance, 10000);
+  assert.equal(profile.stats.ownerFloorCredit, 1200);
+  player.balance -= 2500; // ва-банк на остаток банка
+  _test.syncProfile(player);
+  assert.equal(player.balance, 10000, 'floor tops up again during the hand');
+  assert.equal(profile.stats.ownerFloorCredit, 3700);
+  player.balance += 5000; // вклад назад + выплата 1 к 1 из банка
+  _test.syncProfile(player);
+  assert.equal(player.balance, 11300,
+    'win first repays the floor credit: no money from thin air');
+  assert.equal(profile.balance, 11300);
+  assert.equal(profile.stats.ownerFloorCredit, 0, 'credit fully repaid');
 });
 
 test('one profile is seated at only one table', () => {
