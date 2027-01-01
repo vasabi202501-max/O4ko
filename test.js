@@ -2766,6 +2766,11 @@ test('gifts: catalog, debit, showcase, guest/self/insufficient refusals, bot tex
   assert.match(_social.sendGift(a, guest, 'chip').error, /Telegram-профилем/);
   assert.match(_social.sendGift(a, a, 'chip').error, /Самому себе/);
   assert.match(_social.sendGift(a, b, 'nope').error, /каталоге нет/);
+  // бриллиант только у владельца: в каталоге нет, дарить нельзя даже напрямую
+  assert.equal(_social.GIFT_CATALOG.some(g => g.id === 'diamond'), false);
+  assert.match(_social.sendGift(a, b, 'diamond').error, /Бриллиант только у владельца/);
+  assert.equal(a.balance, 60000, 'отказ без списания');
+  assert.equal(b.stats.gifts.length, 0);
   // нехватка баланса: отказ без списания и без подарка
   const poor = mk('882003', 'Бедный', 500);
   profiles[poor.tgId] = poor;
@@ -2815,7 +2820,7 @@ test('gifts: valuable gift glows at avatar for 24 hours, then only showcase', as
   _social.sendGift(a, b, 'crown', t0);
   assert.equal(_social.featuredGift(b, t0), null);
   // ценный светится, самый дорогой выигрывает у последнего
-  _social.sendGift(a, b, 'diamond', t0 + 1000);
+  _social.sendGift(a, b, 'ace', t0 + 1000);
   _social.sendGift(a, b, 'spade', t0 + 2000);
   const fg = _social.featuredGift(b, t0 + 3000);
   assert.equal(fg.title, 'Пика клуба');

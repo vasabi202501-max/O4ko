@@ -256,10 +256,15 @@ const GIFT_CATALOG = [
   { id: 'laurel', icon: '🌿', title: 'Лавровый венок', price: 7500 },
   { id: 'crown', icon: '👑', title: 'Корона', price: 10000 },
   { id: 'gerb', icon: '🛡️', title: 'Герб клуба', price: 15000 },
-  { id: 'diamond', icon: '💎', title: 'Бриллиант', price: 25000 },
+  { id: 'ace', icon: '♦', title: 'Золотой туз буби', price: 25000 },
   { id: 'spade', icon: '♠️', title: 'Пика клуба', price: 50000 },
 ];
-const giftById = id => GIFT_CATALOG.find(g => g.id === String(id || '')) || null;
+/* «Бриллиант» только у владельца (слово 01.01.2027): в каталоге его нет
+   и дарить его нельзя никому. Уже подаренные до запрета не отбираем —
+   они остаются на витрине по этому legacy-описанию. */
+const GIFT_LEGACY = [{ id: 'diamond', icon: '💎', title: 'Бриллиант', price: 25000 }];
+const giftById = id => GIFT_CATALOG.find(g => g.id === String(id || ''))
+  || GIFT_LEGACY.find(g => g.id === String(id || '')) || null;
 const GIFT_SHOWCASE_LIMIT = 200;
 /* ценные подарки сутки светятся у аватарки получателя (слово владельца
    01.01.2027): порог — верхние цены каталога, от 25 000 ₽ */
@@ -2292,7 +2297,9 @@ function sendGift(prof, target, giftId, nowMs) {
     return { error: 'Подарить можно только зарегистрированному игроку с Telegram-профилем.' };
   if (String(target.tgId) === String(prof.tgId))
     return { error: 'Самому себе подарок не отправить.' };
-  const gift = giftById(giftId);
+  if (String(giftId || '') === 'diamond')
+    return { error: 'Бриллиант только у владельца клуба, его дарить нельзя.' };
+  const gift = GIFT_CATALOG.find(g => g.id === String(giftId || '')) || null;
   if (!gift) return { error: 'Такого подарка в каталоге нет.' };
   if (isBlockedProfile(prof)) return { error: BLOCKED_TEXT };
   if (isBlockedProfile(target)) return { error: 'Этому игроку подарок отправить нельзя.' };
