@@ -5950,6 +5950,45 @@ button.act.primary,#hitBtn,#startBtn,#fastStartBtn{
   font-weight:900;border:1px solid #f3d57b;background:linear-gradient(180deg,#e5be5c,#b68a2e);
   color:#141008}
 #friendChatSend:disabled{opacity:.5}
+/* подарки друг другу (01.01.2027): каталог, витрина, свечение ценного */
+#giftModal{position:fixed;inset:0;z-index:72;display:flex;align-items:flex-end;
+  justify-content:center;background:rgba(2,6,4,.72);padding:10px;box-sizing:border-box}
+#giftModal.hidden{display:none!important}
+.giftCard{width:min(560px,100%);max-height:86dvh;overflow-y:auto;border:1px solid rgba(212,175,55,.65);
+  border-radius:22px;background:linear-gradient(180deg,#142019,#08110c);
+  box-shadow:0 18px 48px rgba(0,0,0,.75);padding:14px}
+.giftHead{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.giftHead h3{flex:1;margin:0;color:#fff3cf;font-size:18px}
+.giftClose{flex:none;width:40px;height:40px;border-radius:50%;cursor:pointer;
+  border:1px solid var(--gold-dim);background:#101312;color:#f3d882;font-size:19px}
+.giftSub{color:#cbbd93;font-size:13px;margin:0 0 10px;line-height:1.45}
+.giftGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.giftItem{display:flex;flex-direction:column;align-items:center;gap:3px;padding:13px 8px;
+  border-radius:16px;border:1px solid rgba(212,175,55,.45);cursor:pointer;font-family:inherit;
+  background:linear-gradient(180deg,#1d2a1c,#0d1710);color:#f3ead8}
+.giftItem .giftIco{font-size:30px;line-height:1.1;filter:drop-shadow(0 0 7px rgba(243,216,130,.55))}
+.giftItem b{font-size:14px}
+.giftItem span{color:#f3d882;font-weight:800;font-size:13px}
+.giftItem small{color:#a99a73;font-size:11px}
+.giftItem:disabled{opacity:.42;cursor:default}
+.giftItem.glowGift{border-color:#f3d882;box-shadow:0 0 14px rgba(243,216,130,.35),inset 0 0 12px rgba(243,216,130,.12)}
+.giftShowGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.giftShow{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;
+  padding:10px 4px;border-radius:14px;border:1px solid rgba(212,175,55,.35);
+  background:linear-gradient(180deg,#16211a,#0b140e)}
+.giftShow .giftIco{font-size:24px;line-height:1.15}
+.giftShow b{font-size:11.5px;color:#fff3cf;line-height:1.2}
+.giftShow span{font-size:10.5px;color:#a99a73;line-height:1.25}
+.giftGlowBadge{position:absolute;right:-7px;bottom:-7px;width:19px;height:19px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;font-size:11px;line-height:1;z-index:3;
+  background:radial-gradient(circle at 35% 30%,#ffe9a8,#b68a2e 75%);border:1px solid #ffe9a8;
+  box-shadow:0 0 10px 2px rgba(243,216,130,.75);animation:giftGlowPulse 1.6s ease-in-out infinite}
+@keyframes giftGlowPulse{0%,100%{box-shadow:0 0 7px 1px rgba(243,216,130,.55)}
+  50%{box-shadow:0 0 14px 4px rgba(243,216,130,.9)}}
+.seat .plate{position:relative}
+.friendAva{position:relative}
+.pcAvatar{position:relative}
+@media (max-width:380px){.giftShowGrid{grid-template-columns:repeat(3,1fr)}}
 @media (max-width:380px){
   .friendActions .friendBtn{font-size:12.5px;padding:8px 4px}
   #friendChatSend{min-width:82px}}
@@ -7095,6 +7134,7 @@ button.gold:active,
     <div id="pcBody"></div>
     <div class="pcBtns">
       <button id="pcFriendBtn" class="gold" style="display:none">Добавить в друзья</button>
+      <button id="pcGiftBtn" class="gold" style="display:none">🎁 Подарить</button>
       <button id="pcCloseBtn">Закрыть</button>
     </div>
   </div>
@@ -7110,10 +7150,20 @@ button.gold:active,
     </div>
     <div id="friendChatMessages"></div>
     <button class="socBtn gold friendChatInvite hidden" id="friendChatInvite" type="button">Позвать за стол</button>
+    <button class="socBtn friendChatInvite" id="friendChatGift" type="button">🎁 Подарить подарок</button>
     <div class="friendChatForm">
       <input id="friendChatInput" type="text" maxlength="500" placeholder="Сообщение другу" autocomplete="off">
       <button id="friendChatSend" type="button">Отправить</button>
     </div>
+  </div>
+</div>
+
+<div id="giftModal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="giftTitle">
+  <div class="giftCard">
+    <div class="giftHead"><h3 id="giftTitle">🎁 Подарок</h3>
+      <button class="giftClose" id="giftClose" type="button" aria-label="Закрыть">×</button></div>
+    <p class="giftSub" id="giftSub"></p>
+    <div class="giftGrid" id="giftGrid"></div>
   </div>
 </div>
 
@@ -7692,13 +7742,14 @@ function showPlayerCard(card) {
   if (!card) return;
   pcCard = card;
   closeOverlays('playerCard');
-  $('pcAvatar').innerHTML = avatarHTML({ bot: card.bot, nick: card.nick, isOwner: card.isOwner, avatar: card.avatar });
+  $('pcAvatar').innerHTML = avatarHTML({ bot: card.bot, nick: card.nick, isOwner: card.isOwner, avatar: card.avatar }) + giftGlowBadgeHTML(card.featuredGift);
   $('pcNick').textContent = card.nick;
   const roleText = card.role === 'banker' ? 'Банкир за этим столом' : 'За катраном';
   if (card.bot) {
     $('pcSub').textContent = 'Бот · ' + roleText;
     $('pcBody').innerHTML = '<div class="pcDesc">' + esc(card.desc || '') + '</div>' +
-      '<div class="pcSub">Баланс за столом: <b>' + fmt(card.balance) + ' ₽</b></div>';
+      '<div class="pcSub">Баланс за столом: <b>' + fmt(card.balance) + ' ₽</b></div>' +
+      giftShowcaseHTML(card.gifts, card.giftsTotal);
   } else if (card.guest) {
     $('pcSub').textContent = roleText + ' · Ранг: ' + (card.honoraryRank || 'Залётный');
     $('pcBody').innerHTML = '<div class="pcDesc">Гость без Telegram-профиля: ' +
@@ -7737,10 +7788,17 @@ function showPlayerCard(card) {
   } else if (card.isFriend) {
     fb.style.display = ''; fb.disabled = false; fb.textContent = 'Написать другу';
   } else fb.style.display = 'none';
+  const gb = $('pcGiftBtn');
+  if (gb) gb.style.display = card.canGift ? '' : 'none';
   $('playerCardModal').classList.remove('hidden');
 }
 function closePlayerCard() { $('playerCardModal').classList.add('hidden'); pcCard = null; }
 $('pcCloseBtn').onclick = closePlayerCard;
+$('pcGiftBtn').onclick = () => {
+  if (!pcCard || !pcCard.tgId) return;
+  const card = pcCard; closePlayerCard();
+  openGiftPicker(card.tgId, card.nick);
+};
 $('playerCardModal').onclick = e => { if (e.target === $('playerCardModal')) closePlayerCard(); };
 $('pcFriendBtn').onclick = () => {
   if (!pcCard || !pcCard.tgId) return;
@@ -7757,6 +7815,65 @@ $('pcFriendBtn').onclick = () => {
   $('pcFriendBtn').disabled = true;
   $('pcFriendBtn').textContent = card.requestIn ? 'Принимаю…' : 'Запрос отправлен';
 };
+/* ---------- подарки: каталог, дарение, витрина, свечение ценного ---------- */
+const GIFT_CATALOG_UI = [
+  { id: 'chip', icon: '🪙', title: 'Фишка клуба', price: 1000 },
+  { id: 'fan', icon: '🃏', title: 'Веер карт', price: 2500 },
+  { id: 'rose', icon: '🏵️', title: 'Золотая роза', price: 5000 },
+  { id: 'laurel', icon: '🌿', title: 'Лавровый венок', price: 7500 },
+  { id: 'crown', icon: '👑', title: 'Корона', price: 10000 },
+  { id: 'gerb', icon: '🛡️', title: 'Герб клуба', price: 15000 },
+  { id: 'diamond', icon: '💎', title: 'Бриллиант', price: 25000 },
+  { id: 'spade', icon: '♠️', title: 'Пика клуба', price: 50000 },
+];
+let giftTarget = null;
+function giftGlowBadgeHTML(fg) {
+  if (!fg || !fg.icon) return '';
+  return '<span class="giftGlowBadge" title="Ценный подарок: ' + esc(fg.title || '') +
+    ' от ' + esc(fg.fromNick || '') + '">' + esc(fg.icon) + '</span>';
+}
+function giftShowcaseHTML(gifts, total) {
+  const rows = Array.isArray(gifts) ? gifts : [];
+  if (!rows.length) return '';
+  return '<div class="socSection" style="margin-top:10px">🎁 Подарки' +
+    (total ? ' · ' + total : '') + '</div><div class="giftShowGrid">' +
+    rows.slice(0, 12).map(g =>
+      '<div class="giftShow"><span class="giftIco">' + esc(g.icon) + '</span><b>' +
+      esc(g.title) + '</b><span>от ' + esc(g.fromNick) + '<br>' +
+      new Date(g.at).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }) +
+      '</span></div>').join('') + '</div>';
+}
+function openGiftPicker(tgId, nick) {
+  giftTarget = { tgId: String(tgId || ''), nick: nick || 'Игрок' };
+  if (!giftTarget.tgId) return;
+  const catalog = (socialCache && socialCache.giftCatalog) || GIFT_CATALOG_UI;
+  const balance = socialCache && socialCache.me ? socialCache.me.balance
+    : (tgProfile ? tgProfile.balance : null);
+  $('giftTitle').textContent = '🎁 Подарок для ' + giftTarget.nick;
+  $('giftSub').innerHTML = 'Цена спишется с твоего баланса' +
+    (balance !== null && balance !== undefined
+      ? ' (' + fmt(balance) + ' ₽)' : '') +
+    '. Подарок встанет на витрину профиля, а ценный, от 25 000 ₽, ' +
+    'сутки будет светиться у аватарки.';
+  $('giftGrid').innerHTML = catalog.map(g => {
+    const afford = balance === null || balance === undefined || balance >= g.price;
+    return '<button type="button" class="giftItem' + (g.price >= 25000 ? ' glowGift' : '') +
+      '" data-gift="' + esc(g.id) + '"' + (afford ? '' : ' disabled') + '>' +
+      '<span class="giftIco">' + esc(g.icon) + '</span><b>' + esc(g.title) + '</b>' +
+      '<span>' + fmt(g.price) + ' ₽</span>' +
+      (g.price >= 25000 ? '<small>✨ сутки светится у аватарки</small>' : '') +
+      (afford ? '' : '<small>не хватает фишек</small>') + '</button>';
+  }).join('');
+  document.querySelectorAll('[data-gift]').forEach(b => b.onclick = () => {
+    document.querySelectorAll('[data-gift]').forEach(x => x.disabled = true);
+    ensureSend({ type: 'giftSend', tgId: giftTarget.tgId,
+      giftId: b.dataset.gift, ...authFields() });
+  });
+  $('giftModal').classList.remove('hidden');
+}
+function closeGiftPicker() { $('giftModal').classList.add('hidden'); giftTarget = null; }
+$('giftClose').onclick = closeGiftPicker;
+$('giftModal').onclick = e => { if (e.target === $('giftModal')) closeGiftPicker(); };
 function renderProfile() {
   const counters = state && state.you ? state.you.quests : null;
   const q = questState(counters);
@@ -8144,6 +8261,8 @@ function connect(onOpen) {
         renderSocial();
     } else if (msg.type === 'friendNotice') {
       sndChip(); showToast(msg.text);
+    } else if (msg.type === 'giftNotice') {
+      sndGolden(); buzz([40, 40, 80]); closeGiftPicker(); showToast(msg.text);
     } else if (msg.type === 'friendEvent') {
       onFriendEvent(msg);
     } else if (msg.type === 'friendThread') {
@@ -9544,6 +9663,15 @@ function onFriendEvent(msg) {
       ensureSend({ type: 'friendThread', tgId: fromId, ...authFields() });
     return;
   }
+  if (msg.kind === 'gift') {
+    sndGolden(); buzz([40, 40, 80]);
+    showToast('🎁 ' + msg.fromNick + ' подарил тебе «' +
+      ((msg.gift && msg.gift.title) || 'подарок') + '» ' +
+      ((msg.gift && msg.gift.icon) || '') + ' — смотри витрину в профиле.',
+      [{ label: 'Мой профиль', fn: () => showSocial('profile') },
+       { label: 'Позже', fn: () => {} }], 14000);
+    return;
+  }
   if (msg.kind === 'request') {
     sndMug(); buzz([35, 40, 35]);
     showToast('👥 ' + msg.fromNick + ' хочет добавиться в друзья.',
@@ -9570,6 +9698,10 @@ $('friendChatModal').onclick = e => {
   if (e.target === $('friendChatModal')) closeFriendChat();
 };
 $('friendChatSend').onclick = sendFriendChatMessage;
+$('friendChatGift').onclick = () => {
+  if (!friendChatId) return;
+  openGiftPicker(friendChatId, friendChatFriend && friendChatFriend.nick);
+};
 $('friendChatInput').onkeydown = e => {
   if (e.key === 'Enter') { e.preventDefault(); sendFriendChatMessage(); }
 };
@@ -9657,7 +9789,8 @@ function renderFriends(d) {
   if (d.guest) return h + '</div>' + guestNote();
   const personHead = f =>
     '<div class="friendAva">' + esc((f.nick || '?').charAt(0).toUpperCase()) +
-    '<span class="dot' + (f.online ? ' on' : '') + '"></span></div>' +
+    '<span class="dot' + (f.online ? ' on' : '') + '"></span>' +
+    giftGlowBadgeHTML(f.featuredGift) + '</div>' +
     '<div class="friendMain"><b>' + (f.isOwner ? '💎 ' : '') + esc(f.nick) +
     (f.username ? ' <span style="color:#8b7d5c">@' + esc(f.username) + '</span>' : '') +
     (f.unread ? '<span class="friendUnread">' + f.unread + '</span>' : '') + '</b>';
@@ -9742,7 +9875,8 @@ function renderFriends(d) {
           '/' + (f.duels || 0) + '</span>') +
       '</div><div class="friendActions">' +
       '<button class="friendBtn gold" data-friend-chat="' + esc(f.tgId) + '">💬 Написать' +
-      (f.unread ? ' · ' + f.unread : '') + '</button>' + inviteBtn +
+      (f.unread ? ' · ' + f.unread : '') + '</button>' +
+      '<button class="friendBtn" data-gift-to="' + esc(f.tgId) + '">🎁 Подарок</button>' + inviteBtn +
       '<button class="friendDel" data-del="' + esc(f.tgId) +
       '" title="Убрать из друзей" aria-label="Убрать из друзей">×</button></div></div>';
   }).join('');
@@ -9755,7 +9889,8 @@ function renderProfileTab(d) {
   let h = '<div class="socCard" style="text-align:center">' +
     '<div class="friendAva' + (me.isOwner ? ' ownerAva' : '') +
     '" style="width:62px;height:62px;font-size:27px;margin:0 auto">' +
-    avatarHTML({ nick: me.nick, isOwner: me.isOwner, avatar: me.avatar }) + '</div>' +
+    avatarHTML({ nick: me.nick, isOwner: me.isOwner, avatar: me.avatar }) +
+    giftGlowBadgeHTML(me.featuredGift) + '</div>' +
     '<h3 style="font-size:21px;margin-top:8px">' + esc(me.nick) + '</h3>' +
     (me.isOwner ? '<p style="margin-top:4px"><span class="diamondTag">' +
       '💎 БРИЛЛИАНТ</span></p>'
@@ -9820,6 +9955,16 @@ function renderProfileTab(d) {
     '<button class="socBtn' + (me.notifyGather ? ' gold' : '') + '" id="notifyToggleBtn">' +
     (me.notifyGather ? '🔔 Напоминания включены — выключить'
       : 'Включить напоминания в Telegram') + '</button></div>';
+  h += '<div class="socSection">🎁 Подарки' +
+    (me.giftsTotal ? ' · ' + me.giftsTotal : '') + '</div>' +
+    ((me.gifts && me.gifts.length)
+      ? giftShowcaseHTML(me.gifts, 0).replace(/^<div class="socSection"[^<]*<\/div>/, '')
+      : '<div class="socCard"><p>Пока пусто. Друзья могут дарить подарки ' +
+        'из списка друзей и из переписки, а ценный подарок от 25 000 ₽ ' +
+        'сутки светится у твоей аватарки.</p></div>') +
+    (me.giftsSent
+      ? '<div class="socCard"><p>Ты подарил подарков: <b>' + me.giftsSent +
+        '</b> на ' + fmt(me.giftsSpent || 0) + ' ₽.</p></div>' : '');
   h += '<div class="socSection">Достижения</div><div class="achGrid">' +
     d.achievements.map(a => '<div class="ach' + (a.unlockedAt ? ' open' : '') + '">' +
       '<div class="achIco">' + a.icon + '</div><b>' + esc(a.title) + '</b>' +
@@ -10281,6 +10426,11 @@ function bindSocial() {
         showToast('Сервер не ответил — попробуй ещё раз.');
       }
     }, 8000);
+  });
+  document.querySelectorAll('[data-gift-to]').forEach(b => b.onclick = () => {
+    const f = socialCache && (socialCache.friends || [])
+      .find(x => String(x.tgId) === String(b.dataset.giftTo));
+    openGiftPicker(b.dataset.giftTo, f && f.nick);
   });
   document.querySelectorAll('[data-del]').forEach(b => b.onclick = () =>
     ensureSend({ type: 'friendRemove', tgId: b.dataset.del, ...authFields() }));
@@ -11444,7 +11594,8 @@ function render(prev) {
     seat.innerHTML = '<span class="plate"><span class="avatar" data-voice-pid="' + p.id +
       '" data-voice-human="' + (!p.bot && !p.ai && !p.waiting ? '1' : '0') +
       '" data-voice-nick="' + esc(p.nick) + '" title="Зажми — голос">' +
-      avatarHTML(p) + '</span><span class="plateText">' +
+      avatarHTML(p) + '</span>' + giftGlowBadgeHTML(p.featuredGift) +
+      '<span class="plateText">' +
       (p.role === 'banker' ? '<span class="bankerTag">👑 БАНКИР</span>' : '') +
       '<span class="nickRow"><span class="nick' + (p.connected ? '' : ' off') + '" title="Нажми — профиль игрока">' +
       esc(p.nick) + '</span></span>' +

@@ -2741,3 +2741,131 @@ test('audit: repeated Telegram update does not broadcast club news twice', async
   const again = await _shop.handleTelegramUpdate(upd);
   assert.equal(again.duplicate, true);
 });
+
+test('gifts: catalog, debit, showcase, guest/self/insufficient refusals, bot text', async t => {
+  const profiles = _profileDb.getProfiles();
+  const mk = (tgId, nick, balance) => {
+    const prof = { tgId, nick, username: '', balance,
+      stats: _profileDb.emptyStats(), createdAt: Date.now(), updatedAt: Date.now() };
+    profiles[tgId] = prof; return prof;
+  };
+  const a = mk('882001', 'Даритель', 60000);
+  const b = mk('882002', 'Получатель', 20000);
+  const guest = { tgId: 'guest:gifttest', nick: 'Гость', username: '',
+    balance: 60000, isGuest: true, stats: _profileDb.emptyStats() };
+  profiles[guest.tgId] = guest;
+  t.after(async () => {
+    await _profileDb.flushProfiles();
+    for (const p of [a, b, guest]) delete profiles[p.tgId];
+  });
+  assert.equal(_social.GIFT_CATALOG.length, 8);
+  assert.equal(Math.min(..._social.GIFT_CATALOG.map(g => g.price)), 1000);
+  assert.equal(Math.max(..._social.GIFT_CATALOG.map(g => g.price)), 50000);
+  // гостям нельзя в обе стороны, себе нельзя, чужого подарка нет
+  assert.match(_social.sendGift(guest, b, 'chip').error, /только Telegram-профилям/);
+  assert.match(_social.sendGift(a, guest, 'chip').error, /Telegram-профилем/);
+  assert.match(_social.sendGift(a, a, 'chip').error, /Самому себе/);
+  assert.match(_social.sendGift(a, b, 'nope').error, /каталоге нет/);
+  // нехватка баланса: отказ без списания и без подарка
+  const poor = mk('882003', 'Бедный', 500);
+  profiles[poor.tgId] = poor;
+  assert.match(_social.sendGift(poor, b, 'chip').error, /Не хватает фишек/);
+  assert.equal(poor.balance, 500);
+  assert.equal(b.stats.gifts.length, 0);
+  delete profiles[poor.tgId];
+  // дарение: цена сгорела у дарителя, получателю фишки не начислены
+  const t0 = Date.now();
+  const res = _social.sendGift(a, b, 'crown', t0);
+  assert.equal(res.ok, true);
+  assert.equal(a.balance, 50000, '10000 списано с дарителя');
+  assert.equal(b.balance, 20000, 'подарок обратно в фишки не превращается');
+  assert.equal(a.stats.giftsSent, 1);
+  assert.equal(a.stats.giftsSpent, 10000);
+  const showcase = _social.giftShowcase(b);
+  assert.equal(showcase.length, 1);
+  assert.equal(showcase[0].title, 'Корона');
+  assert.equal(showcase[0].fromNick, 'Даритель');
+  const socialB = _social.socialData(b);
+  assert.equal(socialB.me.gifts.length, 1, 'витрина в профиле получателя');
+  assert.equal(socialB.giftCatalog.length, 8);
+  // оповещение ботом: текст и антиспам раз в минуту, гостю не пишем
+  assert.match(_social.giftBotText(a, res.gift), /Даритель подарил тебе «Корона»/);
+  assert.equal(_social.notifyGift(a, b, res.gift, t0), true);
+  assert.equal(_social.notifyGift(a, b, res.gift, t0 + 1000), false);
+  assert.equal(_social.notifyGift(a, guest, res.gift, t0 + 61e3), false);
+});
+
+test('gifts: valuable gift glows at avatar for 24 hours, then only showcase', async t => {
+  const profiles = _profileDb.getProfiles();
+  const mk = (tgId, nick, balance) => {
+    const prof = { tgId, nick, username: '', balance,
+      stats: _profileDb.emptyStats(), createdAt: Date.now(), updatedAt: Date.now() };
+    profiles[tgId] = prof; return prof;
+  };
+  const a = mk('883001', 'Щедрый', 200000);
+  const b = mk('883002', 'Крутой', 20000);
+  t.after(async () => {
+    await _profileDb.flushProfiles();
+    for (const p of [a, b]) delete profiles[p.tgId];
+  });
+  assert.equal(_social.GIFT_GLOW_MIN_PRICE, 25000);
+  assert.equal(_social.GIFT_GLOW_MS, 24 * 3600e3);
+  const t0 = Date.now() - 10000;
+  // обычный подарок не светится
+  _social.sendGift(a, b, 'crown', t0);
+  assert.equal(_social.featuredGift(b, t0), null);
+  // ценный светится, самый дорогой выигрывает у последнего
+  _social.sendGift(a, b, 'diamond', t0 + 1000);
+  _social.sendGift(a, b, 'spade', t0 + 2000);
+  const fg = _social.featuredGift(b, t0 + 3000);
+  assert.equal(fg.title, 'Пика клуба');
+  assert.equal(fg.until, t0 + 2000 + 24 * 3600e3);
+  assert.equal(_social.socialData(b).me.featuredGift.title, 'Пика клуба');
+  // через сутки свечение гаснет само, витрина остаётся
+  assert.equal(_social.featuredGift(b, t0 + 2000 + 24 * 3600e3), null);
+  assert.equal(_social.giftShowcase(b).length, 3);
+});
+
+test('owner floor waits for hand settlement: 10000 bet vs 10000 bank wins to 20000', () => {
+  // Слово владельца 01.01.2027: было 10 000, в банке 10 000, бил за
+  // 10 000, сбил банк — стало 30 000, а должно 20 000. Порог не должен
+  // срабатывать на списании ставки внутри руки.
+  const mkRoom = () => {
+    const profile = { tgId: 'peek-diamond-test', nick: 'Сергей Сергеевич',
+      balance: 10000, stats: {} };
+    const { room, player } = _test.newRoom('Сергей Сергеевич', true, null, 0,
+      'ai', false, { exit: 5000 }, profile);
+    const banker = room.players.find(p => p.ai);
+    banker.hand = [{ r: '10', s: '♠', v: 10 }, { r: '8', s: '♥', v: 8 }];
+    player.hand = [{ r: '10', s: '♦', v: 10 }];
+    room.deck = [{ r: '9', s: '♣', v: 9 }, { r: '7', s: '♠', v: 7 }];
+    room.bank = 10000;
+    room.phase = 'bet';
+    room.turnSeat = 0;
+    return { room, player, profile };
+  };
+  { // победа: 10 000 − 10 000 + 20 000 = 20 000
+    const { room, player, profile } = mkRoom();
+    assert.equal(_test.placeBet(room, player, 10000), null);
+    assert.equal(player.balance, 0, 'ставка списана, порог внутри руки молчит');
+    _test.broadcast(room); // broadcast после ставки раньше печатал 10 000
+    assert.equal(player.balance, 0);
+    _test.settleDuel(room, player, 'opp', '19 против 18.', null);
+    assert.equal(player.balance, 20000, 'вклад назад + выигрыш, без подъёма порога');
+    assert.equal(profile.balance, 20000);
+    clearTimeout(room.resultTimer);
+    _test.rooms.delete(room.code);
+  }
+  { // проигрыш: после расчёта баланс поднимается до 10 000
+    const { room, player, profile } = mkRoom();
+    assert.equal(_test.placeBet(room, player, 10000), null);
+    _test.broadcast(room);
+    assert.equal(player.balance, 0);
+    _test.settleDuel(room, player, 'banker', '18 против 19.', null);
+    _test.broadcast(room); // фаза result, ставка рассчитана — порог работает
+    assert.equal(player.balance, 10000, 'ниже десяти итог не опускается');
+    assert.equal(profile.balance, 10000);
+    clearTimeout(room.resultTimer);
+    _test.rooms.delete(room.code);
+  }
+});

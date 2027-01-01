@@ -246,6 +246,42 @@ const PROFILE_UPSERT_SQL = `INSERT INTO profiles (tg_id, nick, username, balance
   ON CONFLICT (tg_id) DO UPDATE SET nick = EXCLUDED.nick, username = EXCLUDED.username,
     balance = EXCLUDED.balance, stats = EXCLUDED.stats, updated_at = EXCLUDED.updated_at,
     is_guest = EXCLUDED.is_guest, visitor_id = EXCLUDED.visitor_id, linked_tg_id = EXCLUDED.linked_tg_id`;
+/* подарки друг другу (заказ владельца 01.01.2027): витрина в профиле,
+   цена списывается с баланса дарителя и сгорает — обратно в фишки
+   получателя подарок не превращается. Каталог в теме клуба, без красного. */
+const GIFT_CATALOG = [
+  { id: 'chip', icon: '🪙', title: 'Фишка клуба', price: 1000 },
+  { id: 'fan', icon: '🃏', title: 'Веер карт', price: 2500 },
+  { id: 'rose', icon: '🏵️', title: 'Золотая роза', price: 5000 },
+  { id: 'laurel', icon: '🌿', title: 'Лавровый венок', price: 7500 },
+  { id: 'crown', icon: '👑', title: 'Корона', price: 10000 },
+  { id: 'gerb', icon: '🛡️', title: 'Герб клуба', price: 15000 },
+  { id: 'diamond', icon: '💎', title: 'Бриллиант', price: 25000 },
+  { id: 'spade', icon: '♠️', title: 'Пика клуба', price: 50000 },
+];
+const giftById = id => GIFT_CATALOG.find(g => g.id === String(id || '')) || null;
+const GIFT_SHOWCASE_LIMIT = 200;
+/* ценные подарки сутки светятся у аватарки получателя (слово владельца
+   01.01.2027): порог — верхние цены каталога, от 25 000 ₽ */
+const GIFT_GLOW_MIN_PRICE = 25000;
+const GIFT_GLOW_MS = 24 * 3600e3;
+function featuredGift(prof, nowMs) {
+  const gifts = prof && prof.stats && Array.isArray(prof.stats.gifts)
+    ? prof.stats.gifts : [];
+  const now = nowMs === undefined ? Date.now() : Number(nowMs) || 0;
+  let best = null;
+  for (const x of gifts) {
+    const g = x && giftById(x.giftId);
+    if (!g || g.price < GIFT_GLOW_MIN_PRICE) continue;
+    const at = Math.max(0, Number(x.at) || 0);
+    if (!at || now - at >= GIFT_GLOW_MS || at > now) continue;
+    if (!best || g.price > best.price || (g.price === best.price && at > best.at))
+      best = { giftId: g.id, icon: g.icon, title: g.title, price: g.price,
+        fromNick: String(x.fromNick || 'Игрок').slice(0, 40), at,
+        until: at + GIFT_GLOW_MS };
+  }
+  return best;
+}
 const emptyStats = () => ({ duels: 0, wins: 0, losses: 0, net: 0, bankerDuels: 0,
   bankerWins: 0, playerDuels: 0, playerWins: 0, stukWins: 0,
   goldenWins: 0, allIns: 0, bestWin: 0, leaguePoints: 0,
@@ -264,6 +300,7 @@ const emptyStats = () => ({ duels: 0, wins: 0, losses: 0, net: 0, bankerDuels: 0
   ratedDuels: 0, ratedWins: 0, ratedBankerDuels: 0, ratedStukWins: 0,
   ratedGoldenWins: 0, ratedAllIns: 0,
   friends: [], friendRequestsIn: [], directMessages: {}, history: [], achievements: {},
+  gifts: [], giftsTotal: 0, giftsSent: 0, giftsSpent: 0,
   collection: { back: 'carved', felt: 'green' },
   // напоминание «за катраном собираются» в Telegram: только по явному
   // включению самим игроком, по умолчанию выключено; lastNotifyAt — антиспам
@@ -421,6 +458,16 @@ function normalizeProfile(prof) {
     chips: Math.max(0, Number(x.chips) || 0),
     stars: Math.max(0, Number(x.stars) || 0),
     at: Math.max(0, Number(x.at) || 0) })).slice(-1000);
+  if (!Array.isArray(st.gifts)) st.gifts = [];
+  st.gifts = st.gifts.filter(x => x && typeof x === 'object' && giftById(x.giftId))
+    .map(x => ({ id: String(x.id || '').slice(0, 80), giftId: String(x.giftId),
+      fromId: String(x.fromId || ''), fromNick: String(x.fromNick || 'Игрок').slice(0, 40),
+      at: Math.max(0, Number(x.at) || 0) }))
+    .filter(x => x.id && /^\d+$/.test(x.fromId))
+    .slice(-GIFT_SHOWCASE_LIMIT);
+  st.giftsTotal = Math.max(st.gifts.length, Number(st.giftsTotal) || 0);
+  st.giftsSent = Math.max(0, Number(st.giftsSent) || 0);
+  st.giftsSpent = Math.max(0, Number(st.giftsSpent) || 0);
   st.starsSpent = Math.max(0, Number(st.starsSpent) || 0);
   st.chipsBought = Math.max(0, Number(st.chipsBought) || 0);
   st.lastSeenAt = Math.max(0, Number(st.lastSeenAt) || 0);
@@ -1158,12 +1205,40 @@ function consumeBankerPeek(player, room) {
    из выигрыша НЕ гасится — это осознанная привилегия создателя, а не
    кредитная линия. Только владелец по OWNER_TG_ID, обычным игрокам
    порог не применяется. */
+/* Порог не срабатывает на промежуточном списании внутри руки
+   (слово владельца 01.01.2027): баланс 10 000, банк 10 000, ставка
+   10 000 снесла банк — итог 20 000, а не 30 000. Подъём до порога
+   только после расчёта: рука проиграна — баланс поднимается до
+   10 000, выиграл — выплата ложится на честный остаток. То же с
+   выходом Банкира: пока его выход лежит в банке цикла, порог ждёт
+   конца цикла, иначе подъём печатает деньги поверх банка. */
+function ownerMoneyAtRisk(prof) {
+  if (!prof || typeof rooms === 'undefined') return false;
+  for (const room of rooms.values()) {
+    const p = room.players.find(x => x.profile &&
+      String(x.profile.tgId) === String(prof.tgId));
+    if (!p) continue;
+    if (p.role === 'banker' && room.bank > 0 &&
+        room.phase !== 'lobby' && room.phase !== 'finished') return true;
+    if (room.currentBet > 0 && room.phase !== 'result') {
+      const cur = typeof currentOpponent === 'function'
+        ? currentOpponent(room) : null;
+      if (cur && cur.id === p.id) return true;
+      if (room.darkHand && room.darkHand.oppId === p.id) return true;
+      if (room.primaz && (room.primaz.contributions || [])
+          .some(c => c.id === p.id && c.amount > 0)) return true;
+    }
+  }
+  return false;
+}
 function ensureOwnerMoney(prof) {
   if (!isOwnerProfile(prof)) return false;
   const st = normalizeProfile(prof).stats;
   let changed = false;
   if (st.ownerFloorCredit) { st.ownerFloorCredit = 0; changed = true; } // наследие кредитной линии 68e5099
-  if (!(prof.balance >= OWNER_BALANCE_FLOOR)) { prof.balance = OWNER_BALANCE_FLOOR; changed = true; }
+  if (!(prof.balance >= OWNER_BALANCE_FLOOR) && !ownerMoneyAtRisk(prof)) {
+    prof.balance = OWNER_BALANCE_FLOOR; changed = true;
+  }
   if (st.rescueDebt) { st.rescueDebt = 0; changed = true; }
   if (changed) { prof.updatedAt = Date.now(); saveProfiles(prof); }
   return changed;
@@ -1185,6 +1260,7 @@ function maybeAutoRefill(player) {
 const publicProfile = (prof, verified) => prof ? {
   tgId: prof.tgId, nick: prof.nick,
   avatar: normalizeProfile(prof).stats.avatarDataUrl || null,
+  featuredGift: featuredGift(prof),
   balance: (ensureOwnerMoney(prof), prof.balance),
   // личные сообщения и входящие запросы не гоняем в каждом профиле:
   // они отдаются только в social/friendThread самому владельцу
@@ -1997,7 +2073,8 @@ function friendSummary(fp, me) {
     isOwner: isOwnerProfile(fp), leagueRank: rankOfProfile(fp),
     honoraryRank: (honoraryTitleOf(fp) || {}).rank || null,
     leaguePoints: effectiveLeaguePoints(fp), balance: fp.balance,
-    net: fp.stats.net || 0,
+    net: fp.stats.net || 0, giftsCount: fp.stats.giftsTotal || 0,
+    featuredGift: featuredGift(fp),
     duels: fp.stats.duels || 0, wins: fp.stats.wins || 0,
     updatedAt: fp.updatedAt || 0,
     unread: me ? rows.filter(x => x.from === String(fp.tgId) && !x.readAt).length : 0,
@@ -2199,6 +2276,84 @@ function notifyDirectMessage(fromProf, target, message, nowMs) {
   tgSendMessage(target.tgId, text);
   return true;
 }
+function giftShowcase(prof) {
+  normalizeProfile(prof);
+  return [...prof.stats.gifts].reverse().map(x => {
+    const g = giftById(x.giftId);
+    return { id: x.id, giftId: x.giftId, icon: g.icon, title: g.title,
+      price: g.price, fromId: x.fromId, fromNick: x.fromNick, at: x.at };
+  });
+}
+const giftRate = new Map(); // tgId -> [timestamps], антиспам витрины
+function sendGift(prof, target, giftId, nowMs) {
+  if (!prof || !isTelegramProfile(prof))
+    return { error: 'Подарки доступны только Telegram-профилям — войди через Telegram.' };
+  if (!target || !isTelegramProfile(target))
+    return { error: 'Подарить можно только зарегистрированному игроку с Telegram-профилем.' };
+  if (String(target.tgId) === String(prof.tgId))
+    return { error: 'Самому себе подарок не отправить.' };
+  const gift = giftById(giftId);
+  if (!gift) return { error: 'Такого подарка в каталоге нет.' };
+  if (isBlockedProfile(prof)) return { error: BLOCKED_TEXT };
+  if (isBlockedProfile(target)) return { error: 'Этому игроку подарок отправить нельзя.' };
+  const now = nowMs === undefined ? Date.now() : Number(nowMs) || 0;
+  const key = String(prof.tgId);
+  const recent = (giftRate.get(key) || []).filter(t => now - t < 3600e3);
+  if (recent.length >= 30) return { error: 'Слишком много подарков подряд. Подожди час.' };
+  normalizeProfile(prof); normalizeProfile(target);
+  // даритель может сидеть за столом: живой остаток места — источник правды
+  let live = null;
+  for (const r of rooms.values())
+    live = live || r.players.find(x => x.profile && !x.tournament &&
+      String(x.profile.tgId) === String(prof.tgId));
+  if (live) prof.balance = live.balance;
+  ensureOwnerMoney(prof);
+  const before = Math.round(Number(prof.balance) || 0);
+  if (before < gift.price)
+    return { error: 'Не хватает фишек: подарок стоит ' +
+      gift.price.toLocaleString('ru-RU') + ' ₽, твой баланс ' +
+      before.toLocaleString('ru-RU') + ' ₽.' };
+  prof.balance = before - gift.price;
+  recordBalanceLog(prof, 'gift_sent', before,
+    'Подарок «' + gift.title + '» для ' + target.nick);
+  // порог владельца работает как при остальных списаниях: ниже 10 000 не падает
+  ensureOwnerMoney(prof);
+  if (live) live.balance = prof.balance;
+  prof.stats.giftsSent += 1;
+  prof.stats.giftsSpent += gift.price;
+  const item = { id: now.toString(36) + '-' + crypto.randomBytes(5).toString('hex'),
+    giftId: gift.id, fromId: String(prof.tgId),
+    fromNick: String(prof.nick || 'Игрок').slice(0, 40), at: now };
+  target.stats.gifts.push(item);
+  target.stats.giftsTotal = Math.max(target.stats.giftsTotal || 0,
+    target.stats.gifts.length);
+  if (target.stats.gifts.length > GIFT_SHOWCASE_LIMIT)
+    target.stats.gifts = target.stats.gifts.slice(-GIFT_SHOWCASE_LIMIT);
+  recent.push(now); giftRate.set(key, recent);
+  prof.updatedAt = target.updatedAt = now;
+  saveProfiles(prof, target);
+  return { ok: true, gift, item, target, balance: prof.balance };
+}
+const giftNotifyAt = new Map(); // "from->to" -> время, антиспам как у личных сообщений
+function giftBotText(fromProf, gift) {
+  if (!fromProf || !gift || !isTelegramProfile(fromProf)) return null;
+  return '🎩 Клуб 21 · Джентльмен\n\n' +
+    '🎁 ' + (fromProf.nick || 'Друг') + ' подарил тебе «' + gift.title +
+    '» ' + gift.icon + '\nПодарок уже на витрине твоего профиля.\n\n' +
+    'Открыть игру: ' + PUBLIC_BASE_URL;
+}
+function notifyGift(fromProf, target, gift, nowMs) {
+  if (!target || !isTelegramProfile(target) ||
+      !/^\d+$/.test(String(target.tgId))) return false;
+  const text = giftBotText(fromProf, gift);
+  if (!text) return false;
+  const now = nowMs === undefined ? Date.now() : Number(nowMs) || 0;
+  const key = String(fromProf.tgId) + '->' + String(target.tgId);
+  if (now - (giftNotifyAt.get(key) || 0) < 60e3) return false;
+  giftNotifyAt.set(key, now);
+  tgSendMessage(target.tgId, text);
+  return true;
+}
 function pushFriendEvent(target, event) {
   if (!target || !isTelegramProfile(target)) return;
   pushToProfile(target, { type: 'friendEvent', ...event });
@@ -2261,9 +2416,13 @@ function socialData(prof) {
         allIns: st.allIns || 0, bestWin: st.bestWin || 0,
         rescueDebt: st.rescueDebt || 0, rescueTotal: st.rescueTotal || 0 },
       notifyGather: !!st.notifyGather,
+      gifts: giftShowcase(prof), giftsTotal: st.giftsTotal || 0,
+      featuredGift: featuredGift(prof),
+      giftsSent: st.giftsSent || 0, giftsSpent: st.giftsSpent || 0,
       avatar: st.avatarDataUrl || null,
       leaguePoints: rankPts, leagueRank: rankOfProfile(prof),
       nextRank: nextRank ? { name: nextRank[1], points: nextRank[0] } : null },
+    giftCatalog: GIFT_CATALOG,
     friends, friendRequestsIn, friendRequestsOut, friendUnreadTotal,
     achievements: ACHIEVEMENTS.map(a => ({ id: a.id, icon: a.icon, title: a.title,
       text: a.text, unlockedAt: st.achievements[a.id] || null })),
@@ -3219,6 +3378,7 @@ function stateFor(room, me) {
     players: room.players.map(p => ({
       id: p.id, nick: p.nick, role: p.role, balance: p.balance, waiting: !!p.waiting,
       avatar: p.profile && p.profile.stats ? (p.profile.stats.avatarDataUrl || null) : null,
+      featuredGift: p.profile ? featuredGift(p.profile) : null,
       waitingReason: p.waitingReason || null,
       skippedRound: p.skippedRound === room.round,
       isOwner: isOwnerPlayer(p),
@@ -5451,6 +5611,9 @@ function adminPlayersData(query, sort) {
     purchasesCount: Array.isArray(p.stats && p.stats.purchases) ? p.stats.purchases.length : 0,
     starsSpent: Number(p.stats && p.stats.starsSpent) || 0,
     chipsBought: Number(p.stats && p.stats.chipsBought) || 0,
+    giftsCount: Number(p.stats && p.stats.giftsTotal) || 0,
+    giftsSent: Number(p.stats && p.stats.giftsSent) || 0,
+    giftsSpent: Number(p.stats && p.stats.giftsSpent) || 0,
     blocked: !!((p.stats || {}).blocked), isOwner: isOwnerProfile(p),
     titleOverride: !p.stats || !p.stats.titleOverride ? ''
       : (p.stats.titleOverride.rank || 'none'),
@@ -6099,6 +6262,8 @@ async function load(){try{
   (p.net>=0?'pos':'neg')+'">'+(p.net>0?'+':'')+money(p.net)+'</span><br>'+
   '⭐ Покупки фишек: '+(p.purchasesCount||0)+' · всего '+(p.starsSpent||0)+' ⭐ · '+
   Number(p.chipsBought||0).toLocaleString('ru-RU')+' фишек куплено<br>'+
+  '🎁 Подарков получено: '+(p.giftsCount||0)+' · подарено: '+(p.giftsSent||0)+
+  ' на '+Number(p.giftsSpent||0).toLocaleString('ru-RU')+' ₽<br>'+
   'Регистрация: '+date(p.createdAt)+' · последний заход: '+date(p.lastSeenAt)+' ('+ago(p.lastSeenAt)+')<br>Страна: '+countryText(p)+'</div></details>';}).join('');
  view.innerHTML='<div class="admin-intro"><strong>♠ Панель управления клубом</strong><span>Сначала зарегистрированные участники и управление их профилями. Гостевая база — отдельно, внизу страницы.</span><div class="notify-tools"><button type="button" class="ghost" id="notifyEnable">🔔 Включить уведомления</button><span class="notify-state" id="notifyState">Оповещения в панели активны · проверка каждые 15 секунд</span></div></div>'+
   '<div class="stats">'+
@@ -7066,6 +7231,7 @@ wss.on('connection', (ws, req) => {
           if (!auth) { // гость: рейтинг виден, личное — после входа через Telegram
             ws.send(JSON.stringify({ type: 'social', guest: true, me: null, friends: [],
               friendRequestsIn: [], friendRequestsOut: [], friendUnreadTotal: 0,
+              giftCatalog: GIFT_CATALOG,
               achievements: ACHIEVEMENTS.map(a => ({ id: a.id, icon: a.icon, title: a.title,
                 text: a.text, unlockedAt: null })),
               history: [], tables: [], bankerWeek: bankerOfWeek(null),
@@ -7104,6 +7270,11 @@ wss.on('connection', (ws, req) => {
               leaguePoints: effectiveLeaguePoints(prof),
               duels: st.duels || 0, wins: st.wins || 0,
               net: st.net || 0,
+              gifts: giftShowcase(prof).slice(0, 12),
+              featuredGift: featuredGift(prof),
+              giftsTotal: prof.stats.giftsTotal || 0,
+              canGift: !!(me.profile && isTelegramProfile(me.profile) &&
+                String(me.profile.tgId) !== String(prof.tgId)),
               isFriend: rel.isFriend, requestIn: rel.requestIn,
               requestOut: rel.requestOut, canAddFriend: rel.canAddFriend };
           } else {
@@ -7221,6 +7392,30 @@ wss.on('connection', (ws, req) => {
             fromId: String(auth.profile.tgId), fromNick: auth.profile.nick,
             message: { ...res.message, mine: false } });
           notifyDirectMessage(auth.profile, target, res.message);
+          break;
+        }
+        case 'giftSend': {
+          const auth = resolveProfile(msg, ws);
+          if (auth && auth.error) return sendError(ws, auth.error, auth.code);
+          if (!auth || !isTelegramProfile(auth.profile))
+            return sendError(ws, 'Подарки доступны только Telegram-профилям — войди через Telegram.');
+          registerSocket(ws, auth.profile);
+          const target = profiles[String(msg.tgId || '')];
+          const res = sendGift(auth.profile, target, msg.giftId);
+          if (res.error) return sendError(ws, res.error);
+          ws.send(JSON.stringify(socialData(auth.profile)));
+          ws.send(JSON.stringify({ type: 'profile',
+            profile: publicProfile(auth.profile, auth.verified),
+            sessionToken: issueSessionToken(auth.profile, auth.verified) }));
+          ws.send(JSON.stringify({ type: 'giftNotice', ok: true,
+            text: '🎁 ' + res.gift.icon + ' «' + res.gift.title + '» отправлен: ' +
+              res.target.nick + '. Списано ' +
+              res.gift.price.toLocaleString('ru-RU') + ' ₽.' }));
+          pushFriendEvent(res.target, { kind: 'gift',
+            fromId: String(auth.profile.tgId), fromNick: auth.profile.nick,
+            gift: { icon: res.gift.icon, title: res.gift.title } });
+          notifyGift(auth.profile, res.target, res.gift);
+          if (room && me) broadcast(room);
           break;
         }
         case 'collectionSet': {
@@ -7424,7 +7619,9 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
     socialData, areFriends, friendRelation, sendFriendRequest,
     respondFriendRequest, cancelFriendRequest, removeFriend,
     directThreadData, sendDirectMessage, directMessageBotText,
-    notifyDirectMessage },
+    notifyDirectMessage, GIFT_CATALOG, giftById, giftShowcase,
+    sendGift, giftBotText, notifyGift, featuredGift,
+    GIFT_GLOW_MIN_PRICE, GIFT_GLOW_MS },
   _profileDb: { ensureProfileTable, loadProfilesFromDb, upsertProfilesToDb,
     profileFromRow, emptyStats, PROFILE_TABLE_SQL, PROFILE_UPSERT_SQL,
     markProfilesDirty, saveProfiles, flushProfiles, dirtyProfileIds,
@@ -7440,4 +7637,4 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
   _tasks: { tasksState, claimTask, recordTaskProgress, attachReferral, payReferralIfFirstHand, taskDayKey, TASK_STREAK_REWARDS, TASK_DAILY, TASK_DAILY_CAP, TASK_REFERRAL_REWARD },
   _test: { bankerRoundOf, newRound, newCycle, stateFor, seatedRoomOf, syncProfile, newRoom, voiceRecipients, turnIceServersFromEnv, resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf, tableEntryBalanceError, TABLE_ENTRY_MIN_BALANCE, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek, collectionState, playerDark, playerPass, playerSkipRound, markAfkAuto, markAfkManual,
     showdownFor, roundBoardFor, bankerStand, cleanupStaleSeats,
-    broadcastClubNews, sendLatestClubNewsOnStart, ensureOwnerMoney, rooms, payTo, addPlayer } };
+    broadcastClubNews, sendLatestClubNewsOnStart, ensureOwnerMoney, ownerMoneyAtRisk, rooms, payTo, addPlayer, placeBet, settleDuel, broadcast } };
