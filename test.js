@@ -2392,7 +2392,7 @@ test('engraved nav, calm cards and keyboard focus only from honor theme', () => 
   assert.ok(html.includes(':is(button,input,select,textarea,a,summary,[tabindex]):focus-visible{outline:2px solid #f3d98b!important;outline-offset:3px!important}'));
   // остальную тему не взяли: синее сукно, красный, обесцвечивание, слоган и вырезание эмодзи
   assert.doesNotMatch(html, /honor-theme|Честь дороже выигрыша|var ORNAMENT|--navy:#141f36|--wine:#6b262c/);
-  assert.match(html, /Живой Банкир · банк, «Стук» и честное вскрытие/);
+  assert.doesNotMatch(html, /Живой Банкир · банк, «Стук» и честное вскрытие/, 'строка под гербом убрана по видео владельца');
   assert.match(html, /💎 Бриллиант/);
   assert.match(html, /⭐ Оплачено/);
   assert.match(html, /<div class="heroEdition">ИГРА С ХАРАКТЕРОМ<\/div>/);
@@ -2932,4 +2932,25 @@ test('gift to friend is marked in direct messages', async t => {
   const mark = thread.messages.find(x => x.giftId === 'crown');
   assert.ok(mark, 'отметка подарка в переписке');
   assert.match(mark.text, /Подарок: «Корона»/);
+});
+
+test('video package 01.01: folded requests, gift split, podium names, new club backs', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  assert.match(html, /reqFold/, 'запросы свёрнуты под друзей');
+  assert.match(html, /Полученные подарки/, 'получено и подарено раздельно');
+  assert.match(html, /Подарено тобой/);
+  assert.match(html, /rankFold/, 'стена текста про ранги сворачивается');
+  assert.match(html, /\.pod b\{white-space:normal!important/, 'имя на подиуме целиком');
+  assert.match(html, /html:not\(\.site-web\) #login \.pwaInstallCard\{display:none!important\}/,
+    'установка приложения скрыта в Telegram');
+  for (const fn of ['clubBackSVG', 'spadeBackSVG', 'laurelBackSVG'])
+    assert.match(html, new RegExp('function ' + fn), fn);
+  const { collectionState } = require('./server')._test;
+  const prof = { tgId: 'club-backs-test', nick: 'Тест', balance: 50000,
+    stats: { ratedDuels: 25, ratedWins: 25, leaguePoints: 250, leagueStukV2: 1, leagueRankV3: 1,
+      collection: { back: 'carved', felt: 'green' }, achievements: {} } };
+  const backs = Object.fromEntries(collectionState(prof).backs.map(x => [x.id, x]));
+  for (const id of ['club', 'laurel', 'spade'])
+    assert.equal(backs[id].unlocked, true, id + ' открывается по условию');
+  assert.ok(backs.carved && backs.rose && backs.golden, 'старые рубашки на месте');
 });

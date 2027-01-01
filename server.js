@@ -1357,6 +1357,12 @@ const COLLECTION = {
       unlocked: st => (st.ratedStukWins || 0) >= 1 },
     { id: 'golden', title: 'Золотая пара', hint: 'выиграть двумя тузами',
       unlocked: st => (st.ratedGoldenWins || 0) >= 1 },
+    { id: 'club', title: 'Герб клуба', hint: '25 дуэлей',
+      unlocked: st => (st.ratedDuels || 0) >= 25 },
+    { id: 'laurel', title: 'Роза и лавры', hint: '25 побед',
+      unlocked: st => (st.ratedWins || 0) >= 25 },
+    { id: 'spade', title: 'Пика клуба', hint: 'ранг «Уважаемый» · 250 очк.',
+      unlocked: (st, prof) => (prof ? effectiveLeaguePoints(prof) : (st.leaguePoints || 0)) >= 250 },
   ],
   felts: [
     { id: 'green', title: 'Зелёное', hint: 'стоит сейчас', unlocked: () => true },

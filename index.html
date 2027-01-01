@@ -6843,7 +6843,21 @@ button.gold:active,
     width:92px!important;max-width:92px!important}
   html body #app #tableWrap#tableWrap #seats .seat.seat.seat.posSideLeft .nick,
   html body #app #tableWrap#tableWrap #seats .seat.seat.seat.posSideRight .nick{
-    max-width:78px!important;overflow:visible!important;text-overflow:clip!important}}</style>
+    max-width:78px!important;overflow:visible!important;text-overflow:clip!important}}
+/* пакет по видео 01.01.2027: запросы свёрнуты, подиум, профиль, Telegram */
+html body .reqFold{margin:12px 0 4px;border:1px solid rgba(212,175,55,.35);border-radius:14px;background:rgba(10,26,18,.55);padding:2px 10px 8px}
+html body .reqFold>summary{cursor:pointer;list-style:none;padding:10px 2px 6px;font-family:'Oswald',sans-serif;color:#d4af37;letter-spacing:.1em;font-size:13px;text-transform:uppercase}
+html body .reqFold>summary::-webkit-details-marker{display:none}
+html body .reqFold>summary::after{content:'▾';float:right;color:#f3d882}
+html body .reqFold[open]>summary::after{content:'▴'}
+html body .pod b,html body .leadRow .friendMain b{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere;line-height:1.25}
+html body .rankFold{margin-top:6px;text-align:left}
+html body .rankFold>summary{cursor:pointer;color:#d4af37;font-size:12.5px;letter-spacing:.06em}
+html body .giftSplit{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0}
+html body .giftSplit .socCard{margin:0;text-align:center}
+html body .giftSplit b{color:#f3d882;font-size:18px}
+html:not(.site-web) #login .pwaInstallCard{display:none!important}
+</style>
 
 
 
@@ -6900,7 +6914,6 @@ button.gold:active,
       <div class="heroWord">ДЖЕНТЛЬМЕН</div>
       <div class="heroEdition">ИГРА С ХАРАКТЕРОМ</div>
       <div class="heroChips" aria-hidden="true"><span></span><span></span><span></span></div>
-      <p class="heroTag">Живой Банкир · банк, «Стук» и честное вскрытие</p>
      <div class="ownerContacts"><span>Связь с владельцем</span><a href="https://t.me/GENTLEMAN21IGRA" target="_blank" rel="noopener">@GENTLEMAN21IGRA</a><a href="mailto:vasabi202501@gmail.com">vasabi202501@gmail.com</a></div>
     </div></div>
     <div class="loginRight">
@@ -9963,9 +9976,10 @@ function renderFriends(d) {
     '<div class="socCard"><p>Дружба по согласию: друг получит запрос и сам примет его. ' +
     'После принятия можно писать личные сообщения и звать за стол.</p></div></div>' +
     '<div class="friendsRight">';
+  let reqHtml = '';
   const incoming = d.friendRequestsIn || [];
   if (incoming.length) {
-    h += '<div class="socSection">Запросы в друзья · ' + incoming.length + '</div>' +
+    reqHtml += '<div class="socSection">Запросы в друзья · ' + incoming.length + '</div>' +
       incoming.map(f =>
         '<div class="friendRow">' + personHead(f) +
         '<span class="friendRequestNote">Хочет добавиться в друзья</span>' +
@@ -9977,7 +9991,7 @@ function renderFriends(d) {
   }
   const outgoing = d.friendRequestsOut || [];
   if (outgoing.length) {
-    h += '<div class="socSection">Ждут принятия · ' + outgoing.length + '</div>' +
+    reqHtml += '<div class="socSection">Ждут принятия · ' + outgoing.length + '</div>' +
       outgoing.map(f =>
         '<div class="friendRow">' + personHead(f) +
         '<span class="friendRequestNote">Запрос отправлен</span>' +
@@ -10037,6 +10051,12 @@ function renderFriends(d) {
       '<button class="friendDel" data-del="' + esc(f.tgId) +
       '" title="Убрать из друзей" aria-label="Убрать из друзей">×</button></div></div>';
   }).join('');
+  if (reqHtml)
+    h += '<details class="reqFold"><summary>Запросы · ' +
+      (incoming.length + outgoing.length) +
+      (incoming.length ? ' · тебе ' + incoming.length : '') +
+      (outgoing.length ? ' · ждут принятия ' + outgoing.length : '') +
+      '</summary>' + reqHtml + '</details>';
   return h + '</div>';
 }
 function renderProfileTab(d) {
@@ -10063,6 +10083,7 @@ function renderProfileTab(d) {
         (me.nextRank ? ' · до «' + esc(me.nextRank.name) + '» ещё ' +
           (me.nextRank.points - me.leaguePoints) : ' · высший ранг') + '</p>') +
     '<div class="rankBar"><div class="rankFill" style="width:' + pct + '%"></div></div>' +
+    '<details class="rankFold"><summary>Как считаются очки ранга</summary>' +
     '<p class="rankExplain" style="font-size:12.5px;opacity:.8;margin-top:6px">Очки даёт только «Стук», ' +
     'и чем больше банк — тем больше очков: сопернику за честную часть банка, которую ' +
     'раздербанил, Банкиру за банк, который довёз и удержал. Очки пропорциональны ' +
@@ -10070,7 +10091,7 @@ function renderProfileTab(d) {
     'подъёмные фишки очков ранга не дают.<br>Залётный → Гость (10) → ' +
     'Свой человек (25) → Завсегдатай (50) → Бывалый (100) → Уважаемый (250) → ' +
     'Хозяин катрана (500) → Держатель банка (850) → Легенда хаты (1 400).' +
-    '<br>💎 Бриллиант — особый ранг, выше всей лестницы.</p>' +
+    '<br>💎 Бриллиант — особый ранг, выше всей лестницы.</p></details>' +
     ((st.rescueDebt || 0) > 0
       ? '<p style="margin-top:6px;color:#e8c98a;font-size:13px">Подъёмные фишки из хаты: <b>' +
         fmt(st.rescueDebt) + ' ₽</b>. Подъёмная часть ставок в рейтинг и ранг не идёт, ' +
@@ -10112,16 +10133,17 @@ function renderProfileTab(d) {
     '<button class="socBtn' + (me.notifyGather ? ' gold' : '') + '" id="notifyToggleBtn">' +
     (me.notifyGather ? '🔔 Напоминания включены — выключить'
       : 'Включить напоминания в Telegram') + '</button></div>';
-  h += '<div class="socSection">🎁 Подарки' +
-    (me.giftsTotal ? ' · ' + me.giftsTotal : '') + '</div>' +
+  h += '<div class="socSection">🎁 Подарки</div>' +
+    '<div class="giftSplit">' +
+    '<div class="socCard"><span>Получено</span><br><b>' + (me.giftsTotal || 0) + '</b></div>' +
+    '<div class="socCard"><span>Подарено тобой</span><br><b>' + (me.giftsSent || 0) + '</b>' +
+    (me.giftsSent ? '<br><span>на ' + fmt(me.giftsSpent || 0) + ' ₽</span>' : '') + '</div></div>' +
+    '<div class="socSection">Полученные подарки</div>' +
     ((me.gifts && me.gifts.length)
       ? giftShowcaseHTML(me.gifts, 0).replace(/^<div class="socSection"[^<]*<\/div>/, '')
-      : '<div class="socCard"><p>Пока пусто. Друзья могут дарить подарки ' +
+      : '<div class="socCard"><p>Полученных пока нет. Друзья могут дарить подарки ' +
         'из списка друзей и из переписки, а ценный подарок от 25 000 ₽ ' +
-        'сутки светится у твоей аватарки.</p></div>') +
-    (me.giftsSent
-      ? '<div class="socCard"><p>Ты подарил подарков: <b>' + me.giftsSent +
-        '</b> на ' + fmt(me.giftsSpent || 0) + ' ₽.</p></div>' : '');
+        'сутки светится у твоей аватарки.</p></div>');
   h += '<div class="socSection">Достижения</div><div class="achGrid">' +
     d.achievements.map(a => '<div class="ach' + (a.unlockedAt ? ' open' : '') + '">' +
       '<div class="achIco">' + a.icon + '</div><b>' + esc(a.title) + '</b>' +
@@ -10261,6 +10283,8 @@ function renderCollectionTab(d) {
   const backPrev = id => '<div class="collPrev"><div class="card back">' +
     (id === 'rose' ? roseBackSVG() : id === 'ivory' ? ivoryBackSVG()
       : id === 'stuk' ? stukBackSVG() : id === 'golden' ? goldenBackSVG()
+      : id === 'club' ? clubBackSVG() : id === 'spade' ? spadeBackSVG()
+      : id === 'laurel' ? laurelBackSVG()
       : carvedBackSVG()) +
     '</div></div>';
   const item = (kind, x, prev) =>
@@ -10873,20 +10897,82 @@ function goldenBackSVG(){
       <text y="-24" text-anchor="middle" font-family="'Oswald',sans-serif" font-weight="700" font-size="21" fill="#f3d882">Т · Т</text>
     </g></svg>`;
 }
+
+function clubGoldDefs(uid){
+  return `<defs><linearGradient id="${uid}g" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#f7e3a1"/><stop offset=".45" stop-color="#d4af37"/>
+    <stop offset=".75" stop-color="#9a741f"/><stop offset="1" stop-color="#f3d882"/></linearGradient>
+    <radialGradient id="${uid}f" cx=".5" cy=".38" r=".85">
+    <stop offset="0" stop-color="#17603f"/><stop offset=".6" stop-color="#0a3423"/>
+    <stop offset="1" stop-color="#04170f"/></radialGradient>
+    <pattern id="${uid}p" width="20" height="20" patternUnits="userSpaceOnUse">
+    <path d="M0 10 Q5 0 10 10 T20 10" fill="none" stroke="#d4af37" stroke-width=".7" opacity=".4"/>
+    <path d="M0 10 Q5 20 10 10 T20 10" fill="none" stroke="#d4af37" stroke-width=".7" opacity=".4"/>
+    </pattern></defs>`;
+}
+function clubBackSVG(){
+  const uid='club'+(++backSeq);
+  return `<svg viewBox="0 0 200 280">${clubGoldDefs(uid)}
+    <rect width="200" height="280" rx="14" fill="#f5efe0"/>
+    <rect x="8" y="8" width="184" height="264" rx="10" fill="url(#${uid}f)"/>
+    <rect x="14" y="14" width="172" height="252" rx="7" fill="url(#${uid}p)" stroke="url(#${uid}g)" stroke-width="2"/>
+    <g transform="translate(100,140)">
+      <path d="M-34 -58 L-22 -84 L-7 -64 L0 -90 L7 -64 L22 -84 L34 -58 Z" fill="url(#${uid}g)" stroke="#7c5c14" stroke-width="1.4"/>
+      <rect x="-34" y="-58" width="68" height="9" rx="3" fill="url(#${uid}g)" stroke="#7c5c14"/>
+      <path d="M0 -44 L44 -32 V18 C44 52 24 72 0 86 C-24 72 -44 52 -44 18 V-32 Z" fill="#07271a" stroke="url(#${uid}g)" stroke-width="3"/>
+      <path d="M0 -36 L36 -26 V17 C36 45 20 62 0 74 C-20 62 -36 45 -36 17 V-26 Z" fill="none" stroke="#d4af37" stroke-width="1" opacity=".7"/>
+      <text y="22" text-anchor="middle" font-size="58" fill="url(#${uid}g)" font-family="serif">♠</text>
+      <text y="58" text-anchor="middle" font-family="'Oswald',sans-serif" font-weight="700" font-size="22" letter-spacing="4" fill="#f3d882">21</text>
+    </g></svg>`;
+}
+function spadeBackSVG(){
+  const uid='spade'+(++backSeq);
+  let leaves='';
+  for(let i=0;i<7;i++){const a=-2.25+i*.42;
+    leaves+='<ellipse cx="'+(100+62*Math.cos(a))+'" cy="'+(140+62*Math.sin(a))+'" rx="13" ry="5.5" transform="rotate('+(a*180/Math.PI+90)+' '+(100+62*Math.cos(a))+' '+(140+62*Math.sin(a))+')" fill="url(#'+uid+'g)" opacity=".95"/>';
+    leaves+='<ellipse cx="'+(100-62*Math.cos(a))+'" cy="'+(140+62*Math.sin(a))+'" rx="13" ry="5.5" transform="rotate('+(-a*180/Math.PI-90)+' '+(100-62*Math.cos(a))+' '+(140+62*Math.sin(a))+')" fill="url(#'+uid+'g)" opacity=".95"/>';}
+  return `<svg viewBox="0 0 200 280">${clubGoldDefs(uid)}
+    <rect width="200" height="280" rx="14" fill="#f5efe0"/>
+    <rect x="8" y="8" width="184" height="264" rx="10" fill="url(#${uid}f)"/>
+    <rect x="14" y="14" width="172" height="252" rx="7" fill="url(#${uid}p)" stroke="url(#${uid}g)" stroke-width="2"/>
+    ${leaves}
+    <circle cx="100" cy="140" r="52" fill="#04170f" stroke="url(#${uid}g)" stroke-width="3"/>
+    <circle cx="100" cy="140" r="44" fill="none" stroke="#d4af37" stroke-width="1" stroke-dasharray="3 3"/>
+    <text x="100" y="168" text-anchor="middle" font-size="76" fill="url(#${uid}g)" font-family="serif">♠</text>
+    </svg>`;
+}
+function laurelBackSVG(){
+  const uid='laurel'+(++backSeq);
+  let rays='';
+  for(let i=0;i<8;i++){const a=i*Math.PI/4,long=i%2?34:54;
+    rays+='<polygon points="100,140 '+(100+13*Math.cos(a-.15))+','+(140+13*Math.sin(a-.15))+' '+(100+long*Math.cos(a))+','+(140+long*Math.sin(a))+' '+(100+13*Math.cos(a+.15))+','+(140+13*Math.sin(a+.15))+'" fill="url(#'+uid+'g)"/>';}
+  return `<svg viewBox="0 0 200 280">${clubGoldDefs(uid)}
+    <rect width="200" height="280" rx="14" fill="#f5efe0"/>
+    <rect x="8" y="8" width="184" height="264" rx="10" fill="url(#${uid}f)"/>
+    <rect x="14" y="14" width="172" height="252" rx="7" fill="url(#${uid}p)" stroke="url(#${uid}g)" stroke-width="2"/>
+    <circle cx="100" cy="140" r="66" fill="none" stroke="url(#${uid}g)" stroke-width="2"/>
+    <circle cx="100" cy="140" r="59" fill="none" stroke="#d4af37" stroke-width=".9" stroke-dasharray="3 3"/>
+    ${rays}
+    <circle cx="100" cy="140" r="17" fill="#07271a" stroke="url(#${uid}g)" stroke-width="2.5"/>
+    <text x="100" y="152" text-anchor="middle" font-size="26" fill="#f3d882" font-family="serif">♠</text>
+    </svg>`;
+}
 function backSVG(){
-  const kind = ['rose', 'ivory', 'stuk', 'golden'].includes(collectionSel.back)
+  const kind = ['rose', 'ivory', 'stuk', 'golden', 'club', 'spade', 'laurel'].includes(collectionSel.back)
     ? collectionSel.back : 'carved';
   const key = 'back:' + kind;
   let svg = SVG_CACHE.get(key);
   if (!svg) {
     svg = kind === 'rose' ? roseBackSVG() : kind === 'ivory' ? ivoryBackSVG()
       : kind === 'stuk' ? stukBackSVG() : kind === 'golden' ? goldenBackSVG()
+      : kind === 'club' ? clubBackSVG() : kind === 'spade' ? spadeBackSVG()
+      : kind === 'laurel' ? laurelBackSVG()
       : carvedBackSVG();
     SVG_CACHE.set(key, svg);
   }
   // id паттерна гильоша должен быть уникальным у каждой рубашки на экране,
   // иначе url(#...) цепляется за первый (возможно уже удалённый) SVG
-  return svg.replace(/(guilloche|ivory)\d+/g, '$1' + (++backSeq));
+  return svg.replace(/(guilloche|ivory|club|spade|laurel)\d+/g, '$1' + (++backSeq));
 }
 function cardEl(c, big, aceWin, animate, extraCls) {
   const d = document.createElement('div');
@@ -12988,6 +13074,7 @@ $('chatEmojiBar').addEventListener('click',e=>{
   const card=document.getElementById('pwaInstallCard');
   const btn=document.getElementById('pwaInstallBtn');
   if(!card||!btn)return;
+  if(!document.documentElement.classList.contains('site-web')){card.style.display='none';return;}
   let installPrompt=null;
   const isStandalone=()=>window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
   const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)&&!window.MSStream;
