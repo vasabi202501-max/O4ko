@@ -1993,10 +1993,11 @@ if (/[#&]tgWebApp(Data|Version)=/.test(location.hash)) {
   #seats .seat{cursor:pointer}
   #seats .seat.me{cursor:default}
   /* карточка игрока по нажатию на место */
-  #playerCardModal{position:fixed;inset:0;z-index:42;display:flex;align-items:center;
+  #playerCardModal{position:fixed;inset:0;z-index:80;display:flex;align-items:center;
     justify-content:center;padding:20px;background:rgba(3,5,4,.72)}
   #playerCardModal.hidden{display:none!important}
-  .playerCard{width:min(92vw,360px);text-align:center;padding:22px 18px 16px;
+  .playerCard{width:min(94vw,520px);max-height:calc(100dvh - 24px);overflow-y:auto;
+    overscroll-behavior:contain;text-align:center;padding:22px 18px 16px;
     border-radius:22px;background:linear-gradient(180deg,#1d150d,#0d0906);
     border:1px solid #d4af37;box-shadow:0 24px 54px #000d}
   .playerCard .pcAvatar{width:72px;height:72px;border-radius:50%;overflow:hidden;
@@ -5954,10 +5955,10 @@ button.act.primary,#hitBtn,#startBtn,#fastStartBtn{
 #giftModal{position:fixed;inset:0;z-index:72;display:flex;align-items:flex-end;
   justify-content:center;background:rgba(2,6,4,.72);padding:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom));box-sizing:border-box}
 #giftModal.hidden{display:none!important}
-.giftCard{width:min(560px,100%);max-height:calc(100dvh - 20px);overflow-y:auto;overscroll-behavior:contain;scroll-padding-top:64px;border:1px solid rgba(212,175,55,.65);
+.giftCard{width:min(560px,100%);max-height:calc(100dvh - 20px);overflow-y:auto;overscroll-behavior:contain;border:1px solid rgba(212,175,55,.65);
   border-radius:22px;background:linear-gradient(180deg,#142019,#08110c);
   box-shadow:0 18px 48px rgba(0,0,0,.75);padding:14px}
-.giftHead{display:flex;align-items:center;gap:10px;margin:-14px -14px 6px;padding:14px 14px 8px;position:sticky;top:-14px;z-index:2;background:linear-gradient(180deg,#142019 82%,rgba(20,32,25,0))}
+.giftHead{display:flex;align-items:center;gap:10px;margin:0 0 6px;padding:2px 0 4px}
 .giftHead h3{flex:1;margin:0;color:#fff3cf;font-size:18px}
 .giftClose{flex:none;width:40px;height:40px;border-radius:50%;cursor:pointer;
   border:1px solid var(--gold-dim);background:#101312;color:#f3d882;font-size:19px}
@@ -5998,6 +5999,40 @@ button.act.primary,#hitBtn,#startBtn,#fastStartBtn{
 .seat .plate{position:relative}
 .friendAva{position:relative}
 .pcAvatar{position:relative}
+.pcSection{text-align:left;margin-top:14px}
+.pcSection .socSection{margin:0 0 8px}
+.pcAchGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:left}
+.pcAch{border:1px solid rgba(212,175,55,.35);border-radius:14px;padding:10px;
+  background:linear-gradient(180deg,#16211a,#0b140e);opacity:.55}
+.pcAch.open{opacity:1;border-color:rgba(243,216,130,.7)}
+.pcAch b{display:block;color:#fff3cf;font-size:13.5px;margin:4px 0 2px}
+.pcAch span{color:#cbbd93;font-size:12px;line-height:1.35}
+.pcAch .achIco{font-size:22px}
+.pcMeta{color:#cbbd93;font-size:13px;line-height:1.5}
+.pcBtns{flex-wrap:wrap;margin-top:14px}
+.pcBtns button{flex:1 1 30%}
+[data-profile-open]{cursor:pointer}
+.friendAva[data-profile-open]:active,.friendMain[data-profile-open]:active{filter:brightness(1.25)}
+.leadRow[data-profile-open]:active,.pod[data-profile-open]:active{filter:brightness(1.2)}
+.tPlayerLink{color:#f3d882;font-weight:700;text-decoration:underline dotted;text-underline-offset:3px}
+#giftDoneModal{position:fixed;inset:0;z-index:90;display:flex;align-items:center;
+  justify-content:center;padding:18px;background:rgba(2,6,4,.78);box-sizing:border-box}
+#giftDoneModal.hidden{display:none!important}
+.giftDoneCard{width:min(420px,100%);text-align:center;padding:22px 18px 16px;
+  border-radius:24px;border:1px solid rgba(243,216,130,.8);
+  background:radial-gradient(120% 90% at 50% 0%,#274631 0%,#14251a 55%,#0a150e 100%);
+  box-shadow:0 24px 54px rgba(0,0,0,.8),0 0 28px rgba(243,216,130,.25);color:#f3ead8}
+.giftDoneCard .gift3d{width:128px;margin:0 auto 10px}
+.giftDoneCard h3{margin:0 0 6px;color:#fff3cf;font-size:21px}
+.giftDoneCard p{margin:4px 0;color:#e6dfd1;font-size:15px;line-height:1.5}
+.giftDoneCard .giftDoneBalance{color:#f3d882;font-weight:900}
+.giftDoneBtns{display:flex;gap:9px;margin-top:14px}
+.giftDoneBtns button{flex:1;min-height:48px;border-radius:999px;cursor:pointer;
+  font-family:inherit;font-size:15px;font-weight:800;
+  border:1px solid rgba(212,175,55,.5);background:transparent;color:#e6dfd1}
+.giftDoneBtns button.gold{background:linear-gradient(180deg,#e8c97a,#c9a259);color:#231710}
+.dmBubble.giftMark{border-color:rgba(243,216,130,.85);
+  background:linear-gradient(180deg,#3a2d12,#241b08);font-weight:800;color:#fff3cf}
 @media (max-width:380px){.giftShowGrid{grid-template-columns:repeat(3,1fr)}}
 @media (max-width:380px){
   .friendActions .friendBtn{font-size:12.5px;padding:8px 4px}
@@ -7145,6 +7180,7 @@ button.gold:active,
     <div class="pcBtns">
       <button id="pcFriendBtn" class="gold" style="display:none">Добавить в друзья</button>
       <button id="pcGiftBtn" class="gold" style="display:none">🎁 Подарить</button>
+      <button id="pcInviteBtn" style="display:none">Позвать за стол</button>
       <button id="pcCloseBtn">Закрыть</button>
     </div>
   </div>
@@ -7174,6 +7210,19 @@ button.gold:active,
       <button class="giftClose" id="giftClose" type="button" aria-label="Закрыть">×</button></div>
     <p class="giftSub" id="giftSub"></p>
     <div class="giftGrid" id="giftGrid"></div>
+  </div>
+</div>
+
+<div id="giftDoneModal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="giftDoneTitle">
+  <div class="giftDoneCard">
+    <div id="giftDoneIco"></div>
+    <h3 id="giftDoneTitle">Подарок отправлен</h3>
+    <p id="giftDoneText"></p>
+    <p class="giftDoneBalance" id="giftDoneBalance"></p>
+    <div class="giftDoneBtns">
+      <button id="giftDoneProfile" class="gold" type="button">Посмотреть профиль</button>
+      <button id="giftDoneClose" type="button">Хорошо</button>
+    </div>
   </div>
 </div>
 
@@ -7748,6 +7797,12 @@ function openPlayerProfile(playerId) {
   closeQuickEmoteTray();
   ensureSend({ type: 'playerCard', playerId });
 }
+/* мини соцсеть: профиль любого игрока по одному нажатию отовсюду */
+function openPublicProfile(tgId) {
+  if (!tgId) return;
+  pcPlayerId = null;
+  ensureSend({ type: 'playerProfile', tgId: String(tgId), ...authFields() });
+}
 function showPlayerCard(card) {
   if (!card) return;
   pcCard = card;
@@ -7758,22 +7813,51 @@ function showPlayerCard(card) {
   if (card.bot) {
     $('pcSub').textContent = 'Бот · ' + roleText;
     $('pcBody').innerHTML = '<div class="pcDesc">' + esc(card.desc || '') + '</div>' +
-      '<div class="pcSub">Баланс за столом: <b>' + fmt(card.balance) + ' ₽</b></div>' +
       giftShowcaseHTML(card.gifts, card.giftsTotal);
   } else if (card.guest) {
     $('pcSub').textContent = roleText + ' · Ранг: ' + (card.honoraryRank || 'Залётный');
     $('pcBody').innerHTML = '<div class="pcDesc">Гость без Telegram-профиля: ' +
-      'статистики и друзей у него пока нет.</div>' +
-      '<div class="pcSub">Баланс за столом: <b>' + fmt(card.balance) + ' ₽</b></div>';
+      'статистики, подарков и друзей у него пока нет.</div>';
   } else {
     $('pcSub').innerHTML = (card.username ? '@' + esc(card.username) + ' · ' : '') +
       (card.isOwner ? 'Ранг: 💎 Бриллиант'
-        : 'Ранг: ' + esc(card.leagueRank || 'Залётный') + ' · ' + (card.leaguePoints || 0) + ' очк. за «Стуки»');
+        : 'Ранг: ' + esc(card.leagueRank || 'Залётный') + ' · ' + (card.leaguePoints || 0) + ' очк. за «Стуки»') +
+      (card.honoraryRank && !card.isOwner ? ' · 👑 ' + esc(card.honoraryRank) : '') +
+      '<br>' + (card.online
+        ? '● онлайн' + (card.roomCode ? ' · за катраном' : ' · в игре')
+        : '○ ' + agoFmt(card.lastSeenAt)) +
+      (card.createdAt ? ' · в клубе с ' +
+        new Date(card.createdAt).toLocaleDateString('ru-RU',
+          { day: 'numeric', month: 'long', year: 'numeric' }) : '');
+    const net = card.net || 0;
     $('pcBody').innerHTML = '<div class="pcStats">' +
       '<div><b>' + (card.duels || 0) + '</b><span>дуэлей</span></div>' +
       '<div><b>' + (card.wins || 0) + '</b><span>побед</span></div>' +
-      '<div><b>' + (card.net > 0 ? '+' : '') + fmt(card.net || 0) + ' ₽</b><span>итог</span></div></div>' +
-      '<div class="pcSub">Баланс за столом: <b>' + fmt(card.balance) + ' ₽</b></div>';
+      '<div><b>' + (net > 0 ? '+' : net < 0 ? '−' : '') + fmt(Math.abs(net)) + ' ₽</b><span>итог</span></div>' +
+      '<div><b>' + (card.playerWins || 0) + '/' + (card.playerDuels || 0) + '</b><span>игроком</span></div>' +
+      '<div><b>' + (card.bankerWins || 0) + '/' + (card.bankerDuels || 0) + '</b><span>Банкиром</span></div>' +
+      '<div><b>' + (card.stukWins || 0) + '/' + (card.stukHolds || 0) + '</b><span>«Стуки» взято/отбито</span></div></div>' +
+      '<div class="pcMeta">Золотых пар: <b>' + (card.goldenWins || 0) + '</b>' +
+      ' · ва-банков выиграно: <b>' + (card.allIns || 0) + '</b>' +
+      ' · лучший выигрыш: <b>' + fmt(card.bestWin || 0) + ' ₽</b><br>' +
+      'Подарков получено: <b>' + (card.giftsTotal || 0) + '</b>' +
+      ' · подарено: <b>' + (card.giftsSent || 0) + '</b>' +
+      (card.giftsSpent ? ' на ' + fmt(card.giftsSpent) + ' ₽' : '') + '</div>' +
+      (card.gifts && card.gifts.length
+        ? '<div class="pcSection">' + giftShowcaseHTML(card.gifts, card.giftsTotal) + '</div>'
+        : '<div class="pcSection"><div class="socSection">🎁 Подарки</div>' +
+          '<div class="pcMeta">Пока пусто. Подари первый подарок кнопкой ниже.</div></div>') +
+      (card.achievements && card.achievements.length
+        ? '<div class="pcSection"><div class="socSection">Достижения · ' +
+          card.achievements.filter(a => a.unlockedAt).length + '/' +
+          card.achievements.length + '</div><div class="pcAchGrid">' +
+          card.achievements.map(a => '<div class="pcAch' + (a.unlockedAt ? ' open' : '') +
+            '"><div class="achIco">' + a.icon + '</div><b>' + esc(a.title) + '</b><span>' +
+            esc(a.text) + (a.unlockedAt ? ' · открыто ' +
+              new Date(a.unlockedAt).toLocaleDateString('ru-RU',
+                { day: 'numeric', month: 'short' }) : '') +
+            '</span></div>').join('') + '</div></div>'
+        : '');
   }
   // эмоции этому игроку — из его карточки (тап по игроку теперь профиль)
   if (pcPlayerId && pcPlayerId !== myId) {
@@ -7800,10 +7884,22 @@ function showPlayerCard(card) {
   } else fb.style.display = 'none';
   const gb = $('pcGiftBtn');
   if (gb) gb.style.display = card.canGift ? '' : 'none';
+  const ib = $('pcInviteBtn');
+  if (ib) ib.style.display = card.isFriend && currentRoomCode() &&
+    card.roomCode !== currentRoomCode() ? '' : 'none';
   $('playerCardModal').classList.remove('hidden');
 }
 function closePlayerCard() { $('playerCardModal').classList.add('hidden'); pcCard = null; }
 $('pcCloseBtn').onclick = closePlayerCard;
+$('pcInviteBtn').onclick = () => {
+  if (!pcCard || !pcCard.tgId) return;
+  const code = currentRoomCode();
+  if (!code) { showToast('Сначала сядь за катран — звать будет куда.'); return; }
+  pendingInviteTg = String(pcCard.tgId);
+  $('pcInviteBtn').disabled = true;
+  $('pcInviteBtn').textContent = 'Зову…';
+  ensureSend({ type: 'inviteFriend', tgId: pcCard.tgId, code, ...authFields() });
+};
 $('pcGiftBtn').onclick = () => {
   if (!pcCard || !pcCard.tgId) return;
   const card = pcCard; closePlayerCard();
@@ -7894,6 +7990,28 @@ function openGiftPicker(tgId, nick) {
   $('giftModal').classList.remove('hidden');
 }
 function closeGiftPicker() { $('giftModal').classList.add('hidden'); giftTarget = null; }
+let giftDoneTgId = null;
+function showGiftConfirmation(msg) {
+  giftDoneTgId = msg.toTgId || null;
+  $('giftDoneIco').innerHTML = msg.giftId ? giftIconSVG(msg.giftId) : '🎁';
+  $('giftDoneTitle').textContent = msg.ok ? '🎁 Подарок отправлен' : 'Подарок не отправился';
+  $('giftDoneText').textContent = msg.ok
+    ? '«' + msg.title + '» уже на витрине профиля ' + msg.toNick +
+      '. Списано ' + fmt(msg.price) + ' ₽.'
+    : (msg.text || 'Что-то пошло не так, попробуй ещё раз.');
+  $('giftDoneBalance').textContent = msg.ok && msg.balance !== undefined
+    ? 'Твой баланс: ' + fmt(msg.balance) + ' ₽' : '';
+  $('giftDoneProfile').style.display = msg.ok && giftDoneTgId ? '' : 'none';
+  $('giftDoneModal').classList.remove('hidden');
+}
+$('giftDoneClose').onclick = () => $('giftDoneModal').classList.add('hidden');
+$('giftDoneModal').onclick = e => {
+  if (e.target === $('giftDoneModal')) $('giftDoneModal').classList.add('hidden');
+};
+$('giftDoneProfile').onclick = () => {
+  $('giftDoneModal').classList.add('hidden');
+  if (giftDoneTgId) openPublicProfile(giftDoneTgId);
+};
 $('giftClose').onclick = closeGiftPicker;
 $('giftModal').onclick = e => { if (e.target === $('giftModal')) closeGiftPicker(); };
 function renderProfile() {
@@ -8284,7 +8402,11 @@ function connect(onOpen) {
     } else if (msg.type === 'friendNotice') {
       sndChip(); showToast(msg.text);
     } else if (msg.type === 'giftNotice') {
-      sndGolden(); buzz([40, 40, 80]); closeGiftPicker(); showToast(msg.text);
+      if (msg.ok) { sndGolden(); buzz([40, 40, 80]); closeGiftPicker(); }
+      else document.querySelectorAll('[data-gift]').forEach(x => {
+        x.disabled = x.textContent.includes('не хватает фишек');
+      });
+      showGiftConfirmation(msg);
     } else if (msg.type === 'friendEvent') {
       onFriendEvent(msg);
     } else if (msg.type === 'friendThread') {
@@ -9249,7 +9371,10 @@ function renderTables(list) {
     card.setAttribute('aria-label', r.isFull ? 'Катран полон' : 'Сесть за катран ' + (r.creatorNick || ''));
     card.classList.toggle('joinable', !r.isFull);
     const players = r.players.map(p =>
-      (p.isBanker ? '👑 ' : '') + esc(p.nick) +
+      (p.isBanker ? '👑 ' : '') + (p.tgId
+        ? '<span class="tPlayerLink" data-lobby-profile="' + esc(p.tgId) +
+          '" title="Открыть профиль">' + esc(p.nick) + '</span>'
+        : esc(p.nick)) +
       (p.bot ? ' · бот' : p.ai ? ' · ИИ' : '') +
       (p.waiting ? (p.waitingReason === 'insufficientFunds' ? ' · пропуск: мало средств' : ' · наблюдатель') : '') +
       (!p.connected && !p.bot && !p.ai ? ' · нет связи' : '')).join(', ');
@@ -9280,8 +9405,11 @@ function renderTables(list) {
         token: saved && saved.code === r.code ? saved.token : undefined });
     };
     btn.onclick = e => { e.stopPropagation(); joinPublicTable(); };
+    card.querySelectorAll('[data-lobby-profile]').forEach(el =>
+      el.onclick = e => { e.stopPropagation();
+        openPublicProfile(el.dataset.lobbyProfile); });
     card.onclick = e => {
-      if (e.target.closest('button')) return;
+      if (e.target.closest('button') || e.target.closest('[data-lobby-profile]')) return;
       joinPublicTable();
     };
     card.onkeydown = e => {
@@ -9647,7 +9775,8 @@ function onFriendThread(msg) {
   const box = $('friendChatMessages');
   const rows = msg.messages || [];
   box.innerHTML = rows.length ? rows.map(x =>
-    '<div class="dmRow' + (x.mine ? ' mine' : '') + '"><div class="dmBubble">' +
+    '<div class="dmRow' + (x.mine ? ' mine' : '') + '"><div class="dmBubble' +
+    (x.giftId ? ' giftMark' : '') + '">' +
     esc(x.text) + '<span class="dmTime">' +
     new Date(x.at).toLocaleString('ru-RU', { day: 'numeric', month: 'short',
       hour: '2-digit', minute: '2-digit' }) +
@@ -9716,6 +9845,10 @@ function sendFriendChatMessage() {
   setTimeout(() => { const b = $('friendChatSend'); if (b) b.disabled = false; }, 2500);
 }
 $('friendChatClose').onclick = closeFriendChat;
+$('friendChatAva').onclick = () => { if (friendChatId) openPublicProfile(friendChatId); };
+document.querySelector('.friendChatTitle').onclick = () => {
+  if (friendChatId) openPublicProfile(friendChatId);
+};
 $('friendChatModal').onclick = e => {
   if (e.target === $('friendChatModal')) closeFriendChat();
 };
@@ -9810,10 +9943,12 @@ function renderFriends(d) {
   h += '</div>';
   if (d.guest) return h + '</div>' + guestNote();
   const personHead = f =>
-    '<div class="friendAva">' + esc((f.nick || '?').charAt(0).toUpperCase()) +
+    '<div class="friendAva" data-profile-open="' + esc(f.tgId) +
+    '" title="Открыть профиль">' + esc((f.nick || '?').charAt(0).toUpperCase()) +
     '<span class="dot' + (f.online ? ' on' : '') + '"></span>' +
     giftGlowBadgeHTML(f.featuredGift) + '</div>' +
-    '<div class="friendMain"><b>' + (f.isOwner ? '💎 ' : '') + esc(f.nick) +
+    '<div class="friendMain" data-profile-open="' + esc(f.tgId) +
+    '" title="Открыть профиль"><b>' + (f.isOwner ? '💎 ' : '') + esc(f.nick) +
     (f.username ? ' <span style="color:#8b7d5c">@' + esc(f.username) + '</span>' : '') +
     (f.unread ? '<span class="friendUnread">' + f.unread + '</span>' : '') + '</b>';
   const personStatus = f =>
@@ -10074,7 +10209,7 @@ function renderRatingTab(d) {
     '<button data-period="all" class="' + (ratingPeriod === 'all' ? 'sel' : '') + '">Всё время</button></div>';
   if (!lb.rows.length && d.bankerWeek)
     h += '<div class="socCard" style="text-align:center"><h3>🎩 Банкир недели</h3>' +
-      '<p><b style="color:#f3d882">' + (d.bankerWeek.isOwner ? '💎 ' : '') +
+      '<p><b style="color:#f3d882" data-profile-open="' + esc(d.bankerWeek.tgId || '') + '">' + (d.bankerWeek.isOwner ? '💎 ' : '') +
       esc(d.bankerWeek.nick) + '</b> — дольше всех ' +
       'держал банк: ' + d.bankerWeek.rounds + ' кругов Банкиром за неделю.</p></div>';
   if (!lb.rows.length)
@@ -10082,7 +10217,7 @@ function renderRatingTab(d) {
       'игрокам с Telegram-профилем. Сыграй дуэль — и появишься здесь.</p></div>';
   if (d.bankerWeek)
     h += '<div class="socCard" style="text-align:center"><h3>🎩 Банкир недели</h3>' +
-      '<p><b style="color:#f3d882">' + (d.bankerWeek.isOwner ? '💎 ' : '') +
+      '<p><b style="color:#f3d882" data-profile-open="' + esc(d.bankerWeek.tgId || '') + '">' + (d.bankerWeek.isOwner ? '💎 ' : '') +
       esc(d.bankerWeek.nick) +
       (d.bankerWeek.me ? ' (ты)' : '') + '</b> — дольше всех держал банк: ' +
       d.bankerWeek.rounds + ' ' +
@@ -10094,14 +10229,16 @@ function renderRatingTab(d) {
   const order = top.length === 3 ? [top[1], top[0], top[2]] : top;
   const medals = ['🥇', '🥈', '🥉'];
   h += '<div class="podium">' + order.map(r =>
-    '<div class="pod' + (r.place === 1 ? ' first' : '') + '"><div class="medal">' +
+    '<div class="pod' + (r.place === 1 ? ' first' : '') +
+    '" data-profile-open="' + esc(r.tgId || '') + '"><div class="medal">' +
     medals[r.place - 1] + '</div><b>' + (r.isOwner ? '💎 ' : '') + esc(r.nick) +
     (r.me ? ' (ты)' : '') + '</b>' +
     '<span class="' + (r.net >= 0 ? 'pos' : 'neg') + '">' + moneyFmt(r.net) + '</span>' +
     '<span' + (r.isOwner ? ' class="diamondRank"' : '') + '>' +
     esc(r.leagueRank) + '</span></div>').join('') + '</div>';
   h += '<div class="socSection">Таблица</div>' + lb.rows.map(r =>
-    '<div class="leadRow' + (r.me ? ' me' : '') + '"><div class="leadPlace">' + r.place + '</div>' +
+    '<div class="leadRow' + (r.me ? ' me' : '') +
+    '" data-profile-open="' + esc(r.tgId || '') + '"><div class="leadPlace">' + r.place + '</div>' +
     '<div class="friendMain"><b>' + (r.isOwner ? '💎 ' : '') + esc(r.nick) +
     (r.me ? ' (ты)' : '') + '</b>' +
     '<span' + (r.isOwner ? ' class="diamondRank"' : '') + '>' + esc(r.leagueRank) +
@@ -10109,7 +10246,8 @@ function renderRatingTab(d) {
     '<div class="histNet ' + (r.net >= 0 ? 'pos' : 'neg') + '">' + moneyFmt(r.net) + '</div></div>'
   ).join('');
   if (lb.me && lb.me.place > lb.rows.length)
-    h += '<div class="leadRow me"><div class="leadPlace">' + lb.me.place + '</div>' +
+    h += '<div class="leadRow me" data-profile-open="' + esc(lb.me.tgId || '') +
+      '"><div class="leadPlace">' + lb.me.place + '</div>' +
       '<div class="friendMain"><b>' + (lb.me.isOwner ? '💎 ' : '') + esc(lb.me.nick) +
       ' (ты)</b><span' + (lb.me.isOwner ? ' class="diamondRank"' : '') + '>' +
       esc(lb.me.leagueRank) + '</span></div>' +
@@ -10448,6 +10586,9 @@ function bindSocial() {
         showToast('Сервер не ответил — попробуй ещё раз.');
       }
     }, 8000);
+  });
+  document.querySelectorAll('[data-profile-open]').forEach(b => b.onclick = () => {
+    if (b.dataset.profileOpen) openPublicProfile(b.dataset.profileOpen);
   });
   document.querySelectorAll('[data-gift-to]').forEach(b => b.onclick = () => {
     const f = socialCache && (socialCache.friends || [])

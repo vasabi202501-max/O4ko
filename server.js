@@ -416,6 +416,7 @@ function normalizeProfile(prof) {
       id: String(x.id || '').slice(0, 80),
       from: String(x.from || ''), to: String(x.to || ''),
       text: String(x.text || '').slice(0, 500),
+      giftId: giftById(x.giftId) ? String(x.giftId) : undefined,
       at: Math.max(0, Number(x.at) || 0),
       readAt: Math.max(0, Number(x.readAt) || 0),
     })).filter(x => x.id && x.text &&
@@ -1468,7 +1469,7 @@ function bankerOfWeek(meId) {
     const w = prof.stats.weekly;
     const rounds = w && w.key === wk ? (w.bankerRounds || 0) : 0;
     if (rounds > 0 && (!best || rounds > best.rounds))
-      best = { nick: prof.nick, rounds, isOwner: isOwnerProfile(prof),
+      best = { tgId: String(prof.tgId), nick: prof.nick, rounds, isOwner: isOwnerProfile(prof),
         honoraryRank: (honoraryTitleOf(prof) || {}).rank || null,
         leagueRank: rankOfProfile(prof),
         me: String(prof.tgId) === String(meId) };
@@ -2337,6 +2338,18 @@ function sendGift(prof, target, giftId, nowMs) {
   if (target.stats.gifts.length > GIFT_SHOWCASE_LIMIT)
     target.stats.gifts = target.stats.gifts.slice(-GIFT_SHOWCASE_LIMIT);
   recent.push(now); giftRate.set(key, recent);
+  // друзьям подарок отмечается прямо в переписке, чтобы было видно в чате
+  if (areFriends(prof, target)) {
+    const mark = { id: item.id + '-dm', from: String(prof.tgId),
+      to: String(target.tgId), giftId: gift.id,
+      text: '🎁 Подарок: «' + gift.title + '» · ' +
+        gift.price.toLocaleString('ru-RU') + ' ₽', at: now, readAt: 0 };
+    for (const [owner, other] of [[prof, target], [target, prof]]) {
+      const rows = owner.stats.directMessages[String(other.tgId)] || [];
+      rows.push({ ...mark });
+      owner.stats.directMessages[String(other.tgId)] = rows.slice(-100);
+    }
+  }
   prof.updatedAt = target.updatedAt = now;
   saveProfiles(prof, target);
   return { ok: true, gift, item, target, balance: prof.balance };
@@ -2440,6 +2453,44 @@ function socialData(prof) {
     leaderboardAll: leaderboard('all', prof.tgId),
     collection: collectionState(prof),
   };
+}
+/* публичный профиль любого игрока, мини соцсеть по слову владельца
+   01.01.2027: витрина, достижения, статистика и ранг видны всем, а
+   баланс, личные сообщения и текущая рука за столом сюда не попадают */
+function publicPlayerProfile(meProf, target) {
+  if (!target || !isTelegramProfile(target)) return null;
+  const prof = normalizeProfile(target), st = prof.stats;
+  const owner = isOwnerProfile(prof);
+  const rel = friendRelation(meProf, prof);
+  const on = onlineInfo(prof.tgId);
+  return { bot: false, guest: false, publicProfile: true,
+    tgId: String(prof.tgId), nick: prof.nick, username: prof.username || '',
+    avatar: st.avatarDataUrl || null, isOwner: owner,
+    isSelf: !!(meProf && String(meProf.tgId) === String(prof.tgId)),
+    honoraryRank: (honoraryTitleOf(prof) || {}).rank || null,
+    leagueRank: rankOfProfile(prof),
+    leaguePoints: effectiveLeaguePoints(prof),
+    online: !!on.online, roomCode: on.roomCode || null,
+    lastSeenAt: Math.max(Number(st.lastSeenAt) || 0, Number(prof.updatedAt) || 0),
+    createdAt: prof.createdAt || 0,
+    duels: st.duels || 0, wins: st.wins || 0, losses: st.losses || 0,
+    net: st.net || 0,
+    playerDuels: st.playerDuels || 0, playerWins: st.playerWins || 0,
+    bankerDuels: st.bankerDuels || 0, bankerWins: st.bankerWins || 0,
+    stukWins: st.stukWins || 0, stukHolds: st.stukHolds || 0,
+    goldenWins: st.goldenWins || 0, allIns: st.allIns || 0,
+    bestWin: st.bestWin || 0,
+    gifts: giftShowcase(prof).slice(0, 24),
+    giftsTotal: st.giftsTotal || 0,
+    giftsSent: st.giftsSent || 0, giftsSpent: st.giftsSpent || 0,
+    featuredGift: featuredGift(prof),
+    achievements: ACHIEVEMENTS.map(a => ({ id: a.id, icon: a.icon,
+      title: a.title, text: a.text,
+      unlockedAt: st.achievements[a.id] || null })),
+    canGift: !!(meProf && isTelegramProfile(meProf) &&
+      String(meProf.tgId) !== String(prof.tgId)),
+    isFriend: rel.isFriend, requestIn: rel.requestIn,
+    requestOut: rel.requestOut, canAddFriend: rel.canAddFriend };
 }
 function findProfileByQuery(query) {
   const q = String(query || '').trim().replace(/^@/, '').toLowerCase();
@@ -5457,7 +5508,9 @@ function publicRoom(room) {
     modeLabel: MODE_LABEL[room.bankerMode] || room.bankerMode,
     bankerNick: banker ? banker.nick : null,
     players: room.players.filter(p => !(p.bot && p.leaveAfterRound)).map(p => ({
-      nick: p.nick, role: p.role, isBanker: p.role === 'banker',
+      nick: p.nick, tgId: p.profile && isTelegramProfile(p.profile)
+        ? String(p.profile.tgId) : null,
+      role: p.role, isBanker: p.role === 'banker',
       bot: !!p.bot, ai: !!p.ai, connected: !!p.connected, waiting: !!p.waiting,
       waitingReason: p.waitingReason || null,
     })),
@@ -7266,31 +7319,26 @@ wss.on('connection', (ws, req) => {
             card = { bot: true, nick: target.nick, role: target.role,
               balance: target.balance,
               desc: BOT_DESCS[target.nick] || 'Свой человек за катраном. Играет честно.' };
+          } else if (target.profile && isTelegramProfile(target.profile)) {
+            card = publicPlayerProfile(me.profile, target.profile);
+            card.role = target.role;
           } else if (target.profile) {
-            const prof = normalizeProfile(target.profile), st = prof.stats;
-            const owner = isOwnerProfile(prof);
-            const rel = friendRelation(me.profile, prof);
-            card = { bot: false, guest: false, nick: target.nick,
-              username: prof.username || '', tgId: String(prof.tgId),
-              avatar: st.avatarDataUrl || null,
-              role: target.role, balance: target.balance, isOwner: owner,
-              honoraryRank: (honoraryTitleOf(prof) || {}).rank || null,
-              leagueRank: rankOfProfile(prof),
-              leaguePoints: effectiveLeaguePoints(prof),
-              duels: st.duels || 0, wins: st.wins || 0,
-              net: st.net || 0,
-              gifts: giftShowcase(prof).slice(0, 12),
-              featuredGift: featuredGift(prof),
-              giftsTotal: prof.stats.giftsTotal || 0,
-              canGift: !!(me.profile && isTelegramProfile(me.profile) &&
-                String(me.profile.tgId) !== String(prof.tgId)),
-              isFriend: rel.isFriend, requestIn: rel.requestIn,
-              requestOut: rel.requestOut, canAddFriend: rel.canAddFriend };
+            card = { bot: false, guest: true, nick: target.nick, role: target.role,
+              honoraryRank: (honoraryTitleOfNick(target.nick) || {}).rank || null };
           } else {
             card = { bot: false, guest: true, nick: target.nick, role: target.role,
-              balance: target.balance,
               honoraryRank: (honoraryTitleOfNick(target.nick) || {}).rank || null };
           }
+          ws.send(JSON.stringify({ type: 'playerCard', card }));
+          break;
+        }
+        case 'playerProfile': {
+          const auth = resolveProfile(msg, ws);
+          if (auth && auth.error) return sendError(ws, auth.error, auth.code);
+          if (auth) registerSocket(ws, auth.profile);
+          const target = profiles[String(msg.tgId || '')];
+          const card = publicPlayerProfile(auth && auth.profile, target);
+          if (!card) return sendError(ws, 'Такого зарегистрированного игрока не нашлось.');
           ws.send(JSON.stringify({ type: 'playerCard', card }));
           break;
         }
@@ -7411,15 +7459,23 @@ wss.on('connection', (ws, req) => {
           registerSocket(ws, auth.profile);
           const target = profiles[String(msg.tgId || '')];
           const res = sendGift(auth.profile, target, msg.giftId);
-          if (res.error) return sendError(ws, res.error);
+          if (res.error) {
+            ws.send(JSON.stringify({ type: 'giftNotice', ok: false,
+              text: res.error }));
+            break;
+          }
           ws.send(JSON.stringify(socialData(auth.profile)));
           ws.send(JSON.stringify({ type: 'profile',
             profile: publicProfile(auth.profile, auth.verified),
             sessionToken: issueSessionToken(auth.profile, auth.verified) }));
           ws.send(JSON.stringify({ type: 'giftNotice', ok: true,
-            text: '🎁 ' + res.gift.icon + ' «' + res.gift.title + '» отправлен: ' +
+            giftId: res.gift.id, title: res.gift.title, price: res.gift.price,
+            toNick: res.target.nick, toTgId: String(res.target.tgId),
+            balance: res.balance,
+            text: 'Подарок отправлен: «' + res.gift.title + '» для ' +
               res.target.nick + '. Списано ' +
-              res.gift.price.toLocaleString('ru-RU') + ' ₽.' }));
+              res.gift.price.toLocaleString('ru-RU') + ' ₽, баланс ' +
+              res.balance.toLocaleString('ru-RU') + ' ₽.' }));
           pushFriendEvent(res.target, { kind: 'gift',
             fromId: String(auth.profile.tgId), fromNick: auth.profile.nick,
             gift: { icon: res.gift.icon, title: res.gift.title } });
@@ -7629,7 +7685,7 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
     respondFriendRequest, cancelFriendRequest, removeFriend,
     directThreadData, sendDirectMessage, directMessageBotText,
     notifyDirectMessage, GIFT_CATALOG, giftById, giftShowcase,
-    sendGift, giftBotText, notifyGift, featuredGift,
+    sendGift, giftBotText, notifyGift, featuredGift, publicPlayerProfile,
     GIFT_GLOW_MIN_PRICE, GIFT_GLOW_MS },
   _profileDb: { ensureProfileTable, loadProfilesFromDb, upsertProfilesToDb,
     profileFromRow, emptyStats, PROFILE_TABLE_SQL, PROFILE_UPSERT_SQL,

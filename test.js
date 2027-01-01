@@ -2874,3 +2874,62 @@ test('owner floor waits for hand settlement: 10000 bet vs 10000 bank wins to 200
     _test.rooms.delete(room.code);
   }
 });
+
+
+test('public profile: showcase and achievements, no balance, no hand cards', async t => {
+  const profiles = _profileDb.getProfiles();
+  const mk = (tgId, nick, balance) => {
+    const prof = { tgId, nick, username: 'user' + tgId, balance,
+      stats: _profileDb.emptyStats(), createdAt: Date.now() - 86400e3,
+      updatedAt: Date.now() };
+    profiles[tgId] = prof; return prof;
+  };
+  const me = mk('884001', 'Смотрящий', 60000);
+  const hero = mk('884002', 'Герой', 777777);
+  t.after(async () => {
+    await _profileDb.flushProfiles();
+    for (const p of [me, hero]) delete profiles[p.tgId];
+  });
+  hero.stats.duels = 12; hero.stats.wins = 7; hero.stats.net = -1234;
+  hero.stats.achievements = { first_duel: Date.now() };
+  _social.sendGift(me, hero, 'ace', Date.now());
+  const card = _social.publicPlayerProfile(me, hero);
+  assert.equal(card.nick, 'Герой');
+  assert.equal(card.gifts.length, 1);
+  assert.equal(card.gifts[0].title, 'Золотой туз буби');
+  assert.equal(card.gifts[0].fromNick, 'Смотрящий');
+  assert.equal(card.featuredGift.title, 'Золотой туз буби');
+  assert.equal(card.achievements.length >= 10, true);
+  assert.equal(card.achievements.find(a => a.id === 'first_duel').unlockedAt > 0, true);
+  assert.equal(card.net, -1234, 'итог честный, минус не зажимается');
+  assert.equal('balance' in card, false, 'чужой баланс не отдаётся');
+  assert.equal('hand' in card, false, 'карты руки не отдаются');
+  assert.equal('directMessages' in card, false);
+  assert.equal(card.canGift, true);
+  assert.equal(_social.publicPlayerProfile(hero, hero).canGift, false);
+  assert.equal(_social.publicPlayerProfile(me, null), null);
+});
+
+test('gift to friend is marked in direct messages', async t => {
+  const profiles = _profileDb.getProfiles();
+  const mk = (tgId, nick, balance) => {
+    const prof = { tgId, nick, username: '', balance,
+      stats: _profileDb.emptyStats(), createdAt: Date.now(), updatedAt: Date.now() };
+    profiles[tgId] = prof; return prof;
+  };
+  const a = mk('885001', 'ДругА', 60000);
+  const b = mk('885002', 'ДругБ', 20000);
+  t.after(async () => {
+    await _profileDb.flushProfiles();
+    for (const p of [a, b]) delete profiles[p.tgId];
+  });
+  _social.sendFriendRequest(a, b);
+  _social.respondFriendRequest(b, a.tgId, true);
+  const res = _social.sendGift(a, b, 'crown', Date.now());
+  assert.equal(res.ok, true);
+  assert.equal(res.balance, 50000, 'подтверждению есть что показать: новый баланс');
+  const thread = _social.directThreadData(a, b, false);
+  const mark = thread.messages.find(x => x.giftId === 'crown');
+  assert.ok(mark, 'отметка подарка в переписке');
+  assert.match(mark.text, /Подарок: «Корона»/);
+});
