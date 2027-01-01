@@ -2647,3 +2647,97 @@ test('menu name from profile, honest net, contacts separate (30.12)', () => {
   assert.match(html, /\$\('passCardBtn'\)\.classList\.toggle\('hidden', !myBet\)/);
   assert.match(html, /shufflingPanel/);
 });
+
+/* ---------- годные заплатки из архива O4ko-main-fixed (01.01.2027) ---------- */
+async function bootAuditServer(t, extraEnv = {}) {
+  const port = await unusedPort();
+  const store = path.join(os.tmpdir(), `o4ko-audit-${process.pid}-${port}.json`);
+  const child = spawn(process.execPath, [path.join(__dirname, 'server.js')], {
+    cwd: __dirname,
+    env: { ...process.env, PORT: String(port), PROFILE_DB_PATH: store, DATABASE_URL: '',
+      ADMIN_PASSWORD: 'audit-test-password', ...extraEnv },
+    stdio: 'ignore',
+  });
+  t.after(() => { child.kill('SIGKILL'); fs.rmSync(store, { force: true }); });
+  const base = `http://127.0.0.1:${port}`;
+  for (let i = 0; i < 100; i++) {
+    try { await fetch(base + '/api/app-version'); break; } catch { await delay(50); }
+  }
+  return { base, port, child };
+}
+
+test('audit: broken cookie does not crash the server', async t => {
+  const { base, child } = await bootAuditServer(t);
+  for (const cookie of ['ochko_visitor=%', 'ochko_admin=%E0%A4%A']) {
+    const res = await fetch(base + (cookie.startsWith('ochko_admin') ? '/admin/api/overview' : '/'),
+      { headers: { cookie } });
+    assert.ok(res.status < 500);
+  }
+  assert.equal(child.exitCode, null);
+});
+
+test('audit: admin password guessing is capped even with a forged X-Forwarded-For', async t => {
+  const { base } = await bootAuditServer(t);
+  let limited = false;
+  for (let i = 0; i < 130 && !limited; i++) {
+    const res = await fetch(base + '/admin/login', { method: 'POST',
+      headers: { 'x-forwarded-for': `10.0.${i}.1` }, body: '{"password":"wrong"}' });
+    limited = res.status === 429;
+  }
+  assert.ok(limited);
+});
+
+test('audit: control characters are stripped from nicknames', async t => {
+  const { base, port } = await bootAuditServer(t);
+  const home = await fetch(base + '/');
+  const ws = new WebSocket(`ws://127.0.0.1:${port}`,
+    { headers: { cookie: home.headers.get('set-cookie').split(';')[0] } });
+  t.after(() => ws.close());
+  await new Promise(resolve => ws.once('open', resolve));
+  const state = new Promise(resolve => ws.on('message', d => {
+    const m = JSON.parse(d);
+    if (m.type === 'state' || m.type === 'error') resolve(m);
+  }));
+  const badNick = 'A' + String.fromCharCode(0) + 'B' + String.fromCharCode(0xD800);
+  ws.send(JSON.stringify({ type: 'create', nick: badNick, bankerMode: 'me', settings: { exit: 5000 } }));
+  const m = await state;
+  assert.equal(m.type, 'state', m.text);
+  assert.equal(m.you.nick, 'AB');
+});
+
+test('audit: payout follows a player who left the hand and sat down again', () => {
+  const profile = { tgId: 'audit-rejoin', nick: 'R', balance: 50000, stats: {} };
+  const { room } = _test.newRoom('R', false, null, 0, 'me', false, { exit: 500 }, profile);
+  const old = room.players[0];
+  room.players = []; // вышел, ставка ещё на столе
+  const seat = _test.addPlayer(room, 'R', 'opponent', true, profile);
+  _test.payTo(old, 4400);
+  assert.equal(seat.balance, 54400);
+  assert.equal(profile.balance, 54400);
+  room.players = []; // встал окончательно
+  profile.balance = 60000;
+  _test.payTo(old, 100);
+  assert.equal(profile.balance, 60100);
+  _test.rooms.delete(room.code);
+});
+
+test('audit: while Postgres is unavailable no fresh profiles are handed out', async t => {
+  const { port } = await bootAuditServer(t,
+    { DATABASE_URL: 'postgres://u:p@127.0.0.1:1/db' });
+  const ws = new WebSocket(`ws://127.0.0.1:${port}`);
+  t.after(() => ws.close());
+  await new Promise(resolve => ws.once('open', resolve));
+  const reply = new Promise(resolve => ws.once('message', d => resolve(JSON.parse(d))));
+  ws.send(JSON.stringify({ type: 'create', nick: 'X' }));
+  assert.equal((await reply).code, 'db_loading');
+});
+
+test('audit: repeated Telegram update does not broadcast club news twice', async () => {
+  const upd = { update_id: 987654321, message: {
+    from: { id: 'peek-diamond-test' }, chat: { id: 1 }, text: '/newsbroadcast' } };
+  const first = await _shop.handleTelegramUpdate(upd);
+  assert.equal(first.command, 'newsbroadcast');
+  assert.notEqual(first.duplicate, true);
+  const again = await _shop.handleTelegramUpdate(upd);
+  assert.equal(again.duplicate, true);
+});

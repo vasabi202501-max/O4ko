@@ -60,6 +60,12 @@ const VISITOR_TABLE_SQL = `CREATE TABLE IF NOT EXISTS visitors (
 )`;
 const AUTO_REFILL_THRESHOLD = 1000;
 if (!TG_BOT_TOKEN) console.log('TELEGRAM_BOT_TOKEN не задан: вход через Telegram отключён до настройки секрета.');
+/* NUL, управляющие символы и непарные суррогаты ломают сохранение в Postgres */
+const BAD_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+const cleanText = v => String(v).replace(BAD_CHARS, '');
+const cleanReviver = (k, v) => typeof v === 'string' ? cleanText(v) : v;
+/* обрезка без разрыва эмодзи пополам */
+const clip = (v, n) => String(v).slice(0, n).replace(/[\uD800-\uDBFF]$/, '');
 let profiles = {};
 try { profiles = JSON.parse(fs.readFileSync(PROFILE_DB_PATH, 'utf8')) || {}; }
 catch (e) { profiles = {}; }
@@ -492,9 +498,13 @@ function readVisitorToken(raw) {
   const a=Buffer.from(sig), b=Buffer.from(want);
   return a.length===b.length && crypto.timingSafeEqual(a,b) ? id : '';
 }
+/* битая %-последовательность в cookie не должна ронять весь процесс */
+function safeDecode(v) {
+  try { return decodeURIComponent(v); } catch (e) { return ''; }
+}
 function visitorFromRequest(req) {
   const m=/(?:^|;\s*)ochko_visitor=([^;]+)/.exec(req.headers.cookie||'');
-  return m ? readVisitorToken(decodeURIComponent(m[1])) : '';
+  return m ? readVisitorToken(safeDecode(m[1])) : '';
 }
 function clientIpFromRequest(req) {
   const forwarded = String((req && req.headers && req.headers['x-forwarded-for']) || '')
@@ -654,13 +664,22 @@ function profileList(profs) {
   return Object.values(profs);
 }
 async function upsertProfilesToDb(pool, profs) {
+  let failure = null;
   for (const prof of profileList(profs)) {
-    await pool.query(PROFILE_UPSERT_SQL, [String(prof.tgId), prof.nick || 'Игрок',
-      prof.username || '', Math.round(prof.balance) || 0, JSON.stringify(prof.stats || {}),
-      prof.createdAt || Date.now(), prof.updatedAt || Date.now(), !!prof.isGuest, prof.visitorId || '', prof.linkedTgId || '']);
+    try {
+      await pool.query(PROFILE_UPSERT_SQL, [String(prof.tgId), cleanText(prof.nick || 'Игрок'),
+        prof.username || '', Math.round(prof.balance) || 0, JSON.stringify(prof.stats || {}, cleanReviver),
+        prof.createdAt || Date.now(), prof.updatedAt || Date.now(), !!prof.isGuest, prof.visitorId || '', prof.linkedTgId || '']);
+    } catch (e) {
+      failure = failure || e;
+      console.error('Профиль ' + prof.tgId + ' не записан в Postgres:', e.message);
+    }
   }
+  if (failure) throw failure;
 }
 let pgPool = null, pgReady = false, pgSavePending = false;
+let dbLoading = false; // база задана, но профили из неё ещё не прочитаны
+const DB_LOADING_TEXT = 'Клуб открывается — повтори через несколько секунд.';
 /* dirty-set: в Postgres уходят только изменённые профили, а не все подряд.
    saveProfiles(prof) помечает профиль; дебаунс 150 мс склеивает пачку. */
 const dirtyProfileIds = new Set();
@@ -702,13 +721,15 @@ function initProfileDb() {
     ssl: local ? false : { rejectUnauthorized: true },
   });
   pgPool.on('error', e => console.error('Ошибка пула Postgres:', e.message));
-  (async () => {
+  dbLoading = true;
+  let delay = 2000;
+  const load = async () => {
     await ensureProfileTable(pgPool);
     const fromDb = await loadProfilesFromDb(pgPool);
     await loadVisitorsFromDb(pgPool);
     const fileOnly = Object.keys(profiles).filter(id => !fromDb[id]);
     profiles = Object.assign({}, profiles, fromDb); // база главнее файла
-    pgReady = true;
+    pgReady = true; dbLoading = false;
     console.log('Профили: внешняя Postgres подключена, загружено профилей: ' + Object.keys(fromDb).length);
     if (fileOnly.length) { // переносим в базу только профили, которых там нет
       await upsertProfilesToDb(pgPool, fileOnly.map(id => profiles[id]));
@@ -716,13 +737,18 @@ function initProfileDb() {
     }
     if (pgSavePending || dirtyProfileIds.size) {
       pgSavePending = false;
-      flushProfiles().catch(e =>
-        console.error('Не удалось сохранить профили в Postgres:', e.message));
+      await flushProfiles();
     }
-  })().catch(e => {
-    console.error('Не удалось подключиться к Postgres, профили пока в файле:', e.message || e.code || e);
-    pgPool = null; pgReady = false;
+  };
+  const attempt = () => load().catch(e => {
+    console.error((pgReady ? 'Не удалось сохранить профили в Postgres:' :
+      'Не удалось подключиться к Postgres, повторю:'), e.message || e.code || e);
+    if (pgReady) return;
+    const t = setTimeout(attempt, delay);
+    if (t.unref) t.unref();
+    delay = Math.min(delay * 2, 30000);
   });
+  attempt();
 }
 initProfileDb();
 
@@ -914,7 +940,7 @@ function ensureGuestProfile(visitorId, nick, initialBalance) {
     stats.registrationBonusGranted = 1;
     stats.startBalanceGrant = NEW_PLAYER_BALANCE;
     stats.nickChosen = 1; // гость уже написал ник при входе
-    prof = profiles[key] = { tgId:key, nick:String(nick || 'Гость').slice(0,20), username:'',
+    prof = profiles[key] = { tgId:key, nick:clip(nick || 'Гость', 20), username:'',
       balance:NEW_PLAYER_BALANCE, stats, isGuest:true, visitorId:String(visitorId),
       linkedTgId:'', createdAt:now, updatedAt:now };
     saveProfiles(prof);
@@ -926,13 +952,13 @@ function profileFromTelegramUser(user, verified, refCode) {
   let prof = normalizeProfile(profiles[tgId]);
   const isNew = !prof;
   if (!prof) {
-    const fullName = [user.first_name, user.last_name].filter(Boolean).join(' ').trim();
+    const fullName = cleanText([user.first_name, user.last_name].filter(Boolean).join(' ')).trim();
     const stats = emptyStats();
     stats.registrationBonusGranted = 1;
     stats.startBalanceGrant = NEW_PLAYER_BALANCE;
     stats.nickChosen = 0; // ник напишет сам при регистрации
     prof = profiles[tgId] = {
-      tgId, nick: String(fullName || user.username || 'Игрок').slice(0, 20),
+      tgId, nick: clip(cleanText(fullName || user.username || 'Игрок'), 20),
       username: user.username || '', balance: NEW_PLAYER_BALANCE,
       stats,
       createdAt: Date.now(), updatedAt: Date.now(),
@@ -940,9 +966,9 @@ function profileFromTelegramUser(user, verified, refCode) {
     attachReferral(prof, refCode); // только новый профиль может стать рефералом
   }
   prof.username = user.username || prof.username || '';
-  const freshFullName = [user.first_name, user.last_name].filter(Boolean).join(' ').trim();
+  const freshFullName = cleanText([user.first_name, user.last_name].filter(Boolean).join(' ')).trim();
   if (!prof.stats.nickChosen && freshFullName) {
-    prof.nick = String(freshFullName).slice(0, 20);
+    prof.nick = clip(freshFullName, 20);
   }
   prof.updatedAt = Date.now(); // последняя активность — для админки владельца
   saveProfiles(prof);
@@ -1171,6 +1197,24 @@ const publicProfile = (prof, verified) => prof ? {
   leagueRank: rankOfProfile(prof),
   verified: !!verified && !prof.isGuest,
 } : null;
+const isSeated = player => [...rooms.values()].some(r => r.players.includes(player));
+/* Выплата игроку руки или примаза. Он мог уже выйти из-за стола (и даже сесть
+   заново): старый объект места хранит устаревший баланс, поэтому деньги идут
+   на действующее место, а если его нет — прямо в профиль. */
+function payTo(player, amount) {
+  const prof = player.profile;
+  if (!prof || player.tournament || isSeated(player)) {
+    player.balance += amount;
+    syncProfile(player);
+    return;
+  }
+  let live = null;
+  for (const r of rooms.values())
+    live = live || r.players.find(x => x.profile && !x.tournament &&
+      String(x.profile.tgId) === String(prof.tgId));
+  if (live) { live.balance += amount; player.balance = live.balance; syncProfile(live); }
+  else { player.balance = (Number(prof.balance) || 0) + amount; syncProfile(player); }
+}
 function syncProfile(player) {
   const prof = player && player.profile;
   if (!prof) return;
@@ -1763,6 +1807,8 @@ async function sendLatestClubNewsOnStart(tgId, chatId) {
 
 /* Рассылка новости: тем, кто эту версию уже получил (lastClubNewsId),
    повторно не шлём. Повтор всем — только явным /newsbroadcast force. */
+let newsBroadcastBusy = false;
+const newsBroadcastSeen = new Set(); // update_id: Telegram повторяет долгие запросы
 async function broadcastClubNews(force = false) {
   const recipients = [...new Set(Object.values(profiles)
     .filter(p => isTelegramProfile(p) && /^\d+$/.test(String(p.tgId)))
@@ -1814,8 +1860,15 @@ async function handleTelegramUpdate(update) {
         await tgApi('sendMessage', { chat_id: chatId, text: 'Эта команда доступна только администрации клуба.' });
         return { ok: true, command: 'newsbroadcast', denied: true };
       }
+      const updateId = update.update_id;
+      if (newsBroadcastBusy || (updateId != null && newsBroadcastSeen.has(updateId)))
+        return { ok: true, command: 'newsbroadcast', duplicate: true };
+      if (updateId != null) newsBroadcastSeen.add(updateId);
       const force = /\b(force|повторно|всем)\b/i.test(text);
-      const result = await broadcastClubNews(force);
+      newsBroadcastBusy = true;
+      let result;
+      try { result = await broadcastClubNews(force); }
+      finally { newsBroadcastBusy = false; }
       await tgApi('sendMessage', { chat_id: chatId,
         text: '📢 Рассылка новости клуба завершена.\n' +
           'Успешно отправлено: ' + result.sent + ' из ' + result.total +
@@ -2101,7 +2154,7 @@ function sendDirectMessage(prof, target, rawText) {
   if (isBlockedProfile(prof)) return { error: BLOCKED_TEXT };
   if (!areFriends(prof, target))
     return { error: 'Писать можно только друзьям. Сначала отправь запрос и дождись принятия.' };
-  const text = String(rawText || '').replace(/\s+/g, ' ').trim().slice(0, DM_TEXT_LIMIT);
+  const text = clip(String(rawText || '').replace(/\s+/g, ' ').trim(), DM_TEXT_LIMIT);
   if (!text) return { error: 'Напиши сообщение.' };
   const now = Date.now(), key = String(prof.tgId);
   const recent = (dmRate.get(key) || []).filter(t => now - t < 60e3);
@@ -2689,7 +2742,7 @@ function addPlayer(room, nick, role, waiting, profile) {
     id: uid(), token: uid() + uid(),
     // Для Telegram-профиля всегда используем серверный сохранённый ник.
     // Клиентский nick допустим только для гостя без подтверждённой личности.
-    nick: String((profile && profile.nick) || nick || 'Игрок').slice(0, 20),
+    nick: clip((profile && profile.nick) || nick || 'Игрок', 20),
     role: role || 'opponent',
     // waiting: сел посреди круга — наблюдатель до следующего круга
     waiting: !!waiting,
@@ -3911,7 +3964,7 @@ function settleDuel(room, opp, result, reason, tag) {
   else if (handTotal(winHand) === 21 && !winEntry.bestCombo) winEntry.bestCombo = '21: ' + handStr(winHand);
   if (result === 'opp') {
     room.bank -= bet;
-    for (const x of stakes) x.p.balance += x.amount * 2; // вклад назад + выплата 1 к 1
+    for (const x of stakes) payTo(x.p, x.amount * 2); // вклад назад + выплата 1 к 1
     log(room, `${opp.nick} выигрывает ${money(bet)} из банка` +
       (primazTotal > 0 ? ` (рука ${money(room.currentBet)} + примаз ${money(primazTotal)} — каждый забрал свой вклад с выигрышем)` : '') +
       `. ${reason} Банк: ${money(room.bank)}.`, 'win', [opp.id, banker.id, ...primazStakes.map(x => x.p.id)]);
@@ -3934,7 +3987,7 @@ function settleDuel(room, opp, result, reason, tag) {
         !botPhrase(room, winner, 'win', 0.5)) botPhrase(room, loser, 'lose', 0.4);
   }
   room.stats.biggestBank = Math.max(room.stats.biggestBank, room.bank);
-  for (const x of stakes) syncProfile(x.p); // ушедший примазчик получит расчёт в профиль
+  for (const x of stakes) if (isSeated(x.p)) syncProfile(x.p); // ушедшим выплату уже сделал payTo
   syncProfile(banker);
   /* задания: прогресс только по реальному исходу дуэли, считает сервер */
   const taskPlayers = [...new Map([...stakes.map(x => x.p), banker]
@@ -4130,7 +4183,7 @@ function refundPrimaz(room, why) {
   let refunded = 0;
   for (const c of room.primaz.contributions) {
     const p = c.player || room.players.find(x => x.id === c.id);
-    if (p) { p.balance += c.amount; refunded += c.amount; syncProfile(p); }
+    if (p) { payTo(p, c.amount); refunded += c.amount; }
   }
   if (refunded > 0) log(room, `Примаз ${money(refunded)} возвращён вкладчикам${why ? ' — ' + why : ''}.`);
   clearPrimazTimers(room); room.primaz = null;
@@ -4377,8 +4430,7 @@ function bankerTakeExit(room, banker) {
   }
   for (const refund of plan.refunds) {
     const contributor = refund.player;
-    contributor.balance += refund.amount;
-    syncProfile(contributor);
+    payTo(contributor, refund.amount);
     log(room, `Банкир забирает выход — ${refund.nick} получает обратно ${money(refund.amount)} из примаза.`);
   }
   room.primaz.contributions = plan.contributions;
@@ -5292,15 +5344,19 @@ function adminAuthed(req) {
   if (!adminPassword()) return false;
   const m = /(?:^|;\s*)ochko_admin=([^;]+)/.exec(req.headers.cookie || '');
   if (!m) return false;
-  const [exp, sig] = decodeURIComponent(m[1]).split('.');
+  const [exp, sig] = safeDecode(m[1]).split('.');
   if (!exp || !sig || Number(exp) < Date.now()) return false;
   const want = adminSessionToken(exp).split('.')[1];
   const a = Buffer.from(sig), b = Buffer.from(want);
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 const adminLoginAttempts = new Map(); // ip -> [timestamps], защита от перебора
+const adminLoginFails = []; // все неудачные попытки: X-Forwarded-For подделывается
+const ADMIN_GLOBAL_FAIL_LIMIT = 100;
 function adminLoginAllowed(ip) {
   const now = Date.now();
+  while (adminLoginFails.length && now - adminLoginFails[0] >= 10 * 60 * 1000) adminLoginFails.shift();
+  if (adminLoginFails.length >= ADMIN_GLOBAL_FAIL_LIMIT) return false;
   const list = (adminLoginAttempts.get(ip) || []).filter(t => now - t < 10 * 60 * 1000);
   if (list.length) adminLoginAttempts.set(ip, list);
   else adminLoginAttempts.delete(ip);
@@ -6209,6 +6265,7 @@ function handleAdmin(req, res, urlObj) {
         const attempts = adminLoginAttempts.get(ip) || [];
         attempts.push(Date.now());
         adminLoginAttempts.set(ip, attempts);
+        adminLoginFails.push(Date.now());
         return adminJson(res, 401, { error: 'Пароль не подошёл.' });
       }
       const exp = Date.now() + ADMIN_SESSION_MS;
@@ -6257,6 +6314,7 @@ const server = http.createServer((req, res) => {
     req.on('end', async () => {
       let update = null;
       try { update = JSON.parse(body); } catch (e) {}
+      if (dbLoading) { res.writeHead(503); return res.end('retry'); } // база ещё не прочитана — Telegram пришлёт позже
       try { await handleTelegramUpdate(update); }
       catch (e) { console.error('Telegram webhook:', e.message); }
       res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -6402,7 +6460,7 @@ wss.on('connection', (ws, req) => {
   ws.on('message', async raw => {
     const now = Date.now();
     let msg;
-    try { msg = JSON.parse(raw); } catch { return; }
+    try { msg = JSON.parse(raw, cleanReviver); } catch { return; }
     if (!msg || typeof msg !== 'object') return;
     if (msg && msg.type === 'voiceSignal') {
       if (now - voiceWindowStartedAt >= 10000) {
@@ -6425,6 +6483,8 @@ wss.on('connection', (ws, req) => {
         return;
       }
     }
+    if (dbLoading && msg.type !== 'ping' && msg.type !== 'voiceSignal')
+      return sendError(ws, DB_LOADING_TEXT, 'db_loading');
     try {
       switch (msg.type) {
         case 'auth': {
@@ -6459,7 +6519,7 @@ wss.on('connection', (ws, req) => {
           const testDeck = ALLOW_TEST_DECK && Array.isArray(msg.testDeck) ? msg.testDeck : null;
           const guestExit = Number(msg.settings && msg.settings.exit);
           if (auth && auth.profile && !normalizeProfile(auth.profile).stats.nickChosen && msg.nick) {
-            auth.profile.nick = String(msg.nick).trim().slice(0, 20) || auth.profile.nick;
+            auth.profile.nick = clip(String(msg.nick).trim(), 20) || auth.profile.nick;
             auth.profile.stats.nickChosen = 1; saveProfiles(auth.profile);
           }
           const guest = auth && auth.profile ? null : ensureGuestProfile(visitorId, msg.nick,
@@ -6502,10 +6562,10 @@ wss.on('connection', (ws, req) => {
           // Авторизованный игрок возвращается под своим первым сохранённым ником.
           // Переданный клиентом msg.nick не может переименовать Telegram-профиль.
           if (auth && auth.profile && !normalizeProfile(auth.profile).stats.nickChosen && msg.nick) {
-            auth.profile.nick = String(msg.nick).trim().slice(0, 20) || auth.profile.nick;
+            auth.profile.nick = clip(String(msg.nick).trim(), 20) || auth.profile.nick;
             auth.profile.stats.nickChosen = 1; saveProfiles(auth.profile);
           }
-          const nick = String((auth && auth.profile && auth.profile.nick) || msg.nick || 'Игрок').slice(0, 20);
+          const nick = clip((auth && auth.profile && auth.profile.nick) || msg.nick || 'Игрок', 20);
           const authTgId = auth && auth.profile ? String(auth.profile.tgId) : null;
           const guest = auth && auth.profile ? null : ensureGuestProfile(visitorId, nick, startBalanceOf(r));
           if ((!auth || !auth.profile) && !guest) return sendError(ws, 'Гостевой профиль уже привязан к Telegram. Войди через Telegram.');
@@ -6921,7 +6981,7 @@ wss.on('connection', (ws, req) => {
         case 'chatSend': {
           if (!room || !me || !room.players.includes(me)) return;
           if (room.chatMuted[me.id]) return sendError(ws, 'Банкир ограничил тебе сообщения в чате.');
-          const text = String(msg.text || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 300);
+          const text = clip(String(msg.text || '').replace(/[\r\n\t]+/g, ' ').trim(), 300);
           if (!text) return;
           if (now - (room.chatRateAt[me.id] || 0) < 900) return;
           room.chatRateAt[me.id] = now;
@@ -7214,7 +7274,7 @@ wss.on('connection', (ws, req) => {
           const auth = resolveProfile(msg, ws);
           if (!auth || auth.error) return sendError(ws, 'Ник меняется после входа через Telegram.', auth && auth.code);
           const prof = normalizeProfile(auth.profile);
-          const nick = String(msg.nick || '').trim().slice(0, 20);
+          const nick = clip(String(msg.nick || '').trim(), 20);
           if (!nick) return sendError(ws, 'Напиши ник.');
           prof.nick = nick; prof.stats.nickChosen = 1;
           prof.updatedAt = Date.now(); saveProfiles(prof);
@@ -7380,4 +7440,4 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
   _tasks: { tasksState, claimTask, recordTaskProgress, attachReferral, payReferralIfFirstHand, taskDayKey, TASK_STREAK_REWARDS, TASK_DAILY, TASK_DAILY_CAP, TASK_REFERRAL_REWARD },
   _test: { bankerRoundOf, newRound, newCycle, stateFor, seatedRoomOf, syncProfile, newRoom, voiceRecipients, turnIceServersFromEnv, resetBankerCycleNet, recordBankerCycleNet, bankerCycleNetFor, primazQueue, isAllowedPlayerEmote, planPrimazExit, handTotal, isGolden, canAfford, minBetOf, tableEntryBalanceError, TABLE_ENTRY_MIN_BALANCE, endRoundWithoutEligibleOpponents, leavePlayer, applyPendingBotRemovals, bankerTakeExit, bankerPeekQuotaForRank, bankerPeekStatus, consumeBankerPeek, collectionState, playerDark, playerPass, playerSkipRound, markAfkAuto, markAfkManual,
     showdownFor, roundBoardFor, bankerStand, cleanupStaleSeats,
-    broadcastClubNews, sendLatestClubNewsOnStart, ensureOwnerMoney } };
+    broadcastClubNews, sendLatestClubNewsOnStart, ensureOwnerMoney, rooms, payTo, addPlayer } };
