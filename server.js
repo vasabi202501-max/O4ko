@@ -6527,8 +6527,10 @@ const server = http.createServer((req, res) => {
       '; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000'+secure);
   }
   if (ICON_PNG[url.slice(1)] && (req.method === 'GET' || req.method === 'HEAD')) {
-    res.writeHead(200, { 'Content-Type': 'image/png',
-      'Cache-Control': 'no-store, no-cache, must-revalidate' });
+    const isGiftSprite = url === '/gifts3d.webp';
+    res.writeHead(200, { 'Content-Type': isGiftSprite ? 'image/webp' : 'image/png',
+      'Cache-Control': isGiftSprite ? 'public, max-age=86400'
+        : 'no-store, no-cache, must-revalidate' });
     return res.end(req.method === 'HEAD' ? undefined
       : Buffer.from(ICON_PNG[url.slice(1)], 'base64'));
   }

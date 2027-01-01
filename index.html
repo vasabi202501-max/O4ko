@@ -5952,12 +5952,12 @@ button.act.primary,#hitBtn,#startBtn,#fastStartBtn{
 #friendChatSend:disabled{opacity:.5}
 /* подарки друг другу (01.01.2027): каталог, витрина, свечение ценного */
 #giftModal{position:fixed;inset:0;z-index:72;display:flex;align-items:flex-end;
-  justify-content:center;background:rgba(2,6,4,.72);padding:10px;box-sizing:border-box}
+  justify-content:center;background:rgba(2,6,4,.72);padding:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom));box-sizing:border-box}
 #giftModal.hidden{display:none!important}
-.giftCard{width:min(560px,100%);max-height:86dvh;overflow-y:auto;border:1px solid rgba(212,175,55,.65);
+.giftCard{width:min(560px,100%);max-height:calc(100dvh - 20px);overflow-y:auto;overscroll-behavior:contain;scroll-padding-top:64px;border:1px solid rgba(212,175,55,.65);
   border-radius:22px;background:linear-gradient(180deg,#142019,#08110c);
   box-shadow:0 18px 48px rgba(0,0,0,.75);padding:14px}
-.giftHead{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.giftHead{display:flex;align-items:center;gap:10px;margin:-14px -14px 6px;padding:14px 14px 8px;position:sticky;top:-14px;z-index:2;background:linear-gradient(180deg,#142019 82%,rgba(20,32,25,0))}
 .giftHead h3{flex:1;margin:0;color:#fff3cf;font-size:18px}
 .giftClose{flex:none;width:40px;height:40px;border-radius:50%;cursor:pointer;
   border:1px solid var(--gold-dim);background:#101312;color:#f3d882;font-size:19px}
@@ -5967,8 +5967,11 @@ button.act.primary,#hitBtn,#startBtn,#fastStartBtn{
   border-radius:16px;border:1px solid rgba(212,175,55,.55);cursor:pointer;font-family:inherit;
   background:radial-gradient(120% 90% at 50% 0%,#274631 0%,#14251a 55%,#0a150e 100%);
   box-shadow:inset 0 1px 0 rgba(255,233,168,.25),inset 0 0 18px rgba(0,0,0,.45);color:#f3ead8}
-.giftItem .giftIco{line-height:0;filter:drop-shadow(0 3px 6px rgba(0,0,0,.6)) drop-shadow(0 0 9px rgba(243,216,130,.35))}
-.giftItem .giftIco svg{width:58px;height:58px}
+.giftIco{display:block;line-height:0}
+.gift3d{display:block;width:92px;aspect-ratio:4/5;border-radius:14px;
+  background-image:url('/gifts3d.webp?v=1');background-size:400% 200%;background-repeat:no-repeat;
+  border:1px solid rgba(243,216,130,.55);
+  box-shadow:0 10px 22px rgba(0,0,0,.65),0 0 16px rgba(243,216,130,.28),inset 0 0 0 1px rgba(0,0,0,.35)}
 .giftItem b{font-size:14px}
 .giftItem span{color:#f3d882;font-weight:800;font-size:13px}
 .giftItem small{color:#a99a73;font-size:11px}
@@ -5978,14 +5981,16 @@ button.act.primary,#hitBtn,#startBtn,#fastStartBtn{
 .giftShow{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;
   padding:10px 4px;border-radius:14px;border:1px solid rgba(212,175,55,.35);
   background:linear-gradient(180deg,#16211a,#0b140e)}
-.giftShow .giftIco{line-height:0;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}
-.giftShow .giftIco svg{width:40px;height:40px}
+.giftShow .gift3d{width:56px;border-radius:10px}
 .giftShow b{font-size:11.5px;color:#fff3cf;line-height:1.2}
 .giftShow span{font-size:10.5px;color:#a99a73;line-height:1.25}
 .giftGlowBadge{position:absolute;right:-7px;bottom:-7px;width:21px;height:21px;border-radius:50%;
   display:flex;align-items:center;justify-content:center;line-height:0;z-index:3;
   overflow:hidden}
-.giftGlowBadge svg{width:17px;height:17px}
+.giftGlowBadge .gift3d{width:100%;height:100%;aspect-ratio:auto;border:0;border-radius:50%;
+  background-size:457% 286%;
+  background-position:calc(var(--gx,0) * -24px - 1.5px) calc(var(--gy,0) * -30px - 4.5px)!important;
+  box-shadow:none}
   background:radial-gradient(circle at 35% 30%,#ffe9a8,#b68a2e 75%);border:1px solid #ffe9a8;
   box-shadow:0 0 10px 2px rgba(243,216,130,.75);animation:giftGlowPulse 1.6s ease-in-out infinite}
 @keyframes giftGlowPulse{0%,100%{box-shadow:0 0 7px 1px rgba(243,216,130,.55)}
@@ -7163,22 +7168,6 @@ button.gold:active,
   </div>
 </div>
 
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-<linearGradient id="giftGold" x1="0" y1="0" x2="0" y2="1">
-<stop offset="0" stop-color="#fff3b0"/><stop offset=".35" stop-color="#e9c766"/>
-<stop offset=".7" stop-color="#b8862b"/><stop offset="1" stop-color="#7c5510"/></linearGradient>
-<linearGradient id="giftGoldSide" x1="0" y1="0" x2="1" y2="1">
-<stop offset="0" stop-color="#ffeeb8"/><stop offset=".5" stop-color="#d4af37"/>
-<stop offset="1" stop-color="#8a5f14"/></linearGradient>
-<radialGradient id="giftGreen" cx=".5" cy=".35" r=".85">
-<stop offset="0" stop-color="#2a5c3e"/><stop offset=".6" stop-color="#123522"/>
-<stop offset="1" stop-color="#071a10"/></radialGradient>
-<linearGradient id="giftCream" x1="0" y1="0" x2="0" y2="1">
-<stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#e8d5a8"/></linearGradient>
-<radialGradient id="giftBlack" cx=".4" cy=".3" r=".9">
-<stop offset="0" stop-color="#3a3f3c"/><stop offset="1" stop-color="#050707"/></radialGradient>
-<path id="giftSpadePath" d="M32 5c4.5 10.5 17 15.5 17 25a9.5 9.5 0 1 1-13.5-8.6c.8 5.8 2.8 10 6 14.6H22.5c3.2-4.6 5.2-8.8 6-14.6A9.5 9.5 0 1 1 15 30c0-9.5 12.5-14.5 17-25z"/>
-</defs></svg>
 <div id="giftModal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="giftTitle">
   <div class="giftCard">
     <div class="giftHead"><h3 id="giftTitle">🎁 Подарок</h3>
@@ -7848,95 +7837,15 @@ const GIFT_CATALOG_UI = [
   { id: 'spade', icon: '♠️', title: 'Пика клуба', price: 50000 },
 ];
 
-/* иконки подарков: объёмное золото и сукно клуба, веер — как на гербе.
-   Эмодзи не используем: дёшево и не в теме (слово владельца 01.01.2027). */
+/* подарки: объёмные 3D-трофеи одним спрайтом gifts3d.webp (4x2),
+   слово владельца 01.01.2027 — никаких плоских значков и эмодзи */
+const GIFT_SPRITE_POS = { chip:[0,0], fan:[1,0], rose:[2,0], laurel:[3,0],
+  crown:[0,1], gerb:[1,1], ace:[2,1], spade:[3,1], diamond:[2,1] };
 function giftIconSVG(id) {
-  const G = 'url(#giftGold)', GS = 'url(#giftGoldSide)', GR = 'url(#giftGreen)',
-    CR = 'url(#giftCream)', BK = 'url(#giftBlack)', dk = '#5e420c';
-  const spade = (x, y, sc, fill) => '<use href="#giftSpadePath" transform="translate(' +
-    (x - 32 * sc) + ' ' + (y - 32 * sc) + ') scale(' + sc + ')" fill="' + fill + '"/>';
-  let body = '';
-  if (id === 'chip') {
-    body = '<circle cx="32" cy="32" r="27" fill="' + G + '" stroke="' + dk + '" stroke-width="1.5"/>' +
-      '<circle cx="32" cy="32" r="24.5" fill="none" stroke="#fff3b0" stroke-width="5" stroke-dasharray="6 7" opacity=".85"/>' +
-      '<circle cx="32" cy="32" r="19" fill="' + GR + '" stroke="' + dk + '" stroke-width="1.2"/>' +
-      '<circle cx="32" cy="32" r="16.5" fill="none" stroke="' + G + '" stroke-width="1"/>' +
-      spade(32, 30, .52, G) +
-      '<text x="32" y="49" text-anchor="middle" font-size="8.5" font-weight="800" fill="#f3d882" font-family="Georgia,serif">21</text>';
-  } else if (id === 'fan') {
-    const card = (a, inner, back) => '<g transform="rotate(' + a + ' 32 60)">' +
-      '<rect x="22.5" y="4" width="19" height="38" rx="3.2" fill="' + (back ? GR : CR) + '" stroke="' + dk + '" stroke-width="1.1"/>' +
-      '<rect x="24.3" y="5.8" width="15.4" height="34.4" rx="2.4" fill="none" stroke="' + G + '" stroke-width="1.5"/>' +
-      '<rect x="26.2" y="7.7" width="11.6" height="30.6" rx="1.8" fill="none" stroke="#b8862b" stroke-width=".7" opacity=".85"/>' +
-      inner + '</g>';
-    const pip = (fill) => spade(32, 18, .36, fill);
-    body = card(-36, pip(G), 1) + card(36, pip(G), 1) +
-      card(-18, pip(G), 1) + card(18, pip(G), 1) +
-      card(0, spade(32, 23, .66, BK) +
-        '<text x="25.6" y="13.5" font-size="7.5" font-weight="800" fill="#3d2c05" font-family="Georgia,serif">A</text>') +
-      '<circle cx="32" cy="59" r="5" fill="' + G + '" stroke="' + dk + '" stroke-width="1.2"/>' +
-      spade(32, 59, .15, '#123522');
-    body = '<g transform="translate(-6.4 -6.4) scale(1.2)">' + body + '</g>';
-  } else if (id === 'rose') {
-    let petals = '';
-    for (let i = 0; i < 8; i++) {
-      const long = i % 2 === 0;
-      petals += '<path d="M32 ' + (long ? 3 : 11) + ' C' + (long ? 38 : 36.5) + ' 14 ' + (long ? 38.5 : 37) + ' 23 32 32 C' + (long ? 25.5 : 27) + ' 23 ' + (long ? 26 : 27.5) + ' 14 32 ' + (long ? 3 : 11) + ' Z" fill="' + (long ? G : GS) + '" stroke="' + dk +
-        '" stroke-width=".9" transform="rotate(' + (i * 45) + ' 32 32)"/>';
-    }
-    body = petals + '<circle cx="32" cy="32" r="10" fill="' + GR + '" stroke="' + G + '" stroke-width="1.6"/>' +
-      spade(32, 32, .34, G);
-  } else if (id === 'laurel') {
-    let leaves = '';
-    for (const side of [-1, 1]) {
-      leaves += '<path d="M32 58 C' + (32 + side * 20) + ' 52 ' + (32 + side * 24) + ' 30 ' +
-        (32 + side * 15) + ' 9" fill="none" stroke="' + G + '" stroke-width="2.2"/>';
-      for (let i = 0; i < 6; i++) {
-        const t = i / 5, x = 32 + side * (19 - 6 * t), y = 50 - 38 * t;
-        leaves += '<ellipse cx="' + (x + side * 3.5) + '" cy="' + y + '" rx="5" ry="9.5" fill="' + (i % 2 ? GS : G) +
-          '" stroke="' + dk + '" stroke-width=".8" transform="rotate(' + (side * (55 - 30 * t)) + ' ' + (x + side * 3.5) + ' ' + y + ')"/>';
-      }
-    }
-    body = '<g transform="translate(-4.5 -4.5) scale(1.14)">' + leaves + '<circle cx="32" cy="57" r="4.6" fill="' + G + '" stroke="' + dk + '"/>' +
-      spade(32, 34, .5, G) + '</g>';
-  } else if (id === 'crown') {
-    body = '<path d="M10 46 L13 20 L24 34 L32 14 L40 34 L51 20 L54 46 Z" fill="' + G +
-      '" stroke="' + dk + '" stroke-width="1.6" stroke-linejoin="round"/>' +
-      '<path d="M17 42 L20 27 L26 37 L32 23 L38 37 L44 27 L47 42 Z" fill="' + GS + '" opacity=".55"/>' +
-      '<rect x="9" y="46" width="46" height="9" rx="3" fill="' + GS + '" stroke="' + dk + '" stroke-width="1.4"/>' +
-      [13, 32, 51].map(x => '<circle cx="' + x + '" cy="' + (x === 32 ? 11 : 17) + '" r="3.4" fill="' + G + '" stroke="' + dk + '"/>').join('') +
-      [19, 32, 45].map(x => '<circle cx="' + x + '" cy="50.5" r="2.7" fill="#1d6b45" stroke="#ffeeb8" stroke-width=".9"/>').join('') +
-      spade(32, 37, .3, '#123522');
-  } else if (id === 'gerb') {
-    body = '<path d="M32 4 L54 11 V32 C54 47 45 56 32 61 C19 56 10 47 10 32 V11 Z" fill="' + GR +
-      '" stroke="' + G + '" stroke-width="2.6"/>' +
-      '<path d="M32 9 L49 14.5 V32 C49 44 42 51.5 32 56 C22 51.5 15 44 15 32 V14.5 Z" fill="none" stroke="' + G + '" stroke-width="1" opacity=".8"/>' +
-      '<path d="M22 20 L24 13 L29 18 L32 11.5 L35 18 L40 13 L42 20 Z" fill="' + G + '" stroke="' + dk + '" stroke-width=".9"/>' +
-      spade(32, 33, .55, G) +
-      '<text x="32" y="52" text-anchor="middle" font-size="10" font-weight="800" fill="#f3d882" font-family="Georgia,serif">21</text>';
-  } else if (id === 'ace') {
-    body = '<g transform="rotate(-7 32 32)">' +
-      '<rect x="16" y="6" width="32" height="50" rx="4.5" fill="' + CR + '" stroke="' + G + '" stroke-width="2.2"/>' +
-      '<rect x="19.4" y="9.4" width="25.2" height="43.2" rx="3" fill="none" stroke="#b8862b" stroke-width=".9" opacity=".8"/>' +
-      '<text x="21" y="19" font-size="10" font-weight="800" fill="#8a5f14" font-family="Georgia,serif">A</text>' +
-      '<path d="M32 18 L42 32 L32 46 L22 32 Z" fill="' + G + '" stroke="' + dk + '" stroke-width="1.3"/>' +
-      '<path d="M32 23 L37.5 32 L32 41 L26.5 32 Z" fill="' + GS + '" opacity=".7"/>' +
-      '<text x="43" y="53" font-size="10" font-weight="800" fill="#8a5f14" font-family="Georgia,serif" transform="rotate(180 43 49)">A</text></g>';
-  } else if (id === 'spade') {
-    body = '<circle cx="32" cy="32" r="28" fill="' + G + '" stroke="' + dk + '" stroke-width="1.6"/>' +
-      '<circle cx="32" cy="32" r="24" fill="' + GR + '" stroke="#ffeeb8" stroke-width="1"/>' +
-      '<circle cx="32" cy="32" r="21.5" fill="none" stroke="' + G + '" stroke-width="1" stroke-dasharray="2.5 3.5" opacity=".85"/>' +
-      spade(32, 32, .86, BK) +
-      '<path d="M14 12 l1.6 3.6 L19 17 l-3.4 1.4 L14 22 l-1.6-3.6 L9 17 l3.4-1.4 Z" fill="#ffeeb8"/>' +
-      '<path d="M50 42 l1.2 2.8 L54 46 l-2.8 1.2 L50 50 l-1.2-2.8 L46 46 l2.8-1.2 Z" fill="#ffeeb8"/>';
-  } else if (id === 'diamond') {
-    body = '<path d="M18 14 H46 L56 28 L32 56 L8 28 Z" fill="#dceef5" stroke="' + G + '" stroke-width="2"/>' +
-      '<path d="M8 28 H56 M18 14 L25 28 L32 56 M46 14 L39 28 L32 56 M25 28 H39" fill="none" stroke="#9fc4d4" stroke-width="1.1"/>' +
-      '<path d="M18 14 L25 28 H39 L46 14 Z" fill="#ffffff" opacity=".65"/>';
-  } else {
-    body = spade(32, 32, .9, G);
-  }
-  return '<svg viewBox="0 0 64 64" role="img" aria-hidden="true">' + body + '</svg>';
+  const p = GIFT_SPRITE_POS[id] || GIFT_SPRITE_POS.spade;
+  return '<span class="gift3d" role="img" aria-hidden="true" style="--gx:' + p[0] +
+    ';--gy:' + p[1] + ';background-position:' + (p[0] * 100 / 3) + '% ' +
+    (p[1] * 100) + '%"></span>';
 }
 let giftTarget = null;
 function giftGlowBadgeHTML(fg) {
