@@ -305,7 +305,7 @@ const emptyStats = () => ({ duels: 0, wins: 0, losses: 0, net: 0, bankerDuels: 0
   ratedDuels: 0, ratedWins: 0, ratedBankerDuels: 0, ratedStukWins: 0,
   ratedGoldenWins: 0, ratedAllIns: 0,
   friends: [], friendRequestsIn: [], directMessages: {}, history: [], achievements: {},
-  gifts: [], giftsTotal: 0, giftsSent: 0, giftsSpent: 0,
+  gifts: [], giftsTotal: 0, giftsSent: 0, giftsSpent: 0, giftsSeenAt: 0,
   collection: { back: 'carved', felt: 'green' },
   // напоминание «за катраном собираются» в Telegram: только по явному
   // включению самим игроком, по умолчанию выключено; lastNotifyAt — антиспам
@@ -474,6 +474,7 @@ function normalizeProfile(prof) {
   st.giftsTotal = Math.max(st.gifts.length, Number(st.giftsTotal) || 0);
   st.giftsSent = Math.max(0, Number(st.giftsSent) || 0);
   st.giftsSpent = Math.max(0, Number(st.giftsSpent) || 0);
+  st.giftsSeenAt = Math.max(0, Number(st.giftsSeenAt) || 0);
   st.starsSpent = Math.max(0, Number(st.starsSpent) || 0);
   st.chipsBought = Math.max(0, Number(st.chipsBought) || 0);
   st.lastSeenAt = Math.max(0, Number(st.lastSeenAt) || 0);
@@ -2296,6 +2297,11 @@ function giftShowcase(prof) {
       price: g.price, fromId: x.fromId, fromNick: x.fromNick, at: x.at };
   });
 }
+function giftUnreadCount(prof) {
+  normalizeProfile(prof);
+  const seen = prof.stats.giftsSeenAt || 0;
+  return prof.stats.gifts.filter(x => (x.at || 0) > seen).length;
+}
 const giftRate = new Map(); // tgId -> [timestamps], антиспам витрины
 function sendGift(prof, target, giftId, nowMs) {
   if (!prof || !isTelegramProfile(prof))
@@ -2360,7 +2366,7 @@ function sendGift(prof, target, giftId, nowMs) {
   saveProfiles(prof, target);
   return { ok: true, gift, item, target, balance: prof.balance };
 }
-const giftNotifyAt = new Map(); // "from->to" -> время, антиспам как у личных сообщений
+const giftNotifyAt = new Map(); // id подарка -> время: дубль того же подарка не шлём, каждый новый уведомляем
 function giftBotText(fromProf, gift) {
   if (!fromProf || !gift || !isTelegramProfile(fromProf)) return null;
   return '🎩 Клуб 21 · Джентльмен\n\n' +
@@ -2368,15 +2374,19 @@ function giftBotText(fromProf, gift) {
     '» ' + gift.icon + '\nПодарок уже на витрине твоего профиля.\n\n' +
     'Открыть игру: ' + PUBLIC_BASE_URL;
 }
-function notifyGift(fromProf, target, gift, nowMs) {
+function notifyGift(fromProf, target, gift, nowMs, itemId) {
   if (!target || !isTelegramProfile(target) ||
       !/^\d+$/.test(String(target.tgId))) return false;
   const text = giftBotText(fromProf, gift);
   if (!text) return false;
-  const now = nowMs === undefined ? Date.now() : Number(nowMs) || 0;
-  const key = String(fromProf.tgId) + '->' + String(target.tgId);
-  if (now - (giftNotifyAt.get(key) || 0) < 60e3) return false;
-  giftNotifyAt.set(key, now);
+  // каждый подарок уведомляется: антиспам по минуте глушил второй подарок,
+  // дубли режем только по id самого подарка
+  const key = itemId ? 'gift:' + itemId
+    : String(fromProf.tgId) + '->' + String(target.tgId) + ':' + gift.id + ':' +
+      (nowMs === undefined ? Date.now() : Number(nowMs) || 0);
+  if (giftNotifyAt.has(key)) return false;
+  giftNotifyAt.set(key, Date.now());
+  if (giftNotifyAt.size > 5000) giftNotifyAt.clear();
   tgSendMessage(target.tgId, text);
   return true;
 }
@@ -2445,6 +2455,7 @@ function socialData(prof) {
       gifts: giftShowcase(prof), giftsTotal: st.giftsTotal || 0,
       featuredGift: featuredGift(prof),
       giftsSent: st.giftsSent || 0, giftsSpent: st.giftsSpent || 0,
+      giftUnread: giftUnreadCount(prof),
       avatar: st.avatarDataUrl || null,
       leaguePoints: rankPts, leagueRank: rankOfProfile(prof),
       nextRank: nextRank ? { name: nextRank[1], points: nextRank[0] } : null },
@@ -3574,7 +3585,7 @@ function armTurnTimer(room) {
       playerStand(room, a);
     } else if (room.phase === 'banker') {
       const t = handTotal(a.hand);
-      if (a.hand.length < 2 || t === 15 || t < 14) {
+      if (a.hand.length < 2 || t === 15) { // с двух карт встать можно на любой сумме, кроме Петли 15
         log(room, `Время вышло: Банкир ${a.nick} обязан брать — карта сама.`, 'stuk');
         bankerHit(room);
       } else {
@@ -3673,7 +3684,7 @@ setInterval(() => {
             } else if (room.phase === 'playerDraw') playerStand(room, a);
             else if (room.phase === 'banker') {
               const t = handTotal(a.hand);
-              if (a.hand.length < 2 || t === 15 || t < 14) bankerHit(room);
+              if (a.hand.length < 2 || t === 15) bankerHit(room);
               else bankerStand(room); // «Казна» 17 вскрывает сама
             }
             broadcast(room);
@@ -5025,7 +5036,6 @@ function bankerStand(room) {
   const t = handTotal(banker.hand);
   if (banker.hand.length < 2) return 'Банкир сначала берёт вторую карту.';
   if (t === 15) return '«Петля»: на 15 встать нельзя, обязан брать.';
-  if (t < 14) return 'Банкир встаёт с 14: на ' + t + ' надо брать.';
   if (t === 17) { kaznaReveal(room, banker); return null; }
   log(room, `Банкир встаёт на ${t}.`, '', currentOpponent(room) ? duelSee(room, currentOpponent(room), banker) : [banker.id]);
   if (banker.bot) botPhrase(room, banker, 'stand', 0.25);
@@ -5048,7 +5058,8 @@ function aiDecide(room) {
   const banker = bankerOf(room);
   const opp = currentOpponent(room);
   const t = handTotal(banker.hand);
-  if (banker.hand.length < 2 || t <= 14) return { hit: true, why: `на ${t} добирает` };
+  if (banker.hand.length < 2) return { hit: true, why: 'первая карта — берёт вторую' };
+  if (t <= 14) return { hit: true, why: `на ${t} добирает` }; // бот сам решает, правило встать с двух карт не запрещает
   if (t === 15) return { hit: true, why: '«Петля» — обязан брать' };
   const pool = unseenCards(room);
   const n = pool.length || 1;
@@ -7457,6 +7468,18 @@ wss.on('connection', (ws, req) => {
           notifyDirectMessage(auth.profile, target, res.message);
           break;
         }
+        case 'giftSeen': {
+          const auth = resolveProfile(msg, ws);
+          if (auth && auth.error) return sendError(ws, auth.error, auth.code);
+          if (!auth || !isTelegramProfile(auth.profile)) break;
+          registerSocket(ws, auth.profile);
+          normalizeProfile(auth.profile);
+          auth.profile.stats.giftsSeenAt = Date.now();
+          auth.profile.updatedAt = Date.now();
+          saveProfiles(auth.profile);
+          ws.send(JSON.stringify(socialData(auth.profile)));
+          break;
+        }
         case 'giftSend': {
           const auth = resolveProfile(msg, ws);
           if (auth && auth.error) return sendError(ws, auth.error, auth.code);
@@ -7484,8 +7507,9 @@ wss.on('connection', (ws, req) => {
               res.balance.toLocaleString('ru-RU') + ' ₽.' }));
           pushFriendEvent(res.target, { kind: 'gift',
             fromId: String(auth.profile.tgId), fromNick: auth.profile.nick,
-            gift: { icon: res.gift.icon, title: res.gift.title } });
-          notifyGift(auth.profile, res.target, res.gift);
+            gift: { id: res.gift.id, icon: res.gift.icon, title: res.gift.title,
+              price: res.gift.price, itemId: res.item.id } });
+          notifyGift(auth.profile, res.target, res.gift, undefined, res.item.id);
           if (room && me) broadcast(room);
           break;
         }
@@ -7691,7 +7715,7 @@ module.exports = { verifyTelegramInitData, verifyTelegramLogin, shuffled, freshD
     respondFriendRequest, cancelFriendRequest, removeFriend,
     directThreadData, sendDirectMessage, directMessageBotText,
     notifyDirectMessage, GIFT_CATALOG, giftById, giftShowcase,
-    sendGift, giftBotText, notifyGift, featuredGift, publicPlayerProfile,
+    sendGift, giftBotText, notifyGift, giftUnreadCount, featuredGift, publicPlayerProfile,
     GIFT_GLOW_MIN_PRICE, GIFT_GLOW_MS },
   _profileDb: { ensureProfileTable, loadProfilesFromDb, upsertProfilesToDb,
     profileFromRow, emptyStats, PROFILE_TABLE_SQL, PROFILE_UPSERT_SQL,

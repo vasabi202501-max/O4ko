@@ -66,8 +66,8 @@ if (/[#&]tgWebApp(Data|Version)=/.test(location.hash)) {
   #bankBar .mark{position:absolute;top:0;bottom:0;width:2px;background:#f3ead8cc;
     transform:translateX(-1px)}
   #centerInfo.near{animation:bankPulse 1.1s ease-in-out infinite}
-  #centerInfo.near #bankFill{background:linear-gradient(90deg,#8c2b34,#c94f5a 70%,var(--gold))}
-  #centerInfo.stuk #bankFill{background:linear-gradient(90deg,#8c2b34,#c94f5a,var(--gold))}
+  #centerInfo.near #bankFill{background:linear-gradient(90deg,#b8860b,#ffb84d 70%,var(--gold))}
+  #centerInfo.stuk #bankFill{background:linear-gradient(90deg,#b8860b,#ffb84d,var(--gold))}
   #centerInfo.stuk #bankHint{color:#f3d882;font-weight:800;text-transform:uppercase;letter-spacing:.08em}
   @keyframes bankPulse{0%,100%{box-shadow:0 6px 16px #00000055,0 0 4px #d4af5f33}
     50%{box-shadow:0 6px 16px #00000055,0 0 20px #d4af5faa}}
@@ -1519,7 +1519,7 @@ if (/[#&]tgWebApp(Data|Version)=/.test(location.hash)) {
   #emotePopup #flexBtn.on{background:rgba(212,175,55,.22)}
   .cycleNetTag{font-variant-numeric:tabular-nums}
   .cycleNetTag.pos{color:#8de2a3;border-color:#70d88a55}
-  .cycleNetTag.neg{color:#ff9b91;border-color:#ff817855}
+  .cycleNetTag.neg{color:#e8c97a;border-color:#d4af3755}
   .cycleNetTag.zero{color:#d9ceae}
   .quickEmoteTray{position:fixed;left:0;top:0;z-index:50;display:flex;align-items:center;gap:4px;
     width:min(354px,calc(100vw - 20px));padding:6px;visibility:hidden;
@@ -1862,14 +1862,17 @@ if (/[#&]tgWebApp(Data|Version)=/.test(location.hash)) {
     border-color:#fff3d1;box-shadow:0 0 16px rgba(212,175,55,.65),0 4px 10px rgba(0,0,0,.75)}
   @keyframes statusPulse{50%{box-shadow:0 0 14px rgba(79,174,125,.8)}}
   /* церемонии «Петля» и «Казна»: вспышка по столу и акцент на Банкире */
+  .shoutBubble,.reactBubble{opacity:.94;pointer-events:none}
+  #tableWrap>#centerInfo.stuk{width:min(40%,152px)!important;max-width:152px!important}
+  #tableWrap>#centerInfo.stuk .big{font-size:19px!important}
   #ceremonyFx{position:absolute;inset:0;z-index:5;pointer-events:none;opacity:0;border-radius:inherit}
-  #ceremonyFx.petlya{background:radial-gradient(ellipse at 50% 42%,transparent 42%,rgba(160,30,40,.5) 82%,rgba(212,175,55,.55) 100%);
+  #ceremonyFx.petlya{background:radial-gradient(ellipse at 50% 42%,transparent 42%,rgba(255,150,40,.38) 82%,rgba(212,175,55,.55) 100%);
     animation:ceremonyFlash 1.4s ease both}
   #ceremonyFx.kazna{background:radial-gradient(ellipse at 50% 42%,rgba(212,175,55,.22),transparent 58%,rgba(212,175,55,.4) 100%);
     animation:ceremonyFlash 1.4s ease both}
   @keyframes ceremonyFlash{0%{opacity:0}18%{opacity:1}100%{opacity:0}}
-  #seats .seat.petlyaGlow{border-color:#c94f5a!important;
-    box-shadow:0 0 0 1.5px #c94f5a,0 0 26px rgba(201,79,90,.75),0 12px 24px #000!important}
+  #seats .seat.petlyaGlow{border-color:#ffb84d!important;
+    box-shadow:0 0 0 1.5px #ffb84d,0 0 26px rgba(255,150,40,.75),0 12px 24px #000!important}
   #seats .seat.kaznaGlow{border-color:#f3d882!important;
     box-shadow:0 0 0 1.5px #f3d882,0 0 26px rgba(212,175,55,.8),0 12px 24px #000!important}
   .heroEmblem{width:54px;height:54px;margin:0 auto -6px;opacity:.95;
@@ -5656,7 +5659,7 @@ details.settings[open]{bottom:78px!important;z-index:90!important;background:#10
 #seats .seat.me .nickRow{display:flex!important;align-items:center!important;gap:4px!important}
 #seats .seat.me .nick{letter-spacing:-.02em!important;overflow:visible!important;text-overflow:clip!important}
 #centerDeck{display:none!important}
-#myHand .card.justDrawn{box-shadow:0 0 0 3px #ffd97a,0 0 26px #ffb84d;transform:translateY(-8px) scale(1.08);z-index:3}
+#myHand .card.justDrawn{box-shadow:0 0 0 3px #ffd97a,0 0 26px #ffb84d;z-index:3}
 #waitLine{font-weight:700}
 
 /* ===== видео владельца 24.12 (примаз/роза/стол до рамок) =====
@@ -7299,6 +7302,7 @@ html:not(.site-web) #login .pwaInstallCard{display:none!important}
     <ul>
       <li><b>21 у игрока — мгновенная победа</b> с выплатой 1 к 1, Банкир против такой руки не играет.</li>
       <li><b>«Золотая пара»</b> — два туза первыми двумя картами = 21: у игрока автоматическая победа 1 к 1, у Банкира — его мгновенная победа, ставка в банк. Золотая пара игрока не бьёт даже «Бетон».</li>
+      <li><b>Встать Банкир может с двух карт</b> на любой сумме, главное — не с одной карты.</li>
       <li><b>«Петля»</b>: у Банкира ровно 15 — он обязан брать ещё карту. Если после взятия стало 18–19, дальше решает сам.</li>
       <li><b>«Казна»</b>: у Банкира ровно 17 с любого числа карт — брать больше нельзя: «У меня казна, я больше не могу» — он встаёт, показывает карты и вскрывается.</li>
       <li><b>«Бетон»</b>: 20 у Банкира — как 21: мгновенная победа Банкира, ставка в банк. 21 у Банкира — тоже мгновенная победа.</li>
@@ -8015,6 +8019,7 @@ function showGiftConfirmation(msg) {
   $('giftDoneBalance').textContent = msg.ok && msg.balance !== undefined
     ? 'Твой баланс: ' + fmt(msg.balance) + ' ₽' : '';
   $('giftDoneProfile').style.display = msg.ok && giftDoneTgId ? '' : 'none';
+  $('giftDoneProfile').textContent = 'Посмотреть профиль';
   $('giftDoneModal').classList.remove('hidden');
 }
 $('giftDoneClose').onclick = () => $('giftDoneModal').classList.add('hidden');
@@ -8024,6 +8029,7 @@ $('giftDoneModal').onclick = e => {
 $('giftDoneProfile').onclick = () => {
   $('giftDoneModal').classList.add('hidden');
   if (giftDoneTgId) openPublicProfile(giftDoneTgId);
+  else showSocial('profile');
 };
 $('giftClose').onclick = closeGiftPicker;
 $('giftModal').onclick = e => { if (e.target === $('giftModal')) closeGiftPicker(); };
@@ -9741,7 +9747,8 @@ function updateFriendsBadge(count) {
 }
 function friendBadgeCount(d) {
   if (!d || d.guest) return 0;
-  return (d.friendRequestsIn || []).length + (d.friendUnreadTotal || 0);
+  return (d.friendRequestsIn || []).length + (d.friendUnreadTotal || 0) +
+    ((d.me && d.me.giftUnread) || 0);
 }
 function openFriendChat(tgId, friend) {
   friendChatId = String(tgId || '');
@@ -9829,11 +9836,20 @@ function onFriendEvent(msg) {
   }
   if (msg.kind === 'gift') {
     sndGolden(); buzz([40, 40, 80]);
-    showToast('🎁 ' + msg.fromNick + ' подарил тебе «' +
-      ((msg.gift && msg.gift.title) || 'подарок') + '» ' +
-      ((msg.gift && msg.gift.icon) || '') + ' — смотри витрину в профиле.',
-      [{ label: 'Мой профиль', fn: () => showSocial('profile') },
-       { label: 'Позже', fn: () => {} }], 14000);
+    // заметное уведомление получателю, где бы он ни был: за столом или в меню
+    giftDoneTgId = null;
+    $('giftDoneIco').innerHTML = (msg.gift && msg.gift.id)
+      ? giftIconSVG(msg.gift.id) : '🎁';
+    $('giftDoneTitle').textContent = '🎁 Тебе подарок!';
+    $('giftDoneText').textContent = msg.fromNick + ' подарил тебе «' +
+      ((msg.gift && msg.gift.title) || 'подарок') + '»' +
+      (msg.gift && msg.gift.price ? ' · ' + fmt(msg.gift.price) + ' ₽' : '') +
+      '. Он уже на витрине твоего профиля.';
+    $('giftDoneBalance').textContent = '';
+    $('giftDoneProfile').style.display = '';
+    $('giftDoneProfile').textContent = 'Мой профиль';
+    $('giftDoneModal').classList.remove('hidden');
+    ensureSend({ type: 'social', ...authFields() });
     return;
   }
   if (msg.kind === 'request') {
@@ -9884,6 +9900,9 @@ $('friendChatInvite').onclick = () => {
 function onSocial(msg) {
   socialCache = msg;
   updateFriendsBadge(friendBadgeCount(msg));
+  if (msg.me && msg.me.giftUnread > 0 &&
+      !$('socialScreen').classList.contains('hidden') && socialTab === 'profile')
+    ensureSend({ type: 'giftSeen', ...authFields() });
   if (msg.collection && msg.collection.selected && !msg.guest)
     applyCollection(msg.collection.selected);
   const opened = (msg.achievements || []).filter(a => a.unlockedAt);
@@ -10677,7 +10696,9 @@ setInterval(() => {
     pl.textContent = Math.max(0, Math.ceil((state.primaz.deadline - Date.now()) / 1000));
   const tc = document.getElementById('turnCountdown');
   if (tc) {
-    if (state && state.turnDeadline && state.turnActorId) {
+    if (state && state.turnDeadline && state.turnActorId && !state.shuffling &&
+        state.phase !== 'primaz' &&
+        !$('tableWrap').classList.contains('shufflingNow')) {
       const leftS = Math.max(0, Math.ceil((state.turnDeadline - Date.now()) / 1000));
       const actorP = (state.players || []).find(p => p.id === state.turnActorId);
       tc.textContent = '⏱ Ход: ' + (actorP ? actorP.nick : '') + ' · осталось ' + leftS + ' с';
@@ -11621,7 +11642,7 @@ function render(prev) {
   }
   $('bankHint').innerHTML = s.phase === 'ace'
     ? 'выход <b>' + fmt(exitSum) + ' ₽</b>'
-    : s.stuk ? '<b>СТУК · РЕШАЮЩИЙ КРУГ</b>'
+    : s.stuk ? '' // «СТУК» и «РЕШАЮЩИЙ КРУГ» уже в центре, третий дубль не нужен
     : s.stukPending ? '<b>Стук со след. круга!</b>'
     : 'до Стука: <b>' + fmt(toStuk) + ' ₽' + (toStuk <= 300 ? '!' : '') + '</b>';
   if (isResult) {
@@ -11656,7 +11677,7 @@ function render(prev) {
   $('statusLine').textContent =
     s.phase === 'ace' ? 'Определяем Банкира по тузу буби…'
     : isResult ? '🏆 ' + (s.lastShowdown.result === 'opp' ? s.lastShowdown.oppNick : s.lastShowdown.bankerNick) + ' выиграл ' + fmt(s.lastShowdown.bet || s.lastShowdown.oppBet || 0) + ' ₽' + (bank <= 0 ? (s.lastShowdown.result === 'opp' ? ' — банк сбит!' : ' — банк у Банкира') : '')
-    : s.stuk ? (s.you.isTurn ? 'СТУК · РЕШАЮЩИЙ КРУГ · твой ход' : s.you.isBankerTurn ? 'СТУК · РЕШАЮЩИЙ КРУГ · ход Банкира' : 'СТУК · РЕШАЮЩИЙ КРУГ')
+    : s.stuk ? (s.you.isTurn ? 'Твой ход · решающий круг' : s.you.isBankerTurn ? 'Твой ход, Банкир · решающий круг' : 'Решающий круг')
     : s.stukPending ? 'Стук объявлен · завершается текущий круг'
     : s.you.waiting ? (s.you.waitingReason === 'insufficientFunds' ? 'Не хватает на минимальную ставку — пропускаешь круг' : 'Ты наблюдатель — в игре со следующего круга')
     : (s.phase === 'bet' || s.phase === 'playerDraw') && s.you.isTurn ? 'Твой ход · против Банкира ' + (bankerP ? bankerP.nick : '')
@@ -11888,7 +11909,7 @@ function render(prev) {
       pt.textContent = 'Примаз ' + fmt(primazAmtSeat) + ' ₽';
       seat.appendChild(pt);
     }
-    // церемонии на Банкире: «Петля» красно-золотая, «Казна» золотая
+    // церемонии на Банкире: «Петля» янтарно-золотая, «Казна» золотая
     if (p.role === 'banker' && /«Петля»/.test(s.lastEvent || '')) seat.classList.add('petlyaGlow');
     if (p.role === 'banker' && /«Казна»/.test(s.lastEvent || '')) seat.classList.add('kaznaGlow');
     seat.appendChild(cards);
@@ -11908,7 +11929,7 @@ function render(prev) {
       netTag.textContent = (net < 0 ? '−' : net > 0 ? '+' : '') + fmt(Math.abs(net)) + ' ₽';
       seat.appendChild(netTag);
     }
-    if (s.turnActorId && p.id === s.turnActorId && s.turnDeadline) {
+    if (s.turnActorId && p.id === s.turnActorId && s.turnDeadline && !s.shuffling) {
       const tt = document.createElement('div');
       tt.className = 'turnTimer'; tt.dataset.deadline = s.turnDeadline;
       tt.dataset.limit = s.turnMs || 20000;
@@ -12129,7 +12150,7 @@ function render(prev) {
       beton: 'Бетон — 20 у Банкира', banker21: '21 у Банкира',
       kazna: 'Казна — 17 у Банкира' }[sdWin.tag];
     if (prettyInfo && winCards.length) notes.push(prettyInfo.label.replace(/^✨ /, ''));
-    else if (combo && winCards.length) notes.push(combo);
+    else if (combo && winCards.length && !outcomeLabels[sdWin.tag]) notes.push(combo); // бейдж уже назвал комбинацию, не дублируем
     if (sdWin.primaz && sdWin.primaz.length) {
       const sign = winnerOpp ? '+' : '−';
       if (sdWin.oppTotal != null && sdWin.bankerTotal != null)

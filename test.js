@@ -2534,7 +2534,7 @@ test('disconnected stale seat is released after reconnect grace period', () => {
     'another connected player keeps the table alive');
 });
 
-test('banker cannot stand below 14, petlya 15 must hit, 14 may stand', () => {
+test('banker stands with two cards on any total, one card cannot, petlya 15 must hit', () => {
   const { bankerStand } = require('./server')._test;
   const mkRoom = hand => ({ phase: 'banker', turnSeat: 0, bank: 1000, currentBet: 100,
     settings: { exit: 500 }, log: [], deck: [], discard: [], darkHand: null,
@@ -2544,10 +2544,22 @@ test('banker cannot stand below 14, petlya 15 must hit, 14 may stand', () => {
       { id: 'bs-o', nick: 'Игрок', role: 'opponent', balance: 5000,
         hand: [{ r: '9', s: '♠', v: 9 }, { r: '9', s: '♥', v: 9 }], waiting: false },
     ] });
-  assert.match(bankerStand(mkRoom([{ r: '7', s: '♠', v: 7 }, { r: '6', s: '♥', v: 6 }])),
-    /встаёт с 14/);
+  // одна карта: встать нельзя
+  assert.match(bankerStand(mkRoom([{ r: '7', s: '♠', v: 7 }])),
+    /вторую карту/);
+  // две карты 7 и 9: встать можно, сумма любая (правило владельца 01.01)
+  assert.equal(bankerStand(mkRoom([{ r: 'В', s: '♠', v: 2 }, { r: 'Д', s: '♥', v: 3 },
+    { r: 'В', s: '♦', v: 2 }])), null, '7 с трёх карт встаёт');
+  assert.equal(bankerStand(mkRoom([{ r: '7', s: '♠', v: 7 },
+    { r: 'В', s: '♥', v: 2 }])), null, '9 с двух карт встаёт');
+  assert.equal(bankerStand(mkRoom([{ r: '7', s: '♠', v: 7 },
+    { r: '6', s: '♥', v: 6 }])), null, '13 с двух карт встаёт');
+  // Петля 15 обязан брать
   assert.match(bankerStand(mkRoom([{ r: '9', s: '♣', v: 9 }, { r: '6', s: '♦', v: 6 }])),
     /Петля/);
+  // Казна 17 вскрывает сама
+  assert.equal(bankerStand(mkRoom([{ r: '10', s: '♣', v: 10 },
+    { r: '7', s: '♦', v: 7 }])), null, 'Казна 17');
 });
 
 test('club news broadcast skips players who already received this version', async () => {
@@ -2793,11 +2805,19 @@ test('gifts: catalog, debit, showcase, guest/self/insufficient refusals, bot tex
   const socialB = _social.socialData(b);
   assert.equal(socialB.me.gifts.length, 1, 'витрина в профиле получателя');
   assert.equal(socialB.giftCatalog.length, 8);
-  // оповещение ботом: текст и антиспам раз в минуту, гостю не пишем
+  // оповещение ботом: каждый подарок уведомляется, дубль того же id не шлём
   assert.match(_social.giftBotText(a, res.gift), /Даритель подарил тебе «Корона»/);
-  assert.equal(_social.notifyGift(a, b, res.gift, t0), true);
-  assert.equal(_social.notifyGift(a, b, res.gift, t0 + 1000), false);
+  assert.equal(_social.notifyGift(a, b, res.gift, t0, res.item.id), true);
+  assert.equal(_social.notifyGift(a, b, res.gift, t0 + 1000, res.item.id), false,
+    'тот же подарок второй раз не уведомляем');
+  assert.equal(_social.notifyGift(a, b, res.gift, t0 + 1000, res.item.id + '-2'), true,
+    'второй подарок сразу следом тоже уведомляется, минутный антиспам не глушит');
   assert.equal(_social.notifyGift(a, guest, res.gift, t0 + 61e3), false);
+  // непрочитанный подарок виден бейджем, пока не посмотрел витрину
+  assert.equal(_social.giftUnreadCount(b), 1);
+  assert.equal(socialB.me.giftUnread, 1);
+  b.stats.giftsSeenAt = Date.now() + 1000;
+  assert.equal(_social.giftUnreadCount(b), 0);
 });
 
 test('gifts: valuable gift glows at avatar for 24 hours, then only showcase', async t => {
@@ -2940,7 +2960,7 @@ test('video package 01.01: folded requests, gift split, podium names, new club b
   assert.match(html, /Полученные подарки/, 'получено и подарено раздельно');
   assert.match(html, /Подарено тобой/);
   assert.match(html, /rankFold/, 'стена текста про ранги сворачивается');
-  assert.match(html, /\.pod b\{white-space:normal!important/, 'имя на подиуме целиком');
+  assert.match(html, /\.pod b[^{]*\{white-space:normal!important/, 'имя на подиуме целиком');
   assert.match(html, /html:not\(\.site-web\) #login \.pwaInstallCard\{display:none!important\}/,
     'установка приложения скрыта в Telegram');
   for (const fn of ['clubBackSVG', 'spadeBackSVG', 'laurelBackSVG'])
